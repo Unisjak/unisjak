@@ -970,7 +970,16 @@
                 <i class="fa-solid fa-lock text-lg text-emerald-400"></i>
                 <div><p class="font-bold">Godkendt – dagen er låst</p><p class="text-[10px] text-emerald-400/80">Kun admin kan rette en godkendt dag. Resten af ugen er åben.</p></div>
             </div>
-            <div class="space-y-3">
+            <div id="timer-abs-have" class="hidden bg-sky-950/50 border border-sky-700/50 rounded-xl p-3 flex items-center justify-between gap-3"><div class="min-w-0"><p class="text-[10px] font-black uppercase tracking-wide text-sky-300">Fravær registreret</p><p id="timer-abs-have-txt" class="text-sm font-black text-white truncate"></p></div><button type="button" data-act="tabs-del" class="shrink-0 w-11 h-11 rounded-xl border border-red-700/50 text-red-400 bg-red-950/40" aria-label="Slet fravær"><i class="fa-solid fa-trash"></i></button></div>
+            <div id="timer-abs" class="hidden space-y-3">
+                <div class="grid grid-cols-2 gap-2" id="tabs-kinds"></div>
+                <div class="grid grid-cols-2 gap-3"><div><label class="lbl">Fra</label><div id="tabs-from" class="w-full bg-gray-800 border border-gray-700 rounded-xl p-3.5 text-sm font-black text-white"></div></div><div><label class="lbl">Til og med</label><input type="date" id="tabs-to" class="inp"></div></div>
+                <p class="text-[11px] text-gray-400">Hel dag registreres automatisk. Weekender springes over, hvis du vælger flere dage.</p>
+                <details class="text-[11px] text-gray-400"><summary class="cursor-pointer font-bold text-gray-300">Kun en del af dagen?</summary><input id="tabs-hours" inputmode="decimal" class="inp mt-2" placeholder="Antal timer pr. dag, fx 4"></details>
+                <button type="button" data-act="tabs-save" class="w-full brand-orange text-white py-5 rounded-xl font-black text-base shadow-lg">Gem fravær</button>
+                <button type="button" data-act="tabs-close" class="w-full text-gray-300 py-3 rounded-xl font-bold text-sm border border-gray-700 bg-gray-900">Tilbage til timer</button>
+            </div>
+            <div id="timer-fields" class="space-y-3">
                 <div><label class="lbl">Dato</label><input type="date" id="timer-date-input" onchange="onTimerDateChange()" class="inp"></div>
                 <label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl p-3 cursor-pointer"><span class="min-w-0"><span class="font-black text-sm text-white block"><i class="fa-solid fa-plus-circle text-violet-400 mr-1.5"></i>Ekstraarbejde</span><span class="text-[11px] text-gray-400">Ud over det aftalte – registreres for sig selv</span></span><input type="checkbox" id="timer-extra" onchange="onExtraToggle()" class="w-8 h-8 accent-violet-500 shrink-0"></label>
                 <p id="timer-extra-hint" class="hidden text-[11px] text-violet-300 bg-violet-950/30 border border-violet-800/50 rounded-xl p-2.5">Denne registrering gemmes som <b>ekstraarbejde</b>. Skriv i beskrivelsen, hvad der er lavet ekstra, og hvem der bad om det.</p>
@@ -987,10 +996,11 @@
                 <div id="timer-allow" class="hidden"></div>
                 <div><label class="lbl">Arbejdsbeskrivelse</label><textarea id="timer-notes" class="w-full bg-gray-900 border border-gray-700 rounded-xl p-3 text-sm text-white h-16 focus:outline-none focus:border-blue-500"></textarea></div>
             </div>
-            <div class="flex space-x-2">
+            <div id="timer-btns" class="space-y-2"><div class="flex space-x-2">
                 <button id="btn-delete-timer" onclick="deleteCurrentTimerEntry(this)" class="hidden bg-red-950/60 hover:bg-red-900 border border-red-700/50 text-red-400 py-4 px-5 rounded-xl font-bold text-sm transition"><i class="fa-solid fa-trash"></i></button>
                 <button id="btn-save-timer" onclick="saveTimerEntry(this)" class="flex-1 bg-blue-600 hover:bg-blue-500 text-white py-4 rounded-xl font-black shadow-lg">Gem registrering</button>
             </div>
+            <button id="btn-abs-open" type="button" data-act="tabs-open" class="w-full bg-gray-900 border-2 border-sky-700/60 text-sky-200 py-4 rounded-xl font-black text-sm"><i class="fa-solid fa-umbrella-beach mr-2"></i>Jeg har fravær</button></div>
         </div>
     </div>
 
@@ -4142,6 +4152,7 @@ function openTimerModalForDate(dateObj, ref) {
     $('timer-project-label').textContent = placeCap() + ': ' + projLabel(curProj());
     $('timer-date-input').value = fmtDate(dateObj);
     $('timer-extra').checked = !!S.timerRef;
+    S.absMode = false; S.absKind = 'syg';
     fillTimerModal();
     show('modal-timer', true);
 }
@@ -4194,6 +4205,53 @@ function fillTimerModal() {
     show('timer-locked-banner', locked);
     show('btn-save-timer', !locked);
     show('btn-delete-timer', !locked && !!ex);
+    absUiSync(ds, locked);
+}
+/* ---- fravær direkte fra timevinduet (medarbejderen registrerer selv) ---- */
+S.absMode = false; S.absKind = 'syg'; S.absBusy = false;
+const myAbsFor = ds => S.absences.find(a => a.user_id === myId() && a.work_date === ds) || null;
+function absUiSync(ds, locked) {
+    const ab = ds ? myAbsFor(ds) : null, on = S.absMode && !locked;
+    show('timer-abs-have', !!ab && !on);
+    if (ab) $('timer-abs-have-txt').textContent = (ABS_KINDS[ab.kind] || ab.kind) + (ab.hours ? ' · ' + hFmt(Number(ab.hours)) + ' t' : ' · hel dag');
+    show('timer-abs', on); show('timer-fields', !on); show('timer-btns', !on);
+    show('btn-abs-open', !locked && !S.editTimerId);
+    if (on) {
+        $('tabs-kinds').innerHTML = Object.keys(ABS_KINDS).map(k => `<button type="button" data-act="tabs-kind" data-k="${k}" class="py-4 rounded-xl font-black text-sm border-2 ${S.absKind === k ? 'brand-orange text-white border-transparent' : 'bg-gray-900 text-gray-200 border-gray-700'} ${k === 'andet' ? 'col-span-2' : ''}">${ABS_KINDS[k]}</button>`).join('');
+        $('tabs-from').textContent = ds ? ds.split('-').reverse().join('.') : '';
+        const to = $('tabs-to'); if (!to.value || to.value < ds) to.value = ds; to.min = ds;
+    }
+}
+function absOpen() { S.absMode = true; const ds = $('timer-date-input').value; $('tabs-to').value = ds; $('tabs-hours').value = ''; absUiSync(ds, ds ? dayLockedForMe(ds) : false); }
+function absClose() { S.absMode = false; fillTimerModal(); }
+async function absSaveSelf() {
+    if (S.absBusy) return;
+    const ds = $('timer-date-input').value, to = $('tabs-to').value || ds;
+    if (!ds) return toast('Vælg en dato.');
+    if (to < ds) return toast('Slutdatoen ligger før startdatoen.');
+    if (dayLockedForMe(ds)) return toast('Dagen er godkendt og låst – kun admin kan rette den.');
+    const hs = $('tabs-hours').value.trim().replace(',', '.'), h = hs === '' ? null : Number(hs);
+    if (h !== null && !(h > 0 && h <= 24)) return toast('Timer pr. dag skal være mellem 0 og 24 – eller tomt for hel dag.');
+    if (h === null && S.time.some(t => t.user_id === myId() && t.work_date >= ds && t.work_date <= to && !t.is_extra) && !confirm('Du har allerede registreret timer i perioden. Gem fravær alligevel?')) return;
+    S.absBusy = true;
+    try {
+        const r = await sb.rpc('absence_add_self', { p_from: ds, p_to: to, p_kind: S.absKind, p_hours: h, p_note: null });
+        if (r.error) throw r.error;
+        const q = await sb.from('absences').select('*').eq('user_id', myId()).gte('work_date', ds).lte('work_date', to);
+        if (!q.error) (q.data || []).forEach(x => mergeRow(S.absences, x));
+        S.absMode = false; closeModal('modal-timer');
+        toast(ABS_KINDS[S.absKind] + ' registreret (' + r.data + (r.data === 1 ? ' dag' : ' dage') + ').', 'ok');
+        renderAll();
+    } catch (e) { fail(e); }
+    S.absBusy = false;
+}
+async function absDeleteSelf() {
+    const ds = $('timer-date-input').value, ab = ds ? myAbsFor(ds) : null; if (!ab) return;
+    if (!confirm('Slet fravær for denne dag?')) return;
+    const r = await sb.rpc('absence_delete_self', { p_ids: [ab.id] });
+    if (r.error) return fail(r.error);
+    if (!r.data) return toast('Fraværet kan ikke slettes (dagen er godkendt eller sendt til løn).');
+    dropRow(S.absences, { id: ab.id }); fillTimerModal(); toast('Fravær slettet.', 'ok');
 }
 function calcModalHours() {
     const s = $('timer-start').value, e = $('timer-end').value, pause = parseInt($('timer-pause').value, 10) || 0;
@@ -9011,7 +9069,10 @@ const hasEmpNo = () => S.profiles.some(p => 'employee_no' in p);
 const empNo = uid => { const p = S.profiles.find(x => x.id === uid); return (p && p.employee_no) || ''; };
 async function loadPay() {
     S.payReady = false; S.absences = []; S.payExports = []; S.payCorr = [];
-    if (!isAdmin()) return;
+    if (!isAdmin()) {
+        try { const r = await sb.from('absences').select('*').eq('user_id', myId()).gte('work_date', fmtDate(addDays(new Date(), -120))).limit(500); if (!r.error) S.absences = r.data || []; } catch (e) { /* valgfrit */ }
+        return;
+    }
     try {
         const f = fmtDate(addDays(new Date(), -120)), t = fmtDate(addDays(new Date(), 400));
         const r = await Promise.all([
@@ -9370,6 +9431,11 @@ async function handleAct(act, el) {
         case 'open-roles': return openRolesModal();
         case 'open-absence': return openAbsence(d.user);
         case 'open-payexp': return openPayExport();
+        case 'tabs-open': return absOpen();
+        case 'tabs-close': return absClose();
+        case 'tabs-kind': S.absKind = d.k; return absUiSync($('timer-date-input').value, false);
+        case 'tabs-save': return absSaveSelf();
+        case 'tabs-del': return absDeleteSelf();
         case 'ab-kind': PE.kind = d.k; return renderAbKinds();
         case 'ab-save': return absenceSave();
         case 'ab-del': return absenceDelete(d.ids);
