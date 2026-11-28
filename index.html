@@ -3218,6 +3218,12 @@ async function saLoadThread(quiet) {
     const th = S.sa.threads.find(x => x.id === S.sa.selThread); if (!th) { S.sa.view = 'list'; return; }
     const r = await sb.from('mail_messages').select('*').eq('thread_id', th.id).order('created_at');
     S.sa.msgs = r.data || [];
+    if (S.sa.newTh !== th.id) { S.sa.newTh = th.id; S.sa.newIds = []; }
+    if (th.unread) {            // alle indgående beskeder efter din sidste udgående er nye
+        const ids = [];
+        for (let i = S.sa.msgs.length - 1; i >= 0 && S.sa.msgs[i].direction === 'in'; i--) ids.push(S.sa.msgs[i].id);
+        S.sa.newIds = [...new Set([...(S.sa.newIds || []), ...ids])];
+    }
     if (th.unread && !quiet) { th.unread = false; await sb.from('mail_threads').update({ unread: false }).eq('id', th.id); }
     else if (th.unread && quiet && S.sa.view === 'thread') { th.unread = false; sb.from('mail_threads').update({ unread: false }).eq('id', th.id).then(() => {}); }
 }
@@ -3496,22 +3502,25 @@ async function saCampRun(id) {
 
 /* ---- Indbakke ---- */
 function saInboxHtml() {
-    const T = S.sa.threads;
+    const T = S.sa.threads.slice().sort((a, b) => String(b.last_at).localeCompare(String(a.last_at)));
+    const nu = T.filter(t => t.unread).length;
     return `<button type="button" data-act="sa-compose" data-acct="" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-pen mr-1.5"></i>Ny mail</button>` +
+        (nu ? `<div class="flex items-center gap-2 bg-violet-950/60 border border-violet-500/60 rounded-xl px-3.5 py-2.5"><span class="w-2.5 h-2.5 rounded-full bg-violet-400 animate-pulse"></span><span class="text-sm font-black text-violet-200">${nu} ny${nu > 1 ? 'e' : ''} besked${nu > 1 ? 'er' : ''}</span></div>` : '') +
         `<div class="space-y-2">` + (T.map(t => {
-            const a = S.sa.list.find(x => x.id === t.account_id);
-            return `<button type="button" data-act="sa-thread" data-id="${t.id}" class="w-full text-left bg-gray-900/80 border ${S.sa.view === 'thread' && S.sa.selThread === t.id ? '!border-[#12233F] ring-1 ring-[#12233F]' : t.unread ? 'border-violet-500/60' : 'border-gray-800'} rounded-xl p-3.5 active:scale-[.99]">` +
-                `<div class="flex justify-between gap-2"><span class="text-sm ${t.unread ? 'font-black text-white' : 'font-bold text-gray-200'} truncate">${esc(t.subject || '(uden emne)')}</span><span class="text-[10px] text-gray-500 shrink-0">${saDT(t.last_at)}</span></div>` +
-                `<p class="text-[11px] text-gray-400 mt-0.5 truncate">${t.last_dir === 'in' ? '<i class="fa-solid fa-arrow-down text-violet-400 mr-1"></i>' : '<i class="fa-solid fa-arrow-up text-gray-500 mr-1"></i>'}${esc(t.contact_email || '')}${a ? ' · ' + esc(a.name) : ' · <span class="text-amber-300">ikke knyttet til en kunde</span>'}</p></button>`;
+            const a = S.sa.list.find(x => x.id === t.account_id), sel = S.sa.view === 'thread' && S.sa.selThread === t.id;
+            return `<button type="button" data-act="sa-thread" data-id="${t.id}" class="w-full text-left ${t.unread ? 'bg-violet-950/40 border-l-4 !border-l-violet-400' : 'bg-gray-900/80'} border ${sel ? '!border-[#12233F] ring-1 ring-[#12233F]' : t.unread ? 'border-violet-500/60' : 'border-gray-800'} rounded-xl p-3.5 active:scale-[.99]">` +
+                `<div class="flex justify-between items-start gap-2"><span class="text-sm ${t.unread ? 'font-black text-white' : 'font-bold text-gray-300'} truncate">${t.unread ? '<span class="inline-block w-2.5 h-2.5 rounded-full bg-violet-400 mr-2 align-middle"></span>' : ''}${esc(t.subject || '(uden emne)')}</span><span class="text-[10px] ${t.unread ? 'text-violet-300 font-black' : 'text-gray-500'} shrink-0">${saDT(t.last_at)}</span></div>` +
+                `<p class="text-[11px] text-gray-400 mt-0.5 truncate">${t.last_dir === 'in' ? '<i class="fa-solid fa-arrow-down text-violet-400 mr-1"></i>' : '<i class="fa-solid fa-arrow-up text-gray-500 mr-1"></i>'}${esc(t.contact_email || '')}${a ? ' · ' + esc(a.name) : ' · <span class="text-amber-300">ikke knyttet til en kunde</span>'}</p>` +
+                (t.unread ? `<span class="inline-block mt-1.5 text-[10px] font-black uppercase tracking-wide bg-violet-500 text-white rounded-md px-2 py-0.5">Ny besked</span>` : '') + `</button>`;
         }).join('') || '<p class="text-xs text-gray-500 py-6 text-center">Ingen mails endnu.</p>') + `</div>`;
 }
 
 /* ---- Tråd ---- */
 function saThreadHtml() {
     const th = S.sa.threads.find(x => x.id === S.sa.selThread); if (!th) return '';
-    const msgs = S.sa.msgs.map(m => {
-        const mine = m.direction === 'out';
-        return `<div class="${mine ? 'ml-6 bg-orange-950/40 border-orange-900/50' : 'mr-6 bg-gray-900 border-gray-800'} border rounded-xl p-3"><div class="flex justify-between gap-2 text-[10px] text-gray-400 mb-1"><span class="truncate">${esc(m.from_email)}</span><span class="shrink-0">${saDT(m.created_at)}</span></div>` +
+    const msgs = S.sa.msgs.slice().reverse().map(m => {
+        const mine = m.direction === 'out', fresh = !mine && (S.sa.newIds || []).includes(m.id);
+        return `<div class="${mine ? 'ml-6 bg-orange-950/40 border-orange-900/50' : fresh ? 'mr-6 bg-violet-950/50 border-violet-500/70 ring-1 ring-violet-500/40' : 'mr-6 bg-gray-900 border-gray-800'} border rounded-xl p-3"><div class="flex justify-between gap-2 text-[10px] text-gray-400 mb-1"><span class="truncate">${fresh ? '<span class="bg-violet-500 text-white font-black uppercase rounded px-1.5 py-0.5 mr-1.5">Ny</span>' : ''}${esc(m.from_email)}</span><span class="shrink-0">${saDT(m.created_at)}</span></div>` +
             `<div class="text-sm text-gray-100 whitespace-pre-wrap break-words">${esc(m.body_text)}</div>` +
             ((m.attachments || []).length ? `<p class="text-[11px] text-gray-400 mt-2"><i class="fa-solid fa-paperclip mr-1"></i>${m.attachments.map(a => esc(a.filename)).join(', ')} <span class="text-gray-600">(åbnes i Resend)</span></p>` : '') +
             (mine ? `<p class="text-[10px] mt-1.5 ${['bounced', 'complained', 'failed'].includes(m.status) ? 'text-red-300 font-bold' : 'text-gray-400'}">${SA_MAIL_ST[m.status] || m.status}${m.error ? ' – ' + esc(m.error) : ''}</p>` : '') + `</div>`;
@@ -3520,9 +3529,9 @@ function saThreadHtml() {
     const link = th.account_id ? `<p class="text-xs text-gray-400">Kunde: <button type="button" data-act="sa-acct" data-id="${th.account_id}" class="text-sky-300 font-bold">${esc(acc ? acc.name : 'åbn')}</button></p>`
         : `<div><label class="lbl">Knyt til kunde</label><select data-chg="sa-thread-link" class="inp"><option value="">Vælg…</option>${S.sa.list.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></div>`;
     return saBack('sa-back', 'Tilbage') + `<h3 class="font-black text-white text-base">${esc(th.subject || '(uden emne)')}</h3><p class="text-xs text-gray-400">${esc(th.contact_email || '')}</p>` + link +
-        `<div class="space-y-2">${msgs}</div>` +
-        `<div><label class="lbl">Svar</label><textarea data-sa-f="reply" rows="5" maxlength="20000" class="inp" placeholder="Skriv dit svar…"></textarea></div>` +
+        `<div><label class="lbl">Svar</label><textarea data-sa-f="reply" rows="4" maxlength="20000" class="inp" placeholder="Skriv dit svar…"></textarea></div>` +
         `<button type="button" data-act="sa-reply" class="w-full brand-orange text-white py-4 rounded-xl font-black">Send svar</button>` +
+        `<p class="lbl pt-1">Nyeste øverst</p><div class="space-y-2">${msgs}</div>` +
         `<button type="button" data-act="sa-del-thread" class="w-full py-3.5 rounded-xl text-sm font-black border border-red-700/50 text-red-400 bg-red-950/40"><i class="fa-solid fa-trash mr-1.5"></i>Slet mailtråd</button>`;
 }
 
