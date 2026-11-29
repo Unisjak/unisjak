@@ -217,7 +217,7 @@
                     <button onclick="lpGo('signup')" class="px-7 py-4 rounded-2xl bg-[#12233F] text-white font-black text-base active:scale-95 hover:brightness-125 transition">Start gratis i 14 dage</button>
                     <button onclick="lpScroll(event,'lp-priser')" class="px-7 py-4 rounded-2xl border-2 border-[#12233F] text-[#12233F] font-black text-base hover:bg-[#12233F] hover:text-white transition">Se priser</button>
                 </div>
-                <p id="lp-from-line" class="text-sm text-[#566070]">Fra 249 kr. pr. måned – derefter 89 kr. pr. ekstra medarbejder.</p>
+                <p id="lp-from-line" class="text-sm text-[#566070]">Fra 249 kr. pr. måned (Timer og KS) – derefter 49 kr. pr. ekstra medarbejder.</p>
             </div>
 
             <div class="max-w-5xl mx-auto w-full min-w-0">
@@ -321,15 +321,15 @@
 
         <section id="lp-priser" class="bg-white border-y border-[#E7E3DA]">
             <div class="max-w-5xl mx-auto px-4 py-16 space-y-8">
-                <div class="text-center space-y-3"><h2 class="text-3xl md:text-4xl font-black tracking-tight">Enkel pris pr. medarbejder</h2><p class="text-[#566070] text-lg">Én pakke med alt inkluderet. Første 14 dage er gratis – se, hvad det koster for jer.</p></div>
+                <div class="text-center space-y-3"><h2 class="text-3xl md:text-4xl font-black tracking-tight">To pakker. Enkel pris pr. medarbejder</h2><p class="text-[#566070] text-lg">To pakker: Standard til timer og KS, Komplet med beskeder, planlægning og meget mere. Første 14 dage er gratis.</p></div>
                 <div class="grid md:grid-cols-2 gap-6">
                     <div class="bg-[#F7F5F1] rounded-3xl p-7 space-y-4">
-                        <p id="lp-pack-name" class="text-xl font-black">Alt inkluderet</p><p id="lp-price-line" class="text-sm text-[#566070] -mt-2">249 kr. for den første medarbejder, derefter 89 kr. pr. medarbejder pr. måned</p>
+                        <div class="flex gap-2"><button type="button" id="lp-tab-standard" onclick="lpSetPack('standard')" class="flex-1 py-3 rounded-xl font-black text-sm">Standard</button><button type="button" id="lp-tab-komplet" onclick="lpSetPack('komplet')" class="flex-1 py-3 rounded-xl font-black text-sm">Komplet</button></div><p id="lp-pack-name" class="text-xl font-black">Standard</p><p id="lp-price-line" class="text-sm text-[#566070] -mt-2">249 kr. for den første medarbejder, derefter 49 kr. pr. medarbejder pr. måned</p>
                         <ul id="lp-pack-list" class="space-y-2 text-[15px]"></ul>
                     </div>
                     <div class="bg-[#12233F] text-white rounded-3xl p-7 space-y-5">
                         <div><div class="flex justify-between text-sm"><span class="font-bold text-[#D5DCE8]">Antal medarbejdere</span><strong id="lp-n" class="text-white text-lg">10</strong></div><input id="lp-range" type="range" min="1" max="100" value="10" oninput="lpPrice(this.value)" aria-label="Antal medarbejdere" class="w-full accent-orange-500 mt-2"></div>
-                        <div class="text-center"><span id="lp-total" class="text-5xl font-black">1050</span><span class="text-[#D5DCE8] font-bold"> kr./md.</span><p id="lp-calc" class="text-xs text-[#D5DCE8] mt-1"></p></div>
+                        <div class="text-center"><span id="lp-total" class="text-5xl font-black">690</span><span class="text-[#D5DCE8] font-bold"> kr./md.</span><p id="lp-calc" class="text-xs text-[#D5DCE8] mt-1"></p></div>
                         <div id="lp-ex" class="grid grid-cols-4 gap-2 text-center"></div>
                         <button onclick="lpGo('signup')" class="w-full bg-[#FF5500] text-white py-4 rounded-2xl font-black active:scale-95 hover:brightness-110 transition">Start 14 dages gratis prøve</button>
                     </div>
@@ -10097,17 +10097,21 @@ function lpFilmSound() {
 }
 function lpScroll(e, id) { e.preventDefault(); const el = $(id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 const LP_PACKS = {
-    alt: { name: 'Alt inkluderet', p: 89, first: 249, list: ['Timeregistrering på sekunder – også med tale', 'Diæt og kørsel pr. virksomhed', 'Ugegodkendelse og løn-eksport som CSV og PDF', 'KS med foto og GPS', 'Sikkerhed i grøn, gul og rød', 'Fejl og mangler med ansvarlig og status', 'Ekstraarbejde der kan faktureres', 'KS-rapport som PDF til bygherre', 'Beskeder med kontor, bygherre og tilsyn – med KS-punkter', 'Planlægning med tidsplan og byggepladskort', 'Opgaver og pakkelister', 'Materialemodtagelse med foto og oplagssted', 'Udenlandske sjak på dansk, engelsk, tjekkisk og polsk'] }
+    standard: { name: 'Standard', tag: 'Timer og KS', p: 49, first: 249, list: ['Timeregistrering på sekunder – også med tale', 'Diæt og kørsel pr. virksomhed', 'Ugegodkendelse og løn-eksport som CSV og PDF', 'Fravær og overblik pr. medarbejder', 'KS med foto og GPS', 'Sikkerhed i grøn, gul og rød', 'Fejl og mangler med ansvarlig og status', 'Ekstraarbejde der kan faktureres', 'KS-rapport som PDF til bygherre', 'Udenlandske sjak på dansk, engelsk, tjekkisk og polsk'] },
+    komplet: { name: 'Komplet', tag: 'Alt i Standard, plus:', p: 89, first: 499, list: ['Beskeder med kontor, bygherre og tilsyn', 'KS-punkter og tilsynsrapport med korrespondance', 'Adgang for bygherre og tilsyn (gratis)', 'Planlægning med tidsplan, zoner og fag', 'Byggepladskort med jeres egen tegning', 'Opgaver og pakkelister', 'Materialemodtagelse med foto og oplagssted'] }
 };
 const lpTotal = (k, n) => LP_PACKS[k].first + LP_PACKS[k].p * (Math.max(1, n) - 1);
 function lpPack() {
-    LP.pack = 'alt';
-    const pk = LP_PACKS.alt; $('lp-pack-name').textContent = pk.name;
-    $('lp-pack-list').innerHTML = pk.list.map(t => `<li><i class="fa-solid fa-check text-[#047857] w-6"></i>${t}</li>`).join('');
-    lpPrice($('lp-range').value);
+    if (!LP.pack) LP.pack = 'standard';
+    const k = LP.pack, pk = LP_PACKS[k]; $('lp-pack-name').textContent = pk.name;
+    ['standard', 'komplet'].forEach(x => { const b = $('lp-tab-' + x); if (b) b.className = 'flex-1 py-3 rounded-xl font-black text-sm transition ' + (x === k ? 'bg-[#12233F] text-white' : 'bg-white border border-[#E7E3DA] text-[#12233F]'); });
+    const hd = k === 'komplet' ? '<li class="text-xs font-black uppercase tracking-wide text-[#566070] pt-1">Alt i Standard, plus:</li>' : '';
+    $('lp-pack-list').innerHTML = hd + pk.list.map(t => `<li><i class="fa-solid fa-check text-[#047857] w-6"></i>${t}</li>`).join('');
+    lpTexts(); lpPrice($('lp-range').value);
 }
+function lpSetPack(k) { LP.pack = k; lpPack(); }
 function lpPrice(v) {
-    const k = 'alt', pk = LP_PACKS[k], n = Math.max(1, Math.min(100, parseInt(v, 10) || 1)), tot = lpTotal(k, n);
+    const k = LP.pack || 'standard', pk = LP_PACKS[k], n = Math.max(1, Math.min(100, parseInt(v, 10) || 1)), tot = lpTotal(k, n);
     $('lp-n').textContent = n; $('lp-total').textContent = tot;
     $('lp-calc').textContent = n === 1 ? '1 medarbejder: ' + pk.first + ' kr.' : pk.first + ' kr. for den første + ' + (n - 1) + ' × ' + pk.p + ' kr.';
     $('lp-ex').innerHTML = [1, 5, 10, 25].map(m => `<div class="bg-white/10 rounded-xl p-2"><p class="text-[10px] text-[#D5DCE8]">${m} pers.</p><p class="font-black text-white text-sm">${lpTotal(k, m)} kr.</p></div>`).join('');
@@ -10493,14 +10497,14 @@ async function loadGlobalSettings() {
     applyGlobalSettings();
 }
 function lpTexts() {
-    const pk = LP_PACKS.alt, a = $('lp-price-line'), b = $('lp-from-line');
+    const k = LP.pack || 'standard', pk = LP_PACKS[k], st = LP_PACKS.standard, a = $('lp-price-line'), b = $('lp-from-line');
     if (a) a.textContent = pk.first + ' kr. for den første medarbejder, derefter ' + pk.p + ' kr. pr. medarbejder pr. måned';
-    if (b) b.textContent = 'Fra ' + pk.first + ' kr. pr. måned – derefter ' + pk.p + ' kr. pr. ekstra medarbejder.';
+    if (b) b.textContent = 'Fra ' + st.first + ' kr. pr. måned (Timer og KS) – derefter ' + st.p + ' kr. pr. ekstra medarbejder.';
 }
 function dismissBanner() { try { sessionStorage.setItem('unisjak_bn', (GS.banner && GS.banner.text) || ''); } catch (e) { /* ignore */ } applyGlobalSettings(); }
 function applyGlobalSettings() {
     const p = GS.pricing;
-    if (p && Number(p.first) > 0 && Number(p.extra) > 0) { LP_PACKS.alt.first = Math.round(Number(p.first)); LP_PACKS.alt.p = Math.round(Number(p.extra)); }
+    if (p) [['standard', 's'], ['komplet', 'k']].forEach(([k, x]) => { const f = Number(p[x + '_first']), e = Number(p[x + '_extra']); if (f > 0 && e > 0) { LP_PACKS[k].first = Math.round(f); LP_PACKS[k].p = Math.round(e); } });
     lpTexts(); if ($('lp-range')) lpPack();
     const L = GS.landing || {};
     [['lp-badge', 'badge'], ['lp-h1a', 'h1a'], ['lp-h1b', 'h1b'], ['lp-sub', 'sub']].forEach(([id, k]) => { const e = $(id); if (e && typeof L[k] === 'string' && L[k].trim()) e.textContent = L[k].trim(); });
@@ -10548,11 +10552,11 @@ function saOvHtml() {
         saCard('Mailstatus (30 dage)', `<div class="flex flex-wrap gap-2">${Object.keys(mail).map(k => saChip(['bounced', 'complained', 'failed'].includes(k) ? 'bg-red-950 text-red-300' : 'bg-gray-800 text-gray-200', (SA_MAIL_ST[k] || k) + ': ' + mail[k])).join('') || '<span class="text-xs text-gray-500">Ingen udgående mails endnu.</span>'}</div>`);
 }
 function saMktHtml() {
-    const P = saSet('pricing'), L = saSet('landing'), first = Number(P.first) || 249, extra = Number(P.extra) || 89;
+    const P = saSet('pricing'), L = saSet('landing'), sf = Number(P.s_first) || 249, se = Number(P.s_extra) || 49, kf = Number(P.k_first) || 499, ke = Number(P.k_extra) || 89;
     const st = (S.sa.counts || {}).stages || {}, flow = SA_STAGES.filter(x => !['inaktiv', 'tabt'].includes(x[0])), leads = flow.reduce((n, x) => n + (Number(st[x[0]]) || 0), 0), act = Number(st.aktiv) || 0;
     const src = {}; (S.sa.srcs || []).forEach(a => { const k = (a.source || 'Ukendt').trim() || 'Ukendt'; src[k] = (src[k] || 0) + 1; });
-    return saCard('Priser', `<div class="grid grid-cols-2 gap-3">${saFld('p_first', 'Første medarbejder (kr./md.)', first, '', 'type="number" min="1" max="100000"')}${saFld('p_extra', 'Hver ekstra medarbejder (kr./md.)', extra, '', 'type="number" min="1" max="100000"')}</div>` +
-        `<p class="text-xs text-gray-400">Eksempel: 10 medarbejdere = <b class="text-white">${saKr(first + extra * 9)}</b> om måneden. Ændringen vises med det samme på forsiden og i prisberegneren.</p>` +
+    return saCard('Priser', `<p class="text-xs font-black text-gray-300">Standard (Timer og KS)</p><div class="grid grid-cols-2 gap-3">${saFld('p_sfirst', 'Første medarbejder (kr./md.)', sf, '', 'type="number" min="1" max="100000"')}${saFld('p_sextra', 'Hver ekstra (kr./md.)', se, '', 'type="number" min="1" max="100000"')}</div><p class="text-xs font-black text-gray-300">Komplet</p><div class="grid grid-cols-2 gap-3">${saFld('p_kfirst', 'Første medarbejder (kr./md.)', kf, '', 'type="number" min="1" max="100000"')}${saFld('p_kextra', 'Hver ekstra (kr./md.)', ke, '', 'type="number" min="1" max="100000"')}</div>` +
+        `<p class="text-xs text-gray-400">Eksempel, 10 medarbejdere: Standard <b class="text-white">${saKr(sf + se * 9)}</b>, Komplet <b class="text-white">${saKr(kf + ke * 9)}</b> om måneden. Ændringen vises med det samme på forsiden og i prisberegneren.</p>` +
         `<button type="button" data-act="sa-set-save" data-k="pricing" class="brand-orange text-white py-3.5 px-6 rounded-xl font-black text-sm">Gem priser</button>`) +
         saCard('Tekster på forsiden', `<div class="grid md:grid-cols-2 gap-3">${saFld('l_badge', 'Lille tekst over overskriften', L.badge, 'Til håndværkere i byggeriet', 'maxlength="80"')}${saFld('l_h1a', 'Overskrift, linje 1', L.h1a, 'Timer og KS.', 'maxlength="60"')}${saFld('l_h1b', 'Overskrift, linje 2 (orange)', L.h1b, 'Færdigt på sekunder.', 'maxlength="60"')}</div>` +
         `<div><label class="lbl">Underoverskrift</label><textarea data-sa-f="l_sub" rows="3" maxlength="400" class="inp" placeholder="Medarbejderne registrerer timer og dokumenterer…">${esc(L.sub || '')}</textarea></div><p class="text-xs text-gray-400">Tomme felter bruger standardteksten.</p>` +
@@ -10580,7 +10584,7 @@ function saLogHtml() {
 async function saSetSave(k) {
     const B = $('sa-main'), g = n => { const e = B.querySelector('[data-sa-f="' + n + '"]'); return e ? e.value.trim() : ''; };
     let v;
-    if (k === 'pricing') { const a = Math.round(Number(g('p_first'))), b = Math.round(Number(g('p_extra'))); if (!(a >= 1 && a <= 100000 && b >= 1 && b <= 100000)) return toast('Skriv gyldige priser.'); v = { first: a, extra: b }; }
+    if (k === 'pricing') { const n = ['p_sfirst', 'p_sextra', 'p_kfirst', 'p_kextra'].map(x => Math.round(Number(g(x)))); if (n.some(x => !(x >= 1 && x <= 100000))) return toast('Skriv gyldige priser.'); v = { s_first: n[0], s_extra: n[1], k_first: n[2], k_extra: n[3] }; }
     else if (k === 'landing') v = { badge: g('l_badge'), h1a: g('l_h1a'), h1b: g('l_h1b'), sub: g('l_sub') };
     else if (k === 'banner') v = { on: g('b_on') === 'on', level: g('b_level') === 'warn' ? 'warn' : 'info', text: g('b_text') };
     else if (k === 'maintenance') { v = { on: g('m_on') === 'on', message: g('m_text') }; if (v.on && !confirm('Slå vedligehold til? Alle andre end dig bliver låst ude af appen.')) return; }
