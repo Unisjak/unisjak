@@ -503,6 +503,7 @@
                     <button onclick="switchPcView('map')" id="pc-nav-map" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-map w-4 text-center"></i><span>Byggepladskort</span></button>
                     <button onclick="switchPcView('materials')" id="pc-nav-materials" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-boxes-stacked w-4 text-center"></i><span>Materialemodtagelse</span></button>
                     <button onclick="switchPcView('tasks')" id="pc-nav-tasks" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-list-check w-4 text-center"></i><span>Opgaver</span></button>
+                    <button onclick="switchPcView('conv')" id="pc-nav-conv" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-comments w-4 text-center"></i><span class="flex-1 text-left">Beskeder</span><span id="pc-conv-badge" class="hidden min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-black items-center justify-center">0</span></button>
                     <button onclick="switchPcView('admin')" id="pc-nav-admin" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-users-gear w-4 text-center"></i><span>Hold &amp; Indstillinger</span></button>
                 </nav>
             </div>
@@ -657,6 +658,8 @@
                 </div>
 
                 <!-- OPGAVER -->
+                <div id="pc-view-conv" class="hidden bg-card border border-card rounded-2xl p-6"><div class="cv-root"></div></div>
+
                 <div id="pc-view-tasks" class="hidden bg-card border border-card rounded-2xl p-6 space-y-4">
                     <div class="flex justify-between items-center border-b border-gray-800 pb-4 gap-3">
                         <h3 class="font-black text-base text-white">Opgaver</h3>
@@ -856,6 +859,9 @@
                 <div id="tasks-list" class="space-y-2 pb-4"></div>
             </div>
 
+            <!-- BESKEDER -->
+            <div id="tab-conv" class="hidden"><div class="cv-root"></div></div>
+
             <!-- ADMIN / PROFIL -->
             <div id="tab-admin" class="hidden space-y-4">
                 <button id="btn-back-to-pc" onclick="forceMobilePreview(false)" class="hidden w-full bg-blue-600 text-white py-3 rounded-xl font-bold text-xs shadow"><i class="fa-solid fa-desktop mr-1.5"></i>Tilbage til PC-Kontor visning</button>
@@ -873,6 +879,7 @@
             <button onclick="switchTab('plan')" id="nav-plan" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-chart-gantt text-xl"></i><span id="nav-plan-label" class="text-[11px] font-bold mt-1 truncate max-w-full">Planlægning</span></button>
             <button onclick="switchTab('materials')" id="nav-materials" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-boxes-stacked text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Materiale</span></button>
             <button onclick="switchTab('tasks')" id="nav-tasks" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><span class="relative"><i class="fa-solid fa-list-check text-xl"></i><span id="nav-tasks-badge" class="hidden absolute -top-2 -right-3 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center">0</span></span><span class="text-[11px] font-bold mt-1 truncate max-w-full">Opgaver</span></button>
+            <button onclick="switchTab('conv')" id="nav-conv" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><span class="relative"><i class="fa-solid fa-comments text-xl"></i><span id="nav-conv-badge" class="hidden absolute -top-2 -right-3 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center">0</span></span><span class="text-[11px] font-bold mt-1 truncate max-w-full">Beskeder</span></button>
             <button onclick="navMore()" id="nav-more" style="display:none" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-grip text-xl"></i><span class="text-[11px] font-bold mt-1">Mere</span></button>
         </nav>
     </div>
@@ -1388,6 +1395,7 @@ function applyIndustry() {
     ['pc-nav-timers', 'pc-view-timers', 'nav-timer', 'tab-timer'].forEach(id => set($(id), tm));
     ['pc-nav-tasks', 'pc-view-tasks', 'nav-tasks', 'tab-tasks'].forEach(id => set($(id), tk));
     ['nav-home', 'pc-nav-overview', 'pc-nav-admin'].forEach(id => set($(id), !g));
+    ['nav-conv', 'pc-nav-conv', 'tab-conv', 'pc-view-conv'].forEach(id => set($(id), true));
     set(document.querySelector('#tab-home button[onclick*="openTimerModal"]'), tm);
     set(document.querySelector('#tab-home button[onclick*="triggerCamera(\'materiale\')"]'), mat);
     set(document.querySelector('#pc-shell header button[onclick*="triggerCamera(\'materiale\')"]'), mat);
@@ -1401,7 +1409,7 @@ function applyIndustry() {
     if (!tk && S.pcView === 'tasks') switchPcView('overview');
     if (!tm && S.mobTab === 'timer') switchTab('home');
     if (!tk && S.mobTab === 'tasks') switchTab('home');
-    if (g) { document.body.classList.toggle('tilsyn-wide', isTilsyn()); document.body.classList.add('force-mobile'); const bb = $('btn-back-to-pc'); if (bb) bb.classList.add('hidden'); if (S.mobTab !== 'tasks' && S.mobTab !== 'admin' && !(S.mobTab === 'ks' && ks)) switchTab(ks && !S.tasks.length ? 'ks' : 'tasks'); [$('ks-head-btns'), $('ks-export-btn')].forEach(el => set(el, el === $('ks-export-btn') && isTilsyn() && ks)); }
+    if (g) { document.body.classList.toggle('tilsyn-wide', isTilsyn()); document.body.classList.add('force-mobile'); const bb = $('btn-back-to-pc'); if (bb) bb.classList.add('hidden'); if (S.mobTab !== 'tasks' && S.mobTab !== 'admin' && S.mobTab !== 'conv' && !(S.mobTab === 'ks' && ks)) switchTab(ks && !S.tasks.length ? 'ks' : 'tasks'); [$('ks-head-btns'), $('ks-export-btn')].forEach(el => set(el, el === $('ks-export-btn') && isTilsyn() && ks)); }
     const nl = (id, t) => { const el = $(id); const sp = el && (el.tagName === 'SPAN' ? el : el.lastElementChild); if (sp && sp.tagName === 'SPAN' && !sp.children.length && t) sp.textContent = t; };
     nl('nav-ks', g ? 'Sager' : lbl('ks', 'KS')); nl('pc-nav-ks', lbl('ks', 'Kvalitetssikring')); nl('nav-tasks', lbl('opgaver', 'Opgaver')); nl('pc-nav-tasks', lbl('opgaver', 'Opgaver'));
     set(document.querySelector('#pc-shell header button[onclick*="triggerCamera(\'ks\')"]'), ks);
@@ -1567,7 +1575,7 @@ function pushBoxHtml(box) {
     return `<div class="${box} push-box"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-bell text-orange-500 mr-2"></i>Notifikationer${st === 'on' ? ' <span class="ml-2 text-[10px] font-black text-emerald-300 bg-emerald-950/50 border border-emerald-700/50 rounded-full px-2 py-0.5">TIL</span>' : ''}</h3><p class="text-xs text-gray-400">${msg}</p>${btn}</div>`;
 }
 if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'push-open') { try { pushOpen(new URL(e.data.url, location.origin).searchParams.get('open')); } catch (x) { /* ignore */ } } });
+    navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'push-open') { try { const u = new URL(e.data.url, location.origin), tt = u.searchParams.get('t'); if (tt && /^[0-9a-f-]{36}$/i.test(tt)) cvDeep(tt); else pushOpen(u.searchParams.get('open')); } catch (x) { /* ignore */ } } });
 }
 function toast(msg, kind) {
     const t = $('toast');
@@ -1876,7 +1884,8 @@ async function startApp() {
     refreshGps();
     switchTab('home');
     switchPcView('overview');
-    try { const o = new URLSearchParams(location.search).get('open'); if (o) { history.replaceState(null, '', location.pathname); setTimeout(() => pushOpen(o), 300); } } catch (e) { /* ignore */ }
+    cvReset(); cvInit().catch(() => {});
+    try { const q = new URLSearchParams(location.search), o = q.get('open'), tt = q.get('t'); if (o || tt) history.replaceState(null, '', location.pathname); if (o) setTimeout(() => pushOpen(o), 300); if (tt && /^[0-9a-f-]{36}$/i.test(tt)) setTimeout(() => cvDeep(tt), 600); } catch (e) { /* ignore */ }
 }
 
 let refreshTimer;
@@ -5442,6 +5451,40 @@ async function buildSafetyReport(fmt, opt) {
         }
         doc.y += 8;
     }
+    if (opt.conv !== false) {
+        let cv = [];
+        try {
+            if (!CV.loaded) await cvLoadThreads();
+            const ths = CV.threads.filter(t => t.channel === 'ekstern' && t.project_id === pr.id);
+            if (ths.length) {
+                const r = await sb.from('conv_messages').select('*').in('thread_id', ths.map(t => t.id)).order('created_at', { ascending: true }).limit(2000);
+                const from = $('ex-from') ? $('ex-from').value : '', to = $('ex-to') ? $('ex-to').value : '';
+                const msgs = ((r && r.data) || []).filter(m => !m.deleted_at && m.kind !== 'system' && (!from || m.created_at.slice(0, 10) >= from) && (!to || m.created_at.slice(0, 10) <= to)).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+                cv = ths.map(t => ({ t, m: msgs.filter(x => x.thread_id === t.id) })).filter(x => x.m.length || (!from && !to));
+            }
+        } catch (e) { cv = []; }
+        if (cv.length) {
+            doc.ensure(60);
+            doc.paragraph('Korrespondance med bygherre/tilsyn', { size: 11, bold: true });
+            doc.y += 2;
+            doc.table([{ title: 'Emne', w: 210 }, { title: 'Status', w: 80 }, { title: 'Beskeder', w: 60, align: 'right' }, { title: 'Seneste', w: 113.28 }],
+                cv.map(x => [{ t: x.t.subject, bold: true }, x.t.status === 'afklaret' ? 'Afklaret' : 'Åben', String(x.m.length), dkWhen(x.t.last_msg_at)]));
+            doc.y += 6;
+            for (const x of cv) {
+                doc.ensure(40);
+                doc.paragraph(x.t.subject + (x.t.status === 'afklaret' ? ' – afklaret' + (x.t.agreement ? ': ' + x.t.agreement : '') : ''), { size: 9.5, bold: true });
+                for (const m of x.m) {
+                    doc.ensure(26);
+                    const att = (m.attachments || []).length;
+                    doc.paragraph(dkWhen(m.created_at) + '  ·  ' + (m.from_name || m.from_email || 'Ukendt') + (m.via === 'mail' ? ' (mail)' : '') + (att ? '  ·  ' + att + (att === 1 ? ' bilag' : ' bilag') : ''), { size: 8, bold: true, color: [110, 110, 110] });
+                    const dc = m.kind === 'beslutning', ok = dc && !/^afvist/i.test(m.body || '');
+                    if (m.body) doc.paragraph((dc ? (ok ? 'GODKENDT: ' : 'AFVIST: ') : '') + String(m.body).replace(/^(godkendt|afvist)\s*[–-]?\s*/i, dc ? '' : '$&').slice(0, 600), { size: 9, bold: dc, color: dc ? (ok ? [20, 130, 60] : [190, 40, 40]) : [30, 30, 30] });
+                }
+                doc.y += 6;
+            }
+            doc.y += 4;
+        }
+    }
     doc.table([{ title: 'Nr', w: 52 }, { title: 'Type', w: 78 }, { title: 'Beskrivelse', w: 220 }, { title: 'Status', w: 110 }, { title: 'Indlæg', w: 53.28, align: 'right' }],
         list.map(p => [{ t: numOf(p), bold: true }, { t: typeOf(p), bold: true, color: rgbOf(p) }, (p.note || '').replace(/\s+/g, ' ').slice(0, 110), ageTxt(p), String(caseUpdatesOf(p).filter(u => u.kind !== 'status').length)]));
     const usePhotos = opt.photos !== false;
@@ -5991,8 +6034,8 @@ function renderPcOvKs() {
 
 /* ------------------------------ NAVIGATION ------------------------------ */
 /* Bundmenu: maks. 4 store faste knapper + "Mere" (ingen sidelæns rulning, så tryk aldrig tolkes som swipe) */
-const NAV_ORDER = ['home', 'ks', 'map', 'timer', 'tasks', 'shifts', 'plan', 'materials', 'overview'];
-const NAV_META = { home: ['fa-house', 'Hjem'], overview: ['fa-chart-column', 'Overblik'], ks: ['fa-camera', 'KS'], map: ['fa-map', 'Kort'], timer: ['fa-clock', 'Timer'], shifts: ['fa-calendar-week', 'Vagter'], plan: ['fa-chart-gantt', 'Planlægning'], materials: ['fa-boxes-stacked', 'Materiale'], tasks: ['fa-list-check', 'Opgaver'] };
+const NAV_ORDER = ['home', 'ks', 'map', 'timer', 'tasks', 'shifts', 'plan', 'materials', 'overview', 'conv'];
+const NAV_META = { conv: ['fa-comments', 'Beskeder'], home: ['fa-house', 'Hjem'], overview: ['fa-chart-column', 'Overblik'], ks: ['fa-camera', 'KS'], map: ['fa-map', 'Kort'], timer: ['fa-clock', 'Timer'], shifts: ['fa-calendar-week', 'Vagter'], plan: ['fa-chart-gantt', 'Planlægning'], materials: ['fa-boxes-stacked', 'Materiale'], tasks: ['fa-list-check', 'Opgaver'] };
 function navEnabled() { return NAV_ORDER.filter(t => { const e = $('nav-' + t); return e && e.style.display !== 'none'; }); }
 function navLayout() {
     const en = navEnabled(), over = en.length > 5 ? en.slice(4) : [];
@@ -6002,6 +6045,7 @@ function navLayout() {
     const act = over.includes(S.mobTab);
     m.className = 'flex flex-col items-center flex-1 min-w-0 py-2 justify-center ' + (act ? 'active-tab' : 'inactive-tab');
     const sp = m.querySelector('span'); if (sp) sp.textContent = act ? (NAV_META[S.mobTab] || [0, 'Mere'])[1] : 'Mere';
+    try { cvBadge(); } catch (e) { /* ignore */ }
 }
 function navMore() {
     const over = navEnabled().filter(t => $('nav-' + t).classList.contains('nav-over')); if (!over.length) return;
@@ -6014,7 +6058,7 @@ function navMore() {
 }
 function switchTab(tab) {
     S.mobTab = tab;
-    ['home', 'overview', 'ks', 'map', 'timer', 'shifts', 'plan', 'materials', 'tasks', 'admin'].forEach(t => {
+    ['home', 'overview', 'ks', 'map', 'timer', 'shifts', 'plan', 'materials', 'tasks', 'conv', 'admin'].forEach(t => {
         const el = $('tab-' + t); if (el) el.classList.toggle('hidden', t !== tab);
         const nav = $('nav-' + t); if (nav) { nav.className = 'flex flex-col items-center flex-1 min-w-0 py-2 justify-center ' + (t === tab ? 'active-tab' : 'inactive-tab'); }
     });
@@ -6022,12 +6066,13 @@ function switchTab(tab) {
     if (tab === 'ks') setTimeout(initMobileMap, 200);
     if (tab === 'map') { if (MP.sa) mapSaReset(); mapOpen(); } else mapStopLocate();
     if (tab === 'overview') renderMobOverview();
+    if (tab === 'conv') cvEnter();
     if (tab === 'plan') { U.week = 0; U.day = null; ugEnsure().then(scheduleRender).catch(() => {}); }
     const c = $('app-content'); if (c) c.scrollTop = 0;
 }
 function switchPcView(view) {
     S.pcView = view;
-    const titles = { overview: 'Kontor Overblik', plan: 'Planlægning', shifts: 'Vagtplan', timers: 'Timer & Løngodkendelse', ks: 'Kvalitetssikring', map: 'Byggepladskort', materials: 'Materialemodtagelse', tasks: 'Opgaver & Pakkeliste', admin: 'Hold & Indstillinger' };
+    const titles = { overview: 'Kontor Overblik', plan: 'Planlægning', shifts: 'Vagtplan', timers: 'Timer & Løngodkendelse', ks: 'Kvalitetssikring', map: 'Byggepladskort', materials: 'Materialemodtagelse', tasks: 'Opgaver & Pakkeliste', conv: 'Beskeder', admin: 'Hold & Indstillinger' };
     Object.keys(titles).forEach(v => {
         const el = $('pc-view-' + v); if (el) el.classList.toggle('hidden', v !== view);
         const nav = $('pc-nav-' + v);
@@ -6035,6 +6080,7 @@ function switchPcView(view) {
     });
     $('pc-header-title').textContent = titles[view] || 'Kontor Overblik';
     if (view === 'overview') { setTimeout(initPcMap, 150); scheduleRender(); }
+    if (view === 'conv') cvEnter();
     if (view === 'map') { if (MP.sa) mapSaReset(); mapOpen(); } else mapStopLocate();
     if (view === 'plan') { ugEnsure().then(() => isAdmin() ? ensureRange('time', ugMonday(), addDays(ugMonday(), 6)) : null).then(scheduleRender).catch(() => {}); scheduleRender(); }
 }
@@ -6043,6 +6089,391 @@ function forceMobilePreview(on) {
     $('btn-back-to-pc').classList.toggle('hidden', !on);
     if (on) switchTab('home');
 }
+
+/* ------------------------------ BESKEDER (Beskedcentral) ------------------------------ */
+/* Projektbundne samtaler. Kanal 'intern' = medarbejdere <-> kontor. Kanal 'ekstern' = bygherre/tilsyn (også via e-mail) <-> kontor. Al skrivning går via RPC'er. */
+const CV = { err: false, threads: [], reads: {}, quar: [], sel: null, d: null, loaded: false, filter: 'alle', proj: '', draft: '', files: [], form: null, urls: {}, ch: null, busy: false, closing: false, rec: null, timer: null };
+const CV_QUICK = { intern: ['OK 👍', 'Modtaget', 'Ring til mig'], ekstern: ['Modtaget', 'Vi retter det', 'Færdigt'] };
+function cvReset() { CV.threads = []; CV.reads = {}; CV.quar = []; CV.sel = null; CV.d = null; CV.loaded = false; CV.err = false; CV.draft = ''; CV.files = []; CV.form = null; CV.closing = false; CV.filter = 'alle'; CV.proj = ''; CV.urls = {}; }
+const cvThread = id => CV.threads.find(t => t.id === id);
+function cvUnread(t) {
+    const me = myId(); if (!t || !t.last_msg_at || t.last_msg_by === me) return false;
+    if (!t.last_msg_by && t.created_by === me && !CV.reads[t.id] && t.last_msg_at === t.created_at) return false;
+    const r = CV.reads[t.id]; return !r || Date.parse(t.last_msg_at) > Date.parse(r);
+}
+function cvWhen(iso) {
+    if (!iso) return ''; const d = new Date(iso), n = new Date(), hm = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    if (d.toDateString() === n.toDateString()) return hm;
+    const y = new Date(n); y.setDate(n.getDate() - 1); if (d.toDateString() === y.toDateString()) return 'i går ' + hm;
+    return d.getDate() + '/' + (d.getMonth() + 1) + (d.getFullYear() !== n.getFullYear() ? '/' + d.getFullYear() : '') + ' ' + hm;
+}
+const cvProjName = id => { const p = id && S.projects.find(x => x.id === id); return p ? projShort(p) : ''; };
+function cvBadge() {
+    const n = CV.threads.filter(cvUnread).length + (isAdmin() ? CV.quar.length : 0);
+    const a = $('nav-conv-badge'), b = $('pc-conv-badge');
+    if (a) { a.textContent = n > 99 ? '99+' : n; a.classList.toggle('hidden', !n); }
+    const mo = $('nav-more'); if (mo) { let dt = mo.querySelector('.cv-dot'); const over = $('nav-conv') && $('nav-conv').classList.contains('nav-over'); if (n && over) { if (!dt) { dt = document.createElement('span'); dt.className = 'cv-dot absolute top-1.5 right-4 w-2.5 h-2.5 rounded-full bg-red-600'; mo.style.position = 'relative'; mo.appendChild(dt); } } else if (dt) dt.remove(); }
+    if (b) { b.textContent = n > 99 ? '99+' : n; b.classList.toggle('hidden', !n); b.classList.toggle('flex', !!n); }
+}
+async function cvLoadThreads() {
+    const [th, rd, qu] = await Promise.all([
+        sb.from('conv_threads').select('*').order('last_msg_at', { ascending: false }).limit(300),
+        sb.from('conv_reads').select('thread_id,last_read_at').eq('user_id', myId()),
+        isAdmin() ? sb.from('conv_quarantine').select('*').eq('status', 'afventer').order('created_at', { ascending: false }).limit(50) : Promise.resolve({ data: [] })
+    ]);
+    if (th.error) throw th.error;
+    CV.threads = (th.data || []).slice().sort((a, b) => Date.parse(b.last_msg_at || 0) - Date.parse(a.last_msg_at || 0));
+    CV.reads = {}; (rd.data || []).forEach(r => { CV.reads[r.thread_id] = r.last_read_at; });
+    CV.quar = (qu && qu.data) || [];
+    CV.loaded = true; cvBadge();
+}
+async function cvLoadThread(id) {
+    const [m, p, r, l] = await Promise.all([
+        sb.from('conv_messages').select('*').eq('thread_id', id).order('created_at', { ascending: false }).limit(300),
+        sb.from('conv_participants').select('*').eq('thread_id', id),
+        sb.from('conv_reads').select('user_id,last_read_at').eq('thread_id', id),
+        sb.from('conv_links').select('*').eq('thread_id', id)
+    ]);
+    if (m.error) throw m.error;
+    if (CV.sel !== id) return;
+    CV.d = { id, msgs: (m.data || []).slice().sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)), parts: p.data || [], reads: r.data || [], links: l.data || [] };
+    await cvSign();
+}
+async function cvSign() {
+    const need = [];
+    ((CV.d && CV.d.msgs) || []).forEach(m => (m.attachments || []).forEach(a => { if (a && a.path && !CV.urls[a.path]) need.push(a.path); }));
+    if (!need.length) return;
+    try { const r = await sb.storage.from('conv-files').createSignedUrls(need, 3600); (r.data || []).forEach(x => { if (x && x.signedUrl && x.path) CV.urls[x.path] = x.signedUrl; }); } catch (e) { /* vis bilag som filnavn */ }
+}
+async function cvInit() {
+    try { await cvLoadThreads(); CV.err = false; } catch (e) { console.warn('conv', e); CV.err = true; cvRender(); return; }
+    if (CV.ch) { try { sb.removeChannel(CV.ch); } catch (e) { /* ignore */ } }
+    try {
+        const ch = sb.channel('unisjak-conv');
+        ['conv_threads', 'conv_messages', 'conv_quarantine'].forEach(table => ch.on('postgres_changes', { event: '*', schema: 'public', table }, () => cvRefreshSoon()));
+        ch.subscribe(() => {}); CV.ch = ch;
+    } catch (e) { /* ignore */ }
+    cvRender();
+}
+function cvRefreshSoon() { clearTimeout(CV.timer); CV.timer = setTimeout(cvRefresh, 350); }
+async function cvRefresh() {
+    if (!S.started) return;
+    try {
+        await cvLoadThreads();
+        if (CV.sel) { await cvLoadThread(CV.sel); if (cvVisible()) cvMarkRead(CV.sel); }
+    } catch (e) { console.warn('conv', e); }
+    cvRender();
+}
+const cvVisible = () => { const a = $('tab-conv'), b = $('pc-view-conv'); return (a && !a.classList.contains('hidden')) || (b && !b.classList.contains('hidden')); };
+async function cvMarkRead(id) {
+    const t = cvThread(id); if (!t || !cvUnread(t)) return;
+    CV.reads[id] = new Date(Date.parse(t.last_msg_at) + 1).toISOString(); cvBadge();
+    try { await sb.rpc('conv_mark_read', { p_thread: id }); } catch (e) { /* ignore */ }
+}
+function cvEnter() {
+    cvRender();
+    (CV.loaded ? cvRefresh() : cvInit()).catch(() => {});
+}
+async function cvOpen(id) {
+    CV.sel = id; CV.d = null; CV.draft = ''; CV.files = []; CV.closing = false; cvRender();
+    try { await cvLoadThread(id); } catch (e) { fail(e); }
+    cvRender(); await cvMarkRead(id); cvRender();
+}
+async function cvDeep(id) {
+    if (!id || !S.started) return;
+    if (window.innerWidth >= 768 && !document.body.classList.contains('force-mobile') && typeof switchPcView === 'function') switchPcView('conv'); else switchTab('conv');
+    try { if (!CV.loaded) await cvLoadThreads(); } catch (e) { /* ignore */ }
+    if (cvThread(id)) cvOpen(id); else { try { await cvLoadThreads(); } catch (e) { /* ignore */ } if (cvThread(id)) cvOpen(id); else toast('Samtalen findes ikke længere eller du har ikke adgang.', 'info'); }
+}
+function cvDispatch() {
+    try { if (!S.session || !S.session.access_token) return; fetch('/.netlify/functions/conv-dispatch', { method: 'POST', headers: { Authorization: 'Bearer ' + S.session.access_token }, keepalive: true }).catch(() => {}); } catch (e) { /* ignore */ }
+}
+
+/* ---------- visning ---------- */
+const cvIcon = t => t.channel === 'ekstern' ? '<span class="w-9 h-9 shrink-0 rounded-xl bg-sky-950/70 border border-sky-800/60 text-sky-300 flex items-center justify-center"><i class="fa-solid fa-building-shield"></i></span>' : '<span class="w-9 h-9 shrink-0 rounded-xl bg-gray-800 border border-gray-700 text-gray-300 flex items-center justify-center"><i class="fa-solid fa-lock"></i></span>';
+function cvFiltered() {
+    let l = CV.threads.slice();
+    const f = CV.filter;
+    if (f === 'ulaest') l = l.filter(cvUnread);
+    else if (f === 'ekstern') l = l.filter(t => t.channel === 'ekstern' && t.status !== 'afklaret');
+    else if (f === 'intern') l = l.filter(t => t.channel === 'intern' && t.status !== 'afklaret');
+    else if (f === 'afklaret') l = l.filter(t => t.status === 'afklaret');
+    else l = l.filter(t => t.status !== 'afklaret');
+    if (CV.proj) l = l.filter(t => t.project_id === CV.proj);
+    return l;
+}
+function cvQuarHtml() {
+    if (!isAdmin() || !CV.quar.length) return '';
+    return `<div class="bg-amber-950/40 border border-amber-700/50 rounded-2xl p-3.5 space-y-2.5"><p class="text-sm font-black text-amber-200"><i class="fa-solid fa-triangle-exclamation mr-1.5"></i>${CV.quar.length} ${CV.quar.length === 1 ? 'mail' : 'mails'} fra ukendt afsender</p>` +
+        CV.quar.map(q => { const t = cvThread(q.thread_id); return `<div class="bg-gray-900/80 border border-gray-800 rounded-xl p-3 space-y-2"><p class="text-xs text-gray-400">${esc(q.from_name || '')} &lt;${esc(q.from_email)}&gt;${t ? ' · ' + esc(t.subject) : ''}</p><p class="text-sm text-gray-100 whitespace-pre-wrap break-words">${esc((q.body || '').slice(0, 400))}</p>` +
+            `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="cv-quar" data-id="${q.id}" data-ok="1" class="brand-orange text-white py-3 rounded-xl font-black text-sm">Godkend</button><button type="button" data-act="cv-quar" data-id="${q.id}" data-ok="0" class="bg-gray-800 border border-gray-700 text-gray-200 py-3 rounded-xl font-bold text-sm">Afvis</button></div></div>`; }).join('') + '</div>';
+}
+function cvListHtml(split) {
+    const g = isGuest(), unread = CV.threads.filter(cvUnread).length;
+    const chips = g ? [['alle', 'Alle'], ['ulaest', 'Ulæste' + (unread ? ' (' + unread + ')' : '')], ['afklaret', 'Afklaret']]
+        : [['alle', 'Alle'], ['ulaest', 'Ulæste' + (unread ? ' (' + unread + ')' : '')], ...(isAdmin() ? [['ekstern', 'Bygherre'], ['intern', 'Internt']] : []), ['afklaret', 'Afklaret']];
+    const projs = isAdmin() ? S.projects.filter(p => CV.threads.some(t => t.project_id === p.id)) : [];
+    const rows = cvFiltered();
+    return `<div class="space-y-3"><div class="flex items-center justify-between gap-2"><h3 class="font-black text-white text-lg">Beskeder</h3></div>` +
+        `<button type="button" data-act="cv-new" class="w-full brand-orange text-white py-4 rounded-2xl text-base font-black shadow-lg active:scale-95 transition"><i class="fa-solid fa-pen mr-2"></i>${g ? 'Ny besked' : 'Ny samtale'}</button>` +
+        cvQuarHtml() +
+        `<div class="flex gap-2 overflow-x-auto pb-1">${chips.map(([k, t]) => `<button type="button" data-act="cv-filter" data-f="${k}" class="shrink-0 px-3.5 py-2.5 rounded-xl text-xs font-black ${CV.filter === k ? 'brand-orange text-white' : 'bg-gray-900 text-gray-300 border border-gray-800'}">${t}</button>`).join('')}</div>` +
+        (projs.length > 1 ? `<select data-cv-proj class="inp"><option value="">Alle projekter</option>${projs.map(p => `<option value="${p.id}" ${CV.proj === p.id ? 'selected' : ''}>${esc(projLabel(p))}</option>`).join('')}</select>` : '') +
+        `<div class="space-y-2">` + (rows.length ? rows.map(t => {
+            const u = cvUnread(t), sel = CV.sel === t.id && split;
+            return `<button type="button" data-act="cv-open" data-id="${t.id}" class="w-full text-left flex items-center gap-3 ${u ? 'bg-violet-950/40 border-l-4 !border-l-violet-400' : 'bg-gray-900/80'} border ${sel ? '!border-[#12233F] ring-1 ring-[#12233F]' : 'border-gray-800'} rounded-xl p-3 active:scale-[.99]">${cvIcon(t)}<span class="min-w-0 flex-1"><span class="block text-sm ${u ? 'font-black text-white' : 'font-bold text-gray-100'} truncate">${esc(t.subject)}</span>` +
+                `<span class="block text-[11px] text-gray-400 truncate">${[g ? '' : (t.channel === 'ekstern' ? 'Bygherre' : 'Intern'), cvProjName(t.project_id), t.status === 'afklaret' ? 'Afklaret' : ''].filter(Boolean).map(esc).join(' · ')}</span></span>` +
+                `<span class="shrink-0 text-right"><span class="block text-[11px] ${u ? 'text-violet-300 font-black' : 'text-gray-500'}">${cvWhen(t.last_msg_at)}</span>${u ? '<span class="inline-block mt-1 w-2.5 h-2.5 rounded-full bg-violet-400"></span>' : ''}</span></button>`;
+        }).join('') : `<p class="text-sm text-gray-500 text-center py-8">${CV.filter === 'ulaest' ? 'Ingen ulæste beskeder 👍' : 'Ingen samtaler endnu.'}</p>`) + `</div></div>`;
+}
+function cvAttHtml(m) {
+    const a = (m.attachments || []).filter(x => x && x.path); if (!a.length) return '';
+    return `<div class="flex flex-wrap gap-2 mt-2">` + a.map(x => {
+        const url = CV.urls[x.path], img = /^image\//.test(x.type || '');
+        if (img && url) return `<img src="${esc(url)}" data-zoom="cv${m.id}" alt="${esc(x.name || 'Billede')}" class="w-28 h-28 object-cover rounded-xl border border-gray-700 cursor-zoom-in">`;
+        return url ? `<a href="${esc(url)}" target="_blank" rel="noopener" class="text-xs font-bold bg-gray-800 border border-gray-700 text-sky-300 rounded-lg px-2.5 py-2"><i class="fa-solid fa-file-pdf mr-1.5"></i>${esc(x.name || 'Fil')}</a>` : `<span class="text-xs font-bold bg-gray-800 border border-gray-700 text-gray-300 rounded-lg px-2.5 py-2"><i class="fa-solid fa-paperclip mr-1.5"></i>${esc(x.name || 'Fil')}</span>`;
+    }).join('') + '</div>';
+}
+function cvMsgHtml(m, t) {
+    const me = myId(), mine = m.user_id === me;
+    if (m.kind === 'system') return `<p class="text-center text-[11px] text-gray-500 py-1">${esc(m.body)} · ${cvWhen(m.created_at)}</p>`;
+    if (m.deleted_at) return `<p class="text-center text-xs text-gray-600 italic py-1">Besked slettet</p>`;
+    const who = mine ? 'Dig' : (m.from_name || m.from_email || 'Ukendt');
+    const dec = m.kind === 'beslutning' ? (/^afvist/i.test(m.body) ? ['Afvist', 'bg-red-900/60 text-red-200 border-red-700/50'] : ['Godkendt', 'bg-emerald-900/60 text-emerald-200 border-emerald-700/50']) : null;
+    const apt = m.kind === 'aftale';
+    const cls = apt ? 'bg-emerald-950/50 border-emerald-700/50' : mine ? 'bg-[#12233F]/60 border-[#12233F] ml-6' : 'bg-gray-900/80 border-gray-800 mr-6';
+    return `<div class="rounded-2xl border ${cls} p-3"><div class="flex items-center justify-between gap-2 mb-1"><span class="text-[11px] font-black ${mine ? 'text-sky-200' : 'text-gray-300'} truncate">${esc(who)}${m.via === 'mail' ? ' <span class="font-bold text-gray-500">· via mail</span>' : ''}</span><span class="text-[11px] text-gray-500 shrink-0">${cvWhen(m.created_at)}</span></div>` +
+        (dec ? `<span class="inline-block text-[11px] font-black border rounded-full px-2.5 py-0.5 mb-1 ${dec[1]}">${dec[0]}</span> ` : '') + (apt ? `<span class="inline-block text-[11px] font-black text-emerald-300 mb-1"><i class="fa-solid fa-handshake mr-1"></i>Aftale</span> ` : '') +
+        (m.body ? `<p class="text-sm text-gray-100 whitespace-pre-wrap break-words">${esc(m.body)}</p>` : '') + cvAttHtml(m) +
+        (isAdmin() ? `<div class="flex justify-end gap-3 mt-1.5">${t.channel === 'intern' && m.body ? `<button type="button" data-act="cv-share" data-id="${m.id}" class="text-[11px] font-bold text-sky-300"><i class="fa-solid fa-share mr-1"></i>Del med bygherre</button>` : ''}<button type="button" data-act="cv-del" data-id="${m.id}" class="text-[11px] font-bold text-gray-500" aria-label="Slet besked"><i class="fa-solid fa-trash"></i></button></div>` : '') + `</div>`;
+}
+function cvSeenHtml(t) {
+    if (!isAdmin() || t.channel !== 'ekstern' || !CV.d) return '';
+    const items = CV.d.parts.map(p => {
+        if (p.user_id) { const r = CV.d.reads.find(x => x.user_id === p.user_id), seen = r && Date.parse(r.last_read_at) >= Date.parse(t.last_msg_at || 0); return `<span class="${seen ? 'text-emerald-300' : 'text-gray-500'}"><i class="fa-solid ${seen ? 'fa-check-double' : 'fa-clock'} mr-1"></i>${esc(p.name || 'Bruger')}${seen ? ' har set den' : ' har ikke set den'}</span>`; }
+        return `<span class="text-gray-400"><i class="fa-solid fa-envelope mr-1"></i>${esc(p.name || p.email)} (mail)</span>`;
+    });
+    return items.length ? `<div class="text-[11px] flex flex-wrap gap-x-3 gap-y-1">${items.join('')}</div>` : '';
+}
+function cvThreadHtml(split) {
+    const t = cvThread(CV.sel); if (!t) return '';
+    const g = isGuest(), adm = isAdmin(), ext = t.channel === 'ekstern', d = CV.d;
+    const quick = ext && g ? [] : CV_QUICK[t.channel];
+    const parts = d ? d.parts.map(p => esc(p.name || p.email)).join(', ') : '';
+    const links = d ? d.links.map(l => { const ph = l.subject_type === 'photo' ? S.photos.find(x => x.id === l.subject_id) : null, tk = l.subject_type === 'task' ? S.tasks.find(x => x.id === l.subject_id) : null; return `<button type="button" data-act="cv-link-go" data-type="${l.subject_type}" class="chip"><i class="fa-solid ${l.subject_type === 'photo' ? 'fa-camera' : 'fa-list-check'} mr-1"></i>${esc((ph && (ph.comment || ph.title)) || (tk && tk.title) || (l.subject_type === 'photo' ? 'KS-punkt' : 'Opgave'))}</button>`; }).join('') : '';
+    let h = `<div class="space-y-3">`;
+    h += `<div class="flex items-start gap-2">${split ? '' : `<button type="button" data-act="cv-back" class="shrink-0 w-10 h-10 rounded-xl bg-gray-800 border border-gray-700 text-gray-200" aria-label="Tilbage"><i class="fa-solid fa-chevron-left"></i></button>`}<div class="min-w-0 flex-1"><h3 class="font-black text-white text-base break-words">${esc(t.subject)}</h3><p class="text-[11px] text-gray-400">${[ext ? (g ? '' : 'Bygherre') : 'Intern', cvProjName(t.project_id)].filter(Boolean).map(esc).join(' · ')}${parts ? ' · ' + parts : ''}</p></div></div>`;
+    h += ext ? `<div class="rounded-xl bg-sky-950/50 border border-sky-800/60 text-sky-200 text-xs font-bold px-3 py-2"><i class="fa-solid fa-eye mr-1.5"></i>${g ? 'Du skriver til entreprenøren' : 'Bygherre kan se alt i denne samtale'}</div>` : `<div class="rounded-xl bg-gray-900 border border-gray-800 text-gray-400 text-xs font-bold px-3 py-2"><i class="fa-solid fa-lock mr-1.5"></i>Intern – kun medarbejdere og kontor</div>`;
+    if (links) h += `<div class="flex flex-wrap gap-2">${links}</div>`;
+    if (t.status === 'afklaret') h += `<div class="rounded-2xl bg-emerald-950/40 border border-emerald-700/50 p-3 space-y-2"><p class="text-sm font-black text-emerald-300"><i class="fa-solid fa-circle-check mr-1.5"></i>Afklaret</p>${t.agreement ? `<p class="text-sm text-gray-100 whitespace-pre-wrap">${esc(t.agreement)}</p>` : ''}${adm ? `<button type="button" data-act="cv-reopen" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl font-bold text-sm">Åbn igen</button>` : ''}</div>`;
+    h += `<div class="space-y-2">` +
+        `<textarea data-cv="body" rows="3" maxlength="8000" class="inp w-full" placeholder="${ext ? (g ? 'Skriv til entreprenøren…' : 'Skriv til bygherre…') : 'Skriv en besked…'}">${esc(CV.draft)}</textarea>` +
+        (CV.files.length ? `<div class="flex flex-wrap gap-2">${CV.files.map((f, i) => `<button type="button" data-act="cv-unfile" data-i="${i}" class="chip chip-on"><i class="fa-solid fa-paperclip mr-1"></i>${esc(f.name)} <i class="fa-solid fa-xmark ml-1"></i></button>`).join('')}</div>` : '') +
+        `<div class="grid grid-cols-[auto_auto_1fr] gap-2"><button type="button" data-act="cv-mic" class="w-14 h-14 rounded-2xl bg-gray-800 border border-gray-700 text-gray-100 text-lg ${CV.rec ? '!bg-red-700 animate-pulse' : ''}" aria-label="Tal ind"><i class="fa-solid fa-microphone"></i></button>` +
+        `<button type="button" data-act="cv-attach" class="w-14 h-14 rounded-2xl bg-gray-800 border border-gray-700 text-gray-100 text-lg" aria-label="Vedhæft foto eller PDF"><i class="fa-solid fa-paperclip"></i></button>` +
+        `<button type="button" data-act="cv-send" ${CV.busy ? 'disabled' : ''} class="brand-orange text-white h-14 rounded-2xl font-black text-base active:scale-95 transition ${CV.busy ? 'opacity-60' : ''}"><i class="fa-solid fa-paper-plane mr-2"></i>${CV.busy ? 'Sender…' : (ext && !g ? 'Send til bygherre' : 'Send')}</button></div>` +
+        `<input type="file" data-cvfile="thread" accept="image/*,application/pdf" multiple class="hidden">` +
+        (g && ext ? `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="cv-decide" data-v="Godkendt" class="bg-emerald-600 text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-check mr-1.5"></i>Godkendt</button><button type="button" data-act="cv-decide" data-v="Afvist" class="bg-red-700 text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-xmark mr-1.5"></i>Afvist</button></div>` : '') +
+        (quick.length ? `<div class="flex flex-wrap gap-2">${quick.map(q => `<button type="button" data-act="cv-quick" data-t="${esc(q)}" class="chip">${esc(q)}</button>`).join('')}</div>` : '') + `</div>`;
+    if (adm && t.status !== 'afklaret') h += CV.closing
+        ? `<div class="rounded-2xl bg-gray-900 border border-gray-800 p-3 space-y-2"><label class="lbl">Hvad er aftalt? (valgfrit)</label><textarea data-cv="agree" rows="2" maxlength="1000" class="inp w-full" placeholder="Fx: Rør flyttes 20 cm, udføres uge 49"></textarea><div class="grid grid-cols-2 gap-2"><button type="button" data-act="cv-close-go" class="bg-emerald-600 text-white py-3 rounded-xl font-black text-sm">Afklaret</button><button type="button" data-act="cv-close-no" class="bg-gray-800 border border-gray-700 text-gray-200 py-3 rounded-xl font-bold text-sm">Annuller</button></div></div>`
+        : `<button type="button" data-act="cv-close" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl font-bold text-sm"><i class="fa-solid fa-circle-check mr-1.5 text-emerald-400"></i>Markér som afklaret</button>`;
+    h += cvSeenHtml(t);
+    h += `<div class="space-y-2 cv-msgs">` + (!d ? `<p class="text-sm text-gray-500 text-center py-4">Henter…</p>` : d.msgs.length ? d.msgs.map(m => cvMsgHtml(m, t)).join('') : `<p class="text-sm text-gray-500 text-center py-4">Ingen beskeder endnu.</p>`) + `</div></div>`;
+    return h;
+}
+function cvRender() {
+    document.querySelectorAll('.cv-root').forEach(root => {
+        const split = !!root.closest('#pc-view-conv');
+        const ae = document.activeElement, hadFocus = ae && root.contains(ae) && ae.dataset && ae.dataset.cv === 'body', pos = hadFocus ? ae.selectionStart : 0;
+        const ph = split ? 'grid' : '';
+        let h;
+        if (CV.err) h = `<p class="text-sm text-gray-400 py-10 text-center">Beskeder kunne ikke hentes lige nu. Prøv igen om lidt.</p>`;
+        else if (!CV.loaded) h = `<p class="text-sm text-gray-500 py-10 text-center">Henter beskeder…</p>`;
+        else if (split) h = `<div class="grid grid-cols-[minmax(280px,360px)_1fr] gap-6 items-start"><div>${cvListHtml(true)}</div><div>${CV.sel ? cvThreadHtml(true) : '<p class="text-sm text-gray-500 text-center py-16">Vælg en samtale eller start en ny.</p>'}</div></div>`;
+        else h = CV.sel ? cvThreadHtml(false) : cvListHtml(false);
+        root.innerHTML = h;
+        const ta = root.querySelector('[data-cv=body]'); if (ta && hadFocus) { ta.focus(); try { ta.setSelectionRange(pos, pos); } catch (e) { /* ignore */ } }
+    });
+    cvBadge();
+}
+
+/* ---------- handlinger ---------- */
+const cvRootOf = el => el.closest('.cv-root') || document;
+function cvPrepFile(f) {
+    if (/^image\//.test(f.type)) return compressImage(f, 1600, 0.8).then(b => ({ blob: b, name: (f.name || 'foto').replace(/\.[^.]+$/, '') + '.jpg', type: 'image/jpeg', size: b.size }));
+    if (f.type !== 'application/pdf') return Promise.reject(new Error('Kun billeder og PDF kan vedhæftes.'));
+    if (f.size > 15 * 1024 * 1024) return Promise.reject(new Error('PDF-filen er for stor (højst 15 MB).'));
+    return Promise.resolve({ blob: f, name: f.name || 'fil.pdf', type: 'application/pdf', size: f.size });
+}
+async function cvUpload(t, files) {
+    const out = [];
+    try {
+        for (const f of files) {
+            const p = await cvPrepFile(f), safe = p.name.replace(/[^A-Za-z0-9._-]+/g, '_').slice(-80) || 'fil';
+            const path = `${t.company_id}/${t.id}/${crypto.randomUUID()}-${safe}`;
+            const up = await sb.storage.from('conv-files').upload(path, p.blob, { contentType: p.type, upsert: false });
+            if (up.error) throw up.error;
+            out.push({ path, name: p.name, size: p.size, type: p.type });
+        }
+    } catch (e) { if (out.length) { try { await sb.storage.from('conv-files').remove(out.map(x => x.path)); } catch (x) { /* ignore */ } } throw e; }
+    return out;
+}
+async function cvSend(kind, prefix, quick) {
+    if (CV.busy) return; const id = CV.sel, t = cvThread(id); if (!t) return;
+    const draft = (CV.draft || '').trim();
+    let body = quick ? prefix : (prefix ? (draft ? prefix + ' – ' + draft : prefix) : draft);
+    const files = quick ? [] : CV.files;
+    if (!body && !files.length) return toast('Skriv en besked eller vedhæft et bilag.', 'info');
+    CV.busy = true; cvRender();
+    try {
+        const att = await cvUpload(t, files);
+        const r = await sb.rpc('conv_post', { p_thread: id, p_body: body, p_kind: kind, p_attach: att }); if (r.error) throw r.error;
+        if (!quick) { CV.draft = ''; CV.files = []; }
+        cvDispatch();
+        await cvLoadThread(id); await cvLoadThreads();
+    } catch (e) { fail(e); }
+    CV.busy = false; cvRender();
+}
+function cvDictate(root) {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return toast('Indtaling virker ikke i denne browser (brug Chrome eller Safari). Skriv selv.', 'info');
+    if (CV.rec) { try { CV.rec.stop(); } catch (e) { /* ignore */ } return; }
+    let r; try { r = new SR(); } catch (e) { return toast('Mikrofonen kunne ikke startes.', 'info'); }
+    r.lang = 'da-DK'; r.interimResults = false; r.continuous = false;
+    let txt = '';
+    r.onresult = ev => { txt = Array.from(ev.results).map(x => x[0].transcript).join(' ').trim(); };
+    r.onerror = ev => { if (ev && (ev.error === 'not-allowed' || ev.error === 'service-not-allowed')) toast('Giv adgang til mikrofonen i browseren – eller skriv selv.'); };
+    r.onend = () => { CV.rec = null; if (txt) { const form = CV.form && !$('cv-form').classList.contains('hidden'); if (form) { CV.form.body = ((CV.form.body || '') + ' ' + txt).trim(); cvFormRender(); } else { CV.draft = ((CV.draft || '') + ' ' + txt).trim(); } } cvRender(); };
+    try { r.start(); CV.rec = r; cvRender(); } catch (e) { CV.rec = null; toast('Mikrofonen kunne ikke startes.', 'info'); }
+}
+async function cvAct(act, el) {
+    const d = el.dataset;
+    switch (act) {
+        case 'cv-new': return cvFormOpen();
+        case 'cv-filter': CV.filter = d.f; return cvRender();
+        case 'cv-open': return cvOpen(d.id);
+        case 'cv-back': CV.sel = null; CV.d = null; CV.draft = ''; CV.files = []; CV.closing = false; return cvRender();
+        case 'cv-attach': { const i = cvRootOf(el).querySelector('[data-cvfile=thread]'); if (i) i.click(); return; }
+        case 'cv-unfile': CV.files.splice(Number(d.i), 1); return cvRender();
+        case 'cv-mic': return cvDictate(cvRootOf(el));
+        case 'cv-send': return cvSend('tekst');
+        case 'cv-quick': return cvSend('hurtigsvar', d.t, true);
+        case 'cv-decide': return cvSend('beslutning', d.v);
+        case 'cv-close': CV.closing = true; return cvRender();
+        case 'cv-close-no': CV.closing = false; return cvRender();
+        case 'cv-close-go': {
+            const a = cvRootOf(el).querySelector('[data-cv=agree]'); const r = await sb.rpc('conv_close', { p_thread: CV.sel, p_agreement: a ? a.value.trim() : '' }); if (r.error) throw r.error;
+            CV.closing = false; toast('Samtalen er afklaret', 'ok'); return cvRefresh();
+        }
+        case 'cv-reopen': { const r = await sb.rpc('conv_reopen', { p_thread: CV.sel }); if (r.error) throw r.error; return cvRefresh(); }
+        case 'cv-del': {
+            if (!confirm('Slet beskeden? Den kan ikke fortrydes.')) return;
+            const r = await sb.rpc('conv_delete_message', { p_message: d.id }); if (r.error) throw r.error; return cvRefresh();
+        }
+        case 'cv-quar': {
+            const r = await sb.rpc('conv_quarantine_decide', { p_id: d.id, p_accept: d.ok === '1' }); if (r.error) throw r.error;
+            toast(d.ok === '1' ? 'Afsenderen er godkendt og tilføjet' : 'Mailen er afvist', 'ok'); return cvRefresh();
+        }
+        case 'cv-link-go': if (d.type === 'photo') { if (window.innerWidth >= 768 && !document.body.classList.contains('force-mobile')) switchPcView('ks'); else switchTab('ks'); } else { if (window.innerWidth >= 768 && !document.body.classList.contains('force-mobile')) switchPcView('tasks'); else switchTab('tasks'); } return;
+        case 'cv-share': {
+            const m = CV.d && CV.d.msgs.find(x => x.id === d.id), t = cvThread(CV.sel); if (!m) return;
+            return cvFormOpen({ channel: 'ekstern', project: t.project_id || '', subject: t.subject, body: m.body });
+        }
+        case 'cv-f-chan': CV.form.channel = d.c; cvFormSync(); return cvFormRender();
+        case 'cv-f-aud': CV.form.audience = d.a; return cvFormRender();
+        case 'cv-f-user': { const s = CV.form.users; if (s.has(d.id)) s.delete(d.id); else s.add(d.id); return cvFormRender(); }
+        case 'cv-f-attach': { const i = $('cv-form').querySelector('[data-cvfile=form]'); if (i) i.click(); return; }
+        case 'cv-f-unfile': CV.form.files.splice(Number(d.i), 1); return cvFormRender();
+        case 'cv-f-mic': return cvDictate($('cv-form'));
+        case 'cv-f-close': return cvFormClose();
+        case 'cv-f-send': return cvFormSend();
+    }
+}
+function cvStaffPeople() { return S.profiles.filter(p => p.active && p.role !== 'gaest' && p.id !== myId()); }
+function cvGuestPeople() { return S.profiles.filter(p => p.active && p.role === 'gaest'); }
+function cvFormOpen(pre) {
+    pre = pre || {};
+    const g = isGuest(), adm = isAdmin();
+    CV.form = { channel: pre.channel || (g ? 'ekstern' : 'intern'), project: pre.project != null ? pre.project : (adm ? '' : (S.currentProject || '')), subject: pre.subject || '', body: pre.body || '', audience: 'valgte', users: new Set(), emails: '', files: [], busy: false };
+    let o = $('cv-form');
+    if (!o) { o = document.createElement('div'); o.id = 'cv-form'; o.className = 'fixed inset-0 z-[80] bg-black/70 overflow-y-auto'; document.body.appendChild(o); }
+    o.classList.remove('hidden'); cvFormRender();
+}
+function cvFormClose() { const o = $('cv-form'); if (o) { o.classList.add('hidden'); o.innerHTML = ''; } CV.form = null; }
+function cvFormSync() { const f = CV.form, o = $('cv-form'); if (!f || !o) return; o.querySelectorAll('[data-cvf]').forEach(i => { f[i.dataset.cvf] = i.value; }); }
+function cvFormRender() {
+    const f = CV.form, o = $('cv-form'); if (!f || !o) return;
+    const g = isGuest(), adm = isAdmin(), ext = f.channel === 'ekstern', mgr = isManager();
+    const projs = activeProjects();
+    let h = `<div class="min-h-full flex items-end md:items-center justify-center"><div class="w-full max-w-lg bg-card border border-card rounded-t-3xl md:rounded-3xl p-4 pb-8 space-y-3">` +
+        `<div class="flex items-center justify-between"><h3 class="font-black text-white text-lg">${g ? 'Ny besked' : 'Ny samtale'}</h3><button type="button" data-act="cv-f-close" class="w-10 h-10 rounded-xl bg-gray-800 text-gray-300" aria-label="Luk"><i class="fa-solid fa-xmark"></i></button></div>`;
+    if (adm) h += `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="cv-f-chan" data-c="intern" class="py-3.5 rounded-xl font-black text-sm ${!ext ? 'brand-orange text-white' : 'bg-gray-900 border border-gray-800 text-gray-300'}"><i class="fa-solid fa-lock mr-1.5"></i>Internt</button><button type="button" data-act="cv-f-chan" data-c="ekstern" class="py-3.5 rounded-xl font-black text-sm ${ext ? 'brand-orange text-white' : 'bg-gray-900 border border-gray-800 text-gray-300'}"><i class="fa-solid fa-building-shield mr-1.5"></i>Bygherre</button></div>`;
+    if (ext && !g) h += `<div class="rounded-xl bg-sky-950/50 border border-sky-800/60 text-sky-200 text-xs font-bold px-3 py-2"><i class="fa-solid fa-eye mr-1.5"></i>Bygherre kan se alt i denne samtale</div>`;
+    if (!g) h += `<div><label class="lbl">${placeCap()}${adm ? ' (valgfrit)' : ''}</label><select data-cvf="project" class="inp w-full"><option value="">${adm ? 'Ingen' : 'Vælg'}</option>${projs.map(p => `<option value="${p.id}" ${f.project === p.id ? 'selected' : ''}>${esc(projLabel(p))}</option>`).join('')}</select></div>`;
+    h += `<div><label class="lbl">Emne</label><input data-cvf="subject" class="inp w-full" maxlength="200" value="${esc(f.subject)}" placeholder="${ext ? 'Fx: Brønd ved matrikel 12' : 'Fx: Mangler rør til fredag'}"></div>`;
+    if (adm && !ext && mgr) h += `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="cv-f-aud" data-a="valgte" class="py-3 rounded-xl font-black text-xs ${f.audience === 'valgte' ? 'brand-orange text-white' : 'bg-gray-900 border border-gray-800 text-gray-300'}">Udvalgte personer</button><button type="button" data-act="cv-f-aud" data-a="projekt" class="py-3 rounded-xl font-black text-xs ${f.audience === 'projekt' ? 'brand-orange text-white' : 'bg-gray-900 border border-gray-800 text-gray-300'}">Hele projektet</button></div>`;
+    if (adm && !ext && f.audience === 'valgte') h += `<div><label class="lbl">Til</label><div class="flex flex-wrap gap-2">${cvStaffPeople().map(p => `<button type="button" data-act="cv-f-user" data-id="${p.id}" class="chip ${f.users.has(p.id) ? 'chip-on' : ''}">${esc(firstName(p.full_name))}</button>`).join('') || '<span class="text-xs text-gray-500">Ingen kolleger endnu</span>'}</div><p class="text-[11px] text-gray-500 mt-1">Kontoret ser altid samtalen.</p></div>`;
+    if (adm && ext) h += `<div><label class="lbl">Til (bygherre / tilsyn)</label><div class="flex flex-wrap gap-2">${cvGuestPeople().map(p => `<button type="button" data-act="cv-f-user" data-id="${p.id}" class="chip ${f.users.has(p.id) ? 'chip-on' : ''}">${esc(firstName(p.full_name))}</button>`).join('')}</div>` +
+        `<textarea data-cvf="emails" rows="2" class="inp w-full mt-2" placeholder="E-mailadresser (flere adskilles med komma). Fx: Jens Hansen &lt;jens@vejdirektoratet.dk&gt;">${esc(f.emails)}</textarea><p class="text-[11px] text-gray-500 mt-1">Dem med e-mail kan svare direkte fra deres mail – svaret havner her.</p></div>`;
+    h += `<div><label class="lbl">Besked</label><textarea data-cvf="body" rows="4" maxlength="8000" class="inp w-full" placeholder="Skriv…">${esc(f.body)}</textarea></div>`;
+    if (f.files.length) h += `<div class="flex flex-wrap gap-2">${f.files.map((x, i) => `<button type="button" data-act="cv-f-unfile" data-i="${i}" class="chip chip-on"><i class="fa-solid fa-paperclip mr-1"></i>${esc(x.name)} <i class="fa-solid fa-xmark ml-1"></i></button>`).join('')}</div>`;
+    h += `<div class="grid grid-cols-[auto_auto_1fr] gap-2"><button type="button" data-act="cv-f-mic" class="w-14 h-14 rounded-2xl bg-gray-800 border border-gray-700 text-gray-100 text-lg ${CV.rec ? '!bg-red-700 animate-pulse' : ''}" aria-label="Tal ind"><i class="fa-solid fa-microphone"></i></button><button type="button" data-act="cv-f-attach" class="w-14 h-14 rounded-2xl bg-gray-800 border border-gray-700 text-gray-100 text-lg" aria-label="Vedhæft"><i class="fa-solid fa-paperclip"></i></button>` +
+        `<button type="button" data-act="cv-f-send" ${f.busy ? 'disabled' : ''} class="brand-orange text-white h-14 rounded-2xl font-black text-base ${f.busy ? 'opacity-60' : ''}"><i class="fa-solid fa-paper-plane mr-2"></i>${f.busy ? 'Sender…' : (ext && !g ? 'Send til bygherre' : 'Send')}</button></div>` +
+        `<input type="file" data-cvfile="form" accept="image/*,application/pdf" multiple class="hidden"></div></div>`;
+    o.innerHTML = h;
+}
+function cvParseEmails(s) {
+    const out = [];
+    String(s || '').split(/[,;\n]+/).forEach(tok => {
+        tok = tok.trim(); if (!tok) return;
+        const m = /^(.*?)<\s*([^<>\s]+)\s*>$/.exec(tok), email = (m ? m[2] : tok).trim().toLowerCase(), name = m ? m[1].replace(/["']/g, '').trim() : '';
+        out.push({ email, name });
+    });
+    return out;
+}
+async function cvFormSend() {
+    const f = CV.form; if (!f || f.busy) return; cvFormSync();
+    const g = isGuest(), adm = isAdmin(), ext = f.channel === 'ekstern';
+    const subject = (f.subject || '').trim(), body = (f.body || '').trim();
+    if (!subject) return toast('Skriv et emne.', 'info');
+    if (!g && !adm && !f.project) return toast('Vælg ' + placeW() + '.', 'info');
+    const emails = ext && adm ? cvParseEmails(f.emails) : [];
+    const bad = emails.find(x => !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(x.email)); if (bad) return toast('Ugyldig e-mailadresse: ' + bad.email, 'info');
+    if (ext && adm && !f.users.size && !emails.length) return toast('Vælg mindst én modtager eller skriv en e-mailadresse.', 'info');
+    if (!ext && adm && f.audience === 'projekt' && !f.project) return toast('Vælg ' + placeW() + ' til "Hele projektet".', 'info');
+    f.busy = true; cvFormRender();
+    try {
+        const r = await sb.rpc('conv_open', { p_channel: f.channel, p_subject: subject, p_project: g ? null : (f.project || null), p_audience: f.audience, p_users: adm ? Array.from(f.users) : [], p_emails: emails, p_body: body, p_links: f.link ? [f.link] : [], p_attach: [] });
+        if (r.error) throw r.error;
+        const id = r.data;
+        if (f.files.length) {
+            await cvLoadThreads();
+            const t = cvThread(id) || { id, company_id: S.profile.company_id };
+            try { const att = await cvUpload(t, f.files); const p = await sb.rpc('conv_post', { p_thread: id, p_body: '', p_kind: 'tekst', p_attach: att }); if (p.error) throw p.error; }
+            catch (e) { toast('Samtalen er oprettet, men bilaget blev ikke sendt: ' + errText(e)); }
+        }
+        cvDispatch(); cvFormClose();
+        await cvLoadThreads(); CV.filter = 'alle';
+        if (window.innerWidth >= 768 && !document.body.classList.contains('force-mobile')) switchPcView('conv'); else switchTab('conv');
+        await cvOpen(id);
+    } catch (e) { fail(e); if (CV.form) { CV.form.busy = false; cvFormRender(); } }
+}
+document.addEventListener('input', e => {
+    const t = e.target; if (!t || !t.dataset) return;
+    if (t.dataset.cv === 'body') CV.draft = t.value;
+    else if (t.dataset.cvf && CV.form) CV.form[t.dataset.cvf] = t.value;
+});
+document.addEventListener('change', e => {
+    const t = e.target; if (!t || !t.dataset) return;
+    if (t.dataset.cvProj !== undefined) { CV.proj = t.value; return cvRender(); }
+    if (t.dataset.cvfile) {
+        const fs = Array.from(t.files || []); t.value = '';
+        const tgt = t.dataset.cvfile === 'form' ? (CV.form && CV.form.files) : CV.files; if (!tgt) return;
+        for (const x of fs) { if (!(/^image\//.test(x.type) || x.type === 'application/pdf')) { toast('Kun billeder og PDF kan vedhæftes.', 'info'); continue; } if (tgt.length >= 5) { toast('Højst 5 bilag pr. besked.', 'info'); break; } tgt.push(x); }
+        if (t.dataset.cvfile === 'form') cvFormRender(); else cvRender();
+    }
+});
 
 /* ==VOICE-PARSERS-START== */
 /* Lokal, regelbaseret dansk tolkning. Ren funktion: ingen DOM, ingen netværk. */
@@ -9267,6 +9698,7 @@ async function payAgain(id) {
 async function handleAct(act, el) {
     const d = el.dataset;
     if (act.startsWith('sa-')) return saAct(act, el);
+    if (act.startsWith('cv-')) return cvAct(act, el);
     if (['open-photo', 'extra-time', 'extra-mat', 'place-task'].includes(act) && el.closest('#modal-task')) { closeModal('modal-task'); S.editTask = null; }
     switch (act) {
         case 'push-on': return pushEnable();

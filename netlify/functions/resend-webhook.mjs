@@ -8,6 +8,8 @@
 import { notifySuper } from './_lib/notify-super.mjs';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { draftReply } from './_lib/ai-draft.mjs';
+import { stripReply, isAutoReply, authOk, processQueue } from './_lib/conv.mjs';
+import { randomUUID } from 'node:crypto';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 const STATUS = { 'email.sent': 'sent', 'email.delivered': 'delivered', 'email.opened': 'opened', 'email.bounced': 'bounced', 'email.complained': 'complained' };
@@ -37,6 +39,45 @@ const stripHtml = h => String(h || '').replace(/<style[\s\S]*?<\/style>|<script[
   .replace(/\n{3,}/g, '\n\n').trim();
 const bare = s => { const m = String(s || '').match(/<([^>]+)>/); return (m ? m[1] : String(s || '')).trim().toLowerCase(); };
 const toUuid = h => h.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+const OKTYPE = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf', 'text/plain',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+const safeName = n => String(n || 'bilag').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^\.+/, '').slice(0, 80) || 'bilag';
+
+// Indgående svar til en samtale (adresse k-<tråd>@svar…): brødtekst renses, bilag lægges i lageret, og RPC'en afgør (deltager/karantæne).
+export async function ingestConv(env, { conv, m, d, from, rpc, get, base, S }, f = fetch) {
+  const th = (await get(`conv_threads?id=eq.${encodeURIComponent(conv)}&select=id,company_id,channel`))[0];
+  if (!th) return { status: 'ignored', reason: 'ukendt samtale' };
+  const subject = String(m.subject || d.subject || '');
+  if (isAutoReply({ subject, from, headers: m.headers })) return { status: 'ignored', reason: 'autosvar' };
+  const name = (String(m.from || d.from || '').match(/^\s*"?([^"<]+?)"?\s*</) || [])[1] || null;
+  let body = stripReply(String(m.text || stripHtml(m.html) || ''));
+  const atts = [], skipped = [];
+  const list = (Array.isArray(m.attachments) ? m.attachments : (Array.isArray(d.attachments) ? d.attachments : [])).slice(0, 12);
+  for (const a of list) {
+    try {
+      if (atts.length >= 5) { skipped.push(a.filename); continue; }
+      const ct = String(a.content_type || '').split(';')[0].trim().toLowerCase();
+      if (String(a.content_disposition || '').toLowerCase() === 'inline' || a.content_id) continue;          // signaturbilleder o.l.
+      if (ct.startsWith('image/') && Number(a.size || 0) > 0 && Number(a.size) < 8000) continue;           // små logoer
+      if (!OKTYPE.has(ct) || Number(a.size || 0) > 10 * 1024 * 1024) { skipped.push(a.filename); continue; }
+      const ai = await f(`https://api.resend.com/emails/receiving/${encodeURIComponent(d.email_id)}/attachments/${encodeURIComponent(a.id)}`, { headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY } });
+      const info = ai.ok ? await ai.json() : null; const url = info && (info.download_url || info.url);
+      if (!url || !/^https:\/\//i.test(url)) { skipped.push(a.filename); continue; }
+      const fr = await f(url); if (!fr.ok) { skipped.push(a.filename); continue; }
+      const buf = Buffer.from(await fr.arrayBuffer()); if (buf.length > 10 * 1024 * 1024) { skipped.push(a.filename); continue; }
+      const path = `${th.company_id}/${th.id}/${randomUUID()}-${safeName(a.filename)}`;
+      const up = await f(`${base}/storage/v1/object/conv-files/${path.split('/').map(encodeURIComponent).join('/')}`, { method: 'POST', headers: { ...S, 'Content-Type': ct }, body: buf });
+      if (!up.ok) { skipped.push(a.filename); continue; }
+      atts.push({ path, name: String(a.filename || 'bilag').slice(0, 200), size: buf.length, type: ct });
+    } catch { skipped.push(a && a.filename); }
+  }
+  if (skipped.length) body = (body + '\n\n[' + skipped.length + (skipped.length === 1 ? ' vedhæftet fil kunne ikke medtages: ' : ' vedhæftede filer kunne ikke medtages: ') + skipped.filter(Boolean).join(', ') + ']').trim();
+  if (!body && !atts.length) return { status: 'ignored', reason: 'tom mail' };
+  const res = await rpc('conv_ingest_mail', { p_thread: th.id, p_from: from, p_name: name, p_subject: subject, p_body: body, p_attach: atts,
+    p_resend: String(d.email_id), p_message_id: m.message_id || d.message_id || null, p_auth_ok: authOk(m.headers) });
+  try { await processQueue(env, { fetch: f }); } catch (e) { console.error('conv queue', e && e.message); }
+  return res;
+}
 const hdr = (h, k) => { if (!h) return null; if (Array.isArray(h)) { const x = h.find(e => String(e.name || '').toLowerCase() === k); return x ? x.value : null; } const key = Object.keys(h).find(x => x.toLowerCase() === k); return key ? h[key] : null; };
 
 export default async (req) => {
@@ -64,11 +105,17 @@ export default async (req) => {
       const m = await r.json();
       const from = bare(m.from || d.from);
       const tos = (Array.isArray(m.to) ? m.to : (Array.isArray(d.to) ? d.to : [])).map(bare);
+      let conv = null;
+      for (const a of [...tos, ...(Array.isArray(d.received_for) ? d.received_for.map(bare) : [])]) { const k = a.match(/^k-([0-9a-f]{32})@/); if (k) { conv = toUuid(k[1]); break; } }
       let thread = null;
       for (const a of [...tos, ...(Array.isArray(d.received_for) ? d.received_for.map(bare) : [])]) { const t = a.match(/^t-([0-9a-f]{32})@/); if (t) { thread = toUuid(t[1]); break; } }
       const text = String(m.text || stripHtml(m.html) || '').slice(0, 100000);
       const atts = (Array.isArray(m.attachments) ? m.attachments : (Array.isArray(d.attachments) ? d.attachments : []))
         .slice(0, 20).map(a => ({ id: a.id, filename: String(a.filename || '').slice(0, 200), content_type: a.content_type, size: a.size || null }));
+      if (conv) {
+        const rr = await ingestConv(env, { conv, m, d, from, rpc, get, base, S });
+        console.log('conv-mail', rr && rr.status, rr && rr.reason || '');
+      } else {
       const msgId = await rpc('mail_ingest_in', {
         p_resend_id: String(d.email_id), p_message_id: m.message_id || d.message_id || null,
         p_in_reply_to: hdr(m.headers, 'in-reply-to') || null, p_thread: thread,
@@ -96,6 +143,7 @@ export default async (req) => {
             }
           }
         } catch (e) { console.error('AI-udkast', e && e.message); }
+      }
       }
     }
     // Revisionsspor (samme hændelse logges kun én gang)
