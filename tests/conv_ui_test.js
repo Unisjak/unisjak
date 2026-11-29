@@ -132,6 +132,7 @@ function planRpc(f){
     sb.rpc=async(fn,a)=>{ const db=window.__db, me=window.__ME; if(fn.indexOf('conv_')!==0) return o(fn,a); window.__rp.push([fn,a]);
       const T=id=>db.conv_threads.find(t=>t.id===id), err=m=>({data:null,error:{message:m}}), adm=db.profiles.find(p=>p.id===me).role==='admin';
       const add=(t,uid,kind,body,att,name)=>{ const m={id:'m'+Math.random().toString(36).slice(2,8),thread_id:t.id,company_id:'c1',channel:t.channel,user_id:uid,from_name:name||(db.profiles.find(p=>p.id===uid)||{}).full_name,kind,body,attachments:att||[],via:'app',deleted_at:null,created_at:ts()}; db.conv_messages.push(m); t.last_msg_at=m.created_at; t.last_msg_by=uid; if(uid){ db.conv_reads=db.conv_reads.filter(r=>!(r.thread_id===t.id&&r.user_id===uid)); db.conv_reads.push({thread_id:t.id,user_id:uid,last_read_at:m.created_at}); } return m; };
+      if(fn==='conv_link'){ const L=db.conv_links; if(a.p_add) L.push({thread_id:a.p_thread,subject_type:a.p_type,subject_id:a.p_id}); else { const i=L.findIndex(l=>l.thread_id===a.p_thread&&l.subject_id===a.p_id); if(i>=0) L.splice(i,1); } return {data:null,error:null}; }
       if(fn==='conv_open'){ const t={id:'t'+Math.random().toString(36).slice(2,8),company_id:'c1',project_id:a.p_project,channel:a.p_channel,audience:a.p_audience,subject:a.p_subject,status:'open',agreement:null,created_by:me,created_at:ts(),last_msg_at:null,last_msg_by:null}; t.last_msg_at=t.created_at; db.conv_threads.push(t);
         (a.p_users||[]).forEach(u=>db.conv_participants.push({id:'p'+Math.random().toString(36).slice(2,6),thread_id:t.id,user_id:u,name:db.profiles.find(p=>p.id===u).full_name})); (a.p_emails||[]).forEach(e=>db.conv_participants.push({id:'p'+Math.random().toString(36).slice(2,6),thread_id:t.id,email:e.email,name:e.name||null}));
         if(!adm) db.conv_participants.push({id:'pp'+Math.random().toString(36).slice(2,6),thread_id:t.id,user_id:me,name:'x'}); if((a.p_body||'').trim()) add(t,me,'tekst',a.p_body.trim(),[]); return {data:t.id,error:null}; }
@@ -285,6 +286,33 @@ function planRpc(f){
     check('H3 interne samtaler kommer IKKE med', !/INTERN-HEMMELIGHED|Rør til fredag/.test(all));
     check('H4 PDF bygget', typeof out.n === 'number' && out.n > 1500, String(out.n));
     check('H5 ingen JS-fejl', errors.length === 0, errors.join('|'));
+    await ctx.close(); }
+  // ---- KS <-> beskeder
+  { const KS = BASE + SEEDX + `db.photo_entries=[{id:'pe1',company_id:CID,project_id:'p1',user_id:'u-formand',kind:'ks',category:'Sikkerhed',safety_level:'roed',safety_no:1,title:'Rist 4 hænger',note:'Rist 4 hænger',image_path:'c1/p1/a.jpg',case_assignees:[],created_at:new Date().toISOString()},{id:'pe2',company_id:CID,project_id:'p1',user_id:'u-formand',kind:'ks',category:'Afvigelse',title:'Brønd forskudt',note:'Brønd forskudt',image_path:'c1/p1/b.jpg',case_assignees:[],created_at:new Date().toISOString()},{id:'pe3',company_id:CID,project_id:'p2',user_id:'u-formand',kind:'ks',category:'Kvalitet',title:'Andet projekt',image_path:'c1/p2/c.jpg',case_assignees:[],created_at:new Date().toISOString()}];`;
+    const { ctx, page, errors } = await open(MOB, 'haandvaerk', 'u-formand', KS); await page.waitForTimeout(400); await goConv(page);
+    await page.click('#tab-conv [data-act="cv-new"]'); await page.waitForTimeout(200);
+    await page.selectOption('#cv-form [data-cvf="project"]', 'p1'); await page.fill('#cv-form [data-cvf="subject"]', 'Rist'); await page.fill('#cv-form [data-cvf="body"]', 'Se punktet');
+    await page.click('#cv-form [data-act="cv-pick"]'); await page.waitForTimeout(150);
+    check('K1 vælger viser kun KS-punkter fra valgt projekt', await page.evaluate(() => { const b = document.querySelectorAll('#cv-pick [data-act="cv-pick-tog"]'); return b.length === 2; }));
+    await page.click('#cv-pick [data-act="cv-pick-tog"][data-id="pe1"]'); await page.click('#cv-pick [data-act="cv-pick-close"][data-ok="1"]'); await page.waitForTimeout(100);
+    check('K2 valgt punkt vises som chip i formularen og felter er bevaret', await page.evaluate(() => /Rist 4 hænger/.test(document.getElementById('cv-form').textContent) && document.querySelector('#cv-form [data-cvf="subject"]').value === 'Rist'));
+    await page.click('#cv-form [data-act="cv-f-send"]'); await page.waitForTimeout(800);
+    const op = (await rp(page)).find(r => r[0] === 'conv_open');
+    check('K3 conv_open sender p_links med foto-id', op && JSON.stringify(op[1].p_links) === JSON.stringify([{ type: 'photo', id: 'pe1' }]), JSON.stringify(op && op[1].p_links));
+    // i tråd: tilføj pe2 via vælger
+    await page.click('#tab-conv [data-act="cv-pick"][data-for="thread"]'); await page.waitForTimeout(150);
+    await page.click('#cv-pick [data-act="cv-pick-tog"][data-id="pe2"]'); await page.waitForTimeout(150); await page.click('#cv-pick [data-act="cv-pick-close"][data-ok="1"]'); await page.waitForTimeout(400);
+    const lk = (await rp(page)).filter(r => r[0] === 'conv_link');
+    check('K4 conv_link kaldt med foto pe2', lk.length === 1 && lk[0][1].p_id === 'pe2' && lk[0][1].p_add === true && lk[0][1].p_type === 'photo', JSON.stringify(lk));
+    check('K5 tråden viser det koblede punkt som chip', await page.evaluate(() => document.querySelector('#tab-conv [data-act="cv-link-go"][data-id="pe2"]')));
+    await page.click('#tab-conv [data-act="cv-link-go"][data-id="pe2"]'); await page.waitForTimeout(300);
+    check('K6 klik på chip åbner KS-punktet', await page.evaluate(() => !document.getElementById('modal-edit-ks').classList.contains('hidden') && S.editPhotoId === 'pe2'));
+    check('K7 "Send som besked" findes i punktet', await page.evaluate(() => !document.getElementById('edit-send-msg').classList.contains('hidden')));
+    await page.click('#edit-send-msg'); await page.waitForTimeout(250);
+    check('K8 Send som besked åbner ny samtale med punktet vedhæftet', await page.evaluate(() => { const f = document.getElementById('cv-form'); return !f.classList.contains('hidden') && /Brønd forskudt/.test(f.textContent) && document.querySelector('#cv-form [data-cvf="subject"]').value === 'Brønd forskudt' && CV.form.links.join() === 'pe2'; }));
+    await page.click('#cv-form [data-act="cv-f-unlink"][data-id="pe2"]');
+    check('K9 punkt kan fjernes igen', await page.evaluate(() => CV.form.links.length === 0));
+    check('K10 ingen JS-fejl', errors.length === 0, errors.join('|'));
     await ctx.close(); }
   await browser.close();
   const bad = res.filter(r => !r.ok); res.forEach(r => console.log((r.ok ? 'OK   ' : 'FEJL ') + r.n + (r.ok || !r.x ? '' : ' -> ' + r.x)));

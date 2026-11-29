@@ -941,6 +941,7 @@
             <div id="edit-gallery" class="space-y-2"></div>
             <p class="text-[11px] text-gray-500" id="edit-photo-time">Tidspunkt</p>
             <div id="edit-gps"></div>
+            <button type="button" id="edit-send-msg" data-act="cv-from-ks" class="hidden w-full bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-paper-plane mr-1.5 text-orange-400"></i>Send som besked</button>
             <div id="edit-extra" class="hidden space-y-3"></div>
             <div id="edit-safety" class="hidden space-y-3"></div>
             <div id="edit-voice-wrap">
@@ -4151,7 +4152,7 @@ async function saveNewCase(btn) {
     } catch (e) { fail(e.code === '23505' ? { message: 'Sagsnummeret findes allerede.' } : e); }
     btn.disabled = false;
 }
-function closeModal(id) { show(id, false); cancelVoice(); }
+function closeModal(id) { show(id, false); cancelVoice(); if (id === 'modal-photo-note' && CV.wantNew && !CV.saving) { CV.wantNew = false; const o = $('cv-form'); if (o && CV.form) { o.classList.remove('hidden'); cvFormRender(); } } }
 
 /* ------------------------------ TIMER ------------------------------ */
 function openTimerModal(voice) { openTimerModalForDate(new Date()); if (voice === true && !$('timer-start').disabled) startVoice('timer'); }
@@ -4650,7 +4651,8 @@ async function savePhotoEntry(btn) {
         mergeRow(S.photos, data);
         try { const pj = proj(data.project_id), where = pj ? pj.name : ''; if (data.safety_level) pushAssign(data.case_assignees, 'Sikkerhed: ' + SAFE[data.safety_level].n, (data.note || 'Ny sikkerhedsopgave') + (where ? ' – ' + where : ''), 'ks'); else if (data.dev_no || wantDev) pushAssign(data.case_assignees, 'Ny fejl og mangel', (data.note || 'Fejl og mangel') + (where ? ' – ' + where : ''), 'ks'); if (isTilsyn() && (data.safety_level || data.dev_no || wantDev)) pushAssign([], (data.safety_level ? 'Sikkerhed fra ' : 'Fejl og mangel fra ') + (S.profile.full_name || 'tilsyn'), (data.note || data.title || 'Ny sag') + (where ? ' – ' + where : ''), 'ks', true); if (data.is_extra) pushAssign(data.extra_assignees, 'Nyt ekstraarbejde', (data.note || 'Ekstraarbejde') + (where ? ' – ' + where : ''), 'tasks'); } catch (e) { /* stille */ }
         clearShots();
-        closeModal('modal-photo-note');
+        CV.saving = true; closeModal('modal-photo-note'); CV.saving = false;
+        if (CV.wantNew) { cvNewPointDone(data); btn.textContent = label; btn.disabled = false; return; }
         if (data.is_extra) { await pullExtraTask(data); toast('Ekstraarbejde ' + exNo(data) + ' er oprettet – opgaven ligger under Opgaver' + (S.extraAssign.size ? '.' : ' (modtager kan vælges senere).'), 'ok'); }
         if (wantDev && S.caseReady) toast((data.dev_no ? devNo(data) : 'Fejl og mangler') + ' er gemt – skriv og afslut direkte i punktet.', 'ok');
         if (data.safety_level) toast(sfNo(data) + ' (' + SAFE[data.safety_level].n + ') er gemt' + (S.caseReady ? ' – skriv og afslut direkte i punktet.' : '.'), 'ok');
@@ -4724,6 +4726,7 @@ function openPhoto(id) {
     if (p.is_extra) loadExtraTime(p.id);
     $('edit-photo-time').textContent = whenLabel(p.created_at);
     $('edit-gps').innerHTML = gpsBlock(p, true);
+    show('edit-send-msg', !isGuest() && p.kind === 'ks' && !!CV.loaded);
     setPhotoMode('ef', p.kind);
     $('ef-title').value = p.title || '';
     if (p.category) setSelectValue($('ef-cat'), p.category); else $('ef-cat').value = '';
@@ -6260,11 +6263,12 @@ function cvThreadHtml(split) {
     const g = isGuest(), adm = isAdmin(), ext = t.channel === 'ekstern', d = CV.d;
     const quick = ext && g ? [] : CV_QUICK[t.channel];
     const parts = d ? d.parts.map(p => esc(p.name || p.email)).join(', ') : '';
-    const links = d ? d.links.map(l => { const ph = l.subject_type === 'photo' ? S.photos.find(x => x.id === l.subject_id) : null, tk = l.subject_type === 'task' ? S.tasks.find(x => x.id === l.subject_id) : null; return `<button type="button" data-act="cv-link-go" data-type="${l.subject_type}" class="chip"><i class="fa-solid ${l.subject_type === 'photo' ? 'fa-camera' : 'fa-list-check'} mr-1"></i>${esc((ph && (ph.comment || ph.title)) || (tk && tk.title) || (l.subject_type === 'photo' ? 'KS-punkt' : 'Opgave'))}</button>`; }).join('') : '';
+    const links = d ? d.links.map(l => { const ph = l.subject_type === 'photo' ? S.photos.find(x => x.id === l.subject_id) : null, tk = l.subject_type === 'task' ? S.tasks.find(x => x.id === l.subject_id) : null; return `<button type="button" data-act="cv-link-go" data-type="${l.subject_type}" data-id="${l.subject_id}" class="chip"><i class="fa-solid ${l.subject_type === 'photo' ? 'fa-camera' : 'fa-list-check'} mr-1"></i>${esc((ph && (ph.comment || ph.title)) || (tk && tk.title) || (l.subject_type === 'photo' ? 'KS-punkt' : 'Opgave'))}</button>`; }).join('') : '';
     let h = `<div class="space-y-3">`;
     h += `<div class="flex items-start gap-2">${split ? '' : `<button type="button" data-act="cv-back" class="shrink-0 w-10 h-10 rounded-xl bg-gray-800 border border-gray-700 text-gray-200" aria-label="Tilbage"><i class="fa-solid fa-chevron-left"></i></button>`}<div class="min-w-0 flex-1"><h3 class="font-black text-white text-base break-words">${esc(t.subject)}</h3><p class="text-[11px] text-gray-400">${[ext ? (g ? '' : 'Bygherre') : 'Intern', cvProjName(t.project_id)].filter(Boolean).map(esc).join(' · ')}${parts ? ' · ' + parts : ''}</p></div></div>`;
     h += ext ? `<div class="rounded-xl bg-sky-950/50 border border-sky-800/60 text-sky-200 text-xs font-bold px-3 py-2"><i class="fa-solid fa-eye mr-1.5"></i>${g ? 'Du skriver til entreprenøren' : 'Bygherre kan se alt i denne samtale'}</div>` : `<div class="rounded-xl bg-gray-900 border border-gray-800 text-gray-400 text-xs font-bold px-3 py-2"><i class="fa-solid fa-lock mr-1.5"></i>Intern – kun medarbejdere og kontor</div>`;
-    if (links) h += `<div class="flex flex-wrap gap-2">${links}</div>`;
+    const canLink = !g && (adm || t.created_by === myId());
+    if (links || canLink) h += `<div class="flex flex-wrap gap-2">${links}${canLink ? `<button type="button" data-act="cv-pick" data-for="thread" class="chip"><i class="fa-solid fa-plus mr-1"></i>KS-punkt</button>` : ''}</div>`;
     if (t.status === 'afklaret') h += `<div class="rounded-2xl bg-emerald-950/40 border border-emerald-700/50 p-3 space-y-2"><p class="text-sm font-black text-emerald-300"><i class="fa-solid fa-circle-check mr-1.5"></i>Afklaret</p>${t.agreement ? `<p class="text-sm text-gray-100 whitespace-pre-wrap">${esc(t.agreement)}</p>` : ''}${adm ? `<button type="button" data-act="cv-reopen" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl font-bold text-sm">Åbn igen</button>` : ''}</div>`;
     h += `<div class="space-y-2">` +
         `<textarea data-cv="body" rows="3" maxlength="8000" class="inp w-full" placeholder="${ext ? (g ? 'Skriv til entreprenøren…' : 'Skriv til bygherre…') : 'Skriv en besked…'}">${esc(CV.draft)}</textarea>` +
@@ -6375,7 +6379,7 @@ async function cvAct(act, el) {
             const r = await sb.rpc('conv_quarantine_decide', { p_id: d.id, p_accept: d.ok === '1' }); if (r.error) throw r.error;
             toast(d.ok === '1' ? 'Afsenderen er godkendt og tilføjet' : 'Mailen er afvist', 'ok'); return cvRefresh();
         }
-        case 'cv-link-go': if (d.type === 'photo') { if (window.innerWidth >= 768 && !document.body.classList.contains('force-mobile')) switchPcView('ks'); else switchTab('ks'); } else { if (window.innerWidth >= 768 && !document.body.classList.contains('force-mobile')) switchPcView('tasks'); else switchTab('tasks'); } return;
+        case 'cv-link-go': if (d.type === 'photo' && d.id && S.photos.find(x => x.id === d.id)) { return openPhoto(d.id); } if (d.type === 'photo') { if (window.innerWidth >= 768 && !document.body.classList.contains('force-mobile')) switchPcView('ks'); else switchTab('ks'); } else { if (window.innerWidth >= 768 && !document.body.classList.contains('force-mobile')) switchPcView('tasks'); else switchTab('tasks'); } return;
         case 'cv-share': {
             const m = CV.d && CV.d.msgs.find(x => x.id === d.id), t = cvThread(CV.sel); if (!m) return;
             return cvFormOpen({ channel: 'ekstern', project: t.project_id || '', subject: t.subject, body: m.body });
@@ -6387,15 +6391,62 @@ async function cvAct(act, el) {
         case 'cv-f-unfile': CV.form.files.splice(Number(d.i), 1); return cvFormRender();
         case 'cv-f-mic': return cvDictate($('cv-form'));
         case 'cv-f-close': return cvFormClose();
+        case 'cv-f-unlink': CV.form.links = CV.form.links.filter(x => x !== d.id); return cvFormRender();
+        case 'cv-pick': return cvPickOpen(d.for);
+        case 'cv-pick-tog': return cvPickTog(d.id);
+        case 'cv-pick-new': return cvPickNew();
+        case 'cv-pick-close': return cvPickClose();
+        case 'cv-from-ks': { const p = S.photos.find(x => x.id === S.editPhotoId); if (!p) return; closeModal('modal-edit-ks'); const pj = proj(p.project_id); return cvFormOpen({ channel: 'intern', project: p.project_id || '', subject: cvPointLabel(p), links: [p.id] }); }
         case 'cv-f-send': return cvFormSend();
     }
+}
+function cvPointLabel(p) { return p ? ((p.title || p.comment || p.note || p.category || 'KS-punkt') + '').slice(0, 40) : 'KS-punkt'; }
+function cvPickList(proj) { return S.photos.filter(p => p.kind === 'ks' && (!proj || p.project_id === proj)).slice(0, 40); }
+function cvPickOpen(target) {
+    CV.pick = { target, sel: new Set() };
+    if (target === 'thread') { const t = cvThread(CV.sel); CV.pick.proj = t ? t.project_id : ''; CV.pick.have = new Set(CV.d ? CV.d.links.filter(l => l.subject_type === 'photo').map(l => l.subject_id) : []); CV.pick.sel = new Set(CV.pick.have); }
+    else { cvFormSync(); CV.pick.proj = CV.form.project || ''; CV.pick.sel = new Set(CV.form.links); }
+    let o = $('cv-pick'); if (!o) { o = document.createElement('div'); o.id = 'cv-pick'; o.className = 'fixed inset-0 z-[90] bg-black/80 overflow-y-auto'; document.body.appendChild(o); }
+    o.classList.remove('hidden'); cvPickRender();
+}
+function cvPickRender() {
+    const k = CV.pick, o = $('cv-pick'); if (!k || !o) return;
+    const list = cvPickList(k.proj);
+    o.innerHTML = `<div class="min-h-full flex items-end md:items-center justify-center"><div class="w-full max-w-lg bg-card border border-card rounded-t-3xl md:rounded-3xl p-4 pb-8 space-y-3">` +
+        `<div class="flex items-center justify-between"><h3 class="font-black text-white text-lg">Vælg KS-punkt</h3><button type="button" data-act="cv-pick-close" class="w-10 h-10 rounded-xl bg-gray-800 text-gray-300" aria-label="Luk"><i class="fa-solid fa-xmark"></i></button></div>` +
+        (k.target === 'form' && S.currentProject ? `<button type="button" data-act="cv-pick-new" class="w-full brand-orange text-white py-4 rounded-2xl font-black text-base"><i class="fa-solid fa-camera mr-2"></i>Opret nyt KS-punkt</button>` : '') +
+        `<div class="space-y-2">${list.length ? list.map(p => { const on = k.sel.has(p.id); return `<button type="button" data-act="cv-pick-tog" data-id="${p.id}" class="w-full text-left rounded-2xl border p-3 flex items-center gap-3 ${on ? 'border-orange-500 bg-orange-950/30' : 'border-gray-800 bg-gray-900'}"><i class="fa-solid ${on ? 'fa-circle-check text-orange-400' : 'fa-circle text-gray-600'} text-xl"></i><span class="min-w-0 flex-1"><span class="block text-sm font-black text-white truncate">${esc(cvPointLabel(p))}</span><span class="block text-[11px] text-gray-500">${esc(p.category || 'KS')} · ${esc(whenLabel(p.created_at))}</span></span></button>`; }).join('') : '<p class="text-sm text-gray-500 text-center py-6">Ingen KS-punkter endnu.</p>'}</div>` +
+        `<button type="button" data-act="cv-pick-close" data-ok="1" class="w-full bg-emerald-600 text-white py-4 rounded-2xl font-black text-base">Færdig</button></div></div>`;
+}
+async function cvPickTog(id) {
+    const k = CV.pick; if (!k) return;
+    if (k.target === 'thread') {
+        const add = !k.sel.has(id);
+        try { const r = await sb.rpc('conv_link', { p_thread: CV.sel, p_type: 'photo', p_id: id, p_add: add }); if (r.error) throw r.error; } catch (e) { return fail(e); }
+        if (add) k.sel.add(id); else k.sel.delete(id);
+        cvPickRender(); return;
+    }
+    if (k.sel.has(id)) k.sel.delete(id); else k.sel.add(id);
+    CV.form.links = Array.from(k.sel); cvPickRender();
+}
+function cvPickClose() { const o = $('cv-pick'); if (o) { o.classList.add('hidden'); o.innerHTML = ''; } const t = CV.pick && CV.pick.target; CV.pick = null; if (t === 'thread') return cvRefresh(); if (CV.form) cvFormRender(); }
+function cvPickNew() {
+    cvFormSync(); const o = $('cv-pick'); if (o) { o.classList.add('hidden'); o.innerHTML = ''; }
+    CV.wantNew = true; CV.pick = null; const f = CV.form; if (f && !f.project) f.project = S.currentProject || '';
+    $('cv-form').classList.add('hidden'); openPhotoModal('ks');
+}
+function cvNewPointDone(data) {
+    CV.wantNew = false; const f = CV.form; if (!f) return;
+    if (!f.links.includes(data.id)) f.links.push(data.id);
+    if (!f.subject) f.subject = cvPointLabel(data);
+    $('cv-form').classList.remove('hidden'); cvFormRender(); resolveUrls();
 }
 function cvStaffPeople() { return S.profiles.filter(p => p.active && p.role !== 'gaest' && p.id !== myId()); }
 function cvGuestPeople() { return S.profiles.filter(p => p.active && p.role === 'gaest'); }
 function cvFormOpen(pre) {
     pre = pre || {};
     const g = isGuest(), adm = isAdmin();
-    CV.form = { channel: pre.channel || (g ? 'ekstern' : 'intern'), project: pre.project != null ? pre.project : (adm ? '' : (S.currentProject || '')), subject: pre.subject || '', body: pre.body || '', audience: 'valgte', users: new Set(), emails: '', files: [], busy: false };
+    CV.form = { channel: pre.channel || (g ? 'ekstern' : 'intern'), project: pre.project != null ? pre.project : (adm ? '' : (S.currentProject || '')), subject: pre.subject || '', body: pre.body || '', audience: 'valgte', users: new Set(), emails: '', files: [], links: (pre.links || []).slice(), busy: false };
     let o = $('cv-form');
     if (!o) { o = document.createElement('div'); o.id = 'cv-form'; o.className = 'fixed inset-0 z-[80] bg-black/70 overflow-y-auto'; document.body.appendChild(o); }
     o.classList.remove('hidden'); cvFormRender();
@@ -6417,6 +6468,7 @@ function cvFormRender() {
     if (adm && ext) h += `<div><label class="lbl">Til (bygherre / tilsyn)</label><div class="flex flex-wrap gap-2">${cvGuestPeople().map(p => `<button type="button" data-act="cv-f-user" data-id="${p.id}" class="chip ${f.users.has(p.id) ? 'chip-on' : ''}">${esc(firstName(p.full_name))}</button>`).join('')}</div>` +
         `<textarea data-cvf="emails" rows="2" class="inp w-full mt-2" placeholder="E-mailadresser (flere adskilles med komma). Fx: Jens Hansen &lt;jens@vejdirektoratet.dk&gt;">${esc(f.emails)}</textarea><p class="text-[11px] text-gray-500 mt-1">Dem med e-mail kan svare direkte fra deres mail – svaret havner her.</p></div>`;
     h += `<div><label class="lbl">Besked</label><textarea data-cvf="body" rows="4" maxlength="8000" class="inp w-full" placeholder="Skriv…">${esc(f.body)}</textarea></div>`;
+    if (!g) h += `<div class="flex flex-wrap gap-2">${(f.links || []).map(id => { const p = S.photos.find(x => x.id === id); return `<button type="button" data-act="cv-f-unlink" data-id="${id}" class="chip chip-on"><i class="fa-solid fa-camera mr-1"></i>${esc(cvPointLabel(p))} <i class="fa-solid fa-xmark ml-1"></i></button>`; }).join('')}<button type="button" data-act="cv-pick" data-for="form" class="chip"><i class="fa-solid fa-plus mr-1"></i>KS-punkt</button></div>`;
     if (f.files.length) h += `<div class="flex flex-wrap gap-2">${f.files.map((x, i) => `<button type="button" data-act="cv-f-unfile" data-i="${i}" class="chip chip-on"><i class="fa-solid fa-paperclip mr-1"></i>${esc(x.name)} <i class="fa-solid fa-xmark ml-1"></i></button>`).join('')}</div>`;
     h += `<div class="grid grid-cols-[auto_auto_1fr] gap-2"><button type="button" data-act="cv-f-mic" class="w-14 h-14 rounded-2xl bg-gray-800 border border-gray-700 text-gray-100 text-lg ${CV.rec ? '!bg-red-700 animate-pulse' : ''}" aria-label="Tal ind"><i class="fa-solid fa-microphone"></i></button><button type="button" data-act="cv-f-attach" class="w-14 h-14 rounded-2xl bg-gray-800 border border-gray-700 text-gray-100 text-lg" aria-label="Vedhæft"><i class="fa-solid fa-paperclip"></i></button>` +
         `<button type="button" data-act="cv-f-send" ${f.busy ? 'disabled' : ''} class="brand-orange text-white h-14 rounded-2xl font-black text-base ${f.busy ? 'opacity-60' : ''}"><i class="fa-solid fa-paper-plane mr-2"></i>${f.busy ? 'Sender…' : (ext && !g ? 'Send til bygherre' : 'Send')}</button></div>` +
@@ -6444,7 +6496,7 @@ async function cvFormSend() {
     if (!ext && adm && f.audience === 'projekt' && !f.project) return toast('Vælg ' + placeW() + ' til "Hele projektet".', 'info');
     f.busy = true; cvFormRender();
     try {
-        const r = await sb.rpc('conv_open', { p_channel: f.channel, p_subject: subject, p_project: g ? null : (f.project || null), p_audience: f.audience, p_users: adm ? Array.from(f.users) : [], p_emails: emails, p_body: body, p_links: f.link ? [f.link] : [], p_attach: [] });
+        const r = await sb.rpc('conv_open', { p_channel: f.channel, p_subject: subject, p_project: g ? null : (f.project || null), p_audience: f.audience, p_users: adm ? Array.from(f.users) : [], p_emails: emails, p_body: body, p_links: (f.links || []).map(id => ({ type: 'photo', id })), p_attach: [] });
         if (r.error) throw r.error;
         const id = r.data;
         if (f.files.length) {
