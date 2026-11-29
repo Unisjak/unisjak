@@ -6233,7 +6233,7 @@ function cvListHtml(split) {
     return `<div class="space-y-3"><div class="flex items-center justify-between gap-2"><h3 class="font-black text-white text-lg">Beskeder</h3></div>` +
         `<button type="button" data-act="cv-new" class="w-full brand-orange text-white py-4 rounded-2xl text-base font-black shadow-lg active:scale-95 transition"><i class="fa-solid fa-pen mr-2"></i>${g ? 'Ny besked' : 'Ny samtale'}</button>` +
         cvQuarHtml() +
-        `<div class="flex gap-2 overflow-x-auto pb-1">${chips.map(([k, t]) => `<button type="button" data-act="cv-filter" data-f="${k}" class="shrink-0 px-3.5 py-2.5 rounded-xl text-xs font-black ${CV.filter === k ? 'brand-orange text-white' : 'bg-gray-900 text-gray-300 border border-gray-800'}">${t}</button>`).join('')}</div>` +
+        `<div class="flex flex-wrap gap-2">${chips.map(([k, t]) => `<button type="button" data-act="cv-filter" data-f="${k}" class="px-3 py-2.5 rounded-xl text-xs font-black ${CV.filter === k ? 'brand-orange text-white' : 'bg-gray-900 text-gray-300 border border-gray-800'}">${t}</button>`).join('')}</div>` +
         (projs.length > 1 ? `<select data-cv-proj class="inp"><option value="">Alle projekter</option>${projs.map(p => `<option value="${p.id}" ${CV.proj === p.id ? 'selected' : ''}>${esc(projLabel(p))}</option>`).join('')}</select>` : '') +
         `<div class="space-y-2">` + (rows.length ? rows.map(t => {
             const u = cvUnread(t), sel = CV.sel === t.id && split;
@@ -6307,7 +6307,7 @@ function cvRender() {
         let h;
         if (CV.err) h = `<p class="text-sm text-gray-400 py-10 text-center">Beskeder kunne ikke hentes lige nu. Prøv igen om lidt.</p>`;
         else if (!CV.loaded) h = `<p class="text-sm text-gray-500 py-10 text-center">Henter beskeder…</p>`;
-        else if (split) h = `<div class="grid grid-cols-[minmax(280px,360px)_1fr] gap-6 items-start"><div>${cvListHtml(true)}</div><div>${CV.sel ? cvThreadHtml(true) : '<p class="text-sm text-gray-500 text-center py-16">Vælg en samtale eller start en ny.</p>'}</div></div>`;
+        else if (split) h = `<div class="grid grid-cols-[minmax(300px,380px)_1fr] gap-6 items-start"><div>${cvListHtml(true)}</div><div>${CV.sel ? cvThreadHtml(true) : '<p class="text-sm text-gray-500 text-center py-16">Vælg en samtale eller start en ny.</p>'}</div></div>`;
         else h = CV.sel ? cvThreadHtml(false) : cvListHtml(false);
         root.innerHTML = h;
         const ta = root.querySelector('[data-cv=body]'); if (ta && hadFocus) { ta.focus(); try { ta.setSelectionRange(pos, pos); } catch (e) { /* ignore */ } }
