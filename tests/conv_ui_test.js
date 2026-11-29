@@ -314,6 +314,16 @@ function planRpc(f){
     check('K9 punkt kan fjernes igen', await page.evaluate(() => CV.form.links.length === 0));
     check('K10 ingen JS-fejl', errors.length === 0, errors.join('|'));
     await ctx.close(); }
+  // ---- Pakke: Standard skjuler Komplet-funktioner
+  { const { ctx, page, errors } = await open(MOB, 'haandvaerk', 'u-formand', BASE + SEEDX + `db.companies.forEach(c => { c.modules = Object.assign({}, c.modules, { plan: 'standard' }); });`); await page.waitForTimeout(600);
+    const vis = await page.evaluate(() => { const v = id => { const e = document.getElementById(id); return !!e && e.style.display !== 'none'; }; return { conv: v('nav-conv'), tasks: v('nav-tasks'), mat: v('nav-materials'), ks: v('nav-ks'), timer: v('nav-timer'), plan: planOf(), on: ['conv', 'plan', 'map', 'tasks', 'materials'].map(modOn) }; });
+    check('P1 Standard: Beskeder, opgaver og materialer skjult', !vis.conv && !vis.tasks && !vis.mat, JSON.stringify(vis));
+    check('P2 Standard: KS og timer er der stadig', vis.ks && vis.timer && vis.plan === 'standard' && vis.on.every(x => !x), JSON.stringify(vis));
+    check('P3 ingen JS-fejl', errors.length === 0, errors.join('|'));
+    await ctx.close(); }
+  { const { ctx, page, errors } = await open(MOB, 'haandvaerk', 'u-formand', BASE + SEEDX); await page.waitForTimeout(500);
+    check('P4 Komplet (standard) viser Beskeder', await page.evaluate(() => planOf() === 'komplet' && modOn('conv') && document.getElementById('nav-conv').style.display !== 'none'));
+    await ctx.close(); }
   await browser.close();
   const bad = res.filter(r => !r.ok); res.forEach(r => console.log((r.ok ? 'OK   ' : 'FEJL ') + r.n + (r.ok || !r.x ? '' : ' -> ' + r.x)));
   console.log((res.length - bad.length) + '/' + res.length); process.exit(bad.length ? 1 : 0);

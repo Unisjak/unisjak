@@ -331,7 +331,7 @@
                         <div><div class="flex justify-between text-sm"><span class="font-bold text-[#D5DCE8]">Antal medarbejdere</span><strong id="lp-n" class="text-white text-lg">10</strong></div><input id="lp-range" type="range" min="1" max="100" value="10" oninput="lpPrice(this.value)" aria-label="Antal medarbejdere" class="w-full accent-orange-500 mt-2"></div>
                         <div class="text-center"><span id="lp-total" class="text-5xl font-black">690</span><span class="text-[#D5DCE8] font-bold"> kr./md.</span><p id="lp-calc" class="text-xs text-[#D5DCE8] mt-1"></p></div>
                         <div id="lp-ex" class="grid grid-cols-4 gap-2 text-center"></div>
-                        <button onclick="lpGo('signup')" class="w-full bg-[#FF5500] text-white py-4 rounded-2xl font-black active:scale-95 hover:brightness-110 transition">Start 14 dages gratis prøve</button>
+                        <button onclick="lpGo('signup', true)" class="w-full bg-[#FF5500] text-white py-4 rounded-2xl font-black active:scale-95 hover:brightness-110 transition">Start 14 dages gratis prøve</button>
                     </div>
                 </div>
                 <div class="rounded-3xl border border-[#E7E3DA] p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -1376,7 +1376,9 @@ const industry = () => normIndustry(S.company && S.company.industry);
 /* ---- adgang: gæst, planlægnings-ret, moduler og egne navne (labels) pr. virksomhed ---- */
 const isGuest = () => !!S.profile && S.profile.role === 'gaest';
 const isTilsyn = () => isGuest() && S.profile.guest_kind === 'tilsyn';   // Bygherre / Tilsyn: gæst, der også må oprette fejl og mangler + sikkerhed
-const modOn = k => !(S.company && S.company.modules && typeof S.company.modules === 'object' && S.company.modules[k] === false);
+const PLAN_KOMPLET = ['conv', 'plan', 'map', 'materials', 'tasks'];
+const planOf = () => (S.company && S.company.modules && S.company.modules.plan === 'standard') ? 'standard' : 'komplet';
+const modOn = k => !(S.company && S.company.modules && typeof S.company.modules === 'object' && S.company.modules[k] === false) && !(planOf() === 'standard' && PLAN_KOMPLET.includes(k));
 const canPlan = () => !!S.profile && !isGuest() && (isAdmin() || S.profile.perm_plan === true || !('perm_plan' in S.profile));
 const LBL = () => (S.company && S.company.labels && typeof S.company.labels === 'object') ? S.company.labels : {};
 const lbl = (k, d) => { const v = LBL()[k]; return typeof v === 'string' && v.trim() ? v.trim().slice(0, 40) : d; };
@@ -1384,6 +1386,9 @@ const hasKs = () => industry() === 'haandvaerk' && modOn('ks') && (!isGuest() ||
 const hasMap = () => hasKs() && (!isGuest() || isTilsyn()) && modOn('map') && (isAdmin() || !S.profile || S.profile.perm_map !== false);
 const hasMat = () => hasKs() && modOn('materials') && !isGuest();
 const hasShifts = () => industry() === 'butik';
+async function applyChosenPlan(metaPlan) {
+    try { const p = metaPlan || localStorage.getItem('unisjak_plan'); if (p === 'standard' || p === 'komplet') { const r = await sb.rpc('choose_company_plan', { p_plan: p }); if (r.error) console.warn(r.error); localStorage.removeItem('unisjak_plan'); } } catch (e) { /* ignore */ }
+}
 async function setCompanyIndustry(cid, val) {
     // Første og eneste gang: sæt branchen og lås den (databasen afviser senere ændringer)
     let r = await sb.from('companies').update({ industry: normIndustry(val), industry_locked: true }).eq('id', cid);
@@ -1409,7 +1414,7 @@ function applyIndustry() {
     ['pc-nav-timers', 'pc-view-timers', 'nav-timer', 'tab-timer'].forEach(id => set($(id), tm));
     ['pc-nav-tasks', 'pc-view-tasks', 'nav-tasks', 'tab-tasks'].forEach(id => set($(id), tk));
     ['nav-home', 'pc-nav-overview', 'pc-nav-admin'].forEach(id => set($(id), !g));
-    ['nav-conv', 'pc-nav-conv', 'tab-conv', 'pc-view-conv'].forEach(id => set($(id), true));
+    ['nav-conv', 'pc-nav-conv', 'tab-conv', 'pc-view-conv'].forEach(id => set($(id), modOn('conv')));
     set(document.querySelector('#tab-home button[onclick*="openTimerModal"]'), tm);
     set(document.querySelector('#tab-home button[onclick*="triggerCamera(\'materiale\')"]'), mat);
     set(document.querySelector('#pc-shell header button[onclick*="triggerCamera(\'materiale\')"]'), mat);
@@ -1661,7 +1666,7 @@ async function doSignup(btn) {
     btn.disabled = true; authMsg('');
     const { data, error } = await sb.auth.signUp({
         email, password,
-        options: { emailRedirectTo: window.location.origin, data: { full_name: name, company_name: company || null, industry: $('su-industry').value ? normIndustry($('su-industry').value) : null } }
+        options: { emailRedirectTo: window.location.origin, data: { full_name: name, company_name: company || null, industry: $('su-industry').value ? normIndustry($('su-industry').value) : null, plan: (function () { try { return localStorage.getItem('unisjak_plan') || null; } catch (e) { return null; } })() } }
     });
     btn.disabled = false;
     if (error) return authMsg(errText(error));
@@ -1730,7 +1735,7 @@ async function resolveProfile(user) {
             const r = await sb.rpc('create_company', { p_company_name: meta.company_name, p_full_name: meta.full_name, p_source: leadSource() });
             if (!r.error) {
                 prof = await loadMyProfile(user.id);
-                if (prof) { await setCompanyIndustry(prof.company_id, meta.industry); notifySignup(); }
+                if (prof) { await setCompanyIndustry(prof.company_id, meta.industry); await applyChosenPlan(meta.plan); notifySignup(); }
             }
             else console.error(r.error);
         }
@@ -1767,6 +1772,7 @@ async function doOnboard(btn) {
         showScreen('boot');
         S.profile = await loadMyProfile(myId());
         await setCompanyIndustry(S.profile.company_id, $('ob-industry').value);
+        await applyChosenPlan();
         notifySignup();
         await startApp();
         showScreen('app');
@@ -3139,7 +3145,7 @@ async function empCreate() {
     } finally { btn.disabled = false; }
 }
 /* ---- Superadmin-Kontrolcenter: kunder (CRM), indbakke, kundeindstillinger (kun profiler med is_superadmin) ---- */
-const SA_MODULES = [['ks', 'KS / kvalitetssikring'], ['map', 'Byggepladskort'], ['safety', 'Sikkerhed (grøn/gul/rød)'], ['extra', 'Ekstraarbejde'], ['materials', 'Materialer'], ['time', 'Timer & stempling'], ['tasks', 'Opgaver'], ['plan', 'Planlægning'], ['shifts', 'Vagtplan (butik)']];
+const SA_MODULES = [['ks', 'KS / kvalitetssikring'], ['map', 'Byggepladskort'], ['safety', 'Sikkerhed (grøn/gul/rød)'], ['extra', 'Ekstraarbejde'], ['materials', 'Materialer'], ['time', 'Timer & stempling'], ['tasks', 'Opgaver'], ['plan', 'Planlægning'], ['conv', 'Beskeder'], ['shifts', 'Vagtplan (butik)']];
 const SA_LABELS = [['sag', 'Sag (ental)'], ['sager', 'Sager (flertal)'], ['ks', 'KS'], ['opgaver', 'Opgaver']];
 const SA_STAGES = [['lead', 'Lead'], ['kontaktet', 'Kontaktet'], ['tilbud', 'Tilbud'], ['proeve', 'Prøve'], ['aktiv', 'Aktiv'], ['inaktiv', 'Inaktiv'], ['tabt', 'Tabt']];
 const SA_SEG = [['', 'Ikke valgt'], ['enkeltmand', 'Enkeltmand'], ['entreprenor', 'Entreprenør'], ['offentlig', 'Offentlig'], ['butik', 'Butik / restaurant'], ['andet', 'Andet']];
@@ -3667,6 +3673,7 @@ function saCustHtml() {
         `<div><label class="lbl">Navn</label><input data-sa-f="name" class="inp" maxlength="120" value="${esc(c.name)}"></div>` +
         `<div class="grid grid-cols-3 gap-2"><div><label class="lbl">Brugere (nu ${c.n_interne})</label><input data-sa-f="max_int" type="number" min="0" class="inp" value="${c.max_interne}"></div><div><label class="lbl">Gæster (nu ${c.n_gaest})</label><input data-sa-f="max_guest" type="number" min="0" class="inp" value="${c.max_gaest}"></div><div><label class="lbl">Prøve til</label><input data-sa-f="trial" type="date" class="inp" value="${esc(String(c.trial_ends_at || '').slice(0, 10))}"></div></div>` +
         `<span class="lbl">Tillæg på timeregistrering</span><div class="space-y-1.5">${saAllowHtml(c.id)}</div><p class="text-[10px] text-gray-500">Slås til og fra med det samme. Medarbejderne ser en kontakt pr. dag.</p>` +
+        `<span class="lbl">Pakke</span><select data-sa-f="plan" class="inp"><option value="komplet" ${(c.modules || {}).plan === 'standard' ? '' : 'selected'}>Komplet (alt)</option><option value="standard" ${(c.modules || {}).plan === 'standard' ? 'selected' : ''}>Standard (Timer og KS)</option></select><p class="text-[10px] text-gray-500">Standard slår Beskeder, Planlægning, Byggepladskort, Opgaver og Materialer fra – uanset modulerne nedenfor.</p>` +
         `<span class="lbl">Moduler</span><div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${saModsHtml(c.modules)}</div><span class="lbl">Egne navne (tomt = standard)</span><div class="grid grid-cols-2 gap-2">${saLabsHtml(c.labels)}</div>` +
         `<div class="border-t border-gray-800 pt-3 space-y-2"><span class="lbl">Logo (på kundens PDF\'er)</span>` + logoBoxHtml(S.sa.logo && S.sa.logo.cid === c.id ? S.sa.logo.b64 : null, 'sa-logo-file', 'sa-logo-del', 'Kunden kan selv skifte det under Indstillinger. PNG eller JPG.') + `</div>` +
         `<button type="button" data-act="sa-save" class="w-full brand-orange text-white py-4 rounded-xl font-black">Gem</button>` +
@@ -3706,6 +3713,7 @@ function saMapHtml() {
 function saVals() {
     const B = $('sa-main'), f = n => { const e = B.querySelector('[data-sa-f="' + n + '"]'); return e ? e.value.trim() : ''; };
     const modules = {}; B.querySelectorAll('[data-sa-mod]').forEach(e => { if (!e.checked) modules[e.dataset.saMod] = false; });
+    modules.plan = f('plan') === 'standard' ? 'standard' : 'komplet';
     const labels = {}; B.querySelectorAll('[data-sa-lbl]').forEach(e => { const v = e.value.trim(); if (v) labels[e.dataset.saLbl] = v.slice(0, 40); });
     return { f, modules, labels };
 }
@@ -4739,7 +4747,7 @@ function openPhoto(id) {
     if (p.is_extra) loadExtraTime(p.id);
     $('edit-photo-time').textContent = whenLabel(p.created_at);
     $('edit-gps').innerHTML = gpsBlock(p, true);
-    show('edit-send-msg', !isGuest() && p.kind === 'ks' && !!CV.loaded);
+    show('edit-send-msg', !isGuest() && p.kind === 'ks' && !!CV.loaded && modOn('conv'));
     setPhotoMode('ef', p.kind);
     $('ef-title').value = p.title || '';
     if (p.category) setSelectValue($('ef-cat'), p.category); else $('ef-cat').value = '';
@@ -10068,7 +10076,11 @@ document.addEventListener('keydown', e => {
 })();
 
 /* ------------------------------ LANDINGSSIDE ------------------------------ */
-function lpGo(tab) { showScreen('auth'); switchAuthTab(tab); }
+function lpGo(tab, withPlan) {
+    try { if (withPlan && LP.pack) localStorage.setItem('unisjak_plan', LP.pack); else if (tab === 'signup' && !withPlan) localStorage.removeItem('unisjak_plan'); } catch (e) { /* ignore */ }
+    showScreen('auth'); switchAuthTab(tab);
+    if (tab === 'signup' && withPlan && LP.pack) setTimeout(() => authMsg('Du starter med pakken ' + LP_PACKS[LP.pack].name + ' (' + LP_PACKS[LP.pack].tag.replace(/:$/, '').toLowerCase() + '). 14 dage gratis.', 'ok'), 50);
+}
 /* landingsfilm: lydløs autoplay i loop, pauser uden for skærmen; lyd kun efter klik */
 const FILM = { io: null, vis: false, on: false, user: false };
 function lpFilmEl() { return document.getElementById('lp-film'); }
@@ -10098,7 +10110,7 @@ function lpFilmSound() {
 function lpScroll(e, id) { e.preventDefault(); const el = $(id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 const LP_PACKS = {
     standard: { name: 'Standard', tag: 'Timer og KS', p: 49, first: 249, list: ['Timeregistrering på sekunder – også med tale', 'Diæt og kørsel pr. virksomhed', 'Ugegodkendelse og løn-eksport som CSV og PDF', 'Fravær og overblik pr. medarbejder', 'KS med foto og GPS', 'Sikkerhed i grøn, gul og rød', 'Fejl og mangler med ansvarlig og status', 'Ekstraarbejde der kan faktureres', 'KS-rapport som PDF til bygherre', 'Udenlandske sjak på dansk, engelsk, tjekkisk og polsk'] },
-    komplet: { name: 'Komplet', tag: 'Alt i Standard, plus:', p: 89, first: 499, list: ['Beskeder med kontor, bygherre og tilsyn', 'KS-punkter og tilsynsrapport med korrespondance', 'Adgang for bygherre og tilsyn (gratis)', 'Planlægning med tidsplan, zoner og fag', 'Byggepladskort med jeres egen tegning', 'Opgaver og pakkelister', 'Materialemodtagelse med foto og oplagssted'] }
+    komplet: { name: 'Komplet', tag: 'Alt i Standard, plus:', p: 99, first: 499, list: ['Beskeder med kontor, bygherre og tilsyn', 'KS-punkter og tilsynsrapport med korrespondance', 'Adgang for bygherre og tilsyn (gratis)', 'Planlægning med tidsplan, zoner og fag', 'Byggepladskort med jeres egen tegning', 'Opgaver og pakkelister', 'Materialemodtagelse med foto og oplagssted'] }
 };
 const lpTotal = (k, n) => LP_PACKS[k].first + LP_PACKS[k].p * (Math.max(1, n) - 1);
 function lpPack() {
@@ -10552,7 +10564,7 @@ function saOvHtml() {
         saCard('Mailstatus (30 dage)', `<div class="flex flex-wrap gap-2">${Object.keys(mail).map(k => saChip(['bounced', 'complained', 'failed'].includes(k) ? 'bg-red-950 text-red-300' : 'bg-gray-800 text-gray-200', (SA_MAIL_ST[k] || k) + ': ' + mail[k])).join('') || '<span class="text-xs text-gray-500">Ingen udgående mails endnu.</span>'}</div>`);
 }
 function saMktHtml() {
-    const P = saSet('pricing'), L = saSet('landing'), sf = Number(P.s_first) || 249, se = Number(P.s_extra) || 49, kf = Number(P.k_first) || 499, ke = Number(P.k_extra) || 89;
+    const P = saSet('pricing'), L = saSet('landing'), sf = Number(P.s_first) || 249, se = Number(P.s_extra) || 49, kf = Number(P.k_first) || 499, ke = Number(P.k_extra) || 99;
     const st = (S.sa.counts || {}).stages || {}, flow = SA_STAGES.filter(x => !['inaktiv', 'tabt'].includes(x[0])), leads = flow.reduce((n, x) => n + (Number(st[x[0]]) || 0), 0), act = Number(st.aktiv) || 0;
     const src = {}; (S.sa.srcs || []).forEach(a => { const k = (a.source || 'Ukendt').trim() || 'Ukendt'; src[k] = (src[k] || 0) + 1; });
     return saCard('Priser', `<p class="text-xs font-black text-gray-300">Standard (Timer og KS)</p><div class="grid grid-cols-2 gap-3">${saFld('p_sfirst', 'Første medarbejder (kr./md.)', sf, '', 'type="number" min="1" max="100000"')}${saFld('p_sextra', 'Hver ekstra (kr./md.)', se, '', 'type="number" min="1" max="100000"')}</div><p class="text-xs font-black text-gray-300">Komplet</p><div class="grid grid-cols-2 gap-3">${saFld('p_kfirst', 'Første medarbejder (kr./md.)', kf, '', 'type="number" min="1" max="100000"')}${saFld('p_kextra', 'Hver ekstra (kr./md.)', ke, '', 'type="number" min="1" max="100000"')}</div>` +
