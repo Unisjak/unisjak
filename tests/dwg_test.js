@@ -1,0 +1,26 @@
+const { chromium } = require('/opt/node22/lib/node_modules/playwright');
+(async () => {
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }); const p = await (await b.newContext({ viewport: { width: 1200, height: 800 } })).newPage(); const errs = [];
+  p.on('pageerror', e => errs.push(e.message));
+  await p.route('**/*', r => { const u = r.request().url(); if (u.startsWith('file://')) return r.continue(); if (u.includes('supabase-js')) return r.fulfill({ contentType: 'application/javascript', body: 'window.supabase={createClient(){return {auth:{onAuthStateChange(){return{data:{subscription:{}}}},getSession:async()=>({data:{session:null}})},from(){return{}},channel(){return{on(){return this},subscribe(){}}},removeChannel(){}}}}' }); if (u.endsWith('.js')) return r.fulfill({ contentType: 'application/javascript', body: '' }); return r.fulfill({ status: 200, contentType: 'text/css', body: '' }); });
+  await p.goto('file:///mnt/user-data/outputs/index.html'); await p.waitForTimeout(800);
+  const out = await p.evaluate(async () => {
+    const db = { tables: { LAYER: { entries: [{ name: 'VAND', colorIndex: 5 }, { name: 'SKJULT', colorIndex: 1, off: true }] }, BLOCK_RECORD: { entries: [{ name: 'BRØND', entities: [{ type: 'CIRCLE', layer: 'VAND', colorIndex: 256, center: { x: 0, y: 0 }, radius: 2 }, { type: 'LINE', layer: 'VAND', colorIndex: 256, startPoint: { x: -2, y: 0 }, endPoint: { x: 2, y: 0 } }] }] } },
+      entities: [
+        { type: 'LINE', layer: 'VAND', colorIndex: 256, startPoint: { x: 0, y: 0 }, endPoint: { x: 500, y: 100 } },
+        { type: 'LWPOLYLINE', layer: 'VAND', colorIndex: 1, flag: 0, vertices: [{ x: 0, y: 50, bulge: 0.5 }, { x: 100, y: 50, bulge: 0 }, { x: 150, y: 120 }] },
+        { type: 'ARC', layer: 'VAND', colorIndex: 3, center: { x: 300, y: 50 }, radius: 40, startAngle: 0, endAngle: 3.14159 },
+        { type: 'INSERT', name: 'BRØND', layer: 'VAND', colorIndex: 256, insertionPoint: { x: 250, y: 60 }, xScale: 3, yScale: 3, rotation: 0.3 },
+        { type: 'TEXT', layer: 'VAND', colorIndex: 7, startPoint: { x: 100, y: 10 }, text: 'Brønd B1 kote 12,3', textHeight: 8, rotation: 0 },
+        { type: 'LINE', layer: 'SKJULT', colorIndex: 256, startPoint: { x: 0, y: 0 }, endPoint: { x: 400, y: 400 } },
+        { type: 'LINE', layer: 'VAND', colorIndex: 256, startPoint: { x: 9e6, y: 9e6 }, endPoint: { x: 9e6 + 1, y: 9e6 } }
+      ] };
+    MP.dwg = { m: { Dwg_File_Type: { DWG: 0 } }, L: { dwg_read_data() { return {}; }, convert() { return db; }, dwg_free() { } } };
+    const r = await mapDwgToImage(new File([new Uint8Array(10)], 'Test.dwg'), () => { });
+    const bmp = await createImageBitmap(r.file), c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; const g = c.getContext('2d'); g.drawImage(bmp, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data; let non = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 200 || d[i + 1] < 200 || d[i + 2] < 200) non++;
+    return { name: r.file.name, w: c.width, h: c.height, count: r.count, non, url: c.toDataURL('image/png').slice(22) };
+  });
+  require('fs').writeFileSync('/var/tmp/dwg_test.png', Buffer.from(out.url, 'base64')); delete out.url; console.log(JSON.stringify(out), errs);
+  const ok = out.name === 'Test.png' && out.non > 500 && out.count >= 6 && out.w <= 10000 && !errs.length; console.log(ok ? 'ALT OK' : 'FEJL'); await b.close();
+})();

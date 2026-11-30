@@ -10882,7 +10882,7 @@ function mapRender() {
 function mapUploadHtml(hasMaps) {
     return `<div class="bg-card border border-card rounded-2xl p-5 space-y-3"><div><p class="font-black text-white text-base">${hasMaps ? 'Nyt kort' : 'Opret byggepladskort'}</p><p class="text-xs text-gray-400 mt-0.5">Upload en plantegning (PDF) eller et luftfoto/billede. Bagefter placerer du den på kortet, så din position og KS-punkterne passer.</p></div>` +
         `<div><label class="lbl">Navn</label><input id="map-name" maxlength="80" placeholder="Fx Situationsplan, Etage 1" class="${mapInp}"></div>` +
-        `<div><label class="lbl">Fil</label><input id="map-file" type="file" accept="image/*,application/pdf" class="${mapInp}"></div>` +
+        `<div><label class="lbl">Fil</label><input id="map-file" type="file" accept="image/*,application/pdf,.dwg" class="${mapInp}"></div>` +
         `<div><label class="lbl">Sider i PDF</label><input id="map-page" type="text" inputmode="text" value="1" placeholder="Fx 1, 2-4 eller alle" class="${mapInp}"><p class="text-[11px] text-gray-500 mt-1">Hver side bliver et kort. Store tegninger gøres klar, så de åbner hurtigt og kan zoomes helt ind.</p></div>` +
         `<div class="flex gap-2"><button id="map-up-btn" type="button" onclick="mapUpload()" class="flex-1 brand-orange text-white py-3.5 rounded-xl font-black text-sm">Upload</button>${hasMaps ? `<button type="button" onclick="mapCancelNew()" class="bg-gray-800 border border-gray-700 text-gray-200 px-4 py-3.5 rounded-xl font-black text-sm">Annuller</button>` : ''}</div></div>`;
 }
@@ -11200,14 +11200,117 @@ async function mapUploadOne(file, isPdf, doc, page, name, prog) {
         throw e;
     }
 }
+/* ---- DWG: læses i browseren (libredwg-web, WASM) og tegnes som billede, så resten af kortet virker som før ---- */
+const DWG_LIB = 'https://cdn.jsdelivr.net/npm/@mlightcad/libredwg-web@0.9.6/dist/libredwg-web.js';
+async function mapLoadDwgLib() {
+    if (MP.dwg) return MP.dwg;
+    let m; try { m = await import(DWG_LIB); } catch (e) { throw new Error('Kunne ikke hente DWG-læseren. Tjek forbindelsen, eller upload en PDF af tegningen.'); }
+    let L; try { L = await m.LibreDwg.create(); } catch (e) { throw new Error('DWG-læseren kunne ikke starte i denne browser. Upload en PDF af tegningen.'); }
+    return (MP.dwg = { m, L });
+}
+const DWG_ACI = { 1: '#d00000', 2: '#b09000', 3: '#008000', 4: '#008b8b', 5: '#0000d0', 6: '#b000b0', 7: '#000000', 8: '#606060', 9: '#909090' };
+function dwgColor(ci, tc) {
+    if (typeof tc === 'number' && tc > 0 && tc <= 0xFFFFFF && tc !== 0) { const c = '#' + tc.toString(16).padStart(6, '0'); return c === '#ffffff' ? '#000000' : c; }
+    if (DWG_ACI[ci]) return DWG_ACI[ci];
+    if (ci >= 10 && ci <= 249) return 'hsl(' + ((ci - 10) * 15 % 360) + ',70%,' + ([30, 45, 38, 52, 25][ci % 5]) + '%)';
+    return '#000000';
+}
+function dwgBuild(db, maxPrims) {
+    const prims = [], types = {}, P = o => o && typeof o.x === 'number' && isFinite(o.x) && isFinite(o.y) ? o : null;
+    const layers = {}, lent = (db && db.tables && db.tables.LAYER && db.tables.LAYER.entries) || [];
+    lent.forEach(l => { layers[l.name] = l; });
+    const blocks = {}, bent = (db && db.tables && db.tables.BLOCK_RECORD && db.tables.BLOCK_RECORD.entries) || [];
+    bent.forEach(b => { if (b && b.name) blocks[b.name] = b.entities || []; });
+    const ang = a => (typeof a === 'number' ? a : 0);
+    const rad = (a, b) => (Math.abs(a) <= 6.3 && Math.abs(b) <= 6.3) ? [a, b] : [a * Math.PI / 180, b * Math.PI / 180];
+    const ap = (M, x, y) => [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]];
+    const mul = (A, B) => [A[0] * B[0] + A[2] * B[1], A[1] * B[0] + A[3] * B[1], A[0] * B[2] + A[2] * B[3], A[1] * B[2] + A[3] * B[3], A[0] * B[4] + A[2] * B[5] + A[4], A[1] * B[4] + A[3] * B[5] + A[5]];
+    const colorOf = (e, inh) => { const l = layers[e.layer]; let ci = e.colorIndex; if (ci === 256 || ci == null) ci = l ? l.colorIndex : 7; if (ci === 0) return inh || '#000000'; return dwgColor(Math.abs(ci), e.color && e.color > 0 ? e.color : 0); };
+    const hidden = e => { const l = layers[e.layer]; return !!(l && (l.off === true || l.frozen === true || (typeof l.colorIndex === 'number' && l.colorIndex < 0))) || e.visible === false || e.isVisible === false; };
+    const arcPts = (cx, cy, r, a0, a1, M) => { let d = a1 - a0; while (d <= 0) d += Math.PI * 2; const n = Math.max(6, Math.ceil(d / (Math.PI / 24))), out = []; for (let i = 0; i <= n; i++) { const a = a0 + d * i / n; out.push(ap(M, cx + r * Math.cos(a), cy + r * Math.sin(a))); } return out; };
+    const bulgePts = (v, closed, M) => {
+        const out = [], n = v.length;
+        for (let i = 0; i < n; i++) {
+            const a = v[i], b = v[(i + 1) % n]; out.push(ap(M, a.x, a.y));
+            if (i === n - 1 && !closed) break;
+            const bu = a.bulge || 0; if (!bu) continue;
+            const dx = b.x - a.x, dy = b.y - a.y, c = Math.hypot(dx, dy); if (c < 1e-12) continue;
+            const th = 4 * Math.atan(bu), off = (c / 2) * ((1 - bu * bu) / (2 * bu));
+            const cx = (a.x + b.x) / 2 - dy / c * off, cy = (a.y + b.y) / 2 + dx / c * off, r = Math.hypot(a.x - cx, a.y - cy), a0 = Math.atan2(a.y - cy, a.x - cx);
+            const k = Math.max(4, Math.ceil(Math.abs(th) / (Math.PI / 24)));
+            for (let j = 1; j < k; j++) { const t = a0 + th * j / k; out.push(ap(M, cx + r * Math.cos(t), cy + r * Math.sin(t))); }
+        }
+        return out;
+    };
+    const clean = t => String(t || '').replace(/\\P/g, ' ').replace(/\\[A-Za-z][^;]*;/g, '').replace(/[{}]/g, '').replace(/\\~/g, ' ').replace(/%%[cC]/g, 'Ø').replace(/%%[dD]/g, '°').replace(/%%[pP]/g, '±');
+    function walk(list, M, inh, depth) {
+        for (const e of list || []) {
+            if (prims.length > maxPrims) return; if (!e || hidden(e)) continue;
+            const t = e.type; types[t] = (types[t] || 0) + 1; const col = colorOf(e, inh);
+            if (t === 'LINE') { const a = P(e.startPoint), b = P(e.endPoint); if (a && b) prims.push({ k: 'l', p: [ap(M, a.x, a.y), ap(M, b.x, b.y)], c: col }); }
+            else if (t === 'LWPOLYLINE') { const v = (e.vertices || []).filter(P); if (v.length > 1) prims.push({ k: 'l', p: bulgePts(v, (e.flag & 1) === 1 || e.closed === true, M), c: col, z: (e.flag & 1) === 1 || e.closed === true }); }
+            else if (t === 'POLYLINE' || t === 'POLYLINE2D' || t === 'POLYLINE3D') { const v = (e.vertices || []).filter(P); if (v.length > 1) prims.push({ k: 'l', p: bulgePts(v, (e.flag & 1) === 1, M), c: col, z: (e.flag & 1) === 1 }); }
+            else if (t === 'CIRCLE') { const c = P(e.center); if (c && e.radius > 0) prims.push({ k: 'l', p: arcPts(c.x, c.y, e.radius, 0, Math.PI * 2, M), c: col, z: true }); }
+            else if (t === 'ARC') { const c = P(e.center); if (c && e.radius > 0) { const [a0, a1] = rad(ang(e.startAngle), ang(e.endAngle)); prims.push({ k: 'l', p: arcPts(c.x, c.y, e.radius, a0, a1, M), c: col }); } }
+            else if (t === 'ELLIPSE') { const c = P(e.center), m = P(e.majorAxisEndPoint || e.majorAxis); if (c && m) { const rM = Math.hypot(m.x, m.y), rm = rM * (e.axisRatio || 1), rot = Math.atan2(m.y, m.x); let a0 = ang(e.startAngle), a1 = e.endAngle != null ? e.endAngle : Math.PI * 2; if (Math.abs(a1 - a0) < 1e-9) a1 = a0 + Math.PI * 2; const n = 48, out = []; let d = a1 - a0; while (d <= 0) d += Math.PI * 2; for (let i = 0; i <= n; i++) { const a = a0 + d * i / n, x = rM * Math.cos(a), y = rm * Math.sin(a); out.push(ap(M, c.x + x * Math.cos(rot) - y * Math.sin(rot), c.y + x * Math.sin(rot) + y * Math.cos(rot))); } prims.push({ k: 'l', p: out, c: col }); } }
+            else if (t === 'SPLINE') { const v = ((e.fitPoints && e.fitPoints.length ? e.fitPoints : e.controlPoints) || []).filter(P); if (v.length > 1) prims.push({ k: 'l', p: v.map(q => ap(M, q.x, q.y)), c: col }); }
+            else if (t === 'TEXT' || t === 'MTEXT' || t === 'ATTRIB' || t === 'ATTDEF') { const q = P(e.startPoint || e.insertionPoint || e.insertPoint), tx = clean(e.text || e.textString || e.value), h = e.textHeight || e.height || 0; if (q && tx && h > 0) { const rot = ang(e.rotation); const sc = Math.hypot(M[0], M[1]) || 1; const o = ap(M, q.x, q.y); prims.push({ k: 't', x: o[0], y: o[1], s: h * sc, r: rot + Math.atan2(M[1], M[0]), tx: tx.split('\n')[0].slice(0, 200), c: col }); } }
+            else if (t === 'INSERT') {
+                const q = P(e.insertionPoint), b = blocks[e.name]; if (q && b && depth < 6) {
+                    const sx = e.xScale || 1, sy = e.yScale || 1, r = ang(e.rotation), cr = Math.cos(r), sr = Math.sin(r);
+                    walk(b, mul(M, [cr * sx, sr * sx, -sr * sy, cr * sy, q.x, q.y]), col, depth + 1);
+                }
+            }
+        }
+    }
+    walk(db.entities || [], [1, 0, 0, 1, 0, 0], '#000000', 0);
+    return { prims, types };
+}
+function dwgExtent(prims) {
+    const xs = [], ys = [];
+    prims.forEach(q => { if (q.k === 'l') q.p.forEach(a => { xs.push(a[0]); ys.push(a[1]); }); else { xs.push(q.x); ys.push(q.y); } });
+    if (!xs.length) return null;
+    const sx = xs.slice().sort((a, b) => a - b), sy = ys.slice().sort((a, b) => a - b), n = sx.length, q = f => [sx[Math.floor(n * f)], sy[Math.floor(n * f)]];
+    const full = { x0: sx[0], x1: sx[n - 1], y0: sy[0], y1: sy[n - 1] };
+    const lo = q(0.03), hi = q(0.97), px = (hi[0] - lo[0]) * 0.2, py = (hi[1] - lo[1]) * 0.2;
+    const core = { x0: lo[0] - px, x1: hi[0] + px, y0: lo[1] - py, y1: hi[1] + py };
+    const area = b => Math.max(1e-9, (b.x1 - b.x0) * (b.y1 - b.y0));
+    return area(full) > area(core) * 25 ? core : full;
+}
+async function mapDwgToImage(file, prog) {
+    prog && prog('Henter DWG-læser…');
+    const { m, L } = await mapLoadDwgLib();
+    prog && prog('Læser tegningen…');
+    const buf = await file.arrayBuffer();
+    let db, dwg;
+    try { dwg = L.dwg_read_data(buf, m.Dwg_File_Type.DWG); db = L.convert(dwg); }
+    catch (e) { throw new Error('Tegningen kunne ikke læses som DWG. Upload en PDF af den.'); }
+    finally { try { if (dwg) L.dwg_free(dwg); } catch (e) { /* ignore */ } }
+    const { prims, types } = dwgBuild(db, 3000000);
+    const bb = dwgExtent(prims);
+    if (!bb) throw new Error('Fandt ingen tegneelementer i DWG-filen (' + (Object.keys(types).slice(0, 6).join(', ') || 'tom') + '). Upload en PDF af den.');
+    const w = Math.max(1e-6, bb.x1 - bb.x0), h = Math.max(1e-6, bb.y1 - bb.y0), top = 10000, k = Math.min(top / Math.max(w, h), Math.sqrt(8e7 / (w * h)));
+    const W = Math.max(200, Math.round(w * k)), H = Math.max(200, Math.round(h * k));
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.lineJoin = 'round'; g.lineCap = 'round'; g.lineWidth = W > 6000 ? 1.8 : 1.4;
+    const X = x => (x - bb.x0) * k, Y = y => H - (y - bb.y0) * k;
+    for (const q of prims) {
+        if (q.k === 'l') { g.strokeStyle = q.c; g.beginPath(); q.p.forEach((a, i) => i ? g.lineTo(X(a[0]), Y(a[1])) : g.moveTo(X(a[0]), Y(a[1]))); if (q.z) g.closePath(); g.stroke(); }
+        else { const sz = q.s * k; if (sz < 3 || sz > 400) continue; g.save(); g.translate(X(q.x), Y(q.y)); g.rotate(-q.r); g.fillStyle = q.c; g.font = sz + 'px sans-serif'; g.fillText(q.tx, 0, 0); g.restore(); }
+    }
+    const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+    if (!blob) throw new Error('Kunne ikke tegne DWG-filen.');
+    return { file: new File([blob], file.name.replace(/\.dwg$/i, '') + '.png', { type: 'image/png' }), count: prims.length, types };
+}
 async function mapUpload() {
     if (MP.busy || !mapMgr() || !mapProjectId()) return;
-    const file = $('map-file') && $('map-file').files[0], spec = ($('map-page') && $('map-page').value) || '1';
-    if (!file) return toast('Vælg en tegning (PDF eller billede).');
+    let file = $('map-file') && $('map-file').files[0]; const spec = ($('map-page') && $('map-page').value) || '1';
+    if (!file) return toast('Vælg en tegning (PDF, billede eller DWG).');
     const name = (($('map-name').value || '').trim() || file.name.replace(/\.[^.]+$/, '')).slice(0, 80) || 'Kort';
     const btn = $('map-up-btn'); MP.busy = true; if (btn) { btn.disabled = true; btn.textContent = 'Behandler tegningen…'; }
     const made = [];
     try {
+        if (/\.dwg$/i.test(file.name)) { const r = await mapDwgToImage(file, t => { if (btn) btn.textContent = t; }); file = r.file; }
         const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
         let doc = null, pages = [0];
         if (isPdf) { const lib = await mapLoadPdfJs(); doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise; pages = mapParsePages(spec, doc.numPages); }
