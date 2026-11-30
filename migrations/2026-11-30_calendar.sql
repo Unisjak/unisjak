@@ -13,6 +13,7 @@ create table if not exists public.crm_appointments (
 );
 create index if not exists crm_appointments_starts_idx on public.crm_appointments (starts_at);
 create index if not exists crm_appointments_acct_idx on public.crm_appointments (account_id);
+grant select, insert, update, delete on public.crm_appointments to authenticated;
 alter table public.crm_appointments enable row level security;
 drop policy if exists crm_appointments_sa on public.crm_appointments;
 create policy crm_appointments_sa on public.crm_appointments for all to authenticated
