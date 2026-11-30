@@ -13,3 +13,5 @@ alter table public.site_maps add constraint site_maps_width_check check (width >
 -- Danske landmålersystemer: DKTM1-4 (ETRS89) ud over UTM32/33
 alter table public.site_maps drop constraint if exists site_maps_crs_check;
 alter table public.site_maps add constraint site_maps_crs_check check (crs = any (array['EPSG:25832','EPSG:25833','EPSG:4093','EPSG:4094','EPSG:4095','EPSG:4096','WGS84']));
+-- bucket tillader nu også application/json (features.json til DWG-kort)
+update storage.buckets set allowed_mime_types = array['image/jpeg','image/png','image/webp','application/json'] where id = 'site-maps';

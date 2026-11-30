@@ -10847,7 +10847,7 @@ function mapSync() {   // kaldes ved hver gentegning: følger sagsskift og nye K
 const mapPinSig = () => mapProjectId() + '|' + mapPts().list.map(p => p.id + ':' + p.lat + ':' + p.title + (p.raw && p.raw.updated_at || '') + p.status).join(',');
 function mapTeardown() {
     if (MP.map) { try { MP.map.remove(); } catch (e) { /* ignore */ } }
-    MP.map = null; MP.layer = null; MP.ctrlLayer = null; MP.meLayer = null;
+    MP.map = null; MP.layer = null; MP.ctrlLayer = null; MP.meLayer = null; MP.vec = null; MP.tl = null;
     if (MP.pickMap) { try { MP.pickMap.remove(); } catch (e) { /* ignore */ } MP.pickMap = null; }
     const pk = $('map-pick'); if (pk) pk.remove();
 }
@@ -10924,20 +10924,128 @@ function mapTileLayer(m, T) {
     });
     return new Grid({ tileSize: T.size || MAP_TILE, minZoom: -T.n - 3, maxZoom: 6, minNativeZoom: -T.n, maxNativeZoom: 0, noWrap: true, keepBuffer: 1, updateWhenZooming: false });
 }
+/* ---- DWG-data i kortet: skarp vektortegning ved indzoomning, tryk for oplysninger og lagvælger ---- */
+const VEC_HINT = { RGN: 'Regnvand', SPV: 'Spildevand', SPI: 'Spildevand', DRA: 'Dræn', VAN: 'Vand', KAB: 'Kabel', GAS: 'Gas', FJV: 'Fjernvarme', LEDN: 'Ledning', BRON: 'Brønd', KOTE: 'Kote', TEKST: 'Tekst', VEJ: 'Vej', KANT: 'Kantsten' };
+function vecHint(layer) { const out = []; String(layer).split(/[_\-\s.]+/).forEach(t => { const u = t.toUpperCase(), h = VEC_HINT[u] || VEC_HINT[u.replace(/[TR]$/, '')]; if (h && !out.includes(h)) out.push(h); }); return out.join(' · '); }
+const VEC_TY = { LINE: 'Linje', LWPOLYLINE: 'Polylinje', POLYLINE: 'Polylinje', POLYLINE2D: 'Polylinje', POLYLINE3D: 'Polylinje (3D)', CIRCLE: 'Cirkel', ARC: 'Bue', ELLIPSE: 'Ellipse', SPLINE: 'Kurve', TEXT: 'Tekst', MTEXT: 'Tekst', ATTRIB: 'Tekst', ATTDEF: 'Tekst', POINT: 'Punkt' };
+function vecParse(j) {
+    const k = j.k, H = j.H, items = [];
+    for (const it of j.I) {
+        const o = { t: it[0], li: it[1], ci: it[2] };
+        if (o.t === 0) {
+            o.z = it[3]; o.ty = it[4]; o.r = it[5] / 100; o.bk = it[6]; const a = it[7], n = a.length / 2; o.px = new Float64Array(n); o.py = new Float64Array(n);
+            let x0 = 1e300, x1 = -1e300, y0 = 1e300, y1 = -1e300;
+            for (let i = 0; i < n; i++) { const x = a[2 * i] / 100 * k, y = H - a[2 * i + 1] / 100 * k; o.px[i] = x; o.py[i] = y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+            o.x0 = x0; o.x1 = x1; o.y0 = y0; o.y1 = y1;
+        } else if (o.t === 1) { o.ty = it[3]; o.bk = it[4]; o.x = it[5] / 100 * k; o.y = H - it[6] / 100 * k; o.sz = it[7] / 100 * k; o.rot = it[8] / 1000; o.tx = it[9]; const w = o.tx.length * o.sz * 0.6; o.x0 = o.x - w; o.x1 = o.x + w; o.y0 = o.y - o.sz * 2 - w; o.y1 = o.y + o.sz * 2 + w; }
+        else { o.ty = it[3]; o.bk = it[4]; o.x = it[5] / 100 * k; o.y = H - it[6] / 100 * k; o.x0 = o.x1 = o.x; o.y0 = o.y1 = o.y; }
+        items.push(o);
+    }
+    const cnt = j.L.map(() => 0); items.forEach(o => cnt[o.li]++);
+    return { items, L: j.L, C: j.C, T: j.T, B: j.B, cnt, k, H, ox: j.ox, oy: j.oy, crs: j.crs };
+}
+async function mapVecInit(m, T, map, el, setup) {
+    const dl = await sb.storage.from(MB).download(T.base + T.feat); if (dl.error || !dl.data) throw dl.error || new Error('data');
+    const F = vecParse(JSON.parse(await dl.data.text()));
+    if (MP.map !== map) return;
+    const cv = document.createElement('canvas'); cv.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;z-index:399'; el.appendChild(cv);
+    const V = MP.vec = Object.assign(F, { map, cv, W: m.width, tl: MP.tl, hidden: new Set(), sel: null, raf: 0, last: null });
+    const sched = () => { if (V.raf) return; V.raf = requestAnimationFrame(() => { V.raf = 0; if (MP.vec === V) try { vecDraw(); } catch (e) { console.error('vecDraw', e); } }); };
+    V.sched = sched; map.on('move zoom resize moveend zoomend viewreset', sched); sched();
+    const box = (id, css) => { const d = document.createElement('div'); d.id = id; d.style.cssText = css; el.appendChild(d); if (window.L && L.DomEvent) { L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); } return d; };
+    const lb = box('map-lay-btn', 'position:absolute;top:10px;right:10px;z-index:1000');
+    lb.innerHTML = '<button type="button" id="map-lay-toggle" style="background:#fff;border:2px solid rgba(0,0,0,.25);border-radius:10px;padding:10px 14px;font:800 13px system-ui;color:#12233F">Lag</button>';
+    box('map-lay', 'position:absolute;top:56px;right:10px;z-index:1000;background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.3);padding:10px;max-height:60%;overflow:auto;display:none;min-width:240px;max-width:85%');
+    box('map-feat', 'position:absolute;left:8px;right:8px;bottom:8px;z-index:1000;background:#fff;border-radius:14px;box-shadow:0 2px 12px rgba(0,0,0,.35);padding:12px 14px;display:none;max-height:55%;overflow:auto;font:13px/1.45 system-ui;color:#12233F');
+    $('map-lay-toggle').onclick = () => { const p = $('map-lay'); if (p.style.display === 'none') { vecLayHtml(); p.style.display = 'block'; } else p.style.display = 'none'; };
+    if (!setup) map.on('click', ev => { if (MP.vec !== V || MP.mode === 'setup') return; vecPick(ev.containerPoint.x, ev.containerPoint.y); });
+}
+function vecLayHtml() {
+    const V = MP.vec, p = $('map-lay'); if (!V || !p) return;
+    const idx = V.L.map((n, i) => i).sort((a, b) => V.cnt[b] - V.cnt[a]);
+    p.innerHTML = '<div style="display:flex;gap:8px;margin-bottom:8px"><button type="button" data-vl="all" style="flex:1;padding:8px;border-radius:8px;background:#eef;font-weight:800">Alle til</button><button type="button" data-vl="none" style="flex:1;padding:8px;border-radius:8px;background:#eef;font-weight:800">Alle fra</button></div>' +
+        idx.map(i => `<label style="display:flex;align-items:center;gap:8px;padding:7px 2px;border-top:1px solid #eee"><input type="checkbox" data-vli="${i}" ${V.hidden.has(i) ? '' : 'checked'} style="width:20px;height:20px"><span style="flex:1;font:700 12px system-ui;word-break:break-all">${esc(V.L[i])}</span><span style="color:#888;font-size:11px">${V.cnt[i]}</span></label>`).join('');
+    p.querySelectorAll('input[data-vli]').forEach(c => { c.onchange = () => { const i = +c.dataset.vli; if (c.checked) V.hidden.delete(i); else V.hidden.add(i); V.sel = null; const f = $('map-feat'); if (f) f.style.display = 'none'; V.sched(); }; });
+    p.querySelectorAll('button[data-vl]').forEach(b => { b.onclick = () => { if (b.dataset.vl === 'all') V.hidden.clear(); else V.L.forEach((n, i) => V.hidden.add(i)); vecLayHtml(); V.sched(); }; });
+}
+function vecDraw() {
+    const V = MP.vec; if (!V) return; const map = V.map, cv = V.cv, sz = map.getSize(), dpr = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(sz.x * dpr) || cv.height !== Math.round(sz.y * dpr)) { cv.width = Math.round(sz.x * dpr); cv.height = Math.round(sz.y * dpr); cv.style.width = sz.x + 'px'; cv.style.height = sz.y + 'px'; }
+    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, sz.x, sz.y);
+    const z = map.getZoom(), s = Math.pow(2, z), tl = map.containerPointToLatLng([0, 0]), x0 = tl.lng, y0 = -tl.lat, x1 = x0 + sz.x / s, y1 = y0 + sz.y / s;
+    const active = z >= -2 || V.hidden.size > 0;
+    if (V.tl && V.act !== active) { V.act = active; try { V.tl.setOpacity(active ? 0 : 1); } catch (e) { /* ignore */ } }
+    const X = v => (v - x0) * s, Y = v => (v - y0) * s;
+    if (active) {
+        g.fillStyle = '#fff'; g.fillRect(X(0), Y(0), X(V.W) - X(0), Y(V.H) - Y(0));
+        g.lineJoin = 'round'; g.lineCap = 'round'; g.lineWidth = 1.3; let nt = 0;
+        for (const o of V.items) {
+            if (o.x1 < x0 || o.x0 > x1 || o.y1 < y0 || o.y0 > y1 || V.hidden.has(o.li)) continue;
+            if (o.t === 0) { g.strokeStyle = V.C[o.ci]; g.beginPath(); for (let i = 0; i < o.px.length; i++) { const a = X(o.px[i]), b = Y(o.py[i]); if (i) g.lineTo(a, b); else g.moveTo(a, b); } if (o.z) g.closePath(); g.stroke(); }
+            else if (o.t === 1) { const fs = o.sz * s; if (fs < 6 || fs > 300 || nt > 3500) continue; nt++; g.save(); g.translate(X(o.x), Y(o.y)); g.rotate(-o.rot); g.fillStyle = V.C[o.ci]; g.font = fs + 'px sans-serif'; g.fillText(o.tx, 0, 0); g.restore(); }
+            else { g.fillStyle = V.C[o.ci]; g.beginPath(); g.arc(X(o.x), Y(o.y), 2.4, 0, 6.3); g.fill(); }
+        }
+    }
+    const o = V.sel;
+    if (o) {
+        g.strokeStyle = '#FF5500'; g.fillStyle = '#FF5500'; g.lineWidth = 4; g.lineJoin = 'round'; g.lineCap = 'round';
+        if (o.t === 0) { g.beginPath(); for (let i = 0; i < o.px.length; i++) { const a = X(o.px[i]), b = Y(o.py[i]); if (i) g.lineTo(a, b); else g.moveTo(a, b); } if (o.z) g.closePath(); g.stroke(); }
+        else { g.lineWidth = 3; g.beginPath(); g.arc(X(o.x), Y(o.y), 14, 0, 6.3); g.stroke(); }
+    }
+}
+function vecSegDist(px, py, ax, ay, bx, by) { const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy; let t = l2 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(px - (ax + t * dx), py - (ay + t * dy)); }
+function vecPick(cx, cy) {
+    const V = MP.vec; if (!V) return; const map = V.map, s = Math.pow(2, map.getZoom()), ll = map.containerPointToLatLng([cx, cy]), px = ll.lng, py = -ll.lat, tol = 16 / s;
+    let best = null, bd = tol;
+    for (const o of V.items) {
+        if (V.hidden.has(o.li) && true) continue;
+        if (o.t === 0) {
+            if (px < o.x0 - tol || px > o.x1 + tol || py < o.y0 - tol || py > o.y1 + tol) continue;
+            for (let i = 1; i < o.px.length; i++) { const d = vecSegDist(px, py, o.px[i - 1], o.py[i - 1], o.px[i], o.py[i]); if (d < bd) { bd = d; best = o; } }
+            if (o.z && o.px.length > 2) { const d = vecSegDist(px, py, o.px[o.px.length - 1], o.py[o.px.length - 1], o.px[0], o.py[0]); if (d < bd) { bd = d; best = o; } }
+        } else {
+            const d = Math.hypot(px - o.x, py - o.y) + (o.t === 1 ? tol * 0.3 : 0); if (d < bd) { bd = d; best = o; }
+        }
+    }
+    V.sel = best; V.sched();
+    const f = $('map-feat'); if (!f) return;
+    if (!best) { f.style.display = 'none'; return; }
+    f.innerHTML = vecInfoHtml(best, px, py); f.style.display = 'block';
+    const c = $('map-feat-x'); if (c) c.onclick = () => { V.sel = null; f.style.display = 'none'; V.sched(); };
+}
+function vecInfoHtml(o, px, py) {
+    const V = MP.vec, k = V.k, ty = V.T[o.ty] || '', lay = V.L[o.li], hint = vecHint(lay), row = (a, b) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-top:1px solid #eee"><span style="color:#667">${a}</span><b style="text-align:right">${b}</b></div>`;
+    const dk = v => v.toLocaleString('da-DK', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    let kind = VEC_TY[ty] || ty || 'Element', len = 0;
+    if (o.t === 0) for (let i = 1; i < o.px.length; i++) len += Math.hypot(o.px[i] - o.px[i - 1], o.py[i] - o.py[i - 1]) / k;
+    let h = `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div><div style="font:900 16px system-ui">${esc(hint || kind)}</div><div style="font:700 12px monospace;color:#667;word-break:break-all">${esc(lay)}</div></div><button type="button" id="map-feat-x" style="padding:6px 12px;border-radius:8px;background:#eef;font:900 14px system-ui">✕</button></div>`;
+    h += row('Type', esc(kind) + (o.bk != null && o.bk >= 0 ? ' · blok ' + esc(V.B[o.bk]) : ''));
+    if (o.t === 1) h += row('Tekst', esc(o.tx));
+    if (o.t === 0 && o.r > 0 && ty === 'CIRCLE') h += row('Diameter', 'Ø ' + dk(o.r * 2 * 1000).replace(/,00$/, '') + ' mm');
+    else if (o.t === 0 && len > 0) h += row('Længde', dk(len) + ' m');
+    const near = []; for (const t of V.items) { if (t.t !== 1 || V.hidden.has(t.li) || t === o) continue; const d = Math.hypot(t.x - px, t.y - py) / k; if (d <= 6) near.push([d, t]); }
+    near.sort((a, b) => a[0] - b[0]);
+    if (near.length) h += row('Tekster i nærheden', near.slice(0, 5).map(a => esc(a[1].tx) + ' <span style="color:#889;font-weight:400">(' + a[0].toFixed(1).replace('.', ',') + ' m)</span>').join('<br>'));
+    const E = V.ox + px / k, N = V.oy + (V.H - py) / k;
+    h += row('Øst / Nord' + (V.crs ? ' (' + esc((GEO.NAMES[V.crs] || V.crs).replace('ETRS89 / ', '')) + ')' : ''), dk(E) + '<br>' + dk(N));
+    h += `<div style="font-size:11px;color:#889;margin-top:6px">Lagnavn og tegning kommer fra DWG-filen. Mål og diameter er aflæst fra tegnede elementer.</div>`;
+    return h;
+}
 async function mapDraw(m, fit, setup) {
     const el = $('map-canvas'); if (!el || typeof L === 'undefined') return;
     const T = m.tiles && m.tiles.base ? m.tiles : null; let url = null;
     if (!T) { try { url = await mapSignedUrl(m); } catch (e) { el.innerHTML = '<p class="p-5 text-sm text-red-300 font-bold">Kunne ikke hente tegningen.</p>'; return; } }
     if ($('map-canvas') !== el) return;   // visningen er skiftet imens
     const bounds = [[-m.height, 0], [0, m.width]];
-    const map = L.map(el, { crs: L.CRS.Simple, minZoom: T ? -T.n - 1 : -4, maxZoom: T ? 2 : 3, zoomSnap: 0.25, attributionControl: false, zoomControl: !isTouchDevice(), maxBoundsViscosity: 0.6 });
-    MP.map = map; if (T) mapTileLayer(m, T).addTo(map); else L.imageOverlay(url, bounds).addTo(map);
+    const map = L.map(el, { crs: L.CRS.Simple, minZoom: T ? -T.n - 1 : -4, maxZoom: T ? 2 : 3, zoomSnap: 0.25, zoomAnimation: !(T && T.feat), attributionControl: false, zoomControl: !isTouchDevice(), maxBoundsViscosity: 0.6 });
+    MP.map = map; if (T) { MP.tl = mapTileLayer(m, T); MP.tl.addTo(map); } else L.imageOverlay(url, bounds).addTo(map);
     map.fitBounds(bounds); map.setMaxBounds(L.latLngBounds(bounds).pad(0.6));
     MP.layer = L.layerGroup().addTo(map); MP.ctrlLayer = L.layerGroup().addTo(map); MP.meLayer = L.layerGroup().addTo(map);
     MP.sig = mapPinSig(); mapPins();
     if (setup) { mapSheet(); map.on('click', ev => { MP.pend = { px: Math.round(ev.latlng.lng * 10) / 10, py: Math.round(-ev.latlng.lat * 10) / 10 }; mapCtrlMarkers(); mapSheet(); }); mapCtrlMarkers(); }
     else if (fit) { MP.firstFix = true; mapStartLocate(); }
     if (MP.me) mapMe();
+    if (T && T.feat) mapVecInit(m, T, map, el, setup).catch(e => console.error('vec', e));
     setTimeout(() => { try { map.invalidateSize(); } catch (e) { /* ignore */ } }, 200);
 }
 function mapPinColor(p) { return isCasePt(p) ? (isClosed(p) ? '#16A34A' : '#DC2626') : (p.safety_level ? '#DC2626' : '#FF5500'); }
@@ -11077,7 +11185,7 @@ async function mapDelete() {
     if (!confirm('Slet kortet "' + m.name + '"? KS-punkterne bliver ikke slettet, men de vises ikke længere på dette kort.')) return;
     const r = await sb.from('site_maps').delete().eq('id', m.id);
     if (r.error) { console.error(r.error); return toast('Kunne ikke slette kortet.'); }
-    try { const rm = [m.file_path].concat(m.tiles && m.tiles.base ? mapTilePaths(m.tiles) : []); for (let i = 0; i < rm.length; i += 100) await sb.storage.from(MB).remove(rm.slice(i, i + 100)); } catch (e) { /* ignore */ }
+    try { const rm = [m.file_path].concat(m.tiles && m.tiles.base ? mapTilePaths(m.tiles).concat(m.tiles.feat ? [m.tiles.base + m.tiles.feat] : []) : []); for (let i = 0; i < rm.length; i += 100) await sb.storage.from(MB).remove(rm.slice(i, i + 100)); } catch (e) { /* ignore */ }
     MP.list = MP.list.filter(x => x.id !== m.id); MP.cur = MP.list.length ? MP.list[0].id : null; MP.mode = 'view'; MP.draft = null; MP.pend = null;
     toast('Kortet er slettet.', 'ok'); mapRender();
 }
@@ -11200,8 +11308,10 @@ async function mapUploadOne(file, isPdf, doc, page, name, prog, vec) {
             if (r.error) throw r.error; return r.data;
         }
         const meta = mapTileMeta(W, H, base), total = mapTilePaths(meta).length, pool = mapTilePool(done); let n = 0;
+        if (vec && vec.features) { meta.geo = vec.geo; meta.feat = 'features.json'; }
         await mapBuildTiles(bandFn, meta, W, H, pool.put, () => { n++; prog(n, total); });
         await pool.flush();
+        if (vec && vec.features) { const fb = vec.features(); const fu = await sb.storage.from(MB).upload(base + 'features.json', fb, { contentType: 'application/json', upsert: true }); if (fu.error) throw fu.error; done.push(base + 'features.json'); }
         const pc = vec ? vec.preview() : isPdf ? await mapPdfToCanvas(file, page, doc) : await mapImgToCanvas(file);
         const pb = await new Promise(r => pc.toBlob(r, 'image/jpeg', 0.82)); if (!pb) throw new Error('Kunne ikke lave billedet.');
         previewPath = base + 'preview.jpg';
@@ -11257,22 +11367,24 @@ function dwgBuild(db, maxPrims) {
         return out;
     };
     const clean = t => String(t || '').replace(/\\P/g, ' ').replace(/\\[A-Za-z][^;]*;/g, '').replace(/[{}]/g, '').replace(/\\~/g, ' ').replace(/%%[cC]/g, 'Ø').replace(/%%[dD]/g, '°').replace(/%%[pP]/g, '±');
-    function walk(list, M, inh, depth) {
+    function walk(list, M, inh, depth, il, ib) {
         for (const e of list || []) {
             if (prims.length > maxPrims) return; if (!e || hidden(e)) continue;
             const t = e.type; types[t] = (types[t] || 0) + 1; lc[e.layer] = (lc[e.layer] || 0) + 1; const col = colorOf(e, inh);
-            if (t === 'LINE') { const a = P(e.startPoint), b = P(e.endPoint); if (a && b) prims.push({ k: 'l', p: [ap(M, a.x, a.y), ap(M, b.x, b.y)], c: col }); }
-            else if (t === 'LWPOLYLINE') { const v = (e.vertices || []).filter(P); if (v.length > 1) prims.push({ k: 'l', p: bulgePts(v, (e.flag & 1) === 1 || e.closed === true, M), c: col, z: (e.flag & 1) === 1 || e.closed === true }); }
-            else if (t === 'POLYLINE' || t === 'POLYLINE2D' || t === 'POLYLINE3D') { const v = (e.vertices || []).filter(P); if (v.length > 1) prims.push({ k: 'l', p: bulgePts(v, (e.flag & 1) === 1, M), c: col, z: (e.flag & 1) === 1 }); }
-            else if (t === 'CIRCLE') { const c = P(e.center); if (c && e.radius > 0) prims.push({ k: 'l', p: arcPts(c.x, c.y, e.radius, 0, Math.PI * 2, M), c: col, z: true }); }
-            else if (t === 'ARC') { const c = P(e.center); if (c && e.radius > 0) { const [a0, a1] = rad(ang(e.startAngle), ang(e.endAngle)); prims.push({ k: 'l', p: arcPts(c.x, c.y, e.radius, a0, a1, M), c: col }); } }
-            else if (t === 'ELLIPSE') { const c = P(e.center), m = P(e.majorAxisEndPoint || e.majorAxis); if (c && m) { const rM = Math.hypot(m.x, m.y), rm = rM * (e.axisRatio || 1), rot = Math.atan2(m.y, m.x); let a0 = ang(e.startAngle), a1 = e.endAngle != null ? e.endAngle : Math.PI * 2; if (Math.abs(a1 - a0) < 1e-9) a1 = a0 + Math.PI * 2; const n = 48, out = []; let d = a1 - a0; while (d <= 0) d += Math.PI * 2; for (let i = 0; i <= n; i++) { const a = a0 + d * i / n, x = rM * Math.cos(a), y = rm * Math.sin(a); out.push(ap(M, c.x + x * Math.cos(rot) - y * Math.sin(rot), c.y + x * Math.sin(rot) + y * Math.cos(rot))); } prims.push({ k: 'l', p: out, c: col }); } }
-            else if (t === 'SPLINE') { const v = ((e.fitPoints && e.fitPoints.length ? e.fitPoints : e.controlPoints) || []).filter(P); if (v.length > 1) prims.push({ k: 'l', p: v.map(q => ap(M, q.x, q.y)), c: col }); }
-            else if (t === 'TEXT' || t === 'MTEXT' || t === 'ATTRIB' || t === 'ATTDEF') { const q = P(e.startPoint || e.insertionPoint || e.insertPoint), tx = clean(e.text || e.textString || e.value), h = e.textHeight || e.height || 0; if (q && tx && h > 0) { const rot = ang(e.rotation); const sc = Math.hypot(M[0], M[1]) || 1; const o = ap(M, q.x, q.y); prims.push({ k: 't', x: o[0], y: o[1], s: h * sc, r: rot + Math.atan2(M[1], M[0]), tx: tx.split('\n')[0].slice(0, 200), c: col }); } }
+            const ly = (e.layer && e.layer !== '0') ? e.layer : (il || e.layer || '0'), push = o => { o.ly = ly; o.ty = t; if (ib) o.bk = ib; prims.push(o); };
+            if (t === 'LINE') { const a = P(e.startPoint), b = P(e.endPoint); if (a && b) push({ k: 'l', p: [ap(M, a.x, a.y), ap(M, b.x, b.y)], c: col }); }
+            else if (t === 'LWPOLYLINE') { const v = (e.vertices || []).filter(P); if (v.length > 1) push({ k: 'l', p: bulgePts(v, (e.flag & 1) === 1 || e.closed === true, M), c: col, z: (e.flag & 1) === 1 || e.closed === true }); }
+            else if (t === 'POLYLINE' || t === 'POLYLINE2D' || t === 'POLYLINE3D') { const v = (e.vertices || []).filter(P); if (v.length > 1) push({ k: 'l', p: bulgePts(v, (e.flag & 1) === 1, M), c: col, z: (e.flag & 1) === 1 }); }
+            else if (t === 'CIRCLE') { const c = P(e.center); if (c && e.radius > 0) push({ k: 'l', p: arcPts(c.x, c.y, e.radius, 0, Math.PI * 2, M), c: col, z: true, r: e.radius * Math.hypot(M[0], M[1]) }); }
+            else if (t === 'ARC') { const c = P(e.center); if (c && e.radius > 0) { const [a0, a1] = rad(ang(e.startAngle), ang(e.endAngle)); push({ k: 'l', p: arcPts(c.x, c.y, e.radius, a0, a1, M), c: col }); } }
+            else if (t === 'ELLIPSE') { const c = P(e.center), m = P(e.majorAxisEndPoint || e.majorAxis); if (c && m) { const rM = Math.hypot(m.x, m.y), rm = rM * (e.axisRatio || 1), rot = Math.atan2(m.y, m.x); let a0 = ang(e.startAngle), a1 = e.endAngle != null ? e.endAngle : Math.PI * 2; if (Math.abs(a1 - a0) < 1e-9) a1 = a0 + Math.PI * 2; const n = 48, out = []; let d = a1 - a0; while (d <= 0) d += Math.PI * 2; for (let i = 0; i <= n; i++) { const a = a0 + d * i / n, x = rM * Math.cos(a), y = rm * Math.sin(a); out.push(ap(M, c.x + x * Math.cos(rot) - y * Math.sin(rot), c.y + x * Math.sin(rot) + y * Math.cos(rot))); } push({ k: 'l', p: out, c: col }); } }
+            else if (t === 'SPLINE') { const v = ((e.fitPoints && e.fitPoints.length ? e.fitPoints : e.controlPoints) || []).filter(P); if (v.length > 1) push({ k: 'l', p: v.map(q => ap(M, q.x, q.y)), c: col }); }
+            else if (t === 'TEXT' || t === 'MTEXT' || t === 'ATTRIB' || t === 'ATTDEF') { const q = P(e.startPoint || e.insertionPoint || e.insertPoint), tx = clean(e.text || e.textString || e.value), h = e.textHeight || e.height || 0; if (q && tx && h > 0) { const rot = ang(e.rotation); const sc = Math.hypot(M[0], M[1]) || 1; const o = ap(M, q.x, q.y); push({ k: 't', x: o[0], y: o[1], s: h * sc, r: rot + Math.atan2(M[1], M[0]), tx: tx.split('\n')[0].slice(0, 200), c: col }); } }
+            else if (t === 'POINT') { const q = P(e.position || e.point || e.startPoint); if (q) { const o = ap(M, q.x, q.y); push({ k: 'p', x: o[0], y: o[1], c: col }); } }
             else if (t === 'INSERT') {
                 const q = P(e.insertionPoint), b = blocks[e.name]; if (q && b && depth < 6) {
                     const sx = e.xScale || 1, sy = e.yScale || 1, r = ang(e.rotation), cr = Math.cos(r), sr = Math.sin(r);
-                    walk(b, mul(M, [cr * sx, sr * sx, -sr * sy, cr * sy, q.x, q.y]), col, depth + 1);
+                    walk(b, mul(M, [cr * sx, sr * sx, -sr * sy, cr * sy, q.x, q.y]), col, depth + 1, ly, e.name);
                 }
             }
         }
@@ -11345,6 +11457,7 @@ async function mapDwgPrepare(file, prog) {
         for (const q of use) {
             if (q.y1 < ylo - mg || q.y0 > yhi + mg) continue;
             if (q.k === 'l') { g.strokeStyle = q.c; g.beginPath(); q.p.forEach((a, i) => i ? g.lineTo(X(a[0]), Y(a[1])) : g.moveTo(X(a[0]), Y(a[1]))); if (q.z) g.closePath(); g.stroke(); }
+            else if (q.k === 'p') { g.fillStyle = q.c; g.beginPath(); g.arc(X(q.x), Y(q.y), 2.2, 0, 6.3); g.fill(); }
             else { const sz = q.s * kk; if (sz < 3 || sz > 400) continue; g.save(); g.translate(X(q.x), Y(q.y)); g.rotate(-q.r); g.fillStyle = q.c; g.font = sz + 'px sans-serif'; g.fillText(q.tx, 0, 0); g.restore(); }
         }
     };
@@ -11354,7 +11467,18 @@ async function mapDwgPrepare(file, prog) {
         W, H, count: prims.length, types, crs, ctrl, k, bb,
         band: async (kLvl, sc, Wk, ty, th) => {
             const c = document.createElement('canvas'); c.width = Wk; c.height = th; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, Wk, th);
-            const kk = k * sc, Hk = H * sc, oy = ty * MAP_TILE; draw(g, kk, Hk, oy, bb.y0 + (Hk - oy - th) / kk, bb.y0 + (Hk - oy) / kk, sc < 0.5 ? 1.2 : 1.6); return c;
+            const kk = k * sc, Hk = H * sc, oy = ty * MAP_TILE; draw(g, kk, Hk, oy, bb.y0 + (Hk - oy - th) / kk, bb.y0 + (Hk - oy) / kk, sc < 0.5 ? 1.6 : 2); return c;
+        },
+        geo: { ox: bb.x0, oy: bb.y0, k, H, crs: crs || null },
+        features: () => {
+            const L = [], Li = {}, C = [], Ci = {}, T = [], Ti = {}, B = [], Bi = {}, ix = (arr, map, v) => { if (map[v] == null) { map[v] = arr.length; arr.push(v); } return map[v]; }, cm = (v, o) => Math.round((v - o) * 100), I = [];
+            for (const q of use) {
+                const li = ix(L, Li, q.ly || '0'), ci = ix(C, Ci, q.c), ti = ix(T, Ti, q.ty || ''), bi = q.bk ? ix(B, Bi, q.bk) : -1;
+                if (q.k === 'l') { const pts = []; for (const a of q.p) pts.push(cm(a[0], bb.x0), cm(a[1], bb.y0)); I.push([0, li, ci, q.z ? 1 : 0, ti, q.r ? Math.round(q.r * 100) : 0, bi, pts]); }
+                else if (q.k === 't') I.push([1, li, ci, ti, bi, cm(q.x, bb.x0), cm(q.y, bb.y0), Math.round(q.s * 100), Math.round(q.r * 1000), q.tx]);
+                else I.push([2, li, ci, ti, bi, cm(q.x, bb.x0), cm(q.y, bb.y0)]);
+            }
+            return new Blob([JSON.stringify({ v: 1, ox: bb.x0, oy: bb.y0, k, H, crs: crs || null, L, C, T, B, I })], { type: 'application/json' });
         },
         preview: () => { const f = Math.min(1, 1600 / Math.max(W, H)), pw = Math.max(50, Math.round(W * f)), ph = Math.max(50, Math.round(H * f)), c = document.createElement('canvas'); c.width = pw; c.height = ph; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, pw, ph); draw(g, k * f, H * f, 0, bb.y0, bb.y1, 1.2); return c; }
     };
