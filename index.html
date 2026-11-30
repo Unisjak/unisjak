@@ -7304,6 +7304,8 @@ function cleanAi(kind, d) {
             out.start = tm(d.start); out.end = tm(d.end);
             out.pause = (Number.isInteger(d.pause) && d.pause >= 0 && d.pause <= 240) ? d.pause : null;
             out.notes = aiStr(d.notes, 500);
+            out.date = (typeof d.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.date)) ? d.date : null;
+            out.extra = d.extra === true ? true : null;
             break;
         }
         case 'ks':
@@ -7311,7 +7313,11 @@ function cleanAi(kind, d) {
             out.category = KS_CATS.indexOf(d.category) !== -1 ? d.category : null;
             break;
         case 'materiale':
-            out.title = aiStr(d.title, 80); out.quantity = aiStr(d.quantity, 60);
+            if (Array.isArray(d.items) && d.items.length) {
+                const its = d.items.map(i => ({ n: aiStr(i && i.name, 60), q: aiStr(i && i.quantity, 30) })).filter(i => i.n).slice(0, 12);
+                out.title = aiStr(its.map(i => i.n).join(', '), 80);
+                out.quantity = aiStr(its.length === 1 ? its[0].q : its.map(i => (i.q ? i.q + ' ' : '') + i.n).join(', '), 60);
+            } else { out.title = aiStr(d.title, 80); out.quantity = aiStr(d.quantity, 60); }
             out.location = aiStr(d.location, 120); out.note = aiStr(d.note, 500);
             break;
         case 'task':
@@ -7954,10 +7960,10 @@ async function transcribeVoice(blob, kind) {
     if (!tok) throw Object.assign(new Error('auth'), { code: 'auth' });
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 30000);
     try {
-        const r = await fetch('/.netlify/functions/voice-transcribe?kind=' + encodeURIComponent(kind || '') + '&hint=' + encodeURIComponent(voiceHint(kind)), { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': blob.type || 'audio/webm' }, body: blob, signal: ctl.signal });
+        const r = await fetch('/.netlify/functions/voice-transcribe?kind=' + encodeURIComponent(kind || '') + '&today=' + fmtDate(new Date()) + '&hint=' + encodeURIComponent(voiceHint(kind)), { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': blob.type || 'audio/webm' }, body: blob, signal: ctl.signal });
         if (!r.ok) throw Object.assign(new Error('http'), { code: r.status });
         const j = await r.json();
-        return String((j && j.text) || '').trim();
+        return { text: String((j && j.text) || '').trim(), data: (j && j.data) || null };
     } finally { clearTimeout(t); }
 }
 async function startRecVoice(box) {
@@ -7982,8 +7988,8 @@ async function startRecVoice(box) {
         const blob = new Blob(chunks, { type: mr.mimeType || mime || 'audio/webm' });
         if (Date.now() - t0 < 700 || blob.size < 800) { voiceUi(b, 'idle'); return toast('Jeg hørte ingenting – prøv igen eller skriv selv.', 'info'); }
         VC.busy = true; voiceUi(b, 'think', 'Skriver din tale ud…');
-        let text = '';
-        try { text = await transcribeVoice(blob, k); S.sttFails = 0; }
+        let text = '', pre = null;
+        try { const tr = await transcribeVoice(blob, k); text = tr.text; pre = tr.data; S.sttFails = 0; }
         catch (e) {
             VC.busy = false; voiceUi(b, 'idle');
             const code = e && e.code;
@@ -7993,6 +7999,7 @@ async function startRecVoice(box) {
         }
         VC.busy = false;
         if (!text) { voiceUi(b, 'idle'); return toast('Jeg hørte ingenting – prøv igen eller skriv selv.', 'info'); }
+        VC.pre = pre;
         processVoice(b, k, text);
     };
     try { mr.start(); voiceUi(box, 'listen', ''); limit = setTimeout(() => handle.stop(), 110000); }
@@ -8060,7 +8067,8 @@ async function processVoice(box, kind, text) {
         const ctx = voiceCtx();
         const local = parseLocal(kind, text, ctx);
         const localOnly = kind === 'task' || kind === 'subtask' || kind === 'tupd' || kind === 'cupd' || kind === 'sick' || kind === 'multi';   // struktur (hovedopgave/underpunkter/personer) tolkes lokalt
-        const ai = localOnly ? null : await aiParse(kind, text);
+        const pre = VC.pre; VC.pre = null;
+        const ai = localOnly ? null : ((pre && cleanAi(kind, pre)) || await aiParse(kind, text));
         let data = localOnly ? local : mergeVoice(local, ai);
         if (kind === 'shift' && ai && ai.project_number && !local.project_id) {
             const p = ctx.projects.find(x => String(x.case_number || '') === ai.project_number);
@@ -8075,6 +8083,7 @@ async function processVoice(box, kind, text) {
     } catch (e) { fail(e); }
     VC.busy = false;
     voiceUi(box, 'idle');
+    document.querySelectorAll('[data-voicebox="' + box + '"] .vstat').forEach(el => { el.textContent = 'Hørte: “' + text.slice(0, 160) + '”'; });
 }
 function flash(ids) {
     ids.forEach(id => {
@@ -8094,7 +8103,7 @@ async function applyVoice(box, kind, d, text, usedAi) {
     if (kind === 'sick') return openSickCard(d);
     if (kind === 'multi') return openMultiCard(d, text);
     if (kind === 'timer') {
-        if (/\bekstra|merarbejde|tillægsarbejde/i.test(text) && !$('timer-extra').checked) { $('timer-extra').checked = true; fillTimerModal(); }
+        if ((d.extra === true || /\bekstra|merarbejde|tillægsarbejde/i.test(text)) && !$('timer-extra').checked) { $('timer-extra').checked = true; fillTimerModal(); }
         if (d.date) { $('timer-date-input').value = d.date; fillTimerModal(); }
         if ($('timer-start').disabled) return toast('Ugen er godkendt og låst.');
         const got = [];
