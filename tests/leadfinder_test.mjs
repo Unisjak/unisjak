@@ -1,0 +1,28 @@
+import assert from 'node:assert';
+process.env.SUPABASE_URL='https://x.supabase.co'; process.env.SUPABASE_ANON_KEY='a'; process.env.SUPABASE_SERVICE_ROLE_KEY='s';
+const { default: h, parseLines } = await import('../netlify/functions/crm-leadfinder.mjs');
+assert.deepEqual(parseLines('12345678\nHansen Rør ApS\n87654321 info@firma.dk\n12345678\n\n'), [{q:'12345678',email:''},{q:'Hansen Rør ApS',email:''},{q:'87654321',email:'info@firma.dk'}]);
+const calls=[]; const db={accounts:[{cvr:'22222222'}]};
+globalThis.fetch=async (u,o={})=>{ u=String(u); calls.push([u,o.method||'GET']);
+  const R=(b,st=200,hd={})=>new Response(JSON.stringify(b),{status:st,headers:hd});
+  if(u.includes('/auth/v1/user')) return R({id:'u1'});
+  if(u.includes('profiles?')) return R([{active:true,is_superadmin:true}]);
+  if(u.includes('cvrapi.dk')){ const q=decodeURIComponent(u.split('search=')[1]);
+    if(q==='11111111') return R({vat:11111111,name:'Nyt Rør ApS',email:'nyt@roer.dk',city:'Kolding',industrydesc:'VVS'});
+    if(q==='22222222') return R({vat:22222222,name:'Gammel ApS',email:'g@g.dk'});
+    if(q==='33333333') return R({vat:33333333,name:'Afmeldt ApS',email:'stop@x.dk'});
+    if(q==='44444444') return R({vat:44444444,name:'Ophørt ApS',email:'o@o.dk',enddate:'01/01/2020'});
+    return R({error:'NOT_FOUND'}); }
+  if(u.includes('agent_queue?agent=eq.leadfinder')) return R([],200,{'content-range':'0-0/0'});
+  if(u.includes('mail_suppressions')) return R(u.includes('stop%40x.dk')?[{email:'stop@x.dk'}]:[]);
+  if(u.includes('crm_accounts?cvr=eq.')) return R(u.includes('22222222')?[{id:1}]:[]);
+  if(u.includes('crm_contacts?email')) return R([]);
+  if(u.endsWith('/crm_accounts')) return R([{id:'acc1'}],201);
+  if(u.includes('/rpc/agent_queue_add')) return R('q1');
+  return R([],201); };
+const r=await h(new Request('https://x/f',{method:'POST',headers:{authorization:'Bearer t'},body:JSON.stringify({lines:'11111111\n22222222\n33333333\n44444444\n55555555',segment:'entreprenor'})}));
+const j=await r.json(); console.log(JSON.stringify(j.results));
+assert.deepEqual(j.results.map(x=>x.status),['udkast','findes allerede','afmeldt','ophørt','ikke fundet']);
+assert.equal(j.drafted,1);
+assert.ok(!calls.some(c=>/send|resend/i.test(c[0])), 'ingen mail sendt');
+console.log('LEADFINDER OK');

@@ -3423,11 +3423,11 @@ function saListHtml() {
 }
 
 /* ---- Godkend (kø fra regler og AI) ---- */
-const SA_AGENT = { regel: ['Regel', 'bg-sky-950 text-sky-300'], support: ['AI-svar', 'bg-violet-950 text-violet-300'] };
+const SA_AGENT = { regel: ['Regel', 'bg-sky-950 text-sky-300'], support: ['AI-svar', 'bg-violet-950 text-violet-300'], leadfinder: ['Nyt lead', 'bg-emerald-950 text-emerald-300'] };
 const saBackTo = (v, txt) => `<button type="button" data-act="sa-go" data-v="${v}" class="text-sm text-sky-300 font-bold py-1"><i class="fa-solid fa-chevron-left mr-1"></i>${txt}</button>`;
 function saQueueHtml() {
     const Q = S.sa.queue || [];
-    return `<p class="text-xs text-gray-400">Udkast fra regler og AI. Intet sendes, før du trykker Send. Du kan rette teksten først.</p>` +
+    return saLeadBoxHtml() + `<p class="text-xs text-gray-400">Udkast fra regler og AI. Intet sendes, før du trykker Send. Du kan rette teksten først.</p>` +
         (Q.map(q => {
             const a = S.sa.list.find(x => x.id === q.account_id), ag = SA_AGENT[q.agent] || [q.agent, 'bg-gray-800 text-gray-300'];
             return `<div class="bg-gray-900/80 border ${q.status === 'failed' ? 'border-red-700/60' : 'border-gray-800'} rounded-xl p-3.5 space-y-2.5">` +
@@ -3438,6 +3438,31 @@ function saQueueHtml() {
                 `<div class="grid grid-cols-[1fr_auto] gap-2"><button type="button" data-act="sa-q-send" data-id="${q.id}" class="brand-orange text-white py-3.5 rounded-xl font-black text-sm active:scale-95 transition"><i class="fa-solid fa-paper-plane mr-1.5"></i>${q.status === 'failed' ? 'Prøv igen' : 'Send'}</button>` +
                 `<button type="button" data-act="sa-q-reject" data-id="${q.id}" class="bg-gray-800 border border-gray-700 text-gray-200 px-5 rounded-xl font-bold text-xs">Afvis</button></div></div>`;
         }).join('') || `<div class="text-center py-10"><p class="text-3xl mb-2">✓</p><p class="text-sm font-black text-white">Ingen udkast venter</p><p class="text-xs text-gray-400 mt-1">Nye udkast fra regler og AI dukker op her.</p></div>`);
+}
+function saLeadBoxHtml() {
+    const L = S.sa.lead || {};
+    return `<div class="bg-emerald-950/30 border border-emerald-700/40 rounded-xl p-3.5 space-y-2.5"><p class="font-black text-white text-sm"><i class="fa-solid fa-magnifying-glass-dollar mr-1.5 text-emerald-300"></i>Find nye kunder</p>` +
+        `<p class="text-[11px] text-gray-400">Indsæt CVR-numre eller firmanavne (én pr. linje, evt. med mail efter). Jeg slår dem op, springer dubletter og afmeldte over og skriver en første mail til hver, som venter i listen herunder.</p>` +
+        `<textarea data-sa-f="lead_lines" rows="5" maxlength="3000" class="inp" placeholder="12345678&#10;Hansen Rør ApS&#10;87654321 info@firma.dk">${esc(L.lines || '')}</textarea>` +
+        `<select data-sa-f="lead_seg" class="inp"><option value="entreprenor">Entreprenør / VVS / el</option><option value="enkeltmand">Enkeltmand</option><option value="offentlig">Offentlig</option><option value="butik">Butik</option><option value="andet">Andet</option></select>` +
+        `<button type="button" data-act="sa-lead-run" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm active:scale-95 transition">${L.busy ? 'Arbejder…' : 'Find og skriv udkast'}</button>` +
+        (L.out ? `<div class="text-[11px] text-gray-300 space-y-0.5">${L.out}</div>` : '') + `</div>`;
+}
+async function saLeadRun() {
+    const B = $('sa-main'), v = n => { const e = B.querySelector('[data-sa-f="' + n + '"]'); return e ? e.value : ''; };
+    const lines = v('lead_lines').trim(); if (!lines) return toast('Indsæt mindst ét CVR-nummer eller firmanavn.');
+    S.sa.lead = { lines, busy: true }; saRender();
+    let out = '';
+    try {
+        const ses = await sb.auth.getSession(), tok = ses && ses.data && ses.data.session && ses.data.session.access_token;
+        const r = await fetch('/.netlify/functions/crm-leadfinder', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ lines, segment: v('lead_seg') }) });
+        const j = await r.json().catch(() => ({}));
+        if (r.status === 429) out = 'For mange forsøg lige nu. Prøv igen om lidt.';
+        else if (!r.ok) out = 'Det lykkedes ikke lige nu.';
+        else out = `<p class="font-black text-emerald-300">${j.drafted} udkast klar (${j.used}/${j.cap} i dag)</p>` + (j.results || []).map(x => `<p>${x.status === 'udkast' ? '✓' : '–'} ${esc(x.q)}: ${esc(x.status)}</p>`).join('');
+        if (r.ok) { S.sa.lead = { lines: '', out }; await saReload(); return; }
+    } catch { out = 'Ingen forbindelse.'; }
+    S.sa.lead = { lines, out }; saRender();
 }
 async function saQSend(id) {
     const q = S.sa.queue.find(x => x.id === id); if (!q || S.sa.busy) return;
@@ -3953,6 +3978,7 @@ async function saAct(act, el) {
         case 'sa-camp-del': { const r = await sb.from('mail_campaigns').delete().eq('id', d.id); if (r.error) return fail(r.error); await saLoadCamps(); S.sa.view = 'camps'; return saRender(); }
         case 'sa-q-send': return saQSend(d.id);
         case 'sa-q-reject': return saQReject(d.id);
+        case 'sa-lead-run': return saLeadRun();
         case 'sa-today-reply': { const th = S.sa.threads.find(x => x.account_id === d.id && x.unread) || S.sa.threads.find(x => x.account_id === d.id); if (th) return saOpenThread(th.id); return saOpenAcct(d.id); }
         case 'sa-today-mail': {
             const a = S.sa.list.find(x => x.id === d.id); if (!a) return; const t = saFill((S.sa.tpls || []).find(x => x.key === d.kind) || SA_TPL[d.kind] || SA_TPL.help, a);
