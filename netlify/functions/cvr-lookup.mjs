@@ -16,7 +16,7 @@ export function mapFirm(d) {
   return {
     cvr: String(d.vat).padStart(8, '0'), name: clean(d.name), address: clean(d.address), zip: clean(d.zipcode, 10), city: clean(d.city, 80),
     phone: clean(d.phone, 40), email: clean(d.email, 320), employees: d.employees != null ? clean(d.employees, 40) : '',
-    industry: clean(d.industrydesc, 120), started: clean(d.startdate, 20), active: !d.enddate
+    industry: clean(d.industrydesc, 120), industryCode: clean(d.industrycode, 10), protected: d.protected === true || d.protected === 'true' || d.protected === 1, owner: clean(Array.isArray(d.owners) && d.owners[0] && d.owners[0].name, 120), started: clean(d.startdate, 20), active: !d.enddate
   };
 }
 
