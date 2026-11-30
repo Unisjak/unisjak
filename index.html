@@ -238,64 +238,30 @@
                 <p id="lp-from-line" class="text-sm text-[#566070]">Fra 249 kr. pr. måned (Timer og KS) – derefter 49 kr. pr. ekstra medarbejder.</p>
             </div>
 
-            <div class="max-w-5xl mx-auto w-full min-w-0 order-first">
+            <div class="max-w-2xl mx-auto w-full min-w-0 order-first">
                 <div id="lp-film-box" class="relative w-full rounded-3xl overflow-hidden bg-[#0B1426] shadow-2xl border border-[#E7E3DA]" style="aspect-ratio:16/9">
-                    <video id="lp-film" src="film.mp4?v=2" poster="film-poster.webp?v=2" muted loop playsinline preload="metadata" class="w-full h-full object-cover" aria-label="Film: fra byggeplads til godkendt tilsynsrapport (eksempelvisning)"></video>
-                    <div class="absolute left-3 bottom-3 right-3 md:left-5 md:bottom-5 flex items-center gap-2.5">
-                        <button type="button" id="lp-film-play" onclick="lpFilmToggle()" aria-label="Pause" class="w-12 h-12 rounded-full bg-white/95 text-[#12233F] flex items-center justify-center active:scale-95 shadow"><i class="fa-solid fa-pause"></i></button>
-                        <button type="button" id="lp-film-snd" onclick="lpFilmSound()" class="h-12 px-5 rounded-full bg-[#F26B1D] text-white font-black text-sm flex items-center gap-2 active:scale-95 shadow"><i class="fa-solid fa-volume-high"></i><span>Hør lyd</span></button>
+                    <video id="lp-film" src="film.mp4?v=3" poster="film-poster.webp?v=3" muted loop playsinline preload="metadata" class="w-full h-full object-cover" aria-label="Film: fra byggeplads til godkendt tilsynsrapport (eksempelvisning)"></video>
+                    <div class="absolute left-3 bottom-3 md:left-4 md:bottom-4 flex items-center gap-2.5">
+                        <button type="button" id="lp-film-play" onclick="lpFilmToggle()" aria-label="Pause" class="w-10 h-10 rounded-full bg-white/90 text-[#12233F] flex items-center justify-center active:scale-95 shadow"><i class="fa-solid fa-pause"></i></button>
                     </div>
                 </div>
                 <p class="text-xs text-[#566070] mt-3 text-center">Fra byggepladsen til godkendt rapport – med beskeder til kontor, bygherre og tilsyn. Alle visninger er eksempler med fiktive data.</p>
             </div>
         </section>
 
-        <section id="lp-kerne" class="max-w-6xl mx-auto px-4 py-14 space-y-16">
-            <div class="grid md:grid-cols-2 gap-10 items-center"><div class="space-y-4"><h2 class="text-2xl md:text-3xl font-black tracking-tight">Kvalitetssikring med GPS og billeder (Foto-KS)</h2><p class="text-[#566070] text-lg leading-relaxed">Tag billedet, og punktet gemmes med GPS-position, fast nummer og ansvarlig. Stemme-til-tekst gør, at du kan indtale noten med handsker på. Dokumentationen til bygherre og tilsyn er klar som KS-rapport, uanset fag.</p><ul class="space-y-2.5 text-[15px] text-[#12233F]"><li class="flex gap-3"><i class="fa-solid fa-check text-[#047857] mt-1"></i><span><strong>GPS-stempling</strong> af hvert punkt, med link til kort</span></li><li class="flex gap-3"><i class="fa-solid fa-check text-[#047857] mt-1"></i><span>Kortet forstår danske koordinatsystemer som <strong>ETRS89 / UTM32</strong> og DKTM</span></li><li class="flex gap-3"><i class="fa-solid fa-check text-[#047857] mt-1"></i><span><strong>Stemme-til-tekst</strong> noter, når hænderne er fulde af mudder</span></li><li class="flex gap-3"><i class="fa-solid fa-check text-[#047857] mt-1"></i><span><strong>KS-rapport som PDF</strong> til bygherre og tilsyn med ét tryk</span></li></ul></div><div class="flex justify-center"><img src="media/lp-ks.webp" alt="Mobilskærm med foto-KS og GPS-position på et punkt på byggepladsen" width="420" height="637" loading="lazy" decoding="async" class="w-56 md:w-64 h-auto rounded-[28px] border border-[#E7E3DA] shadow-lg"></div></div>
-            <div class="grid md:grid-cols-2 gap-10 items-center"><div class="space-y-4 md:order-1"><h2 class="text-2xl md:text-3xl font-black tracking-tight">Simpel timeseddel og diætregistrering på mobilen</h2><p class="text-[#566070] text-lg leading-relaxed">Slut med glemte timer, kørsel og diæter søndag aften. Sjakket registrerer dagen på sekunder, og kontoret får alt samlet til løn.</p><ul class="space-y-2.5 text-[15px] text-[#12233F]"><li class="flex gap-3"><i class="fa-solid fa-check text-[#047857] mt-1"></i><span>Timer, diæt og kørsel sættes op pr. virksomhed og følger med til lønnen</span></li><li class="flex gap-3"><i class="fa-solid fa-check text-[#047857] mt-1"></i><span><strong>Ugegodkendelse</strong> og løn-eksport som CSV og PDF</span></li><li class="flex gap-3"><i class="fa-solid fa-check text-[#047857] mt-1"></i><span>Fravær og overblik pr. medarbejder</span></li></ul></div><div class="flex justify-center md:order-2"><img src="media/lp-timer.webp" alt="Mobilskærm med timeregistrering og diæter for en arbejdsdag" width="420" height="909" loading="lazy" decoding="async" class="w-56 md:w-64 h-auto rounded-[28px] border border-[#E7E3DA] shadow-lg"></div></div>
-            <div class="grid md:grid-cols-2 gap-10 items-center"><div class="space-y-4"><h2 class="text-2xl md:text-3xl font-black tracking-tight">Byggepladsstyring, materialer og ekstraarbejde</h2><p class="text-[#566070] text-lg leading-relaxed">Hold styr på sager, sjak, materialer og tillægsarbejde uden løse sedler. Det, I aftaler og modtager, står dokumenteret ét sted.</p><ul class="space-y-2.5 text-[15px] text-[#12233F]"><li class="flex gap-3"><i class="fa-solid fa-check text-[#047857] mt-1"></i><span><strong>Ekstraarbejde</strong> dokumenteret, så det kan faktureres</span></li><li class="flex gap-3"><i class="fa-solid fa-check text-[#047857] mt-1"></i><span><strong>Opgaver</strong> og pakkelister til sjakket</span></li><li class="flex gap-3"><i class="fa-solid fa-check text-[#047857] mt-1"></i><span><strong>Materialemodtagelse</strong> med foto og oplagssted (pakken Komplet)</span></li></ul></div><div class="flex justify-center"><img src="media/lp-materialer.webp" alt="Mobilskærm med materialemodtagelse og foto af leverance på pladsen" width="420" height="909" loading="lazy" decoding="async" class="w-56 md:w-64 h-auto rounded-[28px] border border-[#E7E3DA] shadow-lg"></div></div>
+        <section id="lp-kerne" class="max-w-5xl mx-auto px-4 py-10 space-y-10">
+            <div class="grid md:grid-cols-2 gap-10 items-center"><div class="space-y-4"><h2 class="text-xl md:text-2xl font-black tracking-tight">Kvalitetssikring med GPS og billeder (Foto-KS)</h2><p class="text-[#566070] leading-relaxed">Tag billedet, og punktet gemmes med GPS-position, fast nummer og ansvarlig. Stemme-til-tekst gør, at du kan indtale noten med handsker på. Dokumentationen til bygherre og tilsyn er klar som KS-rapport, uanset fag.</p><ul class="space-y-2.5 text-[15px] text-[#12233F]"><li class="flex gap-3"><i class="fa-solid fa-check text-[#047857] mt-1"></i><span><strong>GPS-stempling</strong> af hvert punkt, med link til kort</span></li><li class="flex gap-3"><i class="fa-solid fa-check text-[#047857] mt-1"></i><span>Kortet forstår danske koordinatsystemer som <strong>ETRS89 / UTM32</strong> og DKTM</span></li><li class="flex gap-3"><i class="fa-solid fa-check text-[#047857] mt-1"></i><span><strong>Stemme-til-tekst</strong> noter, når hænderne er fulde af mudder</span></li><li class="flex gap-3"><i class="fa-solid fa-check text-[#047857] mt-1"></i><span><strong>KS-rapport som PDF</strong> til bygherre og tilsyn med ét tryk</span></li></ul></div><div class="flex justify-center"><img src="media/lp-ks.webp" alt="Mobilskærm med foto-KS og GPS-position på et punkt på byggepladsen" width="420" height="637" loading="lazy" decoding="async" class="w-40 md:w-48 h-auto rounded-[24px] border border-[#E7E3DA] shadow-md"></div></div>
+            <div class="grid md:grid-cols-2 gap-10 items-center"><div class="space-y-4 md:order-1"><h2 class="text-xl md:text-2xl font-black tracking-tight">Simpel timeseddel og diætregistrering på mobilen</h2><p class="text-[#566070] text-lg leading-relaxed">Slut med glemte timer, kørsel og diæter søndag aften. Sjakket registrerer dagen på sekunder, og kontoret får alt samlet til løn.</p><ul class="space-y-2.5 text-[15px] text-[#12233F]"><li class="flex gap-3"><i class="fa-solid fa-check text-[#047857] mt-1"></i><span>Timer, diæt og kørsel sættes op pr. virksomhed og følger med til lønnen</span></li><li class="flex gap-3"><i class="fa-solid fa-check text-[#047857] mt-1"></i><span><strong>Ugegodkendelse</strong> og løn-eksport som CSV og PDF</span></li><li class="flex gap-3"><i class="fa-solid fa-check text-[#047857] mt-1"></i><span>Fravær og overblik pr. medarbejder</span></li></ul></div><div class="flex justify-center md:order-2"><img src="media/lp-timer.webp" alt="Mobilskærm med timeregistrering og diæter for en arbejdsdag" width="420" height="909" loading="lazy" decoding="async" class="w-40 md:w-48 h-auto rounded-[24px] border border-[#E7E3DA] shadow-md"></div></div>
+            <div class="grid md:grid-cols-2 gap-10 items-center"><div class="space-y-4"><h2 class="text-xl md:text-2xl font-black tracking-tight">Byggepladsstyring, materialer og ekstraarbejde</h2><p class="text-[#566070] text-lg leading-relaxed">Hold styr på sager, sjak, materialer og tillægsarbejde uden løse sedler. Det, I aftaler og modtager, står dokumenteret ét sted.</p><ul class="space-y-2.5 text-[15px] text-[#12233F]"><li class="flex gap-3"><i class="fa-solid fa-check text-[#047857] mt-1"></i><span><strong>Ekstraarbejde</strong> dokumenteret, så det kan faktureres</span></li><li class="flex gap-3"><i class="fa-solid fa-check text-[#047857] mt-1"></i><span><strong>Opgaver</strong> og pakkelister til sjakket</span></li><li class="flex gap-3"><i class="fa-solid fa-check text-[#047857] mt-1"></i><span><strong>Materialemodtagelse</strong> med foto og oplagssted (pakken Komplet)</span></li></ul></div><div class="flex justify-center"><img src="media/lp-materialer.webp" alt="Mobilskærm med materialemodtagelse og foto af leverance på pladsen" width="420" height="909" loading="lazy" decoding="async" class="w-40 md:w-48 h-auto rounded-[24px] border border-[#E7E3DA] shadow-md"></div></div>
             <p class="text-xs text-[#566070] text-center">Alle visninger er eksempler med fiktive data.</p>
         </section>
 
         <section id="lp-funktioner" class="bg-white border-y border-[#E7E3DA]">
-            <div class="max-w-6xl mx-auto px-4 py-16 space-y-10">
-                <div class="max-w-2xl space-y-3"><h2 class="text-3xl md:text-4xl font-black tracking-tight">Tre ting, I gør hver dag. Gjort rigtigt.</h2><p class="text-[#566070] text-lg">Timer, kvalitetssikring og beskeder er kernen. Resten er bygget omkring dem.</p></div>
-                <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    <div class="bg-[#F7F5F1] rounded-3xl p-7 space-y-5">
-                        <div class="w-14 h-14 rounded-2xl bg-[#E3ECFD] flex items-center justify-center"><i class="fa-solid fa-clock text-2xl text-[#1D4ED8]"></i></div>
-                        <h3 class="text-2xl font-black tracking-tight">Timer</h3>
-                        <ul class="space-y-3 text-[15px] text-[#12233F]">
-                            <li><i class="fa-solid fa-check text-[#047857] w-6"></i><strong>Registrér dagen på sekunder</strong> – også direkte fra dagens opgave</li>
-                            <li><i class="fa-solid fa-check text-[#047857] w-6"></i><strong>Diæt og kørsel</strong> sættes op pr. virksomhed og følger med til lønnen</li>
-                            <li><i class="fa-solid fa-check text-[#047857] w-6"></i><strong>Ugegodkendelse</strong> med delvis ugelås dag for dag</li>
-                            <li><i class="fa-solid fa-check text-[#047857] w-6"></i><strong>Løn-eksport</strong> som CSV og PDF – og markering, hvis noget rettes efter eksport</li>
-                            <li><i class="fa-solid fa-check text-[#047857] w-6"></i><strong>Fravær</strong> og overblik pr. medarbejder</li>
-                        </ul>
-                    </div>
-                    <div class="bg-[#F7F5F1] rounded-3xl p-7 space-y-5">
-                        <div class="w-14 h-14 rounded-2xl bg-[#FDEBD9] flex items-center justify-center"><i class="fa-solid fa-camera text-2xl text-[#C2570C]"></i></div>
-                        <h3 class="text-2xl font-black tracking-tight">Kvalitetssikring (KS)</h3>
-                        <ul class="space-y-3 text-[15px] text-[#12233F]">
-                            <li><i class="fa-solid fa-check text-[#047857] w-6"></i><strong>Foto med GPS</strong> på hvert punkt – præcis position og link til Google Maps</li>
-                            <li><i class="fa-solid fa-check text-[#047857] w-6"></i><strong>Sikkerhed</strong> i grøn, gul og rød med fast nummer og lukning</li>
-                            <li><i class="fa-solid fa-check text-[#047857] w-6"></i><strong>Fejl og mangler</strong> med ansvarlig, status og alder</li>
-                            <li><i class="fa-solid fa-check text-[#047857] w-6"></i><strong>Ekstraarbejde</strong> dokumenteret, så det kan faktureres</li>
-                            <li><i class="fa-solid fa-check text-[#047857] w-6"></i><strong>KS-rapport</strong> som PDF til bygherre med ét tryk</li>
-                        </ul>
-                    </div>
-                    <div class="bg-[#F7F5F1] rounded-3xl p-7 space-y-5">
-                        <div class="w-14 h-14 rounded-2xl bg-[#DCEFFB] flex items-center justify-center"><i class="fa-solid fa-comments text-2xl text-[#0369A1]"></i></div>
-                        <h3 class="text-2xl font-black tracking-tight">Beskeder</h3>
-                        <ul class="space-y-3 text-[15px] text-[#12233F]">
-                            <li><i class="fa-solid fa-check text-[#047857] w-6"></i><strong>Internt og med bygherre</strong> – adskilt, så intet blandes sammen</li>
-                            <li><i class="fa-solid fa-check text-[#047857] w-6"></i><strong>Svar direkte fra mailen</strong> – svaret havner i samtalen</li>
-                            <li><i class="fa-solid fa-check text-[#047857] w-6"></i><strong>KS-punkter med</strong> – vælg et eksisterende eller opret nyt</li>
-                            <li><i class="fa-solid fa-check text-[#047857] w-6"></i><strong>Godkendt eller afvist</strong> med ét tryk, og aftalen står sort på hvidt</li>
-                            <li><i class="fa-solid fa-check text-[#047857] w-6"></i><strong>Med i tilsynsrapporten</strong> som dokumenteret korrespondance</li>
-                        </ul>
-                    </div>
-                </div>
+            <div class="max-w-6xl mx-auto px-4 py-12 space-y-8">
+                <div class="max-w-2xl space-y-2"><h2 class="text-3xl md:text-4xl font-black tracking-tight">Og meget mere</h2><p class="text-[#566070] text-lg">Alt andet, et sjak har brug for, er bygget omkring timer og KS.</p></div>
                 <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="rounded-2xl border border-[#E7E3DA] p-5 space-y-2"><i class="fa-solid fa-comments text-xl text-[#0369A1]"></i><p class="font-black">Beskeder</p><p class="text-sm text-[#566070]">Internt og med bygherre. Svar direkte fra mailen.</p></div>
+                    <div class="rounded-2xl border border-[#E7E3DA] p-5 space-y-2"><i class="fa-solid fa-file-export text-xl text-[#1D4ED8]"></i><p class="font-black">Ugegodkendelse og løn</p><p class="text-sm text-[#566070]">Eksport som CSV og PDF til bogholderiet.</p></div>
                     <div class="rounded-2xl border border-[#E7E3DA] p-5 space-y-2"><i class="fa-solid fa-list-check text-xl text-[#047857]"></i><p class="font-black">Opgaver og pakkelister</p><p class="text-sm text-[#566070]">Tjeklister til dig eller sjak, med underpunkter.</p></div>
                     <div class="rounded-2xl border border-[#E7E3DA] p-5 space-y-2"><i class="fa-solid fa-truck-ramp-box text-xl text-[#6D28D9]"></i><p class="font-black">Materialemodtagelse</p><p class="text-sm text-[#566070]">Foto og oplagssted, når varerne leveres.</p></div>
                     <div class="rounded-2xl border border-[#E7E3DA] p-5 space-y-2"><i class="fa-solid fa-microphone text-xl text-[#B91C1C]"></i><p class="font-black">Tale-til-tekst</p><p class="text-sm text-[#566070]">Sig “dagens timer 7 til 15 og opret KS-punkt”.</p></div>
@@ -306,7 +272,7 @@
             </div>
         </section>
 
-        <section id="lp-kort" class="max-w-6xl mx-auto px-4 py-16 grid md:grid-cols-2 gap-10 items-center">
+        <section id="lp-kort" class="max-w-6xl mx-auto px-4 py-12 grid md:grid-cols-2 gap-10 items-center">
             <div class="space-y-5 max-w-md">
                 <span class="inline-flex items-center text-xs font-black text-[#12233F] bg-white border border-[#E7E3DA] rounded-full px-3.5 py-1.5"><i class="fa-solid fa-map mr-1.5 text-[#FF5500]"></i>Byggepladskort</span>
                 <h2 class="text-3xl md:text-4xl font-black tracking-tight text-[#12233F]">Se, hvor du står. På jeres egen tegning.</h2>
@@ -335,7 +301,7 @@
             </div>
         </section>
 
-        <section id="lp-sadan" class="max-w-6xl mx-auto px-4 py-16 space-y-10">
+        <section id="lp-sadan" class="max-w-6xl mx-auto px-4 py-12 space-y-8">
             <div class="max-w-2xl space-y-3"><h2 class="text-3xl md:text-4xl font-black tracking-tight">Sådan kommer I i gang</h2></div>
             <div class="grid md:grid-cols-3 gap-6">
                 <div class="space-y-3"><span class="w-11 h-11 rounded-full bg-[#12233F] text-white font-black flex items-center justify-center">1</span><p class="text-xl font-black">Opret virksomheden</p><p class="text-[#566070]">Det tager få minutter. Prøven er gratis i 30 dage.</p></div>
@@ -378,13 +344,13 @@
             </div>
         </section>
 
-        <section id="lp-faq" class="max-w-3xl mx-auto px-4 py-16 space-y-6">
+        <section id="lp-faq" class="max-w-3xl mx-auto px-4 py-12 space-y-6">
             <h2 class="text-3xl md:text-4xl font-black tracking-tight">Ofte stillede spørgsmål om UniSjak</h2>
             <div class="space-y-3"><details class="rounded-2xl border border-[#E7E3DA] bg-white p-5"><summary class="cursor-pointer font-black text-lg">Hvad koster UniSjak, og er der en prøveperiode?</summary><p class="text-[#566070] mt-3 leading-relaxed">Du kan prøve UniSjak gratis i 30 dage. Derefter koster pakken Timer og KS 249 kr. pr. måned for den første medarbejder og 49 kr. for hver ekstra. Pakken Komplet har også beskeder, planlægning, byggepladskort og adgang for bygherre og tilsyn og koster 499 kr. for den første medarbejder og 99 kr. for hver ekstra.</p></details><details class="rounded-2xl border border-[#E7E3DA] bg-white p-5"><summary class="cursor-pointer font-black text-lg">Hvordan virker foto-KS med GPS på pladsen og ved byggesager?</summary><p class="text-[#566070] mt-3 leading-relaxed">Du tager billedet på telefonen, og punktet gemmes med GPS-position, fast nummer, ansvarlig og status. Noten kan indtales med stemme-til-tekst, også med handsker på. Punkterne kan placeres på jeres egen tegning, og kortet forstår danske koordinatsystemer som ETRS89 / UTM32 og DKTM. Med ét tryk samler du KS-rapporten som PDF til bygherre og tilsyn.</p></details><details class="rounded-2xl border border-[#E7E3DA] bg-white p-5"><summary class="cursor-pointer font-black text-lg">Kan bygherre og tilsyn få adgang uden ekstra licens?</summary><p class="text-[#566070] mt-3 leading-relaxed">Ja. I pakken Komplet får bygherre og tilsyn gratis adgang. De kan følge KS-punkter og tilsynsrapporter og skrive med jer i Beskeder, uden at det koster en medarbejderlicens.</p></details><details class="rounded-2xl border border-[#E7E3DA] bg-white p-5"><summary class="cursor-pointer font-black text-lg">Hvor hurtigt kommer håndværkere og mestre i gang?</summary><p class="text-[#566070] mt-3 leading-relaxed">Opret virksomheden, inviter medarbejderne, og så kan de registrere timer og tage KS-billeder samme dag. Der er ingen app store: åbn unisjak.dk på telefonen og føj siden til hjemmeskærmen.</p></details><details class="rounded-2xl border border-[#E7E3DA] bg-white p-5"><summary class="cursor-pointer font-black text-lg">Er UniSjak kun til bestemte fag?</summary><p class="text-[#566070] mt-3 leading-relaxed">Nej. UniSjak er bygget til hele bygge- og anlægsbranchen, fx kloak, anlæg, murer, tømrer, beton og belægning. Udenlandske sjak kan bruge appen på engelsk, tjekkisk og polsk.</p></details></div>
         </section>
 
         <section id="lp-om" class="bg-white border-y border-[#E7E3DA]">
-            <div class="max-w-5xl mx-auto px-4 py-16 grid md:grid-cols-[1.5fr_1fr] gap-10 items-start">
+            <div class="max-w-5xl mx-auto px-4 py-12 grid md:grid-cols-[1.5fr_1fr] gap-10 items-start">
                 <div class="space-y-4">
                     <h2 class="text-3xl md:text-4xl font-black tracking-tight">Bygget fra mudderet – ikke fra et skrivebord</h2>
                     <p class="text-[#566070] text-lg leading-relaxed">UniSjak er skabt af Morten Kampmann Jacobsen, selvstændig håndværker og entreprenør med base i Randers. Idéen opstod midt i hverdagen på bygge- og anlægspladser, hvor eksisterende systemer enten var alt for tunge at bruge ude i marken – eller endte med løse sedler, glemte diæter og manglende KS-billeder søndag aften.</p>
@@ -407,7 +373,7 @@
         </section>
 
         <footer class="border-t border-[#E7E3DA]"><div class="max-w-6xl mx-auto px-4 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div class="flex items-center space-x-2.5"><img src="logo.png" alt="UniSjak" class="w-8 h-8 object-contain "><span class="font-black text-[#12233F]">UniSjak</span><span class="text-xs text-[#566070]">· Nedre Vej 82, Albæk, 8930 Randers NØ · Morten Kampmann Jacobsen · <a href="tel:+4553381649" class="underline">53 38 16 49</a> · unisjak.dk · <a href="#lp-contact" onclick="lpContactOpen(event)" class="underline font-bold">Kontakt</a> · <a href="mailto:morten@unisjak.dk" class="underline">morten@unisjak.dk</a></span></div>
+            <div class="space-y-1.5"><div class="flex items-center space-x-2.5"><img src="logo.png" alt="UniSjak" class="w-8 h-8 object-contain "><span class="font-black text-[#12233F]">UniSjak</span></div><p class="text-xs text-[#566070] leading-relaxed">Nedre Vej 82, Albæk, 8930 Randers NØ<br>Morten Kampmann Jacobsen · <a href="tel:+4553381649" class="underline">53 38 16 49</a> · <a href="mailto:morten@unisjak.dk" class="underline">morten@unisjak.dk</a><br>unisjak.dk · <a href="#lp-contact" onclick="lpContactOpen(event)" class="underline font-bold">Kontakt</a></p></div>
             <div class="flex gap-2"><button onclick="lpGo('login')" class="px-4 py-2.5 rounded-xl border-2 border-[#12233F] text-[#12233F] text-sm font-black hover:bg-[#12233F] hover:text-white transition">Log ind</button><button onclick="lpGo('signup')" class="px-4 py-2.5 rounded-xl bg-[#12233F] text-white text-sm font-black">Start gratis prøveperiode</button></div>
         </div></footer>
     </div>
