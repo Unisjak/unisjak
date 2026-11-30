@@ -3443,10 +3443,33 @@ function saLeadBoxHtml() {
     const L = S.sa.lead || {};
     return `<div class="bg-emerald-950/30 border border-emerald-700/40 rounded-xl p-3.5 space-y-2.5"><p class="font-black text-white text-sm"><i class="fa-solid fa-magnifying-glass-dollar mr-1.5 text-emerald-300"></i>Find nye kunder</p>` +
         `<p class="text-[11px] text-gray-400">Indsæt CVR-numre eller firmanavne (én pr. linje, evt. med mail efter). Jeg slår dem op, springer dubletter og afmeldte over og skriver en første mail til hver, som venter i listen herunder.</p>` +
+        `<div class="grid grid-cols-2 gap-2"><select data-sa-f="sug_branch" class="inp"><option value="432200">VVS / blikkenslager</option><option value="422100">Rør- og kloakanlæg</option><option value="432100">El-installation</option><option value="433200">Tømrer / snedker</option><option value="412000">Entreprenør</option><option value="439900">Specialiseret byggeri</option></select><select data-sa-f="sug_region" class="inp"><option value="trekant">Trekantområdet</option><option value="syd">Syd- og Sønderjylland</option><option value="hele">Hele Danmark</option></select></div>` +
+        `<button type="button" data-act="sa-sug-run" class="w-full bg-gray-800 border border-emerald-700/50 text-emerald-200 py-3 rounded-xl font-black text-sm">${L.sbusy ? 'Søger…' : 'Foreslå emner fra CVR'}</button>` +
+        (L.sugMsg ? `<p class="text-[11px] text-amber-300">${esc(L.sugMsg)}</p>` : '') +
+        ((L.sug || []).length ? `<div class="space-y-1 max-h-64 overflow-y-auto">` + L.sug.map((x, i) => `<label class="flex items-center gap-2 bg-gray-900/80 rounded-lg p-2 text-xs text-gray-200"><input type="checkbox" data-sug="${i}" checked class="w-5 h-5"><span class="truncate"><b>${esc(x.name)}</b> · ${esc(x.city)}${x.employees !== '' ? ' · ' + esc(x.employees) + ' ans.' : ''}</span></label>`).join('') + `<button type="button" data-act="sa-sug-use" class="w-full bg-emerald-700 text-white py-3 rounded-xl font-black text-sm mt-1">Brug de valgte</button></div>` : '') +
         `<textarea data-sa-f="lead_lines" rows="5" maxlength="3000" class="inp" placeholder="12345678&#10;Hansen Rør ApS&#10;87654321 info@firma.dk">${esc(L.lines || '')}</textarea>` +
         `<select data-sa-f="lead_seg" class="inp"><option value="entreprenor">Entreprenør / VVS / el</option><option value="enkeltmand">Enkeltmand</option><option value="offentlig">Offentlig</option><option value="butik">Butik</option><option value="andet">Andet</option></select>` +
         `<button type="button" data-act="sa-lead-run" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm active:scale-95 transition">${L.busy ? 'Arbejder…' : 'Find og skriv udkast'}</button>` +
         (L.out ? `<div class="text-[11px] text-gray-300 space-y-0.5">${L.out}</div>` : '') + `</div>`;
+}
+async function saSugRun() {
+    const B = $('sa-main'), v = n => { const e = B.querySelector('[data-sa-f="' + n + '"]'); return e ? e.value : ''; };
+    const keep = v('lead_lines'); S.sa.lead = { lines: keep, sbusy: true, sug: [] }; saRender();
+    let L = { lines: keep };
+    try {
+        const ses = await sb.auth.getSession(), tok = ses && ses.data && ses.data.session && ses.data.session.access_token;
+        const r = await fetch('/.netlify/functions/crm-leadsuggest', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ branch: v('sug_branch'), region: v('sug_region') }) });
+        const j = await r.json().catch(() => ({}));
+        if (j.error === 'no_access') L.sugMsg = 'CVR-søgningen er ikke åbnet endnu: Virks gratis adgang mangler (VIRK_CVR_USER/PASS i Netlify).';
+        else if (!r.ok) L.sugMsg = 'Søgningen lykkedes ikke lige nu.';
+        else { L.sug = j.items || []; if (!L.sug.length) L.sugMsg = 'Ingen nye emner med mail i det udvalg.'; }
+    } catch { L.sugMsg = 'Ingen forbindelse.'; }
+    S.sa.lead = L; saRender();
+}
+function saSugUse() {
+    const B = $('sa-main'), L = S.sa.lead || {}, pick = [...B.querySelectorAll('[data-sug]')].filter(c => c.checked).map(c => L.sug[+c.dataset.sug]).filter(Boolean).slice(0, 15);
+    if (!pick.length) return toast('Vælg mindst ét emne.');
+    S.sa.lead = { lines: pick.map(x => x.cvr + ' ' + x.email).join('\n') }; saRender(); toast(pick.length + ' emner klar – tryk "Find og skriv udkast".', 'ok');
 }
 async function saLeadRun() {
     const B = $('sa-main'), v = n => { const e = B.querySelector('[data-sa-f="' + n + '"]'); return e ? e.value : ''; };
@@ -3979,6 +4002,8 @@ async function saAct(act, el) {
         case 'sa-q-send': return saQSend(d.id);
         case 'sa-q-reject': return saQReject(d.id);
         case 'sa-lead-run': return saLeadRun();
+        case 'sa-sug-run': return saSugRun();
+        case 'sa-sug-use': return saSugUse();
         case 'sa-today-reply': { const th = S.sa.threads.find(x => x.account_id === d.id && x.unread) || S.sa.threads.find(x => x.account_id === d.id); if (th) return saOpenThread(th.id); return saOpenAcct(d.id); }
         case 'sa-today-mail': {
             const a = S.sa.list.find(x => x.id === d.id); if (!a) return; const t = saFill((S.sa.tpls || []).find(x => x.key === d.kind) || SA_TPL[d.kind] || SA_TPL.help, a);
