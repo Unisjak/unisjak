@@ -10811,7 +10811,9 @@ function mapRender() {
         root.innerHTML = mapUploadHtml(!!m); return;
     }
     const fit = mapFitOf(m), setup = MP.mode === 'setup' && mgr;
-    const sel = MP.list.length > 1 ? `<select onchange="mapPick(this.value)" class="${mapInp} min-w-0 flex-1">${MP.list.map(x => `<option value="${esc(x.id)}" ${x.id === m.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : `<p class="font-black text-white truncate flex-1 min-w-0">${esc(m.name)}</p>`;
+    const sel = MP.list.length > 5 ? `<select onchange="mapPick(this.value)" class="${mapInp} min-w-0 flex-1">${MP.list.map(x => `<option value="${esc(x.id)}" ${x.id === m.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`
+        : MP.list.length > 1 ? `<div class="flex flex-wrap gap-2 flex-1 min-w-0">${MP.list.map(x => `<button type="button" onclick="mapPick('${esc(x.id)}')" class="px-4 py-3 rounded-xl text-sm font-black max-w-full truncate ${x.id === m.id ? 'brand-orange text-white' : 'bg-gray-800 border border-gray-700 text-gray-200'}">${esc(x.name)}</button>`).join('')}</div>`
+        : `<p class="font-black text-white truncate flex-1 min-w-0">${esc(m.name)}</p>`;
     const mgrBtns = mgr ? (setup ? '' : `<button type="button" onclick="mapSetup()" class="shrink-0 bg-gray-800 border border-gray-700 text-gray-200 px-3 py-2.5 rounded-xl text-xs font-black"><i class="fa-solid fa-sliders mr-1"></i>${fit ? 'Juster' : 'Opsæt'}</button><button type="button" onclick="mapNew()" class="shrink-0 bg-gray-800 border border-gray-700 text-gray-200 px-3 py-2.5 rounded-xl text-xs font-black" aria-label="Nyt kort"><i class="fa-solid fa-plus"></i></button>`) : '';
     const hCanvas = MP.sa ? '60vh' : (mapPcMode() ? 'calc(100vh - 300px)' : 'calc(100dvh - 330px)');
     root.innerHTML = `<div class="space-y-3"><div class="flex items-center gap-2">${sel}${mgrBtns}</div>` +
@@ -10826,7 +10828,7 @@ function mapUploadHtml(hasMaps) {
     return `<div class="bg-card border border-card rounded-2xl p-5 space-y-3"><div><p class="font-black text-white text-base">${hasMaps ? 'Nyt kort' : 'Opret byggepladskort'}</p><p class="text-xs text-gray-400 mt-0.5">Upload en plantegning (PDF) eller et luftfoto/billede. Bagefter placerer du den på kortet, så din position og KS-punkterne passer.</p></div>` +
         `<div><label class="lbl">Navn</label><input id="map-name" maxlength="80" placeholder="Fx Situationsplan, Etage 1" class="${mapInp}"></div>` +
         `<div><label class="lbl">Fil</label><input id="map-file" type="file" accept="image/*,application/pdf" class="${mapInp}"></div>` +
-        `<div><label class="lbl">Side i PDF</label><input id="map-page" type="number" min="1" max="200" value="1" class="${mapInp}"></div>` +
+        `<div><label class="lbl">Sider i PDF</label><input id="map-page" type="text" inputmode="text" value="1" placeholder="Fx 1, 2-4 eller alle" class="${mapInp}"><p class="text-[11px] text-gray-500 mt-1">Hver side bliver et kort. Store tegninger gøres klar, så de åbner hurtigt og kan zoomes helt ind.</p></div>` +
         `<div class="flex gap-2"><button id="map-up-btn" type="button" onclick="mapUpload()" class="flex-1 brand-orange text-white py-3.5 rounded-xl font-black text-sm">Upload</button>${hasMaps ? `<button type="button" onclick="mapCancelNew()" class="bg-gray-800 border border-gray-700 text-gray-200 px-4 py-3.5 rounded-xl font-black text-sm">Annuller</button>` : ''}</div></div>`;
 }
 function mapPick(id) { MP.cur = id; MP.mode = 'view'; MP.pend = null; MP.draft = null; mapRender(); }
@@ -10834,13 +10836,35 @@ function mapNew() { MP.mode = 'new'; mapRender(); }
 function mapCancelNew() { MP.mode = 'view'; mapRender(); }
 
 /* ---- Leaflet i pixelkoordinater (L.CRS.Simple): punkt (px,py) -> [-py, px] ---- */
+/* Fliselag: niveau k = zoom + n; flisen (x,y) hentes (med login) fra lageret og huskes, så panorering er hurtig. */
+MP.tc = new Map();
+function mapTileLayer(m, T) {
+    const Grid = L.GridLayer.extend({
+        createTile(c, done) {
+            const img = document.createElement('img'); img.alt = ''; img.style.cssText = 'width:512px;height:512px';
+            const k = c.z + T.n;
+            if (k < 0 || k > T.n || c.x < 0 || c.y < 0 || c.x >= T.nx[k] || c.y >= T.ny[k]) { setTimeout(() => done(null, img), 0); return img; }
+            const path = mapTilePath(T, k, c.x, c.y);
+            let pr = MP.tc.get(path);
+            if (!pr) {
+                pr = sb.storage.from(MB).download(path).then(r => { if (r.error || !r.data) throw r.error || new Error('flise'); return URL.createObjectURL(r.data); });
+                if (MP.tc.size > 400) { const f = MP.tc.keys().next().value, old = MP.tc.get(f); MP.tc.delete(f); old.then(u => { try { URL.revokeObjectURL(u); } catch (e) { /* ignore */ } }, () => {}); }
+                MP.tc.set(path, pr); pr.catch(() => { if (MP.tc.get(path) === pr) MP.tc.delete(path); });
+            }
+            pr.then(u => { img.onload = () => done(null, img); img.onerror = () => done(null, img); img.src = u; }, () => done(null, img));
+            return img;
+        }
+    });
+    return new Grid({ tileSize: T.size || MAP_TILE, minNativeZoom: -T.n, maxNativeZoom: 0, noWrap: true, keepBuffer: 1, updateWhenZooming: false });
+}
 async function mapDraw(m, fit, setup) {
     const el = $('map-canvas'); if (!el || typeof L === 'undefined') return;
-    let url; try { url = await mapSignedUrl(m); } catch (e) { el.innerHTML = '<p class="p-5 text-sm text-red-300 font-bold">Kunne ikke hente tegningen.</p>'; return; }
+    const T = m.tiles && m.tiles.base ? m.tiles : null; let url = null;
+    if (!T) { try { url = await mapSignedUrl(m); } catch (e) { el.innerHTML = '<p class="p-5 text-sm text-red-300 font-bold">Kunne ikke hente tegningen.</p>'; return; } }
     if ($('map-canvas') !== el) return;   // visningen er skiftet imens
     const bounds = [[-m.height, 0], [0, m.width]];
-    const map = L.map(el, { crs: L.CRS.Simple, minZoom: -4, maxZoom: 3, zoomSnap: 0.25, attributionControl: false, zoomControl: !isTouchDevice(), maxBoundsViscosity: 0.6 });
-    MP.map = map; L.imageOverlay(url, bounds).addTo(map);
+    const map = L.map(el, { crs: L.CRS.Simple, minZoom: T ? -T.n - 1 : -4, maxZoom: T ? 2 : 3, zoomSnap: 0.25, attributionControl: false, zoomControl: !isTouchDevice(), maxBoundsViscosity: 0.6 });
+    MP.map = map; if (T) mapTileLayer(m, T).addTo(map); else L.imageOverlay(url, bounds).addTo(map);
     map.fitBounds(bounds); map.setMaxBounds(L.latLngBounds(bounds).pad(0.6));
     MP.layer = L.layerGroup().addTo(map); MP.ctrlLayer = L.layerGroup().addTo(map); MP.meLayer = L.layerGroup().addTo(map);
     MP.sig = mapPinSig(); mapPins();
@@ -10986,7 +11010,7 @@ async function mapDelete() {
     if (!confirm('Slet kortet "' + m.name + '"? KS-punkterne bliver ikke slettet, men de vises ikke længere på dette kort.')) return;
     const r = await sb.from('site_maps').delete().eq('id', m.id);
     if (r.error) { console.error(r.error); return toast('Kunne ikke slette kortet.'); }
-    try { await sb.storage.from(MB).remove([m.file_path]); } catch (e) { /* ignore */ }
+    try { const rm = [m.file_path].concat(m.tiles && m.tiles.base ? mapTilePaths(m.tiles) : []); for (let i = 0; i < rm.length; i += 100) await sb.storage.from(MB).remove(rm.slice(i, i + 100)); } catch (e) { /* ignore */ }
     MP.list = MP.list.filter(x => x.id !== m.id); MP.cur = MP.list.length ? MP.list[0].id : null; MP.mode = 'view'; MP.draft = null; MP.pend = null;
     toast('Kortet er slettet.', 'ok'); mapRender();
 }
@@ -11017,9 +11041,9 @@ function mapLoadPdfJs() {
         document.head.appendChild(s);
     });
 }
-async function mapPdfToCanvas(file, page) {
+async function mapPdfToCanvas(file, page, pdoc) {
     const lib = await mapLoadPdfJs();
-    const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+    const doc = pdoc || await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
     if (page > doc.numPages) throw new Error('PDF-filen har kun ' + doc.numPages + ' sider.');
     const pg = await doc.getPage(page), v1 = pg.getViewport({ scale: 1 }), sc = Math.min(6, MAP_MAX / Math.max(v1.width, v1.height)), vp = pg.getViewport({ scale: sc });
     const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
@@ -11027,32 +11051,123 @@ async function mapPdfToCanvas(file, page) {
     await pg.render({ canvasContext: g, viewport: vp }).promise;
     return c;
 }
+/* ---- store tegninger: flisepyramide (512 px fliser i flere zoomniveauer), så kun det viste hentes ---- */
+const MAP_TILE = 512, MAP_TILED_AT = 4200, MAP_TOP = 12288;
+function mapTileMeta(W, H, base) {
+    const n = Math.max(1, Math.ceil(Math.log2(Math.max(W, H) / MAP_TILE))), nx = [], ny = [];
+    for (let k = 0; k <= n; k++) { const sc = Math.pow(2, k - n); nx.push(Math.ceil(Math.round(W * sc) / MAP_TILE)); ny.push(Math.ceil(Math.round(H * sc) / MAP_TILE)); }
+    return { n, size: MAP_TILE, base, nx, ny };
+}
+const mapTilePath = (t, k, x, y) => t.base + k + '/' + x + '_' + y + '.jpg';
+function mapTilePaths(t) { const out = []; for (let k = 0; k <= t.n; k++) for (let y = 0; y < t.ny[k]; y++) for (let x = 0; x < t.nx[k]; x++) out.push(mapTilePath(t, k, x, y)); return out; }
+function mapParsePages(spec, num) {
+    spec = String(spec || '1').trim().toLowerCase(); const out = new Set();
+    if (spec === 'alle' || spec === 'all') for (let i = 1; i <= num; i++) out.add(i);
+    else spec.split(/[,;\s]+/).filter(Boolean).forEach(tok => { const m = /^(\d+)(?:-(\d+))?$/.exec(tok); if (!m) return; const a = +m[1], b = m[2] ? +m[2] : a; for (let i = Math.min(a, b); i <= Math.max(a, b) && out.size < 60; i++) out.add(i); });
+    const list = [...out].sort((a, b) => a - b); if (!list.length) list.push(1);
+    if (list.some(p => p > num)) throw new Error('PDF-filen har kun ' + num + ' sider.');
+    if (list.length > 30) throw new Error('Højst 30 sider ad gangen.');
+    return list;
+}
+/* bandFn(k, sc, Wk, ty, th) -> canvas (Wk x th) med række ty af niveau k. Fliser skæres af båndet og uploades med højst 6 ad gangen. */
+async function mapBuildTiles(bandFn, meta, W, H, put, tick) {
+    for (let k = 0; k <= meta.n; k++) {
+        const sc = Math.pow(2, k - meta.n), Wk = Math.round(W * sc), Hk = Math.round(H * sc);
+        for (let ty = 0; ty < meta.ny[k]; ty++) {
+            const th = Math.min(MAP_TILE, Hk - ty * MAP_TILE), band = await bandFn(k, sc, Wk, ty, th);
+            for (let tx = 0; tx < meta.nx[k]; tx++) {
+                const tw = Math.min(MAP_TILE, Wk - tx * MAP_TILE), c = document.createElement('canvas'); c.width = tw; c.height = th;
+                c.getContext('2d').drawImage(band, tx * MAP_TILE, 0, tw, th, 0, 0, tw, th);
+                const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.78)); if (!blob) throw new Error('Kunne ikke lave fliserne.');
+                await put(mapTilePath(meta, k, tx, ty), blob); tick();
+            }
+            band.width = 1; band.height = 1;
+        }
+    }
+}
+function mapTilePool(done) {
+    const pend = new Set(); let err = null;
+    return {
+        async put(path, blob) {
+            if (err) throw err;
+            while (pend.size >= 6) await Promise.race(pend);
+            if (err) throw err;
+            const p = (async () => { let r = await sb.storage.from(MB).upload(path, blob, { contentType: 'image/jpeg', upsert: true }); if (r && r.error) r = await sb.storage.from(MB).upload(path, blob, { contentType: 'image/jpeg', upsert: true }); if (r && r.error) throw r.error; done.push(path); })().catch(e => { err = err || e; }).finally(() => pend.delete(p));
+            pend.add(p);
+        },
+        async flush() { await Promise.all([...pend]); if (err) throw err; }
+    };
+}
+async function mapUploadOne(file, isPdf, doc, page, name, prog) {
+    const id = crypto.randomUUID(), base = mapCompanyId() + '/' + mapProjectId() + '/' + id + '/', done = [];
+    let previewPath = null;
+    try {
+        let tiled = false, W = 0, H = 0, bandFn = null, preview = null, bmp = null, pg = null, sc0 = 1;
+        if (isPdf) {
+            pg = await doc.getPage(page); const v1 = pg.getViewport({ scale: 1 }), long = Math.max(v1.width, v1.height);
+            if (long / 72 * 150 > MAP_TILED_AT) {
+                tiled = true; sc0 = Math.min(MAP_TOP, Math.max(MAP_TILED_AT, long / 72 * 200)) / long; W = Math.round(v1.width * sc0); H = Math.round(v1.height * sc0);
+                bandFn = async (k, sc, Wk, ty, th) => {
+                    const c = document.createElement('canvas'); c.width = Wk; c.height = th; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, Wk, th);
+                    await pg.render({ canvasContext: g, viewport: pg.getViewport({ scale: sc0 * sc }), transform: [1, 0, 0, 1, 0, -ty * MAP_TILE] }).promise; return c;
+                };
+            }
+        } else {
+            let probe; try { probe = await createImageBitmap(file); } catch (e) { probe = null; }
+            if (probe && Math.max(probe.width, probe.height) > MAP_TILED_AT) {
+                tiled = true; const big = Math.max(probe.width, probe.height);
+                if (big > MAP_TOP) { const f = MAP_TOP / big; probe.close && probe.close(); bmp = await createImageBitmap(file, { resizeWidth: Math.round(probe.width * f), resizeHeight: Math.round(probe.height * f), resizeQuality: 'high' }); } else bmp = probe;
+                W = bmp.width; H = bmp.height;
+                bandFn = async (k, sc, Wk, ty, th) => { const c = document.createElement('canvas'); c.width = Wk; c.height = th; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.fillStyle = '#fff'; g.fillRect(0, 0, Wk, th); const sy = ty * MAP_TILE / sc; g.drawImage(bmp, 0, sy, W, Math.min(H - sy, th / sc), 0, 0, Wk, th); return c; };
+            } else if (probe && probe.close) probe.close();
+        }
+        if (!tiled) {
+            const canvas = isPdf ? await mapPdfToCanvas(file, page, doc) : await mapImgToCanvas(file);
+            const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.86));
+            if (!blob) throw new Error('Kunne ikke lave billedet.');
+            if (blob.size > 14 * 1024 * 1024) throw new Error('Tegningen er for stor.');
+            previewPath = mapCompanyId() + '/' + mapProjectId() + '/' + id + '.jpg';
+            const up = await sb.storage.from(MB).upload(previewPath, blob, { contentType: 'image/jpeg', upsert: false }); if (up.error) throw up.error;
+            const r = await sb.from('site_maps').insert({ id, company_id: mapCompanyId(), project_id: mapProjectId(), name, file_path: previewPath, width: canvas.width, height: canvas.height }).select().single();
+            if (r.error) throw r.error; return r.data;
+        }
+        const meta = mapTileMeta(W, H, base), total = mapTilePaths(meta).length, pool = mapTilePool(done); let n = 0;
+        await mapBuildTiles(bandFn, meta, W, H, pool.put, () => { n++; prog(n, total); });
+        await pool.flush();
+        const pc = isPdf ? await mapPdfToCanvas(file, page, doc) : await mapImgToCanvas(file);
+        const pb = await new Promise(r => pc.toBlob(r, 'image/jpeg', 0.82)); if (!pb) throw new Error('Kunne ikke lave billedet.');
+        previewPath = base + 'preview.jpg';
+        const up = await sb.storage.from(MB).upload(previewPath, pb, { contentType: 'image/jpeg', upsert: true }); if (up.error) throw up.error;
+        const r = await sb.from('site_maps').insert({ id, company_id: mapCompanyId(), project_id: mapProjectId(), name, file_path: previewPath, width: W, height: H, tiles: meta }).select().single();
+        if (r.error) throw r.error; if (bmp && bmp.close) bmp.close(); return r.data;
+    } catch (e) {
+        const rm = done.concat(previewPath ? [previewPath] : []); for (let i = 0; i < rm.length; i += 100) { try { await sb.storage.from(MB).remove(rm.slice(i, i + 100)); } catch (x) { /* ignore */ } }
+        throw e;
+    }
+}
 async function mapUpload() {
     if (MP.busy || !mapMgr() || !mapProjectId()) return;
-    const file = $('map-file') && $('map-file').files[0], page = Math.max(1, parseInt($('map-page').value, 10) || 1);
+    const file = $('map-file') && $('map-file').files[0], spec = ($('map-page') && $('map-page').value) || '1';
     if (!file) return toast('Vælg en tegning (PDF eller billede).');
     const name = (($('map-name').value || '').trim() || file.name.replace(/\.[^.]+$/, '')).slice(0, 80) || 'Kort';
     const btn = $('map-up-btn'); MP.busy = true; if (btn) { btn.disabled = true; btn.textContent = 'Behandler tegningen…'; }
-    let path = null;
+    const made = [];
     try {
         const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
-        const canvas = isPdf ? await mapPdfToCanvas(file, page) : await mapImgToCanvas(file);
-        const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.86));
-        if (!blob) throw new Error('Kunne ikke lave billedet.');
-        if (blob.size > 14 * 1024 * 1024) throw new Error('Tegningen er for stor.');
-        const id = crypto.randomUUID();
-        path = mapCompanyId() + '/' + mapProjectId() + '/' + id + '.jpg';
-        const up = await sb.storage.from(MB).upload(path, blob, { contentType: 'image/jpeg', upsert: false });
-        if (up.error) throw up.error;
-        const r = await sb.from('site_maps').insert({ id, company_id: mapCompanyId(), project_id: mapProjectId(), name, file_path: path, width: canvas.width, height: canvas.height }).select().single();
-        if (r.error) throw r.error;
-        MP.list.push(r.data); MP.cur = r.data.id; MP.mode = 'view';
-        toast('Tegningen er lagt op. Placér den nu på kortet.', 'ok');
+        let doc = null, pages = [0];
+        if (isPdf) { const lib = await mapLoadPdfJs(); doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise; pages = mapParsePages(spec, doc.numPages); }
+        for (let i = 0; i < pages.length; i++) {
+            const nm = pages.length > 1 ? (name + ' · side ' + pages[i]).slice(0, 80) : name, pre = pages.length > 1 ? 'Side ' + (i + 1) + ' af ' + pages.length + ' · ' : '';
+            const row = await mapUploadOne(file, isPdf, doc, pages[i], nm, (n, t) => { if (btn) btn.textContent = pre + 'Gør tegningen klar… ' + Math.round(n * 100 / t) + ' %'; });
+            made.push(row); MP.list.push(row);
+        }
+        MP.cur = made[0].id; MP.mode = 'view';
+        toast(made.length > 1 ? made.length + ' kort er lagt op. Placér det første på kortet.' : 'Tegningen er lagt op. Placér den nu på kortet.', 'ok');
         MP.busy = false; mapSetup();
     } catch (e) {
-        console.error(e); if (path) { try { await sb.storage.from(MB).remove([path]); } catch (x) { /* ignore */ } }
+        console.error(e);
         toast((e && e.message && !/^\{/.test(e.message) ? e.message : 'Kunne ikke lægge tegningen op.').slice(0, 140));
-        MP.busy = false; if (btn) { btn.disabled = false; btn.textContent = 'Upload'; }
+        if (made.length) { MP.cur = made[0].id; MP.mode = 'view'; MP.busy = false; mapRender(); } else { MP.busy = false; if (btn) { btn.disabled = false; btn.textContent = 'Upload'; } }
     } finally { MP.busy = false; }
 }
 
