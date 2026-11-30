@@ -3,7 +3,7 @@ import { serviceRpc, fillTpl } from './crm-auth.mjs';
 import { draftFirst } from './ai-draft.mjs';
 
 export const EMAIL = /^[^@\s<>",;]+@[^@\s<>",;]+\.[^@\s<>",;]+$/;
-export const FIRST_TPL = { subject: 'Timer og KS til {virksomhed}', body: 'Hej {navn},\n\nJeg er rørlægger og har selv bygget UniSjak: en enkel app til timer, KS og opgaver på pladsen – så man slipper for papirer og sene aftenopgør.\n\nVil I prøve den gratis i en måned med {virksomhed}? Svar blot på denne mail, så sætter jeg jer op.\n\nMorten, UniSjak\nunisjak.dk\n\nSvar STOP, hvis du ikke vil høre fra mig igen.' };
+export const FIRST_TPL = { subject: 'Timer og KS til {virksomhed}', body: 'Hej {navn},\n\nJeg er rørlægger og har selv bygget UniSjak: en enkel app til timer, KS og opgaver på pladsen – så man slipper for papirer og sene aftenopgør.\n\nVil I prøve den gratis i en måned med {virksomhed}? Svar blot på denne mail, så sætter jeg jer op.' };
 export function dbx(env) {
   const base = env.SUPABASE_URL.replace(/\/+$/, ''), S = { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: 'Bearer ' + env.SUPABASE_SERVICE_ROLE_KEY, 'Content-Type': 'application/json' };
   return { base, S, get: async p => { const r = await fetch(base + '/rest/v1/' + p, { headers: S }); return r.ok ? r.json() : []; } };

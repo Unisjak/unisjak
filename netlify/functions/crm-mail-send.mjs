@@ -87,7 +87,7 @@ export default async (req) => {
 
   // 4) Send via Resend. Svar går til tråd-adressen.
   const replyTo = replyToAddr(env, row.thread_id);
-  const { html, text } = mailBodies(env, message);
+  const { html, text } = mailBodies(env, message, { unsub: b.unsub === true });
   let resendId = null, err = null;
   try {
     const r = await fetch('https://api.resend.com/emails', {

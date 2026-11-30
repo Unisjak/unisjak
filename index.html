@@ -3201,9 +3201,9 @@ const SA_HEALTH = { groen: ['bg-emerald-500', 'Grøn'], gul: ['bg-amber-400', 'G
 const saDot = h => h && SA_HEALTH[h] ? `<span class="w-2.5 h-2.5 rounded-full shrink-0 ${SA_HEALTH[h][0]}" title="${SA_HEALTH[h][1]}"></span>` : '';
 /* Standardmails til "I dag" (kan skiftes ud med egne skabeloner) */
 const SA_TPL = {
-    help: { subject: 'Skal jeg hjælpe dig i gang med UniSjak?', body: 'Hej {navn}\n\nJeg kan se, at I har oprettet {virksomhed} i UniSjak, men at I ikke er kommet helt i gang endnu.\n\nSvar blot på denne mail, så hjælper jeg gerne – det tager typisk 10 minutter at få timer og kvalitetssikring op at køre.\n\nVenlig hilsen\nMorten, UniSjak' },
-    trial: { subject: 'Din prøveperiode i UniSjak nærmer sig enden', body: 'Hej {navn}\n\nJeres prøveperiode i UniSjak for {virksomhed} udløber snart.\n\nSvar blot på denne mail, hvis I vil fortsætte eller har brug for mere tid.\n\nVenlig hilsen\nMorten, UniSjak' },
-    upsell: { subject: 'Jeres brugere i UniSjak er ved at være fyldt op', body: 'Hej {navn}\n\nI har næsten brugt alle brugerpladserne i UniSjak for {virksomhed}. Det er godt at se, at I bruger det!\n\nSvar blot på denne mail, så udvider jeg jeres plads.\n\nVenlig hilsen\nMorten, UniSjak' }
+    help: { subject: 'Skal jeg hjælpe dig i gang med UniSjak?', body: 'Hej {navn}\n\nJeg kan se, at I har oprettet {virksomhed} i UniSjak, men at I ikke er kommet helt i gang endnu.\n\nSvar blot på denne mail, så hjælper jeg gerne – det tager typisk 10 minutter at få timer og kvalitetssikring op at køre.' },
+    trial: { subject: 'Din prøveperiode i UniSjak nærmer sig enden', body: 'Hej {navn}\n\nJeres prøveperiode i UniSjak for {virksomhed} udløber snart.\n\nSvar blot på denne mail, hvis I vil fortsætte eller har brug for mere tid.' },
+    upsell: { subject: 'Jeres brugere i UniSjak er ved at være fyldt op', body: 'Hej {navn}\n\nI har næsten brugt alle brugerpladserne i UniSjak for {virksomhed}. Det er godt at se, at I bruger det!\n\nSvar blot på denne mail, så udvider jeg jeres plads.' }
 };
 const saFill = (t, a) => ({ subject: t.subject.replace(/\{virksomhed\}/g, a.name || ''), body: t.body.replace(/\{navn\}/g, ((a.contact_name || '').trim().split(/\s+/)[0]) || 'der').replace(/\{virksomhed\}/g, a.name || '') });
 const saChip = (cls, txt) => `<span class="text-[10px] font-black px-2 py-0.5 rounded-full ${cls}">${esc(txt)}</span>`;
@@ -3523,7 +3523,7 @@ async function saQSend(id) {
         const up = await sb.from('agent_queue').update({ subject: sub, body, status: 'approved' }).eq('id', id).in('status', ['pending', 'failed']).select('id');
         if (up.error) return fail(up.error);
         if (!up.data || !up.data.length) { toast('Udkastet er allerede håndteret.'); return; }
-        const r = await crmSend({ to: q.to_email, subject: sub, message: body, thread_id: q.thread_id || undefined, account_id: q.account_id || undefined });
+        const r = await crmSend({ to: q.to_email, subject: sub, message: body, thread_id: q.thread_id || undefined, account_id: q.account_id || undefined, unsub: q.agent === 'leadfinder' });
         if (r.ok) { await sb.from('agent_queue').update({ status: 'sent', error: null }).eq('id', id); toast('Mail sendt.', 'ok'); }
         else { await sb.from('agent_queue').update({ status: 'failed', error: crmSendErr(r).slice(0, 300) }).eq('id', id); toast(crmSendErr(r)); }
     } finally { S.sa.busy = false; await saReload(); }

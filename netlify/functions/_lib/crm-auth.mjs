@@ -43,7 +43,7 @@ export function replyToAddr(env, threadId) {
 }
 
 // Mailkrop: brevteksten + fast signatur (med logo) + lille afmeldingslinje. Tekstversionen kan altid stå alene.
-export function mailBodies(env, message) {
+export function mailBodies(env, message, opts = {}) {
   const sig = {
     name: env.SIGNATURE_NAME || 'Morten Kampmann Jacobsen',
     phone: env.SIGNATURE_PHONE || '53 38 16 49',
@@ -51,23 +51,23 @@ export function mailBodies(env, message) {
     web: 'unisjak.dk'
   };
   const logo = (env.MAIL_LOGO_URL || 'https://unisjak.dk/mail-logo.png').trim();
-  const foot = 'Svar blot på denne mail. Vil du ikke høre fra os igen, så svar "afmeld".';
-  const text = message + `\n\n--\n${sig.name}\n${sig.phone} · ${sig.email}\n${sig.web}\n\n${foot}`;
+  const foot = opts.unsub ? 'Vil du ikke høre fra mig igen, så svar blot "stop".' : '';
+  const text = message.replace(/\s+$/, '') + `\n\nVenlig hilsen\n${sig.name}\n${sig.phone} · ${sig.email}\n${sig.web}` + (foot ? `\n\n${foot}` : '');
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1c1917"><div style="white-space:pre-wrap">${esc(message)}</div>` +
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:26px;border-top:1px solid #e7e5e4;padding-top:14px"><tr>` +
     `<td style="vertical-align:top;padding:14px 14px 0 0"><a href="https://${esc(sig.web)}"><img src="${esc(logo)}" width="56" height="58" alt="UniSjak" style="display:block;border:0"></a></td>` +
     `<td style="vertical-align:top;padding-top:14px;font-size:13px;line-height:1.5;color:#44403c">` +
-    `<div style="font-size:15px;font-weight:bold;color:#1c1917">${esc(sig.name)}</div>` +
+    `<div style="margin-bottom:6px;color:#1c1917">Venlig hilsen</div><div style="font-size:15px;font-weight:bold;color:#1c1917">${esc(sig.name)}</div>` +
     `<div>${esc(sig.phone)} &middot; <a href="mailto:${esc(sig.email)}" style="color:#ea580c;text-decoration:none">${esc(sig.email)}</a></div>` +
     `<div><a href="https://${esc(sig.web)}" style="color:#ea580c;text-decoration:none">${esc(sig.web)}</a></div></td></tr></table>` +
-    `<p style="margin-top:18px;font-size:11px;color:#a8a29e">${esc(foot)}</p></div>`;
+    (foot ? `<p style="margin-top:18px;font-size:11px;color:#a8a29e">${esc(foot)}</p>` : '') + `</div>`;
   return { html, text };
 }
 
 // Send én mail via Resend. Svar går til tråd-adressen, så de lander i Kontrolcenterets indbakke.
-export async function sendViaResend(env, { from, to, subject, message, threadId }) {
+export async function sendViaResend(env, { from, to, subject, message, threadId, unsub = false }) {
   const replyTo = replyToAddr(env, threadId);
-  const { html, text } = mailBodies(env, message);
+  const { html, text } = mailBodies(env, message, { unsub });
   try {
     const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify({ from, to: [to], subject, text, html, reply_to: replyTo }) });

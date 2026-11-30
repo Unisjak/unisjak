@@ -35,7 +35,7 @@ export default async (req) => {
       const row = Array.isArray(prep.data) ? prep.data[0] : prep.data;
       if (!row?.thread_id || !row?.message_id) error = 'tom tråd';
       else {
-        const s = await sendViaResend(env, { from, to: r.email, subject, message, threadId: row.thread_id });
+        const s = await sendViaResend(env, { from, to: r.email, subject, message, threadId: row.thread_id, unsub: true });
         await rpc('mail_mark_sent', { p_message: row.message_id, p_resend_id: s.id || null, p_error: s.err || null });
         if (s.id) outcome = 'sent'; else error = s.err;
         await sleep(550);                                   // Resend tillader ca. 2 kald i sekundet
