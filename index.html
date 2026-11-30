@@ -212,6 +212,7 @@
                     <a href="#lp-funktioner" onclick="lpScroll(event,'lp-funktioner')" class="hover:text-[#12233F]">Funktioner</a>
                     <a href="#lp-sadan" onclick="lpScroll(event,'lp-sadan')" class="hover:text-[#12233F]">Sådan virker det</a>
                     <a href="#lp-priser" onclick="lpScroll(event,'lp-priser')" class="hover:text-[#12233F]">Priser</a>
+                    <a href="#lp-contact" onclick="lpContactOpen(event)" class="hover:text-[#12233F]">Kontakt</a>
                 </nav>
                 <div class="flex items-center gap-2">
                     <button onclick="lpGo('login')" id="lp-btn-login" class="px-4 py-2.5 rounded-xl border-2 border-[#12233F] text-[#12233F] text-sm font-black hover:bg-[#12233F] hover:text-white transition">Log ind</button>
@@ -372,7 +373,7 @@
         </section>
 
         <footer class="border-t border-[#E7E3DA]"><div class="max-w-6xl mx-auto px-4 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div class="flex items-center space-x-2.5"><img src="logo.png" alt="UniSjak" class="w-8 h-8 object-contain "><span class="font-black text-[#12233F]">UniSjak</span><span class="text-xs text-[#566070]">· unisjak.dk · <a href="mailto:morten@unisjak.dk" class="underline">morten@unisjak.dk</a></span></div>
+            <div class="flex items-center space-x-2.5"><img src="logo.png" alt="UniSjak" class="w-8 h-8 object-contain "><span class="font-black text-[#12233F]">UniSjak</span><span class="text-xs text-[#566070]">· unisjak.dk · <a href="#lp-contact" onclick="lpContactOpen(event)" class="underline font-bold">Kontakt</a> · <a href="mailto:morten@unisjak.dk" class="underline">morten@unisjak.dk</a></span></div>
             <div class="flex gap-2"><button onclick="lpGo('login')" class="px-4 py-2.5 rounded-xl border-2 border-[#12233F] text-[#12233F] text-sm font-black hover:bg-[#12233F] hover:text-white transition">Log ind</button><button onclick="lpGo('signup')" class="px-4 py-2.5 rounded-xl bg-[#12233F] text-white text-sm font-black">Start gratis prøveperiode</button></div>
         </div></footer>
     </div>
@@ -1526,6 +1527,7 @@ function leadSource() {
     } catch { return 'Forsiden'; }
 }
 try { leadSource(); } catch { /* ignore */ }
+function lpContactOpen(e) { if (e) e.preventDefault(); const f = document.getElementById('lp-contact'); if (!f) return; f.classList.remove('hidden'); f.scrollIntoView({ behavior: 'smooth', block: 'center' }); try { f.elements.name.focus({ preventScroll: true }); } catch (x) { /* ignore */ } }
 function lpContactToggle() { const f = document.getElementById('lp-contact'); if (!f) return; f.classList.toggle('hidden'); if (!f.classList.contains('hidden')) { f.scrollIntoView({ behavior: 'smooth', block: 'center' }); f.elements.name.focus(); } }
 async function lpContactSend(e) {
     e.preventDefault();
