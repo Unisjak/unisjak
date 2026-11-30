@@ -10743,25 +10743,37 @@ const GEO = (() => {
     const al = [n / 2 - 2 * n2 / 3 + 5 * n3 / 16 + 41 * n4 / 180, 13 * n2 / 48 - 3 * n3 / 5 + 557 * n4 / 1440, 61 * n3 / 240 - 103 * n4 / 140, 49561 * n4 / 161280];
     const be = [n / 2 - 2 * n2 / 3 + 37 * n3 / 96 - n4 / 360, n2 / 48 + n3 / 15 - 437 * n4 / 1440, 17 * n3 / 480 - 37 * n4 / 840, 4397 * n4 / 161280];
     const de = [2 * n - 2 * n2 / 3 - 2 * n3 + 116 * n4 / 45, 7 * n2 / 3 - 8 * n3 / 5 - 227 * n4 / 45, 56 * n3 / 15 - 136 * n4 / 35, 4279 * n4 / 630];
-    const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI, lon0 = z => rad(z * 6 - 183);
-    const zoneOf = crs => crs === 'EPSG:25833' ? 33 : 32;
+    const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
+    const DK = { 'EPSG:4093': [9, 200000], 'EPSG:4094': [10, 400000], 'EPSG:4095': [11.75, 600000], 'EPSG:4096': [15, 800000] };   // DKTM1-4 (ETRS89)
+    const sys = z => typeof z === 'object' ? z : { l: z * 6 - 183, k: k0, E: E0, N: 0 };
+    const lon0 = z => rad(sys(z).l);
+    const zoneOf = crs => DK[crs] ? { l: DK[crs][0], k: 0.99998, E: DK[crs][1], N: -5000000 } : (crs === 'EPSG:25833' ? 33 : 32);
+    const NAMES = { 'EPSG:25832': 'ETRS89 / UTM zone 32N', 'EPSG:25833': 'ETRS89 / UTM zone 33N', 'EPSG:4093': 'ETRS89 / DKTM1', 'EPSG:4094': 'ETRS89 / DKTM2', 'EPSG:4095': 'ETRS89 / DKTM3', 'EPSG:4096': 'ETRS89 / DKTM4', WGS84: 'WGS84' };
     function toUtm(lat, lng, zone) {
         const phi = rad(lat), dl = rad(lng) - lon0(zone), e = 2 * Math.sqrt(n) / (1 + n), s = Math.sin(phi);
         const t = Math.sinh(Math.atanh(s) - e * Math.atanh(e * s));
         const xi = Math.atan2(t, Math.cos(dl)), eta = Math.atanh(Math.sin(dl) / Math.sqrt(1 + t * t));
         let E = eta, N = xi;
         for (let j = 1; j <= 4; j++) { E += al[j - 1] * Math.cos(2 * j * xi) * Math.sinh(2 * j * eta); N += al[j - 1] * Math.sin(2 * j * xi) * Math.cosh(2 * j * eta); }
-        return { e: E0 + k0 * A * E, n: k0 * A * N };
+        const S = sys(zone); return { e: S.E + S.k * A * E, n: S.N + S.k * A * N };
     }
     function fromUtm(E, N, zone) {
-        const xi = N / (k0 * A), eta = (E - E0) / (k0 * A);
+        const S = sys(zone), xi = (N - S.N) / (S.k * A), eta = (E - S.E) / (S.k * A);
         let xp = xi, ep = eta;
         for (let j = 1; j <= 4; j++) { xp -= be[j - 1] * Math.sin(2 * j * xi) * Math.cosh(2 * j * eta); ep -= be[j - 1] * Math.cos(2 * j * xi) * Math.sinh(2 * j * eta); }
         const chi = Math.asin(Math.sin(xp) / Math.cosh(ep));
         let phi = chi; for (let j = 1; j <= 4; j++) phi += de[j - 1] * Math.sin(2 * j * chi);
         return { lat: deg(phi), lng: deg(lon0(zone) + Math.atan2(Math.sinh(ep), Math.cos(xp))) };
     }
-    return { toUtm, fromUtm, zoneOf };
+    // Gæt koordinatsystem ud fra koordinater (danske landmålere bruger UTM32/EPSG:25832 eller DKTM1-4)
+    function detect(x, y) {
+        const inDk = ll => ll.lat > 54.4 && ll.lat < 57.9 && ll.lng > 7.9 && ll.lng < 15.4;
+        if (y > 5.9e6 && y < 6.5e6 && x > 3e5 && x < 9e5) { const ll = fromUtm(x, y, 32); if (inDk(ll)) return 'EPSG:25832'; }
+        let best = null;
+        for (const c of Object.keys(DK)) { const ll = fromUtm(x, y, zoneOf(c)); if (inDk(ll)) { const d = Math.abs(x - DK[c][1]); if (!best || d < best.d) best = { c, d }; } }
+        return best ? best.c : null;
+    }
+    return { toUtm, fromUtm, zoneOf, detect, NAMES };
 })();
 
 /* ---- justering: pixel på tegningen <-> GPS. 2 punkter = ensformig drejning/skalering, 3+ = fladt afbildning (mindste kvadrater) ---- */
@@ -10910,7 +10922,7 @@ function mapTileLayer(m, T) {
             return img;
         }
     });
-    return new Grid({ tileSize: T.size || MAP_TILE, minNativeZoom: -T.n, maxNativeZoom: 0, noWrap: true, keepBuffer: 1, updateWhenZooming: false });
+    return new Grid({ tileSize: T.size || MAP_TILE, minZoom: -T.n - 3, maxZoom: 6, minNativeZoom: -T.n, maxNativeZoom: 0, noWrap: true, keepBuffer: 1, updateWhenZooming: false });
 }
 async function mapDraw(m, fit, setup) {
     const el = $('map-canvas'); if (!el || typeof L === 'undefined') return;
@@ -11003,7 +11015,7 @@ function mapSheet() {
             `<button id="map-gps-btn" type="button" onclick="mapAddGps()" ${me ? '' : 'disabled'} class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl font-black text-sm disabled:opacity-40">${mapGpsBtnTxt(me)}</button>` +
             `<button type="button" onclick="mapPickOpen()" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-map-pin mr-1.5"></i>Find stedet på et kort</button>` +
             `<div class="border-t border-gray-800 pt-2.5 space-y-2"><p class="text-[11px] font-black text-gray-400">Eller indtast fikspunkt fra landmåler</p><div class="grid grid-cols-2 gap-2"><input id="map-e" inputmode="decimal" placeholder="Øst (E)" class="${mapInp}"><input id="map-n" inputmode="decimal" placeholder="Nord (N)" class="${mapInp}"></div>` +
-            `<select id="map-crs" class="${mapInp}"><option value="EPSG:25832" ${d.crs === 'EPSG:25832' ? 'selected' : ''}>ETRS89 / UTM zone 32N (EPSG:25832)</option><option value="EPSG:25833" ${d.crs === 'EPSG:25833' ? 'selected' : ''}>ETRS89 / UTM zone 33N (EPSG:25833, Bornholm)</option></select>` +
+            `<select id="map-crs" class="${mapInp}"><option value="EPSG:25832" ${d.crs === 'EPSG:25832' ? 'selected' : ''}>ETRS89 / UTM zone 32N (EPSG:25832)</option><option value="EPSG:25833" ${d.crs === 'EPSG:25833' ? 'selected' : ''}>ETRS89 / UTM zone 33N (EPSG:25833, Bornholm)</option>${[['EPSG:4093', 'DKTM1 (Jylland vest)'], ['EPSG:4094', 'DKTM2 (Jylland øst, Fyn)'], ['EPSG:4095', 'DKTM3 (Sjælland)'], ['EPSG:4096', 'DKTM4 (Bornholm)']].map(o => `<option value="${o[0]}" ${d.crs === o[0] ? 'selected' : ''}>ETRS89 / ${o[1]} (${o[0]})</option>`).join('')}</select>` +
             `<button type="button" onclick="mapAddUtm()" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl font-black text-sm">Brug koordinater</button></div>` +
             `<button type="button" onclick="mapPendCancel()" class="w-full text-gray-400 text-xs font-black py-1">Annuller dette punkt</button></div>`;
     }
@@ -11032,7 +11044,7 @@ function mapAddGps() {
 function mapAddUtm() {
     const num = id => parseFloat(String(($(id) || {}).value || '').replace(/\s/g, '').replace(',', '.'));
     const e = num('map-e'), n = num('map-n'), crs = $('map-crs') ? $('map-crs').value : 'EPSG:25832';
-    if (!isFinite(e) || !isFinite(n) || e < 100000 || e > 900000 || n < 5500000 || n > 8000000) return toast('Koordinaterne ser forkerte ud. Øst er typisk 6 cifre, nord 7 cifre.');
+    if (!isFinite(e) || !isFinite(n) || e < 100000 || e > 1000000 || n < 500000 || n > 8000000 || (!/^EPSG:409/.test(crs) && n < 5500000)) return toast('Koordinaterne ser forkerte ud. Tjek koordinatsystemet: UTM har nord med 7 cifre, DKTM har 7 cifre med 1 først.');
     const ll = GEO.fromUtm(e, n, GEO.zoneOf(crs));
     if (MP.draft) MP.draft.crs = crs;
     mapCtrlAdd({ lat: Math.round(ll.lat * 1e8) / 1e8, lng: Math.round(ll.lng * 1e8) / 1e8, e, n, src: 'utm' });
@@ -11194,7 +11206,7 @@ async function mapUploadOne(file, isPdf, doc, page, name, prog, vec) {
         const pb = await new Promise(r => pc.toBlob(r, 'image/jpeg', 0.82)); if (!pb) throw new Error('Kunne ikke lave billedet.');
         previewPath = base + 'preview.jpg';
         const up = await sb.storage.from(MB).upload(previewPath, pb, { contentType: 'image/jpeg', upsert: true }); if (up.error) throw up.error;
-        const r = await sb.from('site_maps').insert({ id, company_id: mapCompanyId(), project_id: mapProjectId(), name, file_path: previewPath, width: W, height: H, tiles: meta }).select().single();
+        const r = await sb.from('site_maps').insert({ id, company_id: mapCompanyId(), project_id: mapProjectId(), name, file_path: previewPath, width: W, height: H, tiles: meta, ...(vec && vec.crs ? { crs: vec.crs, ctrl: vec.ctrl } : {}) }).select().single();
         if (r.error) throw r.error; if (bmp && bmp.close) bmp.close(); return r.data;
     } catch (e) {
         const rm = done.concat(previewPath ? [previewPath] : []); for (let i = 0; i < rm.length; i += 100) { try { await sb.storage.from(MB).remove(rm.slice(i, i + 100)); } catch (x) { /* ignore */ } }
@@ -11276,7 +11288,10 @@ function dwgExtent(prims) {
     const pts = [];
     prims.forEach(q => { if (q.k === 'l') q.p.forEach(a => pts.push(a)); else pts.push([q.x, q.y]); });
     if (!pts.length) return null;
-    const cl = dwgClusters(pts), main = cl[0];
+    const cl = dwgClusters(pts), tot = pts.length, sel = [];
+    for (const c of cl) { if (c.n >= tot * 0.25 || !sel.length) sel.push(c); }
+    if (sel[0].n < tot * 0.25) { let cum = 0; sel.length = 0; for (const c of cl) { sel.push(c); cum += c.n; if (cum >= tot * 0.6) break; } }
+    const main = { n: sel.reduce((n, c) => n + c.n, 0), x0: Math.min(...sel.map(c => c.x0)), x1: Math.max(...sel.map(c => c.x1)), y0: Math.min(...sel.map(c => c.y0)), y1: Math.max(...sel.map(c => c.y1)) };
     const px = (main.x1 - main.x0) * 0.03 + 1e-6, py = (main.y1 - main.y0) * 0.03 + 1e-6;
     const b = { x0: main.x0 - px, x1: main.x1 + px, y0: main.y0 - py, y1: main.y1 + py };
     let full = { x0: 1e300, y0: 1e300, x1: -1e300, y1: -1e300 }; for (const a of pts) { full.x0 = Math.min(full.x0, a[0]); full.x1 = Math.max(full.x1, a[0]); full.y0 = Math.min(full.y0, a[1]); full.y1 = Math.max(full.y1, a[1]); }
@@ -11333,8 +11348,10 @@ async function mapDwgPrepare(file, prog) {
             else { const sz = q.s * kk; if (sz < 3 || sz > 400) continue; g.save(); g.translate(X(q.x), Y(q.y)); g.rotate(-q.r); g.fillStyle = q.c; g.font = sz + 'px sans-serif'; g.fillText(q.tx, 0, 0); g.restore(); }
         }
     };
+    const crs = GEO.detect((bb.x0 + bb.x1) / 2, (bb.y0 + bb.y1) / 2), ctrl = [];
+    if (crs) [[0, 0], [W, 0], [W, H], [0, H]].forEach(([px, py]) => { const x = bb.x0 + px / k, y = bb.y0 + (H - py) / k, ll = GEO.fromUtm(x, y, GEO.zoneOf(crs)); ctrl.push({ px, py, lat: Math.round(ll.lat * 1e8) / 1e8, lng: Math.round(ll.lng * 1e8) / 1e8, e: Math.round(x * 100) / 100, n: Math.round(y * 100) / 100, src: 'dwg' }); });
     return {
-        W, H, count: prims.length, types,
+        W, H, count: prims.length, types, crs, ctrl, k, bb,
         band: async (kLvl, sc, Wk, ty, th) => {
             const c = document.createElement('canvas'); c.width = Wk; c.height = th; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, Wk, th);
             const kk = k * sc, Hk = H * sc, oy = ty * MAP_TILE; draw(g, kk, Hk, oy, bb.y0 + (Hk - oy - th) / kk, bb.y0 + (Hk - oy) / kk, sc < 0.5 ? 1.2 : 1.6); return c;
@@ -11362,7 +11379,8 @@ async function mapUpload() {
         }
         MP.cur = made[0].id; MP.mode = 'view';
         toast(made.length > 1 ? made.length + ' kort er lagt op. Placér det første på kortet.' : 'Tegningen er lagt op. Placér den nu på kortet.', 'ok');
-        MP.busy = false; mapSetup();
+        MP.busy = false;
+        if (vec && vec.crs) { MP.mode = 'view'; toast('Tegningen ligger nu på rigtige koordinater (' + GEO.NAMES[vec.crs] + ').', 'ok'); mapRender(); } else mapSetup();
     } catch (e) {
         console.error(e);
         toast((e && e.message && !/^\{/.test(e.message) ? e.message : 'Kunne ikke lægge tegningen op.').slice(0, 140));

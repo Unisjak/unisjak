@@ -9,3 +9,7 @@ alter table public.site_maps add constraint site_maps_width_check check (width >
 -- DWG-kort tegnes op til 30.000 px: udvid grænsen til 60.000
 alter table public.site_maps drop constraint if exists site_maps_width_check, drop constraint if exists site_maps_height_check;
 alter table public.site_maps add constraint site_maps_width_check check (width >= 100 and width <= 60000), add constraint site_maps_height_check check (height >= 100 and height <= 60000);
+
+-- Danske landmålersystemer: DKTM1-4 (ETRS89) ud over UTM32/33
+alter table public.site_maps drop constraint if exists site_maps_crs_check;
+alter table public.site_maps add constraint site_maps_crs_check check (crs = any (array['EPSG:25832','EPSG:25833','EPSG:4093','EPSG:4094','EPSG:4095','EPSG:4096','WGS84']));
