@@ -11478,6 +11478,7 @@ function dwgClusters(pts) {
     return out.sort((a, b) => b.n - a.n);
 }
 function dwgDiag(txt) {
+    if (!(S.profile && S.profile.is_superadmin === true)) return;
     let d = document.getElementById('dwg-diag'); if (d) d.remove();
     d = document.createElement('div'); d.id = 'dwg-diag';
     d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:#111;color:#e5e7eb;font:12px/1.4 monospace;padding:12px;border-radius:12px;max-height:45vh;overflow:auto;white-space:pre-wrap';
