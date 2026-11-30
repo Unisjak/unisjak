@@ -11263,19 +11263,32 @@ function dwgBuild(db, maxPrims) {
             }
         }
     }
-    walk(db.entities || [], [1, 0, 0, 1, 0, 0], '#000000', 0);
-    return { prims, types };
+    const unres = {}; const _w = walk;
+    let top = db.entities || [];
+    if (!top.length) top = blocks['*Model_Space'] || blocks['*MODEL_SPACE'] || [];
+    walk(top, [1, 0, 0, 1, 0, 0], '#000000', 0);
+    (function scan(list, d) { for (const e of list || []) { if (e && e.type === 'INSERT' && !blocks[e.name]) unres[e.name] = (unres[e.name] || 0) + 1; } })(top, 0);
+    return { prims, types, nTop: top.length, nBlocks: Object.keys(blocks).length, nLayers: lent.length, unres, keys: Object.keys(db || {}) };
 }
 function dwgExtent(prims) {
-    const xs = [], ys = [];
-    prims.forEach(q => { if (q.k === 'l') q.p.forEach(a => { xs.push(a[0]); ys.push(a[1]); }); else { xs.push(q.x); ys.push(q.y); } });
-    if (!xs.length) return null;
-    const sx = xs.slice().sort((a, b) => a - b), sy = ys.slice().sort((a, b) => a - b), n = sx.length, q = f => [sx[Math.floor(n * f)], sy[Math.floor(n * f)]];
-    const full = { x0: sx[0], x1: sx[n - 1], y0: sy[0], y1: sy[n - 1] };
-    const lo = q(0.03), hi = q(0.97), px = (hi[0] - lo[0]) * 0.2, py = (hi[1] - lo[1]) * 0.2;
-    const core = { x0: lo[0] - px, x1: hi[0] + px, y0: lo[1] - py, y1: hi[1] + py };
-    const area = b => Math.max(1e-9, (b.x1 - b.x0) * (b.y1 - b.y0));
-    return area(full) > area(core) * 25 ? core : full;
+    const pts = [];
+    prims.forEach(q => { if (q.k === 'l') q.p.forEach(a => pts.push(a)); else pts.push([q.x, q.y]); });
+    if (!pts.length) return null;
+    const box = arr => { let x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300; for (const a of arr) { if (a[0] < x0) x0 = a[0]; if (a[0] > x1) x1 = a[0]; if (a[1] < y0) y0 = a[1]; if (a[1] > y1) y1 = a[1]; } return { x0, x1, y0, y1 }; };
+    const full = box(pts), n = pts.length;
+    const sx = pts.map(a => a[0]).sort((a, b) => a - b), sy = pts.map(a => a[1]).sort((a, b) => a - b);
+    const lo = [sx[Math.floor(n * 0.05)], sy[Math.floor(n * 0.05)]], hi = [sx[Math.min(n - 1, Math.floor(n * 0.95))], sy[Math.min(n - 1, Math.floor(n * 0.95))]];
+    const w = Math.max(hi[0] - lo[0], 1e-6), h = Math.max(hi[1] - lo[1], 1e-6), f = 1.5;
+    const lim = { x0: lo[0] - w * f, x1: hi[0] + w * f, y0: lo[1] - h * f, y1: hi[1] + h * f };
+    const keep = pts.filter(a => a[0] >= lim.x0 && a[0] <= lim.x1 && a[1] >= lim.y0 && a[1] <= lim.y1);
+    const core = keep.length ? box(keep) : full;
+    core.full = full; core.dropped = n - keep.length; core.n = n; return core;
+}
+function dwgDiag(txt) {
+    let d = document.getElementById('dwg-diag'); if (d) d.remove();
+    d = document.createElement('div'); d.id = 'dwg-diag';
+    d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:#111;color:#e5e7eb;font:12px/1.4 monospace;padding:12px;border-radius:12px;max-height:45vh;overflow:auto;white-space:pre-wrap';
+    d.textContent = txt; const b = document.createElement('button'); b.textContent = 'Luk'; b.style.cssText = 'display:block;margin-top:8px;padding:8px 16px;background:#374151;color:#fff;border-radius:8px'; b.onclick = () => d.remove(); d.appendChild(b); document.body.appendChild(d);
 }
 async function mapDwgToImage(file, prog) {
     prog && prog('Henter DWG-læser…');
@@ -11286,8 +11299,11 @@ async function mapDwgToImage(file, prog) {
     try { dwg = L.dwg_read_data(buf, m.Dwg_File_Type.DWG); db = L.convert(dwg); }
     catch (e) { throw new Error('Tegningen kunne ikke læses som DWG. Upload en PDF af den.'); }
     finally { try { if (dwg) L.dwg_free(dwg); } catch (e) { /* ignore */ } }
-    const { prims, types } = dwgBuild(db, 3000000);
+    const st = dwgBuild(db, 3000000), prims = st.prims, types = st.types;
     const bb = dwgExtent(prims);
+    const fx = v => Math.round(v * 100) / 100;
+    window.__dwgDiag = 'DWG læst: ' + Math.round(buf.byteLength / 1024) + ' KB · felter: ' + st.keys.join(',') + '\nTopniveau-elementer: ' + st.nTop + ' · blokke: ' + st.nBlocks + ' · lag: ' + st.nLayers + '\nTegnet: ' + prims.length + ' stykker\nTyper (inkl. i blokke): ' + Object.entries(types).sort((a, b) => b[1] - a[1]).slice(0, 14).map(e => e[0] + ' ' + e[1]).join(', ') + '\nBlok-navne uden indhold: ' + (Object.keys(st.unres).slice(0, 8).join(', ') || 'ingen') + (bb ? '\nUdstrækning brugt: x ' + fx(bb.x0) + '..' + fx(bb.x1) + ', y ' + fx(bb.y0) + '..' + fx(bb.y1) + ' (udeladt ' + bb.dropped + ' af ' + bb.n + ' punkter)\nFuld udstrækning: x ' + fx(bb.full.x0) + '..' + fx(bb.full.x1) + ', y ' + fx(bb.full.y0) + '..' + fx(bb.full.y1) : '');
+    dwgDiag(window.__dwgDiag);
     if (!bb) throw new Error('Fandt ingen tegneelementer i DWG-filen (' + (Object.keys(types).slice(0, 6).join(', ') || 'tom') + '). Upload en PDF af den.');
     const w = Math.max(1e-6, bb.x1 - bb.x0), h = Math.max(1e-6, bb.y1 - bb.y0), top = 10000, k = Math.min(top / Math.max(w, h), Math.sqrt(8e7 / (w * h)));
     const W = Math.max(200, Math.round(w * k)), H = Math.max(200, Math.round(h * k));
