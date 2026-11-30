@@ -558,6 +558,7 @@
                     <button onclick="switchPcView('materials')" id="pc-nav-materials" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-boxes-stacked w-4 text-center"></i><span>Materialemodtagelse</span></button>
                     <button onclick="switchPcView('tasks')" id="pc-nav-tasks" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-list-check w-4 text-center"></i><span>Opgaver</span></button>
                     <button onclick="switchPcView('conv')" id="pc-nav-conv" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-comments w-4 text-center"></i><span class="flex-1 text-left">Beskeder</span><span id="pc-conv-badge" class="hidden min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-black items-center justify-center">0</span></button>
+                    <button onclick="switchPcView('cal')" id="pc-nav-cal" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-calendar-days w-4 text-center"></i><span>Kalender</span></button>
                     <button onclick="switchPcView('admin')" id="pc-nav-admin" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-users-gear w-4 text-center"></i><span>Hold &amp; Indstillinger</span></button>
                 </nav>
             </div>
@@ -713,6 +714,7 @@
 
                 <!-- OPGAVER -->
                 <div id="pc-view-conv" class="hidden bg-card border border-card rounded-2xl p-6"><div class="cv-root"></div></div>
+                <div id="pc-view-cal" class="hidden bg-card border border-card rounded-2xl p-6"><div class="cal-root"></div></div>
 
                 <div id="pc-view-tasks" class="hidden bg-card border border-card rounded-2xl p-6 space-y-4">
                     <div class="flex justify-between items-center border-b border-gray-800 pb-4 gap-3">
@@ -915,6 +917,7 @@
 
             <!-- BESKEDER -->
             <div id="tab-conv" class="hidden"><div class="cv-root"></div></div>
+            <div id="tab-cal" class="hidden"><div class="cal-root"></div></div>
 
             <!-- ADMIN / PROFIL -->
             <div id="tab-admin" class="hidden space-y-4">
@@ -934,6 +937,7 @@
             <button onclick="switchTab('materials')" id="nav-materials" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-boxes-stacked text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Materiale</span></button>
             <button onclick="switchTab('tasks')" id="nav-tasks" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><span class="relative"><i class="fa-solid fa-list-check text-xl"></i><span id="nav-tasks-badge" class="hidden absolute -top-2 -right-3 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center">0</span></span><span class="text-[11px] font-bold mt-1 truncate max-w-full">Opgaver</span></button>
             <button onclick="switchTab('conv')" id="nav-conv" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><span class="relative"><i class="fa-solid fa-comments text-xl"></i><span id="nav-conv-badge" class="hidden absolute -top-2 -right-3 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center">0</span></span><span class="text-[11px] font-bold mt-1 truncate max-w-full">Beskeder</span></button>
+            <button onclick="switchTab('cal')" id="nav-cal" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-calendar-days text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Kalender</span></button>
             <button onclick="navMore()" id="nav-more" style="display:none" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-grip text-xl"></i><span class="text-[11px] font-bold mt-1">Mere</span></button>
         </nav>
     </div>
@@ -1469,6 +1473,7 @@ function applyIndustry() {
     ['pc-nav-tasks', 'pc-view-tasks', 'nav-tasks', 'tab-tasks'].forEach(id => set($(id), tk));
     ['nav-home', 'pc-nav-overview', 'pc-nav-admin'].forEach(id => set($(id), !g));
     ['nav-conv', 'pc-nav-conv', 'tab-conv', 'pc-view-conv'].forEach(id => set($(id), myOn('conv')));
+    ['nav-cal', 'pc-nav-cal', 'tab-cal', 'pc-view-cal'].forEach(id => set($(id), true));
     set(document.querySelector('#tab-home button[onclick*="openTimerModal"]'), tm);
     set(document.querySelector('#tab-home button[onclick*="triggerCamera(\'materiale\')"]'), mat);
     set(document.querySelector('#pc-shell header button[onclick*="triggerCamera(\'materiale\')"]'), mat);
@@ -1482,7 +1487,7 @@ function applyIndustry() {
     if (!tk && S.pcView === 'tasks') switchPcView('overview');
     if (!tm && S.mobTab === 'timer') switchTab('home');
     if (!tk && S.mobTab === 'tasks') switchTab('home');
-    if (g) { document.body.classList.toggle('tilsyn-wide', isTilsyn()); document.body.classList.add('force-mobile'); const bb = $('btn-back-to-pc'); if (bb) bb.classList.add('hidden'); if (S.mobTab !== 'tasks' && S.mobTab !== 'admin' && S.mobTab !== 'conv' && !(S.mobTab === 'ks' && ks)) switchTab(ks && !S.tasks.length ? 'ks' : 'tasks'); [$('ks-head-btns'), $('ks-export-btn')].forEach(el => set(el, el === $('ks-export-btn') && isTilsyn() && ks)); }
+    if (g) { document.body.classList.toggle('tilsyn-wide', isTilsyn()); document.body.classList.add('force-mobile'); const bb = $('btn-back-to-pc'); if (bb) bb.classList.add('hidden'); if (S.mobTab !== 'tasks' && S.mobTab !== 'admin' && S.mobTab !== 'conv' && S.mobTab !== 'cal' && !(S.mobTab === 'ks' && ks)) switchTab(ks && !S.tasks.length ? 'ks' : 'tasks'); [$('ks-head-btns'), $('ks-export-btn')].forEach(el => set(el, el === $('ks-export-btn') && isTilsyn() && ks)); }
     const nl = (id, t) => { const el = $(id); const sp = el && (el.tagName === 'SPAN' ? el : el.lastElementChild); if (sp && sp.tagName === 'SPAN' && !sp.children.length && t) sp.textContent = t; };
     nl('nav-ks', g ? 'Sager' : lbl('ks', 'KS')); nl('pc-nav-ks', lbl('ks', 'Kvalitetssikring')); nl('nav-tasks', lbl('opgaver', 'Opgaver')); nl('pc-nav-tasks', lbl('opgaver', 'Opgaver'));
     set(document.querySelector('#pc-shell header button[onclick*="triggerCamera(\'ks\')"]'), ks);
@@ -1640,6 +1645,7 @@ function pushOpen(where) {
     if (!where || !S.started) return;
     if (where === 'tasks') { if ($('nav-tasks') && $('nav-tasks').style.display !== 'none') { if (window.innerWidth >= 768 && typeof switchPcView === 'function') switchPcView('tasks'); else switchTab('tasks'); } }
     else if (where === 'ks') { if (window.innerWidth >= 768) switchPcView('ks'); else switchTab('ks'); }
+    else if (where === 'cal') { if (window.innerWidth >= 768 && !document.body.classList.contains('force-mobile')) switchPcView('cal'); else switchTab('cal'); }
 }
 function pushBoxHtml(box) {
     const st = S.push.state;
@@ -4018,7 +4024,7 @@ async function saSend(reply) {
     } finally { S.sa.busy = false; }
 }
 
-/* ---- Kalender ---- */
+/* ---- Kalender: fælles motor til Kontrolcenteret og kundernes app ---- */
 const CAL_H0 = 7, CAL_H1 = 21, CAL_PX = 52;
 const CAL_KINDS = {
     opkald: ['Opkald', 'fa-phone', 'bg-sky-900/80 border-sky-400 text-sky-50'],
@@ -4030,9 +4036,108 @@ const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0
 const ymdParse = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d); };
 const calHM = d => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
 const calShort = d => d.toLocaleDateString('da-DK', { day: 'numeric', month: 'short' }).replace('.', '');
-function calSt() { return S.sa.cal || (S.sa.cal = { mode: 'week', day: ymd(new Date()), appts: [], accts: [], loaded: false }); }
 function calWeekStart(day) { const d = ymdParse(day); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; }
 function calIsoWeek(d) { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const n = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - n); return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 86400000 + 1) / 7); }
+/* ctx: { p: handlingspræfiks, st: {mode, day, find}, loaded, timed(day), allday(day), newBtn, legend, link, root() }
+   timed → [{ s: Date, dur, title, sub, cls, done, act, attrs }]   allday → [{ html, cls, act, attrs }] */
+function calRange(ctx, days) {
+    let h0 = CAL_H0, h1 = CAL_H1;
+    days.forEach(d => ctx.timed(d).forEach(e => { h0 = Math.min(h0, e.s.getHours()); h1 = Math.max(h1, Math.ceil((e.s.getHours() * 60 + e.s.getMinutes() + e.dur) / 60)); }));
+    return [h0, Math.min(24, h1)];
+}
+function calCol(ctx, day, h0, h1) {
+    const H = (h1 - h0) * CAL_PX, list = ctx.timed(day), today = ymd(new Date()) === day, lanes = [];
+    const placed = list.map(e => { const m0 = e.s.getHours() * 60 + e.s.getMinutes(), m1 = m0 + e.dur; let l = lanes.findIndex(end => end <= m0); if (l < 0) { l = lanes.length; lanes.push(0); } lanes[l] = m1; return { e, m0, l }; });
+    const n = Math.max(1, lanes.length);
+    let h = `<div class="flex-1 min-w-0 relative border-l border-gray-800" style="height:${H}px">`;
+    for (let i = 1; i < h1 - h0; i++) h += `<div class="absolute left-0 right-0 border-t border-gray-800/60" style="top:${i * CAL_PX}px"></div>`;
+    if (today) { const now = new Date(), y = ((now.getHours() * 60 + now.getMinutes()) / 60 - h0) * CAL_PX; if (y >= 0 && y <= H) h += `<div class="absolute left-0 right-0 border-t-2 border-red-500 z-10" style="top:${y}px"><span class="absolute -left-1 -top-1.5 w-2.5 h-2.5 rounded-full bg-red-500"></span></div>`; }
+    placed.forEach(({ e, m0, l }) => {
+        const top = (m0 / 60 - h0) * CAL_PX, ht = Math.max(e.dur / 60 * CAL_PX, 30);
+        const sty = `top:${top}px;height:${ht - 2}px;left:calc(${l * 100 / n}% + 2px);width:calc(${100 / n}% - 4px)`;
+        const cl = `absolute rounded-lg border-l-4 px-1.5 py-1 text-left overflow-hidden ${e.cls} ${e.done ? 'opacity-50' : ''}`;
+        const inner = `<span class="block text-[11px] font-black leading-tight ${e.done ? 'line-through' : ''}">${calHM(e.s)} ${esc(e.title)}</span>${e.sub ? `<span class="block text-[10px] opacity-80 truncate">${esc(e.sub)}</span>` : ''}`;
+        h += e.act ? `<button type="button" data-act="${e.act}" ${e.attrs || ''} style="${sty}" class="${cl}">${inner}</button>` : `<div style="${sty}" class="${cl}">${inner}</div>`;
+    });
+    return h + '</div>';
+}
+function calLabels(h0, h1) { let h = `<div class="w-10 shrink-0 relative" style="height:${(h1 - h0) * CAL_PX}px">`; for (let i = 0; i <= h1 - h0; i++) h += `<span class="absolute right-1.5 text-[10px] font-bold text-gray-500 -translate-y-1/2" style="top:${i * CAL_PX}px">${String(h0 + i).padStart(2, '0')}</span>`; return h + '</div>'; }
+function calChips(items, max) {
+    const show = max ? items.slice(0, max) : items;
+    return show.map(c => c.act ? `<button type="button" data-act="${c.act}" ${c.attrs || ''} class="w-full text-left ${c.cls} rounded-lg px-2 py-1 text-[11px] font-bold leading-tight break-words">${c.html}</button>` : `<div class="w-full text-left ${c.cls} rounded-lg px-2 py-1 text-[11px] font-bold leading-tight break-words">${c.html}</div>`).join('') +
+        (max && items.length > max ? `<p class="text-[10px] text-gray-500 font-bold px-1">+${items.length - max} flere</p>` : '');
+}
+function calRender(ctx) {
+    const c = ctx.st, p = ctx.p;
+    if (!ctx.loaded) return '<p class="text-sm text-gray-400 py-8 text-center">Henter kalender…</p>';
+    const today = ymd(new Date()), sel = c.day, week = c.mode === 'week';
+    let title;
+    if (week) { const a = calWeekStart(sel), b = new Date(a); b.setDate(b.getDate() + 6); title = `Uge ${calIsoWeek(a)} · ${calShort(a)} – ${calShort(b)}`; }
+    else { const d = ymdParse(sel); title = d.toLocaleDateString('da-DK', { month: 'long', year: 'numeric' }); title = title.charAt(0).toUpperCase() + title.slice(1); }
+    const btn = 'bg-gray-900 border border-gray-800 text-gray-200 w-11 h-11 rounded-xl flex items-center justify-center shrink-0';
+    let h = `<div class="flex items-center gap-2"><button type="button" data-act="${p}-nav" data-d="-1" class="${btn}" aria-label="Forrige"><i class="fa-solid fa-chevron-left"></i></button><button type="button" data-act="${p}-nav" data-d="1" class="${btn}" aria-label="Næste"><i class="fa-solid fa-chevron-right"></i></button>` +
+        `<p class="flex-1 min-w-0 font-black text-white text-sm sm:text-base truncate px-1">${esc(title)}</p><button type="button" data-act="${p}-nav" data-d="0" class="bg-gray-900 border border-gray-800 text-gray-200 px-3.5 h-11 rounded-xl font-black text-xs shrink-0">I dag</button></div>` +
+        `<div class="flex gap-2">${[['week', 'Uge'], ['month', 'Måned']].map(([k, t]) => `<button type="button" data-act="${p}-mode" data-m="${k}" class="flex-1 min-w-0 py-3 rounded-xl font-black text-sm ${c.mode === k ? 'bg-[#12233F] text-white border border-sky-600' : 'bg-gray-900 text-gray-300 border border-gray-800'}">${t}</button>`).join('')}` +
+        `<button type="button" data-act="${p}-find" aria-label="Find dato" class="px-4 rounded-xl border shrink-0 ${c.find ? 'bg-[#12233F] text-white border-sky-600' : 'bg-gray-900 text-gray-300 border-gray-800'}"><i class="fa-solid fa-magnifying-glass"></i></button>` +
+        (ctx.link ? `<button type="button" data-act="cal-link" aria-label="Kalenderlink til telefon og Outlook" class="px-4 rounded-xl border shrink-0 bg-gray-900 text-gray-300 border-gray-800"><i class="fa-solid fa-link"></i></button>` : '') +
+        (ctx.newBtn ? `<button type="button" data-act="${ctx.newBtn.act}" ${ctx.newBtn.attrs || ''} class="flex-[1.5] min-w-0 brand-orange text-white py-3 rounded-xl font-black text-sm active:scale-95 transition"><i class="fa-solid fa-plus mr-1.5"></i>${esc(ctx.newBtn.label)}</button>` : '') + `</div>` +
+        (c.find ? `<div class="flex gap-2"><input data-sa-f="cal_go" data-calgo type="date" class="inp flex-1 min-w-0" value="${esc(sel)}"><button type="button" data-act="${p}-go" class="bg-[#12233F] text-white border border-sky-600 px-5 rounded-xl font-black text-sm shrink-0">Gå til dato</button></div>` : '');
+    if (!week) {
+        const d = ymdParse(sel), first = new Date(d.getFullYear(), d.getMonth(), 1), start = calWeekStart(ymd(first));
+        h += `<div class="grid grid-cols-7 gap-1 text-center">${DAYS_SHORT.map(x => `<p class="text-[10px] font-black uppercase text-gray-500">${x}</p>`).join('')}`;
+        for (let i = 0; i < 42; i++) {
+            const x = new Date(start); x.setDate(start.getDate() + i); const k = ymd(x);
+            if (i >= 35 && x.getMonth() !== d.getMonth()) break;
+            const n = ctx.timed(k).length, f = ctx.allday(k).length, out = x.getMonth() !== d.getMonth();
+            h += `<button type="button" data-act="${p}-day" data-day="${k}" class="min-h-[58px] rounded-xl border p-1 flex flex-col items-center justify-start gap-1 ${k === today ? 'border-orange-500 bg-orange-950/30' : 'border-gray-800 bg-gray-900/70'} ${out ? 'opacity-40' : ''}"><span class="text-sm font-black ${k === today ? 'text-orange-300' : 'text-white'}">${x.getDate()}</span>` +
+                `<span class="flex gap-1 flex-wrap justify-center">${n ? `<span class="text-[10px] font-black bg-sky-600 text-white rounded-full px-1.5">${n}</span>` : ''}${f ? `<span class="text-[10px] font-black bg-amber-600 text-white rounded-full px-1.5">${f}</span>` : ''}</span></button>`;
+        }
+        const lg = ctx.legend || ['aftaler', 'opfølgninger'];
+        return h + `</div><p class="text-[11px] text-gray-500"><span class="inline-block w-2 h-2 rounded-full bg-sky-600 mr-1"></span>${esc(lg[0])} <span class="inline-block w-2 h-2 rounded-full bg-amber-600 ml-3 mr-1"></span>${esc(lg[1])}</p>`;
+    }
+    const ws = calWeekStart(sel), days = [...Array(7)].map((_, i) => { const x = new Date(ws); x.setDate(ws.getDate() + i); return ymd(x); });
+    const [h0, h1] = calRange(ctx, days);
+    h += `<div class="grid grid-cols-7 gap-1 md:pl-10">${days.map((k, i) => { const x = ymdParse(k), n = ctx.timed(k).length + ctx.allday(k).length;
+        return `<button type="button" data-act="${p}-day" data-day="${k}" class="py-2 rounded-xl border text-center ${k === sel ? 'bg-[#12233F] border-sky-600 text-white' : 'bg-gray-900/70 border-gray-800 text-gray-300'} ${k === today ? 'ring-1 ring-orange-500' : ''}"><span class="block text-[10px] font-black uppercase">${DAYS_SHORT[i]}</span><span class="block text-base font-black leading-tight">${x.getDate()}</span><span class="block h-1.5 mt-0.5">${n ? '<span class="inline-block w-1.5 h-1.5 rounded-full bg-orange-500"></span>' : ''}</span></button>`; }).join('')}</div>`;
+    const one = calRange(ctx, [sel]), ad = ctx.allday(sel);
+    h += `<div class="md:hidden space-y-2">${ad.length ? `<div class="space-y-1.5">${calChips(ad)}</div>` : ''}<div class="flex bg-gray-900/60 border border-gray-800 rounded-xl overflow-hidden py-3">${calLabels(...one)}${calCol(ctx, sel, ...one)}</div>` +
+        `${ctx.timed(sel).length || ad.length ? '' : '<p class="text-center text-sm text-gray-500 py-2">Ingen aftaler denne dag</p>'}</div>`;
+    h += `<div class="hidden md:block space-y-2"><div class="grid grid-cols-7 gap-1 pl-10">${days.map(k => `<div class="space-y-1 min-h-[8px]">${calChips(ctx.allday(k), 6)}</div>`).join('')}</div>` +
+        `<div class="flex bg-gray-900/60 border border-gray-800 rounded-xl overflow-hidden py-3">${calLabels(h0, h1)}${days.map(k => calCol(ctx, k, h0, h1)).join('')}</div></div>`;
+    return h;
+}
+/* privat kalenderlink (til Outlook, Google og iPhone) – virker for alle brugere */
+function calCopyText(txt) {
+    const fb = () => { const i = document.querySelector('#cal-link-sheet input'); if (i) { i.focus(); i.select(); } };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(txt).then(() => toast('Link kopieret.', 'ok'), fb); } catch (e) { /* fald tilbage */ }
+    fb(); toast('Tryk og hold på linket for at kopiere det.');
+}
+async function calLinkSheet(token) {
+    let o = $('cal-link-sheet'); if (o) o.remove();
+    if (!token) { const r = await sb.rpc('calendar_link'); if (r.error || !r.data) return toast('Kunne ikke hente kalenderlinket.'); token = r.data; }
+    const url = location.origin + '/kalender/' + token + '.ics', web = 'webcal://' + location.host + '/kalender/' + token + '.ics';
+    o = document.createElement('div'); o.id = 'cal-link-sheet'; o.className = 'fixed inset-0 z-[200] flex items-end md:items-center md:justify-center bg-black/60';
+    o.onclick = e => { if (e.target === o) o.remove(); };
+    o.innerHTML = `<div class="w-full md:max-w-lg bg-card border-t md:border border-card rounded-t-3xl md:rounded-3xl p-5 pb-8 space-y-3 max-h-[92vh] overflow-y-auto">` +
+        `<div class="flex items-start justify-between gap-3"><div><h3 class="font-black text-white text-base">Se UniSjak i din egen kalender</h3><p class="text-xs text-gray-400 mt-1">Tilføj linket én gang. Så kommer dine møder, planlagt arbejde og fravær ind i Outlook, Google eller iPhone-kalenderen.</p></div><button type="button" data-cal-close class="text-gray-400 p-1 shrink-0" aria-label="Luk"><i class="fa-solid fa-xmark text-xl"></i></button></div>` +
+        `<input readonly value="${esc(url)}" class="inp w-full text-xs" onfocus="this.select()">` +
+        `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="cal-copy" data-url="${esc(url)}" class="brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-copy mr-1.5"></i>Kopiér link</button><a href="${esc(web)}" class="bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black text-sm text-center"><i class="fa-brands fa-apple mr-1.5"></i>Åbn i iPhone</a></div>` +
+        `<details class="bg-gray-900/70 border border-gray-800 rounded-xl p-3"><summary class="font-black text-sm text-white cursor-pointer">Outlook</summary><p class="text-xs text-gray-300 mt-2">Kalender → Tilføj kalender → Abonner fra web → indsæt linket → Importér.</p></details>` +
+        `<details class="bg-gray-900/70 border border-gray-800 rounded-xl p-3"><summary class="font-black text-sm text-white cursor-pointer">Google Kalender</summary><p class="text-xs text-gray-300 mt-2">Andre kalendere (+) → Fra webadresse → indsæt linket → Tilføj kalender.</p></details>` +
+        `<details class="bg-gray-900/70 border border-gray-800 rounded-xl p-3"><summary class="font-black text-sm text-white cursor-pointer">iPhone og Android</summary><p class="text-xs text-gray-300 mt-2">iPhone: tryk "Åbn i iPhone" og bekræft. Android: tilføj linket i Google Kalender på computer, så dukker det op på telefonen.</p></details>` +
+        `<p class="text-[11px] text-gray-500">Linket er privat. Del det ikke. Kalenderen opdateres af sig selv, men det kan tage op til et par timer, før ændringer vises.</p>` +
+        `<button type="button" data-act="cal-reset" class="w-full bg-gray-900 border border-gray-800 text-gray-300 py-3 rounded-xl font-bold text-xs">Lav nyt link (det gamle holder op med at virke)</button></div>`;
+    o.addEventListener('click', e => { if (e.target.closest('[data-cal-close]')) o.remove(); });
+    document.body.appendChild(o);
+}
+async function calLinkReset(el) {
+    if (!el.dataset.arm) { el.dataset.arm = '1'; el.textContent = 'Tryk igen for at lave nyt link'; el.classList.add('text-red-300'); setTimeout(() => { if (el.isConnected) { delete el.dataset.arm; el.textContent = 'Lav nyt link (det gamle holder op med at virke)'; el.classList.remove('text-red-300'); } }, 4000); return; }
+    const r = await sb.rpc('calendar_link_reset'); if (r.error || !r.data) return toast('Kunne ikke lave nyt link.');
+    toast('Nyt link lavet. Tilføj det i din kalender igen.', 'ok'); return calLinkSheet(r.data);
+}
+
+/* ---- Kontrolcenteret: aftaler og opfølgninger ---- */
+function calSt() { return S.sa.cal || (S.sa.cal = { mode: 'week', day: ymd(new Date()), appts: [], accts: [], loaded: false }); }
 async function saCalFetch() {
     const [a, k] = await Promise.all([sb.from('crm_appointments').select('*').order('starts_at').limit(2000), sb.from('crm_accounts').select('id,name,next_followup').order('name').limit(5000)]);
     if (a.error) throw a.error;
@@ -4045,68 +4150,14 @@ async function saCalLoad() {
 const calAcctName = id => { const x = calSt().accts.find(a => a.id === id) || S.sa.list.find(a => a.id === id); return x ? x.name : ''; };
 const calApptsOn = day => calSt().appts.filter(a => ymd(new Date(a.starts_at)) === day).sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
 const calFuOn = day => calSt().accts.filter(a => a.next_followup === day);
-function calRange(days) {
-    let h0 = CAL_H0, h1 = CAL_H1;
-    days.forEach(d => calApptsOn(d).forEach(a => { const s = new Date(a.starts_at); h0 = Math.min(h0, s.getHours()); h1 = Math.max(h1, Math.ceil((s.getHours() * 60 + s.getMinutes() + a.duration_min) / 60)); }));
-    return [h0, Math.min(24, h1)];
+function saCalCtx() {
+    const c = calSt();
+    return { p: 'sa-cal', st: c, loaded: c.loaded, link: true, legend: ['aftaler', 'opfølgninger'],
+        timed: day => calApptsOn(day).map(a => { const k = CAL_KINDS[a.kind] || CAL_KINDS.andet, nm = calAcctName(a.account_id); return { s: new Date(a.starts_at), dur: a.duration_min, title: a.title, sub: nm && nm !== a.title ? nm : '', cls: k[2], done: a.done, act: 'sa-appt-open', attrs: `data-id="${a.id}"` }; }),
+        allday: day => calFuOn(day).map(a => ({ html: `<i class="fa-solid fa-rotate-right mr-1 text-[9px]"></i>${esc(a.name)}`, cls: 'bg-amber-950/60 border border-amber-700/60 text-amber-100', act: 'sa-acct', attrs: `data-id="${a.id}"` })),
+        newBtn: { act: 'sa-appt-new', label: 'Ny aftale', attrs: `data-day="${esc(c.day)}"` } };
 }
-function calCol(day, h0, h1) {
-    const H = (h1 - h0) * CAL_PX, list = calApptsOn(day), today = ymd(new Date()) === day;
-    const lanes = []; // enkel sporfordeling, så overlappende aftaler står side om side
-    const placed = list.map(a => {
-        const s = new Date(a.starts_at), m0 = s.getHours() * 60 + s.getMinutes(), m1 = m0 + a.duration_min;
-        let l = lanes.findIndex(end => end <= m0); if (l < 0) { l = lanes.length; lanes.push(0); } lanes[l] = m1; return { a, s, m0, l };
-    });
-    const n = Math.max(1, lanes.length);
-    let h = `<div class="flex-1 min-w-0 relative border-l border-gray-800" style="height:${H}px">`;
-    for (let i = 1; i < h1 - h0; i++) h += `<div class="absolute left-0 right-0 border-t border-gray-800/60" style="top:${i * CAL_PX}px"></div>`;
-    if (today) { const now = new Date(), y = ((now.getHours() * 60 + now.getMinutes()) / 60 - h0) * CAL_PX; if (y >= 0 && y <= H) h += `<div class="absolute left-0 right-0 border-t-2 border-red-500 z-10" style="top:${y}px"><span class="absolute -left-1 -top-1.5 w-2.5 h-2.5 rounded-full bg-red-500"></span></div>`; }
-    placed.forEach(({ a, s, m0, l }) => {
-        const k = CAL_KINDS[a.kind] || CAL_KINDS.andet, top = (m0 / 60 - h0) * CAL_PX, ht = Math.max(a.duration_min / 60 * CAL_PX, 30), nm = calAcctName(a.account_id);
-        h += `<button type="button" data-act="sa-appt-open" data-id="${a.id}" style="top:${top}px;height:${ht - 2}px;left:calc(${l * 100 / n}% + 2px);width:calc(${100 / n}% - 4px)" class="absolute rounded-lg border-l-4 px-1.5 py-1 text-left overflow-hidden ${k[2]} ${a.done ? 'opacity-50' : ''}"><span class="block text-[11px] font-black leading-tight ${a.done ? 'line-through' : ''}">${calHM(s)} ${esc(a.title)}</span>${nm && nm !== a.title ? `<span class="block text-[10px] opacity-80 truncate">${esc(nm)}</span>` : ''}</button>`;
-    });
-    return h + '</div>';
-}
-function calLabels(h0, h1) { let h = `<div class="w-10 shrink-0 relative" style="height:${(h1 - h0) * CAL_PX}px">`; for (let i = 0; i <= h1 - h0; i++) h += `<span class="absolute right-1.5 text-[10px] font-bold text-gray-500 -translate-y-1/2" style="top:${i * CAL_PX}px">${String(h0 + i).padStart(2, '0')}</span>`; return h + '</div>'; }
-const calFuChip = a => `<button type="button" data-act="sa-acct" data-id="${a.id}" class="w-full text-left bg-amber-950/60 border border-amber-700/60 text-amber-100 rounded-lg px-2 py-1 text-[11px] font-bold truncate"><i class="fa-solid fa-rotate-right mr-1 text-[9px]"></i>${esc(a.name)}</button>`;
-function saCalHtml() {
-    const c = calSt(); if (!c.loaded) return '<p class="text-sm text-gray-400 py-8 text-center">Henter kalender…</p>';
-    const today = ymd(new Date()), sel = c.day, week = c.mode === 'week';
-    let title;
-    if (week) { const a = calWeekStart(sel), b = new Date(a); b.setDate(b.getDate() + 6); title = `Uge ${calIsoWeek(a)} · ${calShort(a)} – ${calShort(b)}`; }
-    else { const d = ymdParse(sel); title = d.toLocaleDateString('da-DK', { month: 'long', year: 'numeric' }); title = title.charAt(0).toUpperCase() + title.slice(1); }
-    const btn = 'bg-gray-900 border border-gray-800 text-gray-200 w-11 h-11 rounded-xl flex items-center justify-center shrink-0';
-    let h = `<div class="flex items-center gap-2"><button type="button" data-act="sa-cal-nav" data-d="-1" class="${btn}" aria-label="Forrige"><i class="fa-solid fa-chevron-left"></i></button><button type="button" data-act="sa-cal-nav" data-d="1" class="${btn}" aria-label="Næste"><i class="fa-solid fa-chevron-right"></i></button>` +
-        `<p class="flex-1 min-w-0 font-black text-white text-sm sm:text-base truncate px-1">${esc(title)}</p><button type="button" data-act="sa-cal-nav" data-d="0" class="bg-gray-900 border border-gray-800 text-gray-200 px-3.5 h-11 rounded-xl font-black text-xs shrink-0">I dag</button></div>` +
-        `<div class="grid grid-cols-[1fr_1fr_auto_1.5fr] gap-2">${[['week', 'Uge'], ['month', 'Måned']].map(([k, t]) => `<button type="button" data-act="sa-cal-mode" data-m="${k}" class="py-3 rounded-xl font-black text-sm ${c.mode === k ? 'bg-[#12233F] text-white border border-sky-700' : 'bg-gray-900 text-gray-300 border border-gray-800'}">${t}</button>`).join('')}` +
-        `<button type="button" data-act="sa-cal-find" aria-label="Find dato" class="px-4 rounded-xl border ${c.find ? 'bg-[#12233F] text-white border-sky-600' : 'bg-gray-900 text-gray-300 border-gray-800'}"><i class="fa-solid fa-magnifying-glass"></i></button>` +
-        (c.find ? `<div class="col-span-4 grid grid-cols-[1fr_auto] gap-2"><input data-sa-f="cal_go" type="date" class="inp" value="${esc(sel)}"><button type="button" data-act="sa-cal-go" class="bg-[#12233F] text-white border border-sky-600 px-5 rounded-xl font-black text-sm">Gå til dato</button></div>` : '') +
-        `<button type="button" data-act="sa-appt-new" data-day="${esc(sel)}" class="brand-orange text-white py-3 rounded-xl font-black text-sm active:scale-95 transition"><i class="fa-solid fa-plus mr-1.5"></i>Ny aftale</button></div>`;
-    if (!week) {
-        const d = ymdParse(sel), first = new Date(d.getFullYear(), d.getMonth(), 1), start = calWeekStart(ymd(first));
-        h += `<div class="grid grid-cols-7 gap-1 text-center">${DAYS_SHORT.map(x => `<p class="text-[10px] font-black uppercase text-gray-500">${x}</p>`).join('')}`;
-        for (let i = 0; i < 42; i++) {
-            const x = new Date(start); x.setDate(start.getDate() + i); const k = ymd(x);
-            if (i >= 35 && x.getMonth() !== d.getMonth()) break;
-            const n = calApptsOn(k).length, f = calFuOn(k).length, out = x.getMonth() !== d.getMonth();
-            h += `<button type="button" data-act="sa-cal-day" data-day="${k}" class="min-h-[58px] rounded-xl border p-1 flex flex-col items-center justify-start gap-1 ${k === today ? 'border-orange-500 bg-orange-950/30' : 'border-gray-800 bg-gray-900/70'} ${out ? 'opacity-40' : ''}"><span class="text-sm font-black ${k === today ? 'text-orange-300' : 'text-white'}">${x.getDate()}</span>` +
-                `<span class="flex gap-1 flex-wrap justify-center">${n ? `<span class="text-[10px] font-black bg-sky-600 text-white rounded-full px-1.5">${n}</span>` : ''}${f ? `<span class="text-[10px] font-black bg-amber-600 text-white rounded-full px-1.5">${f}</span>` : ''}</span></button>`;
-        }
-        return h + `</div><p class="text-[11px] text-gray-500"><span class="inline-block w-2 h-2 rounded-full bg-sky-600 mr-1"></span>aftaler <span class="inline-block w-2 h-2 rounded-full bg-amber-600 ml-3 mr-1"></span>opfølgninger</p>`;
-    }
-    const ws = calWeekStart(sel), days = [...Array(7)].map((_, i) => { const x = new Date(ws); x.setDate(ws.getDate() + i); return ymd(x); });
-    const [h0, h1] = calRange(days);
-    h += `<div class="grid grid-cols-7 gap-1 md:pl-10">${days.map((k, i) => { const x = ymdParse(k), n = calApptsOn(k).length + calFuOn(k).length;
-        return `<button type="button" data-act="sa-cal-day" data-day="${k}" class="py-2 rounded-xl border text-center ${k === sel ? 'bg-[#12233F] border-sky-600 text-white' : 'bg-gray-900/70 border-gray-800 text-gray-300'} ${k === today ? 'ring-1 ring-orange-500' : ''}"><span class="block text-[10px] font-black uppercase">${DAYS_SHORT[i]}</span><span class="block text-base font-black leading-tight">${x.getDate()}</span><span class="block h-1.5 mt-0.5">${n ? '<span class="inline-block w-1.5 h-1.5 rounded-full bg-orange-500"></span>' : ''}</span></button>`; }).join('')}</div>`;
-    // mobil: én dag ad gangen
-    const fu = calFuOn(sel);
-    h += `<div class="md:hidden space-y-2">${fu.length ? `<div class="space-y-1.5">${fu.map(calFuChip).join('')}</div>` : ''}<div class="flex bg-gray-900/60 border border-gray-800 rounded-xl overflow-hidden py-3">${calLabels(...calRange([sel]))}${calCol(sel, ...calRange([sel]))}</div>` +
-        `${calApptsOn(sel).length || fu.length ? '' : '<p class="text-center text-sm text-gray-500 py-2">Ingen aftaler denne dag</p>'}</div>`;
-    // computer: hele ugen
-    h += `<div class="hidden md:block space-y-2"><div class="grid grid-cols-7 gap-1 pl-10">${days.map(k => `<div class="space-y-1 min-h-[8px]">${calFuOn(k).map(calFuChip).join('')}</div>`).join('')}</div>` +
-        `<div class="flex bg-gray-900/60 border border-gray-800 rounded-xl overflow-hidden py-3">${calLabels(h0, h1)}${days.map(k => calCol(k, h0, h1)).join('')}</div></div>`;
-    return h;
-}
+const saCalHtml = () => calRender(saCalCtx());
 function saTodayApptsHtml() {
     const c = S.sa.cal; if (!c || !c.loaded) return '';
     const day = ymd(new Date()), list = c.appts.filter(a => !a.done && ymd(new Date(a.starts_at)) === day);
@@ -6443,8 +6494,8 @@ function renderPcOvKs() {
 
 /* ------------------------------ NAVIGATION ------------------------------ */
 /* Bundmenu: maks. 4 store faste knapper + "Mere" (ingen sidelæns rulning, så tryk aldrig tolkes som swipe) */
-const NAV_ORDER = ['home', 'ks', 'map', 'timer', 'tasks', 'shifts', 'plan', 'materials', 'overview', 'conv'];
-const NAV_META = { conv: ['fa-comments', 'Beskeder'], home: ['fa-house', 'Hjem'], overview: ['fa-chart-column', 'Overblik'], ks: ['fa-camera', 'KS'], map: ['fa-map', 'Kort'], timer: ['fa-clock', 'Timer'], shifts: ['fa-calendar-week', 'Vagter'], plan: ['fa-chart-gantt', 'Planlægning'], materials: ['fa-boxes-stacked', 'Materiale'], tasks: ['fa-list-check', 'Opgaver'] };
+const NAV_ORDER = ['home', 'ks', 'map', 'timer', 'tasks', 'shifts', 'plan', 'cal', 'materials', 'overview', 'conv'];
+const NAV_META = { cal: ['fa-calendar-days', 'Kalender'], conv: ['fa-comments', 'Beskeder'], home: ['fa-house', 'Hjem'], overview: ['fa-chart-column', 'Overblik'], ks: ['fa-camera', 'KS'], map: ['fa-map', 'Kort'], timer: ['fa-clock', 'Timer'], shifts: ['fa-calendar-week', 'Vagter'], plan: ['fa-chart-gantt', 'Planlægning'], materials: ['fa-boxes-stacked', 'Materiale'], tasks: ['fa-list-check', 'Opgaver'] };
 function navEnabled() { return NAV_ORDER.filter(t => { const e = $('nav-' + t); return e && e.style.display !== 'none'; }); }
 function navLayout() {
     const en = navEnabled(), over = en.length > 5 ? en.slice(4) : [];
@@ -6467,7 +6518,7 @@ function navMore() {
 }
 function switchTab(tab) {
     S.mobTab = tab;
-    ['home', 'overview', 'ks', 'map', 'timer', 'shifts', 'plan', 'materials', 'tasks', 'conv', 'admin'].forEach(t => {
+    ['home', 'overview', 'ks', 'map', 'timer', 'shifts', 'plan', 'materials', 'tasks', 'conv', 'cal', 'admin'].forEach(t => {
         const el = $('tab-' + t); if (el) el.classList.toggle('hidden', t !== tab);
         const nav = $('nav-' + t); if (nav) { nav.className = 'flex flex-col items-center flex-1 min-w-0 py-2 justify-center ' + (t === tab ? 'active-tab' : 'inactive-tab'); }
     });
@@ -6476,12 +6527,13 @@ function switchTab(tab) {
     if (tab === 'map') { if (MP.sa) mapSaReset(); mapOpen(); } else mapStopLocate();
     if (tab === 'overview') renderMobOverview();
     if (tab === 'conv') cvEnter();
+    if (tab === 'cal') ccEnter();
     if (tab === 'plan') { U.week = 0; U.day = null; ugEnsure().then(scheduleRender).catch(() => {}); }
     const c = $('app-content'); if (c) c.scrollTop = 0;
 }
 function switchPcView(view) {
     S.pcView = view;
-    const titles = { overview: 'Kontor Overblik', plan: 'Planlægning', shifts: 'Vagtplan', timers: 'Timer & Løngodkendelse', ks: 'Kvalitetssikring', map: 'Byggepladskort', materials: 'Materialemodtagelse', tasks: 'Opgaver & Pakkeliste', conv: 'Beskeder', admin: 'Hold & Indstillinger' };
+    const titles = { overview: 'Kontor Overblik', plan: 'Planlægning', shifts: 'Vagtplan', timers: 'Timer & Løngodkendelse', ks: 'Kvalitetssikring', map: 'Byggepladskort', materials: 'Materialemodtagelse', tasks: 'Opgaver & Pakkeliste', conv: 'Beskeder', cal: 'Kalender', admin: 'Hold & Indstillinger' };
     Object.keys(titles).forEach(v => {
         const el = $('pc-view-' + v); if (el) el.classList.toggle('hidden', v !== view);
         const nav = $('pc-nav-' + v);
@@ -6490,6 +6542,7 @@ function switchPcView(view) {
     $('pc-header-title').textContent = titles[view] || 'Kontor Overblik';
     if (view === 'overview') { setTimeout(initPcMap, 150); scheduleRender(); }
     if (view === 'conv') cvEnter();
+    if (view === 'cal') ccEnter();
     if (view === 'map') { if (MP.sa) mapSaReset(); mapOpen(); } else mapStopLocate();
     if (view === 'plan') { ugEnsure().then(() => isAdmin() ? ensureRange('time', ugMonday(), addDays(ugMonday(), 6)) : null).then(scheduleRender).catch(() => {}); scheduleRender(); }
 }
@@ -10165,10 +10218,169 @@ async function payAgain(id) {
     } catch (e) { fail(e); } finally { PE.busy = false; }
 }
 
+/* ---- Kalender til kunderne: møder, fravær, planlagt arbejde (og vagter i butik) ---- */
+const CC = { mode: 'week', day: ymd(new Date()), find: false, loaded: false, lo: null, hi: null, meetings: [], inv: [], abs: [], cells: [], shifts: [], zones: [], trades: [], crews: [], meta: false, form: null, people: [], err: '' };
+const ccRoot = () => [...document.querySelectorAll('.cal-root')].find(r => r.offsetParent) || document.querySelector('.cal-root');
+const ccName = id => { const p = (S.profiles || []).find(x => x.id === id); return p && p.full_name ? p.full_name : ''; };
+const ccProj = id => { const p = (S.projects || []).find(x => x.id === id); return p ? p.name : ''; };
+const ccCanCreate = () => isManager() || isTilsyn();
+const ccPlanOn = () => !isGuest() && industry() === 'haandvaerk' && modOn('plan');
+const ccTradeName = t => { if (!t) return ''; const n = t.names && typeof t.names === 'object' ? t.names : {}; return n.da || n[S.lang] || Object.values(n)[0] || ''; };
+async function ccLoad(force) {
+    const d = ymdParse(CC.day), lo = new Date(d.getFullYear(), d.getMonth() - 1, 1), hi = new Date(d.getFullYear(), d.getMonth() + 2, 1);
+    if (!force && CC.loaded && CC.lo <= lo && CC.hi >= hi) return;
+    const f = ymd(lo), t = ymd(hi), none = Promise.resolve({ data: [] }), g = isGuest();
+    const r = await Promise.all([
+        sb.from('meetings').select('*').gte('starts_at', lo.toISOString()).lt('starts_at', hi.toISOString()).order('starts_at').limit(1000),
+        sb.from('meeting_invitees').select('meeting_id,user_id').limit(5000),
+        g ? none : sb.from('absences').select('id,user_id,work_date,kind,hours').gte('work_date', f).lt('work_date', t).limit(3000),
+        ccPlanOn() ? sb.from('plan_cells').select('id,project_id,zone_id,work_date,trade_id,crew_id,status').gte('work_date', f).lt('work_date', t).neq('status', 'stoppet').limit(3000) : none,
+        !g && hasShifts() ? sb.from('shifts').select('id,user_id,project_id,shift_date,start_time,end_time,note,published').gte('shift_date', f).lt('shift_date', t).limit(3000) : none,
+        ccPlanOn() && !CC.meta ? sb.from('plan_zones').select('id,name') : none,
+        ccPlanOn() && !CC.meta ? sb.from('plan_trades').select('id,names') : none,
+        ccPlanOn() && !CC.meta ? sb.from('plan_crews').select('id,name') : none
+    ]);
+    CC.err = r[0].error ? (r[0].error.message || 'Fejl') : '';
+    CC.meetings = r[0].data || []; CC.inv = r[1].data || []; CC.abs = r[2].data || []; CC.cells = r[3].data || []; CC.shifts = r[4].data || [];
+    if (!CC.meta) { CC.zones = r[5].data || []; CC.trades = r[6].data || []; CC.crews = r[7].data || []; CC.meta = true; }
+    CC.lo = lo; CC.hi = hi; CC.loaded = true;
+}
+function ccTimed(day) {
+    const out = [];
+    CC.meetings.filter(m => ymd(new Date(m.starts_at)) === day).forEach(m => out.push({ s: new Date(m.starts_at), dur: m.duration_min, title: m.title, sub: m.location || ccProj(m.project_id), cls: CAL_KINDS.moede[2], act: 'cal-meeting', attrs: `data-id="${m.id}"` }));
+    CC.shifts.filter(x => x.shift_date === day && x.user_id === myId() && x.published).forEach(x => {
+        const [h1, m1] = String(x.start_time).split(':').map(Number), [h2, m2] = String(x.end_time).split(':').map(Number), s = ymdParse(day); s.setHours(h1, m1);
+        let dur = (h2 * 60 + m2) - (h1 * 60 + m1); if (dur <= 0) dur += 1440;
+        out.push({ s, dur: Math.min(dur, 720), title: 'Vagt', sub: ccProj(x.project_id), cls: 'bg-emerald-900/70 border-emerald-400 text-emerald-50' });
+    });
+    return out.sort((a, b) => a.s - b.s);
+}
+function ccAllday(day) {
+    const out = [];
+    CC.abs.filter(a => a.work_date === day).forEach(a => {
+        const mine = a.user_id === myId(), nm = mine ? 'Fravær' : (ccName(a.user_id) || 'Medarbejder'), k = String((ABS_KINDS[a.kind] || a.kind)).toLowerCase();
+        out.push({ html: `<i class="fa-solid fa-user-slash mr-1 text-[9px]"></i>${esc(nm)} · ${esc(k)}`, cls: 'bg-red-950/50 border border-red-800/60 text-red-100' });
+    });
+    const grp = new Map();
+    CC.cells.filter(c => c.work_date === day && c.status !== 'stoppet').forEach(c => {
+        const key = c.zone_id || ('p' + c.project_id); let o = grp.get(key);
+        if (!o) { const z = CC.zones.find(x => x.id === c.zone_id); o = { name: z ? z.name : ccProj(c.project_id) || 'Arbejde', trades: new Set() }; grp.set(key, o); }
+        const tr = ccTradeName(CC.trades.find(x => x.id === c.trade_id)); if (tr) o.trades.add(tr);
+    });
+    grp.forEach(o => out.push({ html: `<i class="fa-solid fa-person-digging mr-1 text-[9px]"></i>${esc(o.name)}${o.trades.size ? ' · ' + esc([...o.trades].join(', ')) : ''}`, cls: 'bg-sky-950/60 border border-sky-800/60 text-sky-100' }));
+    return out;
+}
+const ccCtx = () => ({ p: 'cal', st: CC, loaded: CC.loaded, link: true, legend: ['møder', 'fravær og planlagt arbejde'], timed: ccTimed, allday: ccAllday,
+    newBtn: ccCanCreate() ? { act: 'cal-new', label: 'Nyt møde', attrs: `data-day="${esc(CC.day)}"` } : null });
+function ccRender() {
+    const html = CC.form ? ccFormHtml() : `<div class="space-y-3">${CC.err ? `<p class="text-xs text-red-300">${esc(CC.err)}</p>` : ''}${calRender(ccCtx())}</div>`;
+    document.querySelectorAll('.cal-root').forEach(r => { r.innerHTML = html; });
+}
+async function ccEnter() {
+    ccRender();
+    try { await ccLoad(true); } catch (e) { console.warn('cal', e); CC.err = 'Kalenderen kunne ikke hentes.'; CC.loaded = true; }
+    if (!CC.form) ccRender();
+}
+/* møde-formular */
+const ccFv = n => { const e = (ccRoot() || document).querySelector(`[data-ccf="${n}"]`); return e ? e.value : null; };
+function ccReadForm() {
+    const f = CC.form; if (!f) return f;
+    ['title', 'date', 'time', 'location', 'note', 'project_id'].forEach(k => { const v = ccFv(k); if (v != null) f[k] = v; });
+    const du = ccFv('dur'); if (du != null) f.dur = Number(du) || 60;
+    return f;
+}
+async function ccLoadPeople(project) {
+    try { const r = await sb.rpc('meeting_people', { p_project: project || null }); CC.people = r.error ? [] : (Array.isArray(r.data) ? r.data : []); } catch (e) { CC.people = []; }
+}
+async function ccNew(day) {
+    const t = ymd(new Date()), d = day && day >= t ? day : t, proj = isGuest() ? ((S.projects || [])[0] || {}).id || '' : (S.currentProject && S.currentProject.id) || '';
+    CC.form = { id: null, title: '', project_id: proj, date: d, time: '09:00', dur: 60, location: '', note: '', inv: new Set(), mine: true };
+    await ccLoadPeople(CC.form.project_id); ccRender(); window.scrollTo(0, 0);
+}
+async function ccOpen(id) {
+    const m = CC.meetings.find(x => x.id === id); if (!m) return;
+    const s = new Date(m.starts_at), mine = m.created_by === myId() || isManager();
+    CC.form = { id: m.id, title: m.title, project_id: m.project_id || '', date: ymd(s), time: calHM(s), dur: m.duration_min, location: m.location || '', note: m.note || '',
+        inv: new Set(CC.inv.filter(i => i.meeting_id === id).map(i => i.user_id)), mine, readonly: !mine, orig: new Set(CC.inv.filter(i => i.meeting_id === id).map(i => i.user_id)) };
+    if (mine) await ccLoadPeople(m.project_id); ccRender(); window.scrollTo(0, 0);
+}
+function ccFormHtml() {
+    const f = CC.form, ro = !!f.readonly, back = `<button type="button" data-act="cal-back" class="text-sm text-sky-300 font-bold py-1"><i class="fa-solid fa-chevron-left mr-1"></i>Kalender</button>`;
+    const when = ymdParse(f.date).toLocaleDateString('da-DK', { weekday: 'long', day: 'numeric', month: 'long' });
+    const names = [...f.inv].map(id => (CC.people.find(p => p.id === id) || {}).name || ccName(id)).filter(Boolean);
+    if (ro) return `<div class="space-y-3">${back}<h2 class="font-black text-white text-lg">${esc(f.title)}</h2>` +
+        `<div class="bg-gray-900/70 border border-gray-800 rounded-2xl p-4 space-y-2 text-sm text-gray-200"><p><i class="fa-solid fa-clock w-5 text-sky-300"></i>${esc(when)} kl. ${esc(f.time)} · ${f.dur} min</p>` +
+        (f.location ? `<p><i class="fa-solid fa-location-dot w-5 text-sky-300"></i>${esc(f.location)}</p>` : '') + (f.project_id ? `<p><i class="fa-solid fa-folder w-5 text-sky-300"></i>${esc(ccProj(f.project_id))}</p>` : '') +
+        (f.note ? `<p class="whitespace-pre-wrap pt-1">${esc(f.note)}</p>` : '') + `<p class="text-xs text-gray-400 pt-1"><i class="fa-solid fa-user-group w-5"></i>${names.length ? esc(names.join(', ')) : f.inv.size + ' inviterede'}</p></div></div>`;
+    const people = CC.people.filter(p => p.id !== myId());
+    const proj = (S.projects || []).map(p => `<option value="${p.id}" ${f.project_id === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+    return `<div class="space-y-3">${back}<h2 class="font-black text-white text-lg">${f.id ? 'Ret møde' : 'Nyt møde'}</h2>` +
+        `<div><label class="lbl">Titel</label><input data-ccf="title" class="inp" maxlength="200" value="${esc(f.title)}" placeholder="Fx Byggemøde"></div>` +
+        `<div><label class="lbl">${esc(placeCap())}${isGuest() ? '' : ' (valgfri)'}</label><select data-ccf="project_id" data-chg="cal-proj" class="inp">${isGuest() ? '' : '<option value="">Ingen</option>'}${proj}</select></div>` +
+        `<div class="grid grid-cols-3 gap-2"><div class="col-span-2"><label class="lbl">Dato</label><input data-ccf="date" type="date" class="inp" value="${esc(f.date)}"></div><div><label class="lbl">Tid</label><input data-ccf="time" type="time" step="300" class="inp" value="${esc(f.time)}"></div></div>` +
+        `<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Varighed</label><select data-ccf="dur" class="inp">${[30, 45, 60, 90, 120, 180].map(m => `<option value="${m}" ${Number(f.dur) === m ? 'selected' : ''}>${m} min</option>`).join('')}</select></div><div><label class="lbl">Sted</label><input data-ccf="location" class="inp" maxlength="200" value="${esc(f.location)}" placeholder="Fx Skurvognen"></div></div>` +
+        `<div><label class="lbl">Note</label><textarea data-ccf="note" rows="3" maxlength="2000" class="inp">${esc(f.note)}</textarea></div>` +
+        `<div><div class="flex items-center justify-between"><span class="lbl">Inviterede</span>${people.length ? `<button type="button" data-act="cal-inv-all" class="text-xs font-black text-sky-300 py-1">${people.every(p => f.inv.has(p.id)) ? 'Fjern alle' : 'Vælg alle'}</button>` : ''}</div>` +
+        `<div class="grid gap-1.5 max-h-72 overflow-y-auto">${people.map(p => `<button type="button" data-act="cal-inv" data-id="${p.id}" class="flex items-center gap-3 text-left rounded-xl border px-3 min-h-[48px] ${f.inv.has(p.id) ? 'bg-sky-950/60 border-sky-600 text-white' : 'bg-gray-900/70 border-gray-800 text-gray-300'}"><i class="fa-solid ${f.inv.has(p.id) ? 'fa-square-check text-sky-300' : 'fa-square text-gray-600'} text-lg"></i><span class="font-bold text-sm truncate">${esc(p.name)}${p.guest ? ' <span class="text-[10px] text-gray-400 font-bold">(bygherre/tilsyn)</span>' : ''}</span></button>`).join('') || '<p class="text-xs text-gray-500">Ingen at invitere endnu.</p>'}</div></div>` +
+        `<button type="button" data-act="cal-save" class="w-full brand-orange text-white py-4 rounded-2xl font-black text-base active:scale-95 transition">${f.id ? 'Gem ændringer' : 'Opret og inviter'}</button>` +
+        (f.id ? `<button type="button" data-act="cal-del" class="w-full bg-red-950/60 border border-red-800 text-red-200 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-trash mr-1.5"></i>Slet mødet</button>` : '') + `</div>`;
+}
+async function ccSave() {
+    const f = ccReadForm(); if (!f || S.calBusy) return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date || '') || !/^\d{2}:\d{2}$/.test(f.time || '')) return toast('Vælg dato og tid.');
+    if (isGuest() && !f.project_id) return toast('Vælg en ' + placeW() + '.');
+    const [y, m, d] = f.date.split('-').map(Number), [hh, mi] = f.time.split(':').map(Number), starts = new Date(y, m - 1, d, hh, mi);
+    const row = { project_id: f.project_id || null, title: (f.title || '').trim() || 'Møde', starts_at: starts.toISOString(), duration_min: Number(f.dur) || 60, location: (f.location || '').trim() || null, note: (f.note || '').trim() || null };
+    S.calBusy = true;
+    try {
+        let id = f.id;
+        if (id) { const r = await sb.from('meetings').update(row).eq('id', id); if (r.error) throw r.error; }
+        else { const r = await sb.from('meetings').insert({ ...row, company_id: S.profile.company_id }).select().single(); if (r.error) throw r.error; id = r.data.id; }
+        const have = new Set(CC.inv.filter(i => i.meeting_id === id).map(i => i.user_id)), want = f.inv, add = [...want].filter(u => !have.has(u)), del = [...have].filter(u => !want.has(u));
+        if (del.length) { const r = await sb.from('meeting_invitees').delete().eq('meeting_id', id).in('user_id', del); if (r.error) throw r.error; }
+        if (add.length) { const r = await sb.from('meeting_invitees').insert(add.map(u => ({ meeting_id: id, user_id: u, company_id: S.profile.company_id }))); if (r.error) throw r.error; }
+        if (add.length) pushAssign(add, 'Nyt møde: ' + row.title, starts.toLocaleDateString('da-DK', { weekday: 'long', day: 'numeric', month: 'long' }) + ' kl. ' + f.time, 'cal');
+        CC.day = f.date; CC.form = null; await ccLoad(true); ccRender(); toast(f.id ? 'Mødet er opdateret.' : (add.length ? 'Mødet er oprettet, og de inviterede får besked.' : 'Mødet er oprettet.'), 'ok');
+    } catch (e) { fail(e); } finally { S.calBusy = false; }
+}
+async function calAct(act, el) {
+    const d = el.dataset;
+    switch (act) {
+        case 'cal-link': return calLinkSheet();
+        case 'cal-copy': return calCopyText(d.url);
+        case 'cal-reset': return calLinkReset(el);
+        case 'cal-nav': {
+            const n = Number(d.d), x = ymdParse(CC.day);
+            if (!n) CC.day = ymd(new Date()); else if (CC.mode === 'week') { x.setDate(x.getDate() + 7 * n); CC.day = ymd(x); } else CC.day = ymd(new Date(x.getFullYear(), x.getMonth() + n, 1));
+            ccRender(); await ccLoad(); return ccRender();
+        }
+        case 'cal-mode': CC.mode = d.m; return ccRender();
+        case 'cal-day': CC.day = d.day; CC.mode = 'week'; ccRender(); await ccLoad(); return ccRender();
+        case 'cal-find': CC.find = !CC.find; return ccRender();
+        case 'cal-go': { const e = (ccRoot() || document).querySelector('[data-calgo]'), v = e && e.value; if (!/^\d{4}-\d{2}-\d{2}$/.test(v || '')) return toast('Vælg en dato.'); CC.day = v; CC.mode = 'week'; CC.find = false; await ccLoad(); return ccRender(); }
+        case 'cal-new': return ccNew(d.day || '');
+        case 'cal-meeting': return ccOpen(d.id);
+        case 'cal-back': CC.form = null; return ccRender();
+        case 'cal-inv': { const f = ccReadForm(); if (!f) return; if (f.inv.has(d.id)) f.inv.delete(d.id); else f.inv.add(d.id); return ccRender(); }
+        case 'cal-inv-all': { const f = ccReadForm(); if (!f) return; const ids = CC.people.filter(p => p.id !== myId()).map(p => p.id); if (ids.every(i => f.inv.has(i))) ids.forEach(i => f.inv.delete(i)); else ids.forEach(i => f.inv.add(i)); return ccRender(); }
+        case 'cal-save': return ccSave();
+        case 'cal-del': {
+            const f = CC.form; if (!f || !f.id) return;
+            if (!el.dataset.arm) { el.dataset.arm = '1'; el.textContent = 'Tryk igen for at slette mødet'; setTimeout(() => { if (el.isConnected) { delete el.dataset.arm; el.innerHTML = '<i class="fa-solid fa-trash mr-1.5"></i>Slet mødet'; } }, 4000); return; }
+            const r = await sb.from('meetings').delete().eq('id', f.id); if (r.error) return fail(r.error);
+            CC.form = null; await ccLoad(true); ccRender(); return toast('Mødet er slettet.', 'ok');
+        }
+    }
+}
+async function calChg(act, el) {
+    if (act === 'cal-proj') { const f = ccReadForm(); if (!f) return; if (isGuest()) f.inv = new Set(); await ccLoadPeople(f.project_id); ccRender(); }
+}
+
 /* ------------------------------ EVENTS ------------------------------ */
 async function handleAct(act, el) {
     const d = el.dataset;
     if (act.startsWith('sa-')) return saAct(act, el);
+    if (act.startsWith('cal-')) return calAct(act, el);
     if (act.startsWith('cv-')) return cvAct(act, el);
     if (['open-photo', 'extra-time', 'extra-mat', 'place-task'].includes(act) && el.closest('#modal-task')) { closeModal('modal-task'); S.editTask = null; }
     switch (act) {
@@ -10358,6 +10570,7 @@ async function handleAct(act, el) {
 }
 async function handleChg(act, el) {
     if (act.startsWith('sa-')) return saChg(act, el);
+    if (act.startsWith('cal-')) return calChg(act, el);
     switch (act) {
         case 'logo-file': return logoPick(el);
         case 'uk-task': { if (!U.edit) return; ugSync(); const b = ukState(U.edit).b[el.dataset.t]; if (!b) return; b.taskId = el.value; const t = S.tasks.find(x => x.id === el.value); b.set = new Set(t ? taskAssignees(t) : []); b.dirty = false; return renderUgCell(); }
