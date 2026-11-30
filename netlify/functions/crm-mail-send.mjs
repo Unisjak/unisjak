@@ -55,6 +55,17 @@ export default async (req) => {
   if (!EMAIL.test(to)) return json({ error: 'to' }, 400);
   if (!subject) return json({ error: 'subject' }, 400);
   if (message.trim().length < 1) return json({ error: 'message' }, 400);
+  // Vedhæftninger: [{filename, content(base64)}], højst 5 filer og ca. 4 MB i alt (Netlify tillader ~6 MB pr. kald)
+  let files = [];
+  if (Array.isArray(b.attachments)) {
+    let tot = 0;
+    for (const f of b.attachments.slice(0, 5)) {
+      const content = String(f?.content || '').replace(/\s+/g, ''), filename = clean(f?.filename, 150).replace(/[\/\\]/g, '_');
+      if (!filename || !/^[A-Za-z0-9+/]+=*$/.test(content)) return json({ error: 'attachment' }, 400);
+      tot += content.length; if (tot > 5_600_000) return json({ error: 'toolarge' }, 413);
+      files.push({ filename, content });
+    }
+  }
 
   const S = { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: 'Bearer ' + env.SUPABASE_SERVICE_ROLE_KEY, 'Content-Type': 'application/json' };
   const rpc = async (fn, args) => {
@@ -82,13 +93,14 @@ export default async (req) => {
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from, to: [to], subject, text, html, reply_to: replyTo })
+      body: JSON.stringify({ from, to: [to], subject, text, html, reply_to: replyTo, ...(files.length ? { attachments: files } : {}) })
     });
     const t = await r.text();
     if (r.ok) { try { resendId = JSON.parse(t).id || null; } catch { /* ignore */ } if (!resendId) err = 'Resend gav intet id'; }
     else { err = 'Resend ' + r.status; console.error('Resend', r.status, t.slice(0, 300)); }
   } catch (e) { err = 'Resend kunne ikke nås'; console.error(e); }
 
+  if (files.length) await fetch(`${base}/rest/v1/mail_messages?id=eq.${row.message_id}`, { method: 'PATCH', headers: S, body: JSON.stringify({ attachments: files.map(f => ({ filename: f.filename, size: Math.floor(f.content.length * 3 / 4) })) }) }).catch(() => {});
   await rpc('mail_mark_sent', { p_message: row.message_id, p_resend_id: resendId, p_error: err });
   if (err) return json({ error: 'upstream', thread_id: row.thread_id, message_id: row.message_id }, 502);
   return json({ ok: true, thread_id: row.thread_id, message_id: row.message_id });

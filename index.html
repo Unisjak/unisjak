@@ -3562,10 +3562,20 @@ async function saCampRun(id) {
 }
 
 /* ---- Indbakke ---- */
+const saSize = n => n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+function saFilesHtml() {
+    const F = S.sa.files || [];
+    return `<div id="sa-filebox" class="space-y-2"><div id="sa-files" class="space-y-2">${F.map((f, i) => `<div class="flex items-center justify-between gap-2 bg-gray-900 border border-gray-800 rounded-xl px-3 py-2"><span class="text-xs text-gray-200 truncate"><i class="fa-solid fa-paperclip mr-1.5"></i>${esc(f.name)} <span class="text-gray-500">${saSize(f.size)}</span></span><button type="button" data-act="sa-file-rm" data-i="${i}" class="text-red-400 px-2 py-1" aria-label="Fjern"><i class="fa-solid fa-xmark"></i></button></div>`).join('')}</div>` +
+        `<label class="block w-full text-center bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-sm font-bold cursor-pointer active:scale-95"><i class="fa-solid fa-paperclip mr-1.5"></i>Vedhæft fil<input type="file" multiple class="hidden" data-chg="sa-files"></label></div>`;
+}
 function saInboxHtml() {
-    const T = S.sa.threads.slice().sort((a, b) => String(b.last_at).localeCompare(String(a.last_at)));
-    const nu = T.filter(t => t.unread).length;
+    const all = S.sa.threads.slice().sort((a, b) => String(b.last_at).localeCompare(String(a.last_at)));
+    const nu = all.filter(t => t.unread).length, iq = (S.sa.iq || '').toLowerCase().trim();
+    const T = all.filter(t => (S.sa.ifilter !== 'unread' || t.unread) && (!iq || (t.subject || '').toLowerCase().includes(iq) || (t.contact_email || '').toLowerCase().includes(iq) || (S.sa.iHits || []).includes(t.id) || (() => { const a = S.sa.list.find(x => x.id === t.account_id); return a && (a.name || '').toLowerCase().includes(iq); })()));
+    const chip = (k, t) => `<button type="button" data-act="sa-ifilter" data-f="${k}" class="px-3 py-2 rounded-xl text-xs font-black ${(S.sa.ifilter || 'all') === k ? 'brand-orange text-white' : 'bg-gray-900 text-gray-300 border border-gray-800'}">${t}</button>`;
     return `<button type="button" data-act="sa-compose" data-acct="" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-pen mr-1.5"></i>Ny mail</button>` +
+        `<div class="flex gap-2"><input data-sa-f="iq" class="inp flex-1" maxlength="100" placeholder="Søg i mails (emne, afsender, tekst)" value="${esc(S.sa.iq || '')}"><button type="button" data-act="sa-isearch" class="px-4 rounded-xl bg-gray-800 border border-gray-700 text-white" aria-label="Søg"><i class="fa-solid fa-magnifying-glass"></i></button></div>` +
+        `<div class="flex gap-2">${chip('all', 'Alle')}${chip('unread', 'Ulæste' + (nu ? ' (' + nu + ')' : ''))}</div>` +
         (nu ? `<div class="flex items-center gap-2 bg-violet-950/60 border border-violet-500/60 rounded-xl px-3.5 py-2.5"><span class="w-2.5 h-2.5 rounded-full bg-violet-400 animate-pulse"></span><span class="text-sm font-black text-violet-200">${nu} ny${nu > 1 ? 'e' : ''} besked${nu > 1 ? 'er' : ''}</span></div>` : '') +
         `<div class="space-y-2">` + (T.map(t => {
             const a = S.sa.list.find(x => x.id === t.account_id), sel = S.sa.view === 'thread' && S.sa.selThread === t.id;
@@ -3573,7 +3583,7 @@ function saInboxHtml() {
                 `<div class="flex justify-between items-start gap-2"><span class="text-sm ${t.unread ? 'font-black text-white' : 'font-bold text-gray-300'} truncate">${t.unread ? '<span class="inline-block w-2.5 h-2.5 rounded-full bg-violet-400 mr-2 align-middle"></span>' : ''}${esc(t.subject || '(uden emne)')}</span><span class="text-[10px] ${t.unread ? 'text-violet-300 font-black' : 'text-gray-500'} shrink-0">${saDT(t.last_at)}</span></div>` +
                 `<p class="text-[11px] text-gray-400 mt-0.5 truncate">${t.last_dir === 'in' ? '<i class="fa-solid fa-arrow-down text-violet-400 mr-1"></i>' : '<i class="fa-solid fa-arrow-up text-gray-500 mr-1"></i>'}${esc(t.contact_email || '')}${a ? ' · ' + esc(a.name) : ' · <span class="text-amber-300">ikke knyttet til en kunde</span>'}</p>` +
                 (t.unread ? `<span class="inline-block mt-1.5 text-[10px] font-black uppercase tracking-wide bg-violet-500 text-white rounded-md px-2 py-0.5">Ny besked</span>` : '') + `</button>`;
-        }).join('') || '<p class="text-xs text-gray-500 py-6 text-center">Ingen mails endnu.</p>') + `</div>`;
+        }).join('') || '<p class="text-xs text-gray-500 py-6 text-center">' + (iq || S.sa.ifilter === 'unread' ? 'Ingen mails passer.' : 'Ingen mails endnu.') + '</p>') + `</div>`;
 }
 
 /* ---- Tråd ---- */
@@ -3583,14 +3593,15 @@ function saThreadHtml() {
         const mine = m.direction === 'out', fresh = !mine && (S.sa.newIds || []).includes(m.id);
         return `<div class="${mine ? 'ml-6 bg-orange-950/40 border-orange-900/50' : fresh ? 'mr-6 bg-violet-950/50 border-violet-500/70 ring-1 ring-violet-500/40' : 'mr-6 bg-gray-900 border-gray-800'} border rounded-xl p-3"><div class="flex justify-between gap-2 text-[10px] text-gray-400 mb-1"><span class="truncate">${fresh ? '<span class="bg-violet-500 text-white font-black uppercase rounded px-1.5 py-0.5 mr-1.5">Ny</span>' : ''}${esc(m.from_email)}</span><span class="shrink-0">${saDT(m.created_at)}</span></div>` +
             `<div class="text-sm text-gray-100 whitespace-pre-wrap break-words">${esc(m.body_text)}</div>` +
-            ((m.attachments || []).length ? `<p class="text-[11px] text-gray-400 mt-2"><i class="fa-solid fa-paperclip mr-1"></i>${m.attachments.map(a => esc(a.filename)).join(', ')} <span class="text-gray-600">(åbnes i Resend)</span></p>` : '') +
+            ((m.attachments || []).length ? `<div class="flex flex-wrap gap-2 mt-2">${m.attachments.map((a, i) => mine ? `<span class="text-[11px] bg-gray-800 text-gray-300 rounded-lg px-2.5 py-1.5"><i class="fa-solid fa-paperclip mr-1"></i>${esc(a.filename)}</span>` : `<button type="button" data-act="sa-att" data-mid="${m.id}" data-i="${i}" class="text-xs font-bold bg-sky-950/60 border border-sky-700/50 text-sky-200 rounded-lg px-3 py-2.5 active:scale-95"><i class="fa-solid fa-file-arrow-down mr-1.5"></i>${esc(a.filename || 'fil')}${a.size ? ' <span class="text-sky-400/70 font-normal">' + saSize(a.size) + '</span>' : ''}</button>`).join('')}</div>` : '') +
+            `<button type="button" data-act="sa-fwd" data-id="${m.id}" class="mt-2 text-[11px] font-bold text-gray-400"><i class="fa-solid fa-share mr-1"></i>Videresend</button>` +
             (mine ? `<p class="text-[10px] mt-1.5 ${['bounced', 'complained', 'failed'].includes(m.status) ? 'text-red-300 font-bold' : 'text-gray-400'}">${SA_MAIL_ST[m.status] || m.status}${m.error ? ' – ' + esc(m.error) : ''}</p>` : '') + `</div>`;
     }).join('');
     const acc = S.sa.list.find(x => x.id === th.account_id);
     const link = th.account_id ? `<p class="text-xs text-gray-400">Kunde: <button type="button" data-act="sa-acct" data-id="${th.account_id}" class="text-sky-300 font-bold">${esc(acc ? acc.name : 'åbn')}</button></p>`
         : `<div><label class="lbl">Knyt til kunde</label><select data-chg="sa-thread-link" class="inp"><option value="">Vælg…</option>${S.sa.list.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></div>`;
     return saBack('sa-back', 'Tilbage') + `<h3 class="font-black text-white text-base">${esc(th.subject || '(uden emne)')}</h3><p class="text-xs text-gray-400">${esc(th.contact_email || '')}</p>` + link +
-        `<div><label class="lbl">Svar</label><textarea data-sa-f="reply" rows="4" maxlength="20000" class="inp" placeholder="Skriv dit svar…"></textarea></div>` +
+        `<div><label class="lbl">Svar</label><textarea data-sa-f="reply" rows="4" maxlength="20000" class="inp" placeholder="Skriv dit svar…"></textarea></div>` + saFilesHtml() +
         `<button type="button" data-act="sa-reply" class="w-full brand-orange text-white py-4 rounded-xl font-black">Send svar</button>` +
         `<p class="lbl pt-1">Nyeste øverst</p><div class="space-y-2">${msgs}</div>` +
         `<button type="button" data-act="sa-del-thread" class="w-full py-3.5 rounded-xl text-sm font-black border border-red-700/50 text-red-400 bg-red-950/40"><i class="fa-solid fa-trash mr-1.5"></i>Slet mailtråd</button>`;
@@ -3604,7 +3615,7 @@ function saComposeHtml() {
         `<div><label class="lbl">Til</label><input data-sa-f="to" type="email" class="inp" maxlength="320" value="${esc(c.to || (contacts[0] && contacts[0].email) || '')}" placeholder="navn@firma.dk"></div>` +
         (contacts.length > 1 ? `<div class="flex flex-wrap gap-1.5">${contacts.map(k => `<button type="button" data-act="sa-pick-to" data-email="${esc(k.email)}" class="text-[11px] font-bold bg-gray-800 text-gray-200 rounded-lg px-2.5 py-1.5">${esc(k.name)}</button>`).join('')}</div>` : '') +
         `<div><label class="lbl">Emne</label><input data-sa-f="subject" class="inp" maxlength="300" value="${esc(c.subject || '')}"></div>` +
-        `<div><label class="lbl">Besked</label><textarea data-sa-f="message" rows="9" maxlength="20000" class="inp">${esc(c.message || '')}</textarea></div>` +
+        `<div><label class="lbl">Besked</label><textarea data-sa-f="message" rows="9" maxlength="20000" class="inp">${esc(c.message || '')}</textarea></div>` + saFilesHtml() +
         `<button type="button" data-act="sa-send" class="w-full brand-orange text-white py-4 rounded-xl font-black"><i class="fa-solid fa-paper-plane mr-1.5"></i>Send</button>` +
         `<p class="text-[11px] text-gray-500">Svar kommer tilbage i din indbakke her. Hvis modtageren svarer "afmeld", får hun ikke flere mails.</p>`;
 }
@@ -3742,7 +3753,7 @@ function saVals() {
 const saEmailOk = e => /^[^@\s<>",;]+@[^@\s<>",;]+\.[^@\s<>",;]+$/.test(e);
 async function saGo(view, extra) { Object.assign(S.sa, { view }, extra || {}); saRender(); }
 async function saOpenAcct(id) { S.sa.sel = id; S.sa.acct = null; S.sa.tab = 'kunder'; S.sa.view = 'acct'; saRender(); await saLoadAcct(); saRender(); window.scrollTo(0, 0); }
-async function saOpenThread(id) { S.sa.selThread = id; S.sa.tab = 'indbakke'; S.sa.msgs = []; S.sa.view = 'thread'; saRender(); await saLoadThread(); saRender(); window.scrollTo(0, 0); }
+async function saOpenThread(id) { S.sa.files = []; S.sa.selThread = id; S.sa.tab = 'indbakke'; S.sa.msgs = []; S.sa.view = 'thread'; saRender(); await saLoadThread(); saRender(); window.scrollTo(0, 0); }
 async function saCreate() {
     const { f, modules, labels } = saVals(), email = f('admin_email').toLowerCase();
     if (f('name').length < 2 || f('admin_name').length < 2 || !saEmailOk(email)) return toast('Udfyld navn, første admin og en gyldig e-mail.');
@@ -3833,6 +3844,37 @@ async function saNoteAdd() {
     if (r.error) return fail(r.error);
     await saLoadAcct(); saRender(); const n = $('sa-main').querySelector('[data-sa-f="note"]'); if (n) n.value = '';
 }
+function saFilesRefresh() { const e = $('sa-filebox'); if (e) e.outerHTML = saFilesHtml(); }
+async function saPickFiles(el) {
+    S.sa.files = S.sa.files || [];
+    let tot = S.sa.files.reduce((n, f) => n + f.size, 0);
+    for (const f of Array.from(el.files || [])) {
+        if (S.sa.files.length >= 5) { toast('Højst 5 filer pr. mail.'); break; }
+        if (tot + f.size > 4_000_000) { toast('"' + f.name + '" er for stor – højst ca. 4 MB i alt.'); continue; }
+        const b64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(f); });
+        S.sa.files.push({ name: f.name, size: f.size, b64 }); tot += f.size;
+    }
+    el.value = ''; saFilesRefresh();
+}
+async function saISearch() {
+    const q = (saVals().f('iq') || '').slice(0, 100); S.sa.iq = q; S.sa.iHits = [];
+    if (q.length >= 2) {
+        const r = await sb.from('mail_messages').select('thread_id').ilike('body_text', '%' + q.replace(/[%_\\]/g, m => '\\' + m) + '%').limit(200);
+        S.sa.iHits = (r.data || []).map(x => x.thread_id);
+    }
+    saRender();
+    const e = $('sa-main').querySelector('[data-sa-f="iq"]'); if (e) e.value = q;
+}
+async function saOpenAtt(mid, i) {
+    const w = window.open('', '_blank');
+    try {
+        const ses = await sb.auth.getSession(), tok = ses && ses.data && ses.data.session && ses.data.session.access_token;
+        const r = await fetch('/.netlify/functions/crm-mail-attachment', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ message_id: mid, index: i }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.url) { if (w) w.close(); return toast(r.status === 404 ? 'Vedhæftningen blev ikke fundet.' : 'Filen kunne ikke hentes lige nu.'); }
+        if (w) w.location.href = j.url; else location.href = j.url;
+    } catch (e) { if (w) w.close(); toast('Filen kunne ikke hentes lige nu.'); }
+}
 async function crmSend(p) {
     try {
         const ses = await sb.auth.getSession(), tok = ses && ses.data && ses.data.session && ses.data.session.access_token;
@@ -3854,10 +3896,12 @@ async function saSend(reply) {
     if (S.sa.busy) return; const { f } = saVals(); let p;
     if (reply) { const th = S.sa.threads.find(x => x.id === S.sa.selThread); if (!th) return; if (!f('reply')) return toast('Skriv et svar først.'); p = { to: th.contact_email, subject: /^re:/i.test(th.subject || '') ? th.subject : 'Re: ' + (th.subject || ''), message: f('reply'), thread_id: th.id, account_id: th.account_id }; }
     else { const to = f('to').toLowerCase(); if (!saEmailOk(to)) return toast('Skriv en gyldig e-mail til modtageren.'); if (!f('subject')) return toast('Skriv et emne.'); if (!f('message')) return toast('Skriv en besked.'); p = { to, subject: f('subject'), message: f('message'), account_id: (S.sa.compose || {}).account || null }; }
+    if ((S.sa.files || []).length) p.attachments = S.sa.files.map(x => ({ filename: x.name, content: x.b64 }));
     S.sa.busy = true;
     try {
         const r = await crmSend(p);
-        if (!r.ok) return toast(crmSendErr(r));
+        if (!r.ok) return toast(r.status === 413 ? 'Filerne er for store (højst ca. 4 MB i alt).' : crmSendErr(r));
+        S.sa.files = [];
         toast('Mail sendt.', 'ok');
         await saReload(); if (r.thread) await saOpenThread(r.thread);
     } finally { S.sa.busy = false; }
@@ -3934,7 +3978,16 @@ async function saAct(act, el) {
         case 'sa-contact-del': { const r = await sb.from('crm_contacts').delete().eq('id', d.id); if (r.error) return fail(r.error); await saLoadAcct(); return saRender(); }
         case 'sa-note-add': return saNoteAdd();
         case 'sa-note-del': { const r = await sb.from('crm_events').delete().eq('id', d.id); if (r.error) return fail(r.error); await saLoadAcct(); return saRender(); }
-        case 'sa-compose': S.sa.compose = { account: d.acct || null }; if (d.acct && (!S.sa.acct || S.sa.sel !== d.acct)) { S.sa.sel = d.acct; await saLoadAcct(); } else if (!d.acct) S.sa.acct = null; return saGo('compose');
+        case 'sa-compose': S.sa.files = []; S.sa.compose = { account: d.acct || null }; if (d.acct && (!S.sa.acct || S.sa.sel !== d.acct)) { S.sa.sel = d.acct; await saLoadAcct(); } else if (!d.acct) S.sa.acct = null; return saGo('compose');
+        case 'sa-ifilter': S.sa.ifilter = d.f; return saRender();
+        case 'sa-isearch': return saISearch();
+        case 'sa-att': return saOpenAtt(d.mid, +d.i);
+        case 'sa-file-rm': S.sa.files.splice(+d.i, 1); return saFilesRefresh();
+        case 'sa-fwd': {
+            const m = S.sa.msgs.find(x => x.id === d.id), th = S.sa.threads.find(x => x.id === S.sa.selThread); if (!m) return;
+            S.sa.compose = { account: th && th.account_id || null, subject: /^(vs|fwd?):/i.test(m.subject || th && th.subject || '') ? (m.subject || th.subject) : 'Vs: ' + (m.subject || th && th.subject || ''), message: '\n\n---------- Videresendt mail ----------\nFra: ' + (m.from_email || '') + '\nDato: ' + saDT(m.created_at) + '\n\n' + (m.body_text || '') };
+            S.sa.files = []; return saGo('compose');
+        }
         case 'sa-pick-to': { const e = $('sa-main').querySelector('[data-sa-f="to"]'); if (e) e.value = d.email; return; }
         case 'sa-send': return saSend(false);
         case 'sa-reply': return saSend(true);
@@ -3961,6 +4014,7 @@ async function saChg(chg, el) {
     if (chg === 'sa-camp-count') return saCampCount();
     if (chg === 'sa-camp-tpl') { const t = (S.sa.tpls || []).find(x => x.key === el.value); if (!t) return; const B = $('sa-main'); B.querySelector('[data-sa-f="c_subject"]').value = t.subject; B.querySelector('[data-sa-f="c_body"]').value = t.body; return; }
     if (chg === 'sa-logo-file') return saLogoPick(el);
+    if (chg === 'sa-files') return saPickFiles(el);
     if (chg === 'sa-thread-link') {
         const th = S.sa.threads.find(x => x.id === S.sa.selThread); if (!th || !el.value) return;
         const r = await sb.from('mail_threads').update({ account_id: el.value }).eq('id', th.id);
@@ -10039,6 +10093,7 @@ document.addEventListener('click', e => {
     if (el && cb && cb !== el) return;   // afkrydsningsfelt på et kort: kun fluebenet, ikke selve kortet
     if (el) handleAct(el.dataset.act, el).catch(fail);
 });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.matches && e.target.matches('[data-sa-f="iq"]')) { e.preventDefault(); saISearch().catch(fail); } });
 document.addEventListener('change', e => {
     const el = e.target.closest('[data-chg]');
     if (el) handleChg(el.dataset.chg, el).catch(fail);
