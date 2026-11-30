@@ -324,6 +324,25 @@ function planRpc(f){
   { const { ctx, page, errors } = await open(MOB, 'haandvaerk', 'u-formand', BASE + SEEDX); await page.waitForTimeout(500);
     check('P4 Komplet (standard) viser Beskeder', await page.evaluate(() => planOf() === 'komplet' && modOn('conv') && document.getElementById('nav-conv').style.display !== 'none'));
     await ctx.close(); }
+  // ---- Funktioner pr. medarbejder
+  { const { ctx, page, errors } = await open(MOB, 'haandvaerk', 'u-svend', BASE + SEEDX + `db.profiles.forEach(p => { p.features = {}; }); db.profiles.find(p => p.id === 'u-svend').features = { tasks: false, conv: false, materials: false };`); await page.waitForTimeout(600);
+    const v = await page.evaluate(() => { const o = id => { const e = document.getElementById(id); return !!e && e.style.display !== 'none'; }; return { tasks: o('nav-tasks'), conv: o('nav-conv'), mat: o('nav-materials'), ks: o('nav-ks'), timer: o('nav-timer') }; });
+    check('F1 medarbejder uden Opgaver/Beskeder/Materialer ser dem ikke', !v.tasks && !v.conv && !v.mat, JSON.stringify(v));
+    check('F2 medarbejder ser stadig KS og Timer', v.ks && v.timer, JSON.stringify(v));
+    await ctx.close(); }
+  { const { ctx, page, errors } = await open({ width: 1300, height: 900 }, 'haandvaerk', 'u-formand', BASE + SEEDX + `db.profiles.forEach(p => { p.features = {}; });`); await page.waitForTimeout(600);
+    await page.evaluate(() => openEmp('u-svend')); await page.waitForTimeout(300);
+    const n = await page.evaluate(() => document.querySelectorAll('#modal-emp [data-chg="emp-feat"]').length);
+    check('F3 admin ser 7 funktionsvalg i Komplet', n === 7, String(n));
+    await page.evaluate(() => { const b = document.querySelector('#modal-emp [data-chg="emp-feat"][data-k="tasks"]'); b.checked = false; b.dispatchEvent(new Event('change', { bubbles: true })); }); await page.waitForTimeout(400);
+    check('F4 fravalg gemmes i profilen', await page.evaluate(() => { const p = S.profiles.find(x => x.id === 'u-svend'); return p.features && p.features.tasks === false && p.features.ks === true; }));
+    check('F5 ingen JS-fejl', errors.length === 0, errors.join('|'));
+    await ctx.close(); }
+  { const { ctx, page } = await open({ width: 1300, height: 900 }, 'haandvaerk', 'u-formand', BASE + SEEDX + `db.profiles.forEach(p => { p.features = {}; }); db.companies.forEach(c => { c.modules = { plan: 'standard' }; });`); await page.waitForTimeout(600);
+    await page.evaluate(() => openEmp('u-svend')); await page.waitForTimeout(300);
+    const ks = await page.evaluate(() => [...document.querySelectorAll('#modal-emp [data-chg="emp-feat"]')].map(e => e.dataset.k).join());
+    check('F6 Standard: kun Timer og KS kan tildeles', ks === 'time,ks', ks);
+    await ctx.close(); }
   await browser.close();
   const bad = res.filter(r => !r.ok); res.forEach(r => console.log((r.ok ? 'OK   ' : 'FEJL ') + r.n + (r.ok || !r.x ? '' : ' -> ' + r.x)));
   console.log((res.length - bad.length) + '/' + res.length); process.exit(bad.length ? 1 : 0);

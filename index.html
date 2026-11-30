@@ -173,6 +173,15 @@
         .lbl { display: block; font-size: 10px; font-weight: 700; color: #c7c2bd; text-transform: uppercase; margin-bottom: 0.25rem; }
         @media (max-width: 767px) { input, select, textarea { font-size: 16px !important; } }
         @media (min-width: 768px) { body.tilsyn-wide #mobile-shell { max-width: 1040px !important; } body.tilsyn-wide #ks-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; align-items: start; } body.tilsyn-wide #ks-list > * { margin: 0; } }
+        /* Tablet: medarbejdere får mobil-appen i bred udgave; kontoret får kontor-visning fra 1024 px */
+        @media (min-width: 768px) {
+            body.tablet-auto #mobile-shell { max-width: 940px !important; }
+            body.tablet-auto #tab-home:not(.hidden) { display: grid !important; grid-template-columns: 1fr 1fr; gap: .75rem; align-content: start; }
+            body.tablet-auto #tab-home > div { grid-column: 1 / -1; margin: 0 !important; }
+            body.tablet-auto #tab-home > button { min-height: 28vh; margin: 0 !important; }
+            body.tablet-auto #ks-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; align-items: start; }
+            body.tablet-auto #ks-list > * { margin: 0; }
+        }
         body.force-mobile #pc-shell { display: none !important; }
         body.force-mobile #mobile-shell { display: flex !important; }
         .active\:scale-98:active { transform: scale(0.98); }
@@ -1379,12 +1388,24 @@ const isTilsyn = () => isGuest() && S.profile.guest_kind === 'tilsyn';   // Bygh
 const PLAN_KOMPLET = ['conv', 'plan', 'map', 'materials', 'tasks'];
 const planOf = () => (S.company && S.company.modules && S.company.modules.plan === 'standard') ? 'standard' : 'komplet';
 const modOn = k => !(S.company && S.company.modules && typeof S.company.modules === 'object' && S.company.modules[k] === false) && !(planOf() === 'standard' && PLAN_KOMPLET.includes(k));
-const canPlan = () => !!S.profile && !isGuest() && (isAdmin() || S.profile.perm_plan === true || !('perm_plan' in S.profile));
+const FEATS = [['time', 'Timer', 'fa-clock'], ['ks', 'Kvalitetssikring (KS)', 'fa-camera'], ['map', 'Byggepladskort', 'fa-map'], ['materials', 'Materialemodtagelse', 'fa-truck-ramp-box'], ['tasks', 'Opgaver og pakkelister', 'fa-list-check'], ['plan', 'Planlægning', 'fa-chart-gantt'], ['conv', 'Beskeder', 'fa-comments']];
+/* Funktion pr. medarbejder: tildelt af admin (profiles.features) – og aldrig ud over virksomhedens pakke (modOn). Uden valg gælder gamle standarder. */
+function uAllows(p, k) {
+    if (!p) return true;
+    if (p.role === 'admin' || p.role === 'formand') return true;
+    const f = p.features && typeof p.features === 'object' ? p.features : {};
+    if (k in f) return f[k] === true;
+    if (k === 'plan') return p.perm_plan === true || !('perm_plan' in p);
+    if (k === 'map') return p.perm_map !== false;
+    return true;
+}
+const myOn = k => modOn(k) && (isGuest() || uAllows(S.profile, k));
+const canPlan = () => !!S.profile && !isGuest() && (isAdmin() || uAllows(S.profile, 'plan'));
 const LBL = () => (S.company && S.company.labels && typeof S.company.labels === 'object') ? S.company.labels : {};
 const lbl = (k, d) => { const v = LBL()[k]; return typeof v === 'string' && v.trim() ? v.trim().slice(0, 40) : d; };
-const hasKs = () => industry() === 'haandvaerk' && modOn('ks') && (!isGuest() || isTilsyn() || (S.caseReady && S.photos.some(isCasePt)));
-const hasMap = () => hasKs() && (!isGuest() || isTilsyn()) && modOn('map') && (isAdmin() || !S.profile || S.profile.perm_map !== false);
-const hasMat = () => hasKs() && modOn('materials') && !isGuest();
+const hasKs = () => industry() === 'haandvaerk' && myOn('ks') && (!isGuest() || isTilsyn() || (S.caseReady && S.photos.some(isCasePt)));
+const hasMap = () => hasKs() && (!isGuest() || isTilsyn()) && myOn('map');
+const hasMat = () => hasKs() && myOn('materials') && !isGuest();
 const hasShifts = () => industry() === 'butik';
 async function applyChosenPlan(metaPlan) {
     try { const p = metaPlan || localStorage.getItem('unisjak_plan'); if (p === 'standard' || p === 'komplet') { const r = await sb.rpc('choose_company_plan', { p_plan: p }); if (r.error) console.warn(r.error); localStorage.removeItem('unisjak_plan'); } } catch (e) { /* ignore */ }
@@ -1402,10 +1423,11 @@ const placeW = pl => {
 };
 const placeCap = pl => { const w = placeW(pl); return w.charAt(0).toUpperCase() + w.slice(1); };
 function applyIndustry() {
+    try { tabletAuto(); } catch (e) { /* ignore */ }
     try { const sa = document.getElementById('pc-sa-btn'); if (sa) { const on = !!(S.profile && S.profile.is_superadmin === true); sa.classList.toggle('hidden', !on); sa.classList.toggle('flex', on); } } catch (e) {}
     const ks = hasKs(), sh = hasShifts();
     const set = (el, on) => { if (el) el.style.display = on ? '' : 'none'; };
-    const g = isGuest(), mat = hasMat(), tm = modOn('time') && !g, tk = modOn('tasks'), shOn = sh && modOn('shifts') && !g, plOn = !sh && hasPlan();
+    const g = isGuest(), mat = hasMat(), tm = myOn('time') && !g, tk = myOn('tasks'), shOn = sh && modOn('shifts') && !g, plOn = !sh && hasPlan();
     ['pc-nav-ks', 'pc-view-ks', 'nav-ks', 'tab-ks'].forEach(id => set($(id), ks));
     ['pc-nav-map', 'pc-view-map', 'nav-map', 'tab-map'].forEach(id => set($(id), hasMap()));
     if (!hasMap() && S.pcView === 'map' && !MP.sa) switchPcView('overview');
@@ -1414,7 +1436,7 @@ function applyIndustry() {
     ['pc-nav-timers', 'pc-view-timers', 'nav-timer', 'tab-timer'].forEach(id => set($(id), tm));
     ['pc-nav-tasks', 'pc-view-tasks', 'nav-tasks', 'tab-tasks'].forEach(id => set($(id), tk));
     ['nav-home', 'pc-nav-overview', 'pc-nav-admin'].forEach(id => set($(id), !g));
-    ['nav-conv', 'pc-nav-conv', 'tab-conv', 'pc-view-conv'].forEach(id => set($(id), modOn('conv')));
+    ['nav-conv', 'pc-nav-conv', 'tab-conv', 'pc-view-conv'].forEach(id => set($(id), myOn('conv')));
     set(document.querySelector('#tab-home button[onclick*="openTimerModal"]'), tm);
     set(document.querySelector('#tab-home button[onclick*="triggerCamera(\'materiale\')"]'), mat);
     set(document.querySelector('#pc-shell header button[onclick*="triggerCamera(\'materiale\')"]'), mat);
@@ -2014,7 +2036,7 @@ function onChange(table, p) {
     }
     if (table === 'profiles') {
         if (row && row.id === me) {
-            const roleChanged = S.profile.role !== row.role || (('perm_plan' in row) && S.profile.perm_plan !== row.perm_plan) || (('perm_map' in row) && S.profile.perm_map !== row.perm_map);
+            const roleChanged = S.profile.role !== row.role || (('perm_plan' in row) && S.profile.perm_plan !== row.perm_plan) || (('perm_map' in row) && S.profile.perm_map !== row.perm_map) || JSON.stringify(S.profile.features || {}) !== JSON.stringify(row.features || {});
             S.profile = Object.assign({}, S.profile, row);
             if (!row.active) { toast('Din adgang er deaktiveret.'); sb.auth.signOut(); return; }
             if (roleChanged) refreshAll();
@@ -3957,11 +3979,18 @@ function empModalHtml(id) {
     if (g && p.guest_kind === 'tilsyn') h += `<p class="text-xs text-sky-200 bg-sky-950/30 border border-sky-800/50 rounded-xl p-3"><i class="fa-solid fa-clipboard-check mr-1.5"></i>Bygherre / Tilsyn: ser de punkter, der er tildelt vedkommende, og må oprette fejl og mangler og sikkerhed på de sager, der er tilknyttet under Sager &amp; hold. Alt dokumenteres med navn, tid og GPS. Ingen adgang til timer, løn, materialer eller andre sager.</p>`;
     else if (g) h += `<p class="text-xs text-violet-300 bg-violet-950/30 border border-violet-800/50 rounded-xl p-3">Gæstebruger: ser kun de opgaver, vedkommende er tildelt, og kan dokumentere arbejdet med billeder, kommentar og status. Ingen adgang til resten af systemet.</p>`;
     if (admin && g && !self) h += row('Type', `<select data-chg="set-gkind" data-user="${p.id}" class="inp" aria-label="Type"><option value="entreprenor" ${p.guest_kind !== 'tilsyn' ? 'selected' : ''}>Gæstebruger (entreprenør)</option><option value="tilsyn" ${p.guest_kind === 'tilsyn' ? 'selected' : ''}>Bygherre / Tilsyn</option></select>`);
-    if (admin && !g && industry() === 'haandvaerk' && modOn('plan')) {
+    if (admin && !g && !('features' in p)) {
+    if (industry() === 'haandvaerk' && modOn('plan')) {
         h += mgrRole ? `<p class="text-xs text-gray-400 bg-gray-900 border border-gray-800 rounded-xl p-3"><i class="fa-solid fa-chart-gantt text-orange-500 mr-1.5"></i>Admin har altid adgang til Planlægning.</p>`
             : (('perm_plan' in p) ? `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl p-3.5 cursor-pointer"><span class="min-w-0"><span class="block font-black text-sm text-white"><i class="fa-solid fa-chart-gantt text-orange-500 mr-1.5"></i>Må se Planlægning</span><span class="block text-[11px] text-gray-400">Som standard kun for admin</span></span><input type="checkbox" data-chg="emp-perm-plan" data-user="${p.id}" ${p.perm_plan ? 'checked' : ''} class="w-7 h-7 accent-orange-500 shrink-0"></label>` : `<p class="text-xs text-amber-300 font-bold">Kør den nyeste unisjak_pro.sql for at styre adgang til Planlægning.</p>`);
     }
-    if (admin && !g && hasKs() && modOn('map') && !mgrRole && ('perm_map' in p)) h += `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl p-3.5 cursor-pointer"><span class="min-w-0"><span class="block font-black text-sm text-white"><i class="fa-solid fa-map text-orange-500 mr-1.5"></i>Må se Byggepladskort</span><span class="block text-[11px] text-gray-400">Som standard slået til</span></span><input type="checkbox" data-chg="emp-perm-map" data-user="${p.id}" class="w-6 h-6 accent-orange-500" ${p.perm_map !== false ? 'checked' : ''}></label>`;
+    if (hasKs() && modOn('map') && !mgrRole && ('perm_map' in p)) h += `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl p-3.5 cursor-pointer"><span class="min-w-0"><span class="block font-black text-sm text-white"><i class="fa-solid fa-map text-orange-500 mr-1.5"></i>Må se Byggepladskort</span><span class="block text-[11px] text-gray-400">Som standard slået til</span></span><input type="checkbox" data-chg="emp-perm-map" data-user="${p.id}" class="w-6 h-6 accent-orange-500" ${p.perm_map !== false ? 'checked' : ''}></label>`;
+    }
+    if (admin && !g && industry() === 'haandvaerk') {
+        const avail = FEATS.filter(([k]) => modOn(k));
+        h += mgrRole ? `<p class="text-xs text-gray-400 bg-gray-900 border border-gray-800 rounded-xl p-3"><i class="fa-solid fa-key text-orange-500 mr-1.5"></i>Admin har adgang til alle funktioner i pakken.</p>`
+            : (('features' in p) ? `<div><span class="lbl">Funktioner (${planOf() === 'standard' ? 'Standard' : 'Komplet'})</span><div class="space-y-1.5">${avail.map(([k, t, ic]) => `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl p-3.5 cursor-pointer"><span class="font-black text-sm text-white"><i class="fa-solid ${ic} text-orange-500 mr-1.5"></i>${t}</span><input type="checkbox" data-chg="emp-feat" data-k="${k}" data-user="${p.id}" ${uAllows(p, k) ? 'checked' : ''} class="w-6 h-6 accent-orange-500"></label>`).join('')}</div>${planOf() === 'standard' ? '<p class="text-[11px] text-gray-500 mt-1">Beskeder, Planlægning, Byggepladskort, Opgaver og Materialer er ikke med i Standard. Skift til Komplet for at give adgang.</p>' : ''}</div>` : '');
+    }
     if (admin && 'lang' in p) h += row('Sprog', `<select data-chg="staff-lang" data-user="${p.id}" class="inp" aria-label="Sprog">${Object.keys(UG_LANGS).map(l => `<option value="${l}" ${(p.lang || 'da') === l ? 'selected' : ''}>${UG_LANGS[l]}</option>`).join('')}</select>`);
     if (admin && !g && 'employee_no' in p) h += row('Medarbejdernummer (til løn)', `<input data-chg="set-eno" data-user="${p.id}" class="inp" maxlength="30" value="${esc(p.employee_no || '')}" placeholder="Valgfrit">`);
     if (admin && p.is_draft) h += `<div>${draftControls(p)}</div>`;
@@ -3988,6 +4017,14 @@ async function empNameSave(id) {
     const r = await sb.from('profiles').update({ full_name: name.slice(0, 120) }).eq('id', id).select().single();
     if (r.error) return fail(r.error);
     mergeRow(S.profiles, r.data); toast('Gemt.', 'ok'); renderTeam(); renderEmpModal(true); scheduleRender();
+}
+async function setFeature(id, k, on) {
+    const p = S.profiles.find(x => x.id === id); if (!p) return;
+    const f = {}; FEATS.forEach(([x]) => { f[x] = uAllows(p, x); }); f[k] = !!on;
+    const upd = { features: f }; if (k === 'plan') upd.perm_plan = !!on; if (k === 'map') upd.perm_map = !!on;
+    const r = await sb.from('profiles').update(upd).eq('id', id).select().single();
+    if (r.error) { fail(r.error); return renderEmpModal(true); }
+    mergeRow(S.profiles, r.data); toast((on ? 'Giver adgang til ' : 'Fjerner adgang til ') + (FEATS.find(x => x[0] === k) || [])[1] + '.', 'ok'); renderEmpModal(true);
 }
 async function setPermMap(id, on) {
     const r = await sb.from('profiles').update({ perm_map: !!on }).eq('id', id).select().single();
@@ -4747,7 +4784,7 @@ function openPhoto(id) {
     if (p.is_extra) loadExtraTime(p.id);
     $('edit-photo-time').textContent = whenLabel(p.created_at);
     $('edit-gps').innerHTML = gpsBlock(p, true);
-    show('edit-send-msg', !isGuest() && p.kind === 'ks' && !!CV.loaded && modOn('conv'));
+    show('edit-send-msg', !isGuest() && p.kind === 'ks' && !!CV.loaded && myOn('conv'));
     setPhotoMode('ef', p.kind);
     $('ef-title').value = p.title || '';
     if (p.category) setSelectValue($('ef-cat'), p.category); else $('ef-cat').value = '';
@@ -6109,9 +6146,22 @@ function switchPcView(view) {
     if (view === 'plan') { ugEnsure().then(() => isAdmin() ? ensureRange('time', ugMonday(), addDays(ugMonday(), 6)) : null).then(scheduleRender).catch(() => {}); scheduleRender(); }
 }
 function forceMobilePreview(on) {
+    S.mobManual = !!on;
     document.body.classList.toggle('force-mobile', !!on);
     $('btn-back-to-pc').classList.toggle('hidden', !on);
-    if (on) switchTab('home');
+    if (on) switchTab('home'); else tabletAuto();
+}
+/* Vælger layout efter skærm og rolle: medarbejdere på tablet (under 1280 px) får mobil-appen i bred udgave, kontoret får kontor-visning fra 1024 px. */
+function tabletAuto() {
+    const b = document.body, w = window.innerWidth;
+    if (!S.profile || S.mobManual) return;
+    if (isGuest()) { b.classList.remove('tablet-auto'); return; }
+    const want = w >= 768 && (isManager() ? w < 1024 : w < 1280), w768 = w < 768;
+    const was = b.classList.contains('tablet-auto');
+    b.classList.toggle('tablet-auto', want);
+    if (want) b.classList.add('force-mobile'); else if (was) b.classList.remove('force-mobile');
+    const bb = $('btn-back-to-pc'); if (bb && (want || was)) bb.classList.add('hidden');
+    if (want !== was && !w768) { if (want) switchTab('home'); else if (typeof switchPcView === 'function') switchPcView('overview'); }
 }
 
 /* ------------------------------ BESKEDER (Beskedcentral) ------------------------------ */
@@ -9972,6 +10022,7 @@ async function handleChg(act, el) {
         case 'set-lang': return ugSetLang(el.value);
         case 'pl-crew': if (U.place) U.place.crew = el.value; return;
         case 'staff-lang': return setStaffLang(el.dataset.user, el.value);
+        case 'emp-feat': return setFeature(el.dataset.user, el.dataset.k, el.checked);
         case 'emp-perm-map': return setPermMap(el.dataset.user, el.checked);
         case 'emp-perm-plan': return setPermPlan(el.dataset.user, el.checked);
         case 'set-eno': return setEmpNo(el.dataset.user, el.value);
@@ -11059,7 +11110,7 @@ async function mapReportImages(list, nums) {
             handleSession(data.session);
         }
     }, 4000);
-    window.addEventListener('resize', () => { if (S.started && window.innerWidth >= 768) initPcMap(); });
+    window.addEventListener('resize', () => { if (S.started) { try { tabletAuto(); } catch (e) { /* ignore */ } } if (S.started && window.innerWidth >= 768) initPcMap(); });
 })();
     </script>
 </body>
