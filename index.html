@@ -3,8 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>UniSjak – timer og KS til håndværkere</title>
-    <meta name="description" content="Timeregistrering og kvalitetssikring (KS) til håndværkere i byggeriet. Foto med GPS, diæter og løn-eksport. Fra 249 kr. pr. måned. 14 dages gratis prøveperiode.">
+    <title>UniSjak – Timeregistrering & Foto-KS til Håndværkere</title>
+    <meta name="description" content="Slip for løse sedler og manglende KS-billeder. Registrér timer, diæter og GPS-dokumenteret kvalitetssikring på 15 sekunder. Prøv gratis i 30 dage.">
+    <link rel="canonical" href="https://unisjak.dk/">
+    <meta name="robots" content="index, follow, max-image-preview:large">
     <link rel="icon" type="image/x-icon" href="favicon.ico">
     <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -16,11 +18,13 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="UniSjak">
-    <meta property="og:title" content="UniSjak – timer og KS til håndværkere">
-    <meta property="og:description" content="Timer, KS og beskeder. Færdigt på sekunder. Foto med GPS, diæter, løn-eksport og samtaler med bygherre.">
+    <meta property="og:title" content="UniSjak – Timeregistrering & Foto-KS til Håndværkere">
+    <meta property="og:description" content="Slip for løse sedler og manglende KS-billeder. Registrér timer, diæter og GPS-dokumenteret kvalitetssikring på 15 sekunder. Prøv gratis i 30 dage.">
+    <meta property="og:locale" content="da_DK">
     <meta property="og:url" content="https://unisjak.dk/">
     <meta property="og:image" content="https://unisjak.dk/og-image.png">
     <meta name="twitter:card" content="summary_large_image">
+    <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": ["Organization", "LocalBusiness"], "@id": "https://unisjak.dk/#org", "name": "UniSjak", "url": "https://unisjak.dk/", "logo": "https://unisjak.dk/logo.png", "image": "https://unisjak.dk/og-image.png", "email": "morten@unisjak.dk", "founder": {"@type": "Person", "name": "Morten Kampmann"}, "address": {"@type": "PostalAddress", "streetAddress": "Nedre Vej 82, Albæk", "postalCode": "8930", "addressLocality": "Randers NØ", "addressCountry": "DK"}, "areaServed": {"@type": "Country", "name": "Danmark"}}, {"@type": "SoftwareApplication", "name": "UniSjak", "url": "https://unisjak.dk/", "applicationCategory": "BusinessApplication", "operatingSystem": "Web, iOS, Android", "inLanguage": "da", "description": "Slip for løse sedler og manglende KS-billeder. Registrér timer, diæter og GPS-dokumenteret kvalitetssikring på 15 sekunder. Prøv gratis i 30 dage.", "publisher": {"@id": "https://unisjak.dk/#org"}, "offers": [{"@type": "Offer", "name": "Timer og KS", "price": "249", "priceCurrency": "DKK", "description": "Pr. måned for den første medarbejder, derefter 49 kr. pr. ekstra medarbejder. 30 dages gratis prøveperiode."}, {"@type": "Offer", "name": "Komplet", "price": "499", "priceCurrency": "DKK", "description": "Pr. måned for den første medarbejder, derefter 99 kr. pr. ekstra medarbejder. 30 dages gratis prøveperiode."}]}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Hvad koster UniSjak, og er der en prøveperiode?", "acceptedAnswer": {"@type": "Answer", "text": "Du kan prøve UniSjak gratis i 30 dage. Derefter koster pakken Timer og KS 249 kr. pr. måned for den første medarbejder og 49 kr. for hver ekstra. Pakken Komplet har også beskeder, planlægning, byggepladskort og adgang for bygherre og tilsyn og koster 499 kr. for den første medarbejder og 99 kr. for hver ekstra."}}, {"@type": "Question", "name": "Hvordan virker foto-KS med GPS på pladsen og ved byggesager?", "acceptedAnswer": {"@type": "Answer", "text": "Du tager billedet på telefonen, og punktet gemmes med GPS-position, fast nummer, ansvarlig og status. Noten kan indtales med stemme-til-tekst, også med handsker på. Punkterne kan placeres på jeres egen tegning, og kortet forstår danske koordinatsystemer som ETRS89 / UTM32 og DKTM. Med ét tryk samler du KS-rapporten som PDF til bygherre og tilsyn."}}, {"@type": "Question", "name": "Kan bygherre og tilsyn få adgang uden ekstra licens?", "acceptedAnswer": {"@type": "Answer", "text": "Ja. I pakken Komplet får bygherre og tilsyn gratis adgang. De kan følge KS-punkter og tilsynsrapporter og skrive med jer i Beskeder, uden at det koster en medarbejderlicens."}}, {"@type": "Question", "name": "Hvor hurtigt kommer håndværkere og mestre i gang?", "acceptedAnswer": {"@type": "Answer", "text": "Opret virksomheden, inviter medarbejderne, og så kan de registrere timer og tage KS-billeder samme dag. Der er ingen app store: åbn unisjak.dk på telefonen og føj siden til hjemmeskærmen."}}, {"@type": "Question", "name": "Er UniSjak kun til bestemte fag?", "acceptedAnswer": {"@type": "Answer", "text": "Nej. UniSjak er bygget til hele bygge- og anlægsbranchen, fx kloak, anlæg, murer, tømrer, beton og belægning. Udenlandske sjak kan bruge appen på engelsk, tjekkisk og polsk."}}]}]}</script>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         /* Lyst tema: gray-skalaen og de farvede nuancer er vendt, så eksisterende klasser får lys baggrund og mørk tekst */
@@ -204,7 +208,7 @@
     <div id="toast" class="hidden"></div>
 
     <!-- LANDINGSSIDE (når man ikke er logget ind) -->
-    <div id="landing-screen" class="hidden fixed inset-0 bg-[#F7F5F1] text-[#12233F] z-50 overflow-y-auto">
+    <div id="landing-screen" class="fixed inset-0 bg-[#F7F5F1] text-[#12233F] z-50 overflow-y-auto">
         <header class="sticky top-0 z-20 bg-[#F7F5F1]/90 backdrop-blur border-b border-[#E7E3DA]">
             <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
                 <div class="flex items-center space-x-2.5"><img src="logo.png" alt="UniSjak" class="w-9 h-9 object-contain "><span class="font-black text-[#12233F] text-lg tracking-tight">UniSjak</span></div>
@@ -212,6 +216,7 @@
                     <a href="#lp-funktioner" onclick="lpScroll(event,'lp-funktioner')" class="hover:text-[#12233F]">Funktioner</a>
                     <a href="#lp-sadan" onclick="lpScroll(event,'lp-sadan')" class="hover:text-[#12233F]">Sådan virker det</a>
                     <a href="#lp-priser" onclick="lpScroll(event,'lp-priser')" class="hover:text-[#12233F]">Priser</a>
+                    <a href="#lp-faq" onclick="lpScroll(event,'lp-faq')" class="hover:text-[#12233F]">Spørgsmål</a>
                     <a href="#lp-contact" onclick="lpContactOpen(event)" class="hover:text-[#12233F]">Kontakt</a>
                 </nav>
                 <div class="flex items-center gap-2">
@@ -224,18 +229,18 @@
         <section class="max-w-6xl mx-auto px-4 pt-10 pb-14 md:pt-16 space-y-10">
             <div class="max-w-3xl mx-auto text-center space-y-6">
                 <span id="lp-badge" class="inline-flex items-center text-xs font-black text-[#12233F] bg-white border border-[#E7E3DA] rounded-full px-3.5 py-1.5">Til håndværkere i byggeriet</span>
-                <h1 class="text-4xl md:text-6xl font-black text-[#12233F] leading-[1.03] tracking-tight"><span id="lp-h1a">Timer og KS.</span><br><span id="lp-h1b" class="brand-orange-text">Færdigt på sekunder.</span></h1>
-                <p id="lp-sub" class="text-lg text-[#566070] max-w-xl mx-auto leading-relaxed">Medarbejderne registrerer timer og dokumenterer kvalitetssikring med foto og GPS direkte fra telefonen. Aftaler med kontor, bygherre og tilsyn samles i Beskeder. Du får timesedler, diæter og KS-rapporter klar til løn og bygherre.</p>
+                <h1 class="text-3xl md:text-5xl font-black text-[#12233F] leading-[1.08] tracking-tight"><span id="lp-h1a">Timeregistrering og kvalitetssikring til håndværkere</span><br><span id="lp-h1b" class="brand-orange-text">– bygget til pladsen</span></h1>
+                <p id="lp-sub" class="text-lg text-[#566070] max-w-xl mx-auto leading-relaxed">Sjakket klarer timer, diæter, materialer og GPS-foto-KS direkte fra telefonen på få sekunder – uanset om man står med kloak, anlæg, murer, tømrer, beton eller belægning. Og kontoret får alt samlet, klar til fakturering og aflevering.</p>
                 <div class="flex flex-wrap justify-center gap-3">
-                    <button onclick="lpGo('signup')" class="px-7 py-4 rounded-2xl bg-[#12233F] text-white font-black text-base active:scale-95 hover:brightness-125 transition">Start gratis i 14 dage</button>
-                    <button onclick="lpScroll(event,'lp-priser')" class="px-7 py-4 rounded-2xl border-2 border-[#12233F] text-[#12233F] font-black text-base hover:bg-[#12233F] hover:text-white transition">Se priser</button>
+                    <button onclick="lpGo('signup')" class="px-7 py-4 rounded-2xl bg-[#12233F] text-white font-black text-base active:scale-95 hover:brightness-125 transition">Start 30 dages gratis prøveperiode</button>
+                    <button onclick="lpContactOpen(event,'Jeg vil gerne booke en gennemgang på 15 minutter.')" class="px-7 py-4 rounded-2xl border-2 border-[#12233F] text-[#12233F] font-black text-base hover:bg-[#12233F] hover:text-white transition">Book 15 min. gennemgang</button>
                 </div>
                 <p id="lp-from-line" class="text-sm text-[#566070]">Fra 249 kr. pr. måned (Timer og KS) – derefter 49 kr. pr. ekstra medarbejder.</p>
             </div>
 
             <div class="max-w-5xl mx-auto w-full min-w-0">
                 <div id="lp-film-box" class="relative w-full rounded-3xl overflow-hidden bg-[#0B1426] shadow-2xl border border-[#E7E3DA]" style="aspect-ratio:16/9">
-                    <video id="lp-film" src="film.mp4" poster="film-poster.jpg" muted loop playsinline preload="metadata" class="w-full h-full object-cover" aria-label="Film: fra byggeplads til godkendt tilsynsrapport (eksempelvisning)"></video>
+                    <video id="lp-film" src="film.mp4" poster="film-poster.webp" muted loop playsinline preload="metadata" class="w-full h-full object-cover" aria-label="Film: fra byggeplads til godkendt tilsynsrapport (eksempelvisning)"></video>
                     <div class="absolute left-3 bottom-3 right-3 md:left-5 md:bottom-5 flex items-center gap-2.5">
                         <button type="button" id="lp-film-play" onclick="lpFilmToggle()" aria-label="Pause" class="w-12 h-12 rounded-full bg-white/95 text-[#12233F] flex items-center justify-center active:scale-95 shadow"><i class="fa-solid fa-pause"></i></button>
                         <button type="button" id="lp-film-snd" onclick="lpFilmSound()" class="h-12 px-5 rounded-full bg-[#F26B1D] text-white font-black text-sm flex items-center gap-2 active:scale-95 shadow"><i class="fa-solid fa-volume-high"></i><span>Hør lyd</span></button>
@@ -243,6 +248,13 @@
                 </div>
                 <p class="text-xs text-[#566070] mt-3 text-center">Fra byggepladsen til godkendt rapport – med beskeder til kontor, bygherre og tilsyn. Alle visninger er eksempler med fiktive data.</p>
             </div>
+        </section>
+
+        <section id="lp-kerne" class="max-w-6xl mx-auto px-4 py-14 space-y-16">
+            <div class="grid md:grid-cols-2 gap-10 items-center"><div class="space-y-4"><h2 class="text-2xl md:text-3xl font-black tracking-tight">Kvalitetssikring med GPS og billeder (Foto-KS)</h2><p class="text-[#566070] text-lg leading-relaxed">Tag billedet, og punktet gemmes med GPS-position, fast nummer og ansvarlig. Stemme-til-tekst gør, at du kan indtale noten med handsker på. Dokumentationen til bygherre og tilsyn er klar som KS-rapport, uanset fag.</p><ul class="space-y-2.5 text-[15px] text-[#12233F]"><li class="flex gap-3"><i class="fa-solid fa-check text-[#047857] mt-1"></i><span><strong>GPS-stempling</strong> af hvert punkt, med link til kort</span></li><li class="flex gap-3"><i class="fa-solid fa-check text-[#047857] mt-1"></i><span>Kortet forstår danske koordinatsystemer som <strong>ETRS89 / UTM32</strong> og DKTM</span></li><li class="flex gap-3"><i class="fa-solid fa-check text-[#047857] mt-1"></i><span><strong>Stemme-til-tekst</strong> noter, når hænderne er fulde af mudder</span></li><li class="flex gap-3"><i class="fa-solid fa-check text-[#047857] mt-1"></i><span><strong>KS-rapport som PDF</strong> til bygherre og tilsyn med ét tryk</span></li></ul></div><div class="flex justify-center"><img src="media/lp-ks.webp" alt="Mobilskærm med foto-KS og GPS-position på et punkt på byggepladsen" width="420" height="637" loading="lazy" decoding="async" class="w-56 md:w-64 h-auto rounded-[28px] border border-[#E7E3DA] shadow-lg"></div></div>
+            <div class="grid md:grid-cols-2 gap-10 items-center"><div class="space-y-4 md:order-1"><h2 class="text-2xl md:text-3xl font-black tracking-tight">Simpel timeseddel og diætregistrering på mobilen</h2><p class="text-[#566070] text-lg leading-relaxed">Slut med glemte timer, kørsel og diæter søndag aften. Sjakket registrerer dagen på sekunder, og kontoret får alt samlet til løn.</p><ul class="space-y-2.5 text-[15px] text-[#12233F]"><li class="flex gap-3"><i class="fa-solid fa-check text-[#047857] mt-1"></i><span>Timer, diæt og kørsel sættes op pr. virksomhed og følger med til lønnen</span></li><li class="flex gap-3"><i class="fa-solid fa-check text-[#047857] mt-1"></i><span><strong>Ugegodkendelse</strong> og løn-eksport som CSV og PDF</span></li><li class="flex gap-3"><i class="fa-solid fa-check text-[#047857] mt-1"></i><span>Fravær og overblik pr. medarbejder</span></li></ul></div><div class="flex justify-center md:order-2"><img src="media/lp-timer.webp" alt="Mobilskærm med timeregistrering og diæter for en arbejdsdag" width="420" height="909" loading="lazy" decoding="async" class="w-56 md:w-64 h-auto rounded-[28px] border border-[#E7E3DA] shadow-lg"></div></div>
+            <div class="grid md:grid-cols-2 gap-10 items-center"><div class="space-y-4"><h2 class="text-2xl md:text-3xl font-black tracking-tight">Byggepladsstyring, materialer og ekstraarbejde</h2><p class="text-[#566070] text-lg leading-relaxed">Hold styr på sager, sjak, materialer og tillægsarbejde uden løse sedler. Det, I aftaler og modtager, står dokumenteret ét sted.</p><ul class="space-y-2.5 text-[15px] text-[#12233F]"><li class="flex gap-3"><i class="fa-solid fa-check text-[#047857] mt-1"></i><span><strong>Ekstraarbejde</strong> dokumenteret, så det kan faktureres</span></li><li class="flex gap-3"><i class="fa-solid fa-check text-[#047857] mt-1"></i><span><strong>Opgaver</strong> og pakkelister til sjakket</span></li><li class="flex gap-3"><i class="fa-solid fa-check text-[#047857] mt-1"></i><span><strong>Materialemodtagelse</strong> med foto og oplagssted (pakken Komplet)</span></li></ul></div><div class="flex justify-center"><img src="media/lp-materialer.webp" alt="Mobilskærm med materialemodtagelse og foto af leverance på pladsen" width="420" height="909" loading="lazy" decoding="async" class="w-56 md:w-64 h-auto rounded-[28px] border border-[#E7E3DA] shadow-lg"></div></div>
+            <p class="text-xs text-[#566070] text-center">Alle visninger er eksempler med fiktive data.</p>
         </section>
 
         <section id="lp-funktioner" class="bg-white border-y border-[#E7E3DA]">
@@ -326,7 +338,7 @@
         <section id="lp-sadan" class="max-w-6xl mx-auto px-4 py-16 space-y-10">
             <div class="max-w-2xl space-y-3"><h2 class="text-3xl md:text-4xl font-black tracking-tight">Sådan kommer I i gang</h2></div>
             <div class="grid md:grid-cols-3 gap-6">
-                <div class="space-y-3"><span class="w-11 h-11 rounded-full bg-[#12233F] text-white font-black flex items-center justify-center">1</span><p class="text-xl font-black">Opret virksomheden</p><p class="text-[#566070]">Det tager få minutter. Prøven er gratis i 14 dage.</p></div>
+                <div class="space-y-3"><span class="w-11 h-11 rounded-full bg-[#12233F] text-white font-black flex items-center justify-center">1</span><p class="text-xl font-black">Opret virksomheden</p><p class="text-[#566070]">Det tager få minutter. Prøven er gratis i 30 dage.</p></div>
                 <div class="space-y-3"><span class="w-11 h-11 rounded-full bg-[#12233F] text-white font-black flex items-center justify-center">2</span><p class="text-xl font-black">Inviter medarbejderne</p><p class="text-[#566070]">De får en mail og er i gang med det samme. Admin sætter diæter og tillæg op.</p></div>
                 <div class="space-y-3"><span class="w-11 h-11 rounded-full bg-[#12233F] text-white font-black flex items-center justify-center">3</span><p class="text-xl font-black">Registrér, godkend, eksportér</p><p class="text-[#566070]">Medarbejderne bruger fire store knapper. Du godkender og sender løn og KS-rapport fra kontoret.</p></div>
             </div>
@@ -334,7 +346,7 @@
 
         <section id="lp-priser" class="bg-white border-y border-[#E7E3DA]">
             <div class="max-w-5xl mx-auto px-4 py-16 space-y-8">
-                <div class="text-center space-y-3"><h2 class="text-3xl md:text-4xl font-black tracking-tight">To pakker. Enkel pris pr. medarbejder</h2><p class="text-[#566070] text-lg">To pakker: Standard til timer og KS, Komplet med beskeder, planlægning og meget mere. Første 14 dage er gratis.</p></div>
+                <div class="text-center space-y-3"><h2 class="text-3xl md:text-4xl font-black tracking-tight">To pakker. Enkel pris pr. medarbejder</h2><p class="text-[#566070] text-lg">To pakker: Standard til timer og KS, Komplet med beskeder, planlægning og meget mere. Første 30 dage er gratis.</p></div>
                 <div class="grid md:grid-cols-2 gap-6">
                     <div class="bg-[#F7F5F1] rounded-3xl p-7 space-y-4">
                         <div class="flex gap-2"><button type="button" id="lp-tab-standard" onclick="lpSetPack('standard')" class="flex-1 py-3 rounded-xl font-black text-sm">Standard</button><button type="button" id="lp-tab-komplet" onclick="lpSetPack('komplet')" class="flex-1 py-3 rounded-xl font-black text-sm">Komplet</button></div><p id="lp-pack-name" class="text-xl font-black">Standard</p><p id="lp-price-line" class="text-sm text-[#566070] -mt-2">249 kr. for den første medarbejder, derefter 49 kr. pr. medarbejder pr. måned</p>
@@ -344,7 +356,7 @@
                         <div><div class="flex justify-between text-sm"><span class="font-bold text-[#D5DCE8]">Antal medarbejdere</span><strong id="lp-n" class="text-white text-lg">10</strong></div><input id="lp-range" type="range" min="1" max="100" value="10" oninput="lpPrice(this.value)" aria-label="Antal medarbejdere" class="w-full accent-orange-500 mt-2"></div>
                         <div class="text-center"><span id="lp-total" class="text-5xl font-black">690</span><span class="text-[#D5DCE8] font-bold"> kr./md.</span><p id="lp-calc" class="text-xs text-[#D5DCE8] mt-1"></p></div>
                         <div id="lp-ex" class="grid grid-cols-4 gap-2 text-center"></div>
-                        <button onclick="lpGo('signup', true)" class="w-full bg-[#FF5500] text-white py-4 rounded-2xl font-black active:scale-95 hover:brightness-110 transition">Start 14 dages gratis prøve</button>
+                        <button onclick="lpGo('signup', true)" class="w-full bg-[#FF5500] text-white py-4 rounded-2xl font-black active:scale-95 hover:brightness-110 transition">Start 30 dages gratis prøve</button>
                     </div>
                 </div>
                 <div class="rounded-3xl border border-[#E7E3DA] p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -366,14 +378,35 @@
             </div>
         </section>
 
+        <section id="lp-faq" class="max-w-3xl mx-auto px-4 py-16 space-y-6">
+            <h2 class="text-3xl md:text-4xl font-black tracking-tight">Ofte stillede spørgsmål om UniSjak</h2>
+            <div class="space-y-3"><details class="rounded-2xl border border-[#E7E3DA] bg-white p-5"><summary class="cursor-pointer font-black text-lg">Hvad koster UniSjak, og er der en prøveperiode?</summary><p class="text-[#566070] mt-3 leading-relaxed">Du kan prøve UniSjak gratis i 30 dage. Derefter koster pakken Timer og KS 249 kr. pr. måned for den første medarbejder og 49 kr. for hver ekstra. Pakken Komplet har også beskeder, planlægning, byggepladskort og adgang for bygherre og tilsyn og koster 499 kr. for den første medarbejder og 99 kr. for hver ekstra.</p></details><details class="rounded-2xl border border-[#E7E3DA] bg-white p-5"><summary class="cursor-pointer font-black text-lg">Hvordan virker foto-KS med GPS på pladsen og ved byggesager?</summary><p class="text-[#566070] mt-3 leading-relaxed">Du tager billedet på telefonen, og punktet gemmes med GPS-position, fast nummer, ansvarlig og status. Noten kan indtales med stemme-til-tekst, også med handsker på. Punkterne kan placeres på jeres egen tegning, og kortet forstår danske koordinatsystemer som ETRS89 / UTM32 og DKTM. Med ét tryk samler du KS-rapporten som PDF til bygherre og tilsyn.</p></details><details class="rounded-2xl border border-[#E7E3DA] bg-white p-5"><summary class="cursor-pointer font-black text-lg">Kan bygherre og tilsyn få adgang uden ekstra licens?</summary><p class="text-[#566070] mt-3 leading-relaxed">Ja. I pakken Komplet får bygherre og tilsyn gratis adgang. De kan følge KS-punkter og tilsynsrapporter og skrive med jer i Beskeder, uden at det koster en medarbejderlicens.</p></details><details class="rounded-2xl border border-[#E7E3DA] bg-white p-5"><summary class="cursor-pointer font-black text-lg">Hvor hurtigt kommer håndværkere og mestre i gang?</summary><p class="text-[#566070] mt-3 leading-relaxed">Opret virksomheden, inviter medarbejderne, og så kan de registrere timer og tage KS-billeder samme dag. Der er ingen app store: åbn unisjak.dk på telefonen og føj siden til hjemmeskærmen.</p></details><details class="rounded-2xl border border-[#E7E3DA] bg-white p-5"><summary class="cursor-pointer font-black text-lg">Er UniSjak kun til bestemte fag?</summary><p class="text-[#566070] mt-3 leading-relaxed">Nej. UniSjak er bygget til hele bygge- og anlægsbranchen, fx kloak, anlæg, murer, tømrer, beton og belægning. Udenlandske sjak kan bruge appen på engelsk, tjekkisk og polsk.</p></details></div>
+        </section>
+
+        <section id="lp-om" class="bg-white border-y border-[#E7E3DA]">
+            <div class="max-w-5xl mx-auto px-4 py-16 grid md:grid-cols-[1.5fr_1fr] gap-10 items-start">
+                <div class="space-y-4">
+                    <h2 class="text-3xl md:text-4xl font-black tracking-tight">Bygget fra mudderet – ikke fra et skrivebord</h2>
+                    <p class="text-[#566070] text-lg leading-relaxed">UniSjak er skabt af Morten Kampmann, selvstændig håndværker og entreprenør med base i Randers. Idéen opstod midt i hverdagen på bygge- og anlægspladser, hvor eksisterende systemer enten var alt for tunge at bruge ude i marken – eller endte med løse sedler, glemte diæter og manglende KS-billeder søndag aften.</p>
+                    <p class="text-[#566070] text-lg leading-relaxed">Derfor er UniSjak bygget med ét enkelt krav: Alt skal kunne klares på telefonen på under 15 sekunder – også med beskidte fingre, i regnvejr og midt i arbejdet. Når sjakket klikker gem, ligger timer, GPS-dokumenteret kvalitetssikring og materialer allerede klar til mester, bogholderi og tilsyn.</p>
+                </div>
+                <div class="rounded-3xl bg-[#F7F5F1] border border-[#E7E3DA] p-6 space-y-3 text-[15px]">
+                    <h3 class="text-xl font-black">Firmaoplysninger</h3>
+                    <p><span class="text-[#566070]">Navn</span><br><strong>UniSjak</strong></p>
+                    <p><span class="text-[#566070]">Adresse</span><br><strong>Nedre Vej 82, Albæk, 8930 Randers NØ</strong></p>
+                    <p><span class="text-[#566070]">Kontakt</span><br><strong>Morten Kampmann | unisjak.dk</strong></p>
+                </div>
+            </div>
+        </section>
+
         <section class="max-w-4xl mx-auto px-4 py-16 text-center space-y-6">
             <h2 class="text-3xl md:text-4xl font-black tracking-tight">Prøv det på jeres næste projekt</h2>
-            <p class="text-[#566070] text-lg">De første 14 dage er gratis.</p>
+            <p class="text-[#566070] text-lg">De første 30 dage er gratis.</p>
             <button onclick="lpGo('signup')" class="px-8 py-4 rounded-2xl bg-[#12233F] text-white font-black text-base active:scale-95 hover:brightness-125 transition">Start gratis prøveperiode</button>
         </section>
 
         <footer class="border-t border-[#E7E3DA]"><div class="max-w-6xl mx-auto px-4 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div class="flex items-center space-x-2.5"><img src="logo.png" alt="UniSjak" class="w-8 h-8 object-contain "><span class="font-black text-[#12233F]">UniSjak</span><span class="text-xs text-[#566070]">· unisjak.dk · <a href="#lp-contact" onclick="lpContactOpen(event)" class="underline font-bold">Kontakt</a> · <a href="mailto:morten@unisjak.dk" class="underline">morten@unisjak.dk</a></span></div>
+            <div class="flex items-center space-x-2.5"><img src="logo.png" alt="UniSjak" class="w-8 h-8 object-contain "><span class="font-black text-[#12233F]">UniSjak</span><span class="text-xs text-[#566070]">· Nedre Vej 82, Albæk, 8930 Randers NØ · Morten Kampmann · unisjak.dk · <a href="#lp-contact" onclick="lpContactOpen(event)" class="underline font-bold">Kontakt</a> · <a href="mailto:morten@unisjak.dk" class="underline">morten@unisjak.dk</a></span></div>
             <div class="flex gap-2"><button onclick="lpGo('login')" class="px-4 py-2.5 rounded-xl border-2 border-[#12233F] text-[#12233F] text-sm font-black hover:bg-[#12233F] hover:text-white transition">Log ind</button><button onclick="lpGo('signup')" class="px-4 py-2.5 rounded-xl bg-[#12233F] text-white text-sm font-black">Start gratis prøveperiode</button></div>
         </div></footer>
     </div>
@@ -1527,7 +1560,7 @@ function leadSource() {
     } catch { return 'Forsiden'; }
 }
 try { leadSource(); } catch { /* ignore */ }
-function lpContactOpen(e) { if (e) e.preventDefault(); const f = document.getElementById('lp-contact'); if (!f) return; f.classList.remove('hidden'); f.scrollIntoView({ behavior: 'smooth', block: 'center' }); try { f.elements.name.focus({ preventScroll: true }); } catch (x) { /* ignore */ } }
+function lpContactOpen(e, pre) { if (e) e.preventDefault(); const f = document.getElementById('lp-contact'); if (!f) return; f.classList.remove('hidden'); if (typeof pre === 'string' && f.elements.message && !f.elements.message.value) f.elements.message.value = pre; f.scrollIntoView({ behavior: 'smooth', block: 'center' }); try { f.elements.name.focus({ preventScroll: true }); } catch (x) { /* ignore */ } }
 function lpContactToggle() { const f = document.getElementById('lp-contact'); if (!f) return; f.classList.toggle('hidden'); if (!f.classList.contains('hidden')) { f.scrollIntoView({ behavior: 'smooth', block: 'center' }); f.elements.name.focus(); } }
 async function lpContactSend(e) {
     e.preventDefault();
@@ -10268,7 +10301,7 @@ document.addEventListener('keydown', e => {
 function lpGo(tab, withPlan) {
     try { if (withPlan && LP.pack) localStorage.setItem('unisjak_plan', LP.pack); else if (tab === 'signup' && !withPlan) localStorage.removeItem('unisjak_plan'); } catch (e) { /* ignore */ }
     showScreen('auth'); switchAuthTab(tab);
-    if (tab === 'signup' && withPlan && LP.pack) setTimeout(() => authMsg('Du starter med pakken ' + LP_PACKS[LP.pack].name + ' (' + LP_PACKS[LP.pack].tag.replace(/:$/, '').toLowerCase() + '). 14 dage gratis.', 'ok'), 50);
+    if (tab === 'signup' && withPlan && LP.pack) setTimeout(() => authMsg('Du starter med pakken ' + LP_PACKS[LP.pack].name + ' (' + LP_PACKS[LP.pack].tag.replace(/:$/, '').toLowerCase() + '). 30 dage gratis.', 'ok'), 50);
 }
 /* landingsfilm: lydløs autoplay i loop, pauser uden for skærmen; lyd kun efter klik */
 const FILM = { io: null, vis: false, on: false, user: false };
@@ -10533,7 +10566,7 @@ function lpHeroBuild() {
       <img src="logo.png" alt="UniSjak" id="h-flogo" class="h-pop" style="width:96px;height:96px;object-fit:contain;position:relative">
       <div class="h-ho" id="h-fname" style="font-size:30px;font-weight:900;color:#12233F;letter-spacing:-.02em;position:relative">Uni<span style="color:#FF5500">Sjak</span></div>
       <button type="button" id="h-cta" class="h-ho" onclick="lpGo('signup')" style="position:relative;background:#FF5500;color:#fff;font-weight:900;font-size:16px;border-radius:16px;padding:15px 28px;box-shadow:0 10px 24px rgba(255,85,0,.4)">Prøv UniSjak gratis</button>
-      <div class="h-ho" id="h-cta2" style="font-size:11px;font-weight:700;color:#566070;position:relative">14 dage gratis · ingen binding</div>
+      <div class="h-ho" id="h-cta2" style="font-size:11px;font-weight:700;color:#566070;position:relative">30 dage gratis · ingen binding</div>
     </div>
     <div class="h-cap" id="h-cap"><b id="h-cap-b"></b><span id="h-cap-s"></span></div>`;
     root.querySelectorAll('.h-ph').forEach(p => { if (p.id === 'h-p1') p.classList.add('p1'); });
