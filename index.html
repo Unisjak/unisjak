@@ -211,7 +211,7 @@
     <div id="landing-screen" class="fixed inset-0 bg-[#F7F5F1] text-[#12233F] z-50 overflow-y-auto">
         <header class="sticky top-0 z-20 bg-[#F7F5F1]/90 backdrop-blur border-b border-[#E7E3DA]">
             <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
-                <div class="flex items-center space-x-2.5"><img src="logo.png" alt="UniSjak" class="w-9 h-9 object-contain "><span class="font-black text-[#12233F] text-lg tracking-tight">UniSjak</span></div>
+                <a href="#" onclick="lpTop(event)" aria-label="UniSjak – til toppen" class="flex items-center space-x-2.5"><img src="logo.png" alt="UniSjak" class="w-9 h-9 object-contain "><span class="font-black text-[#12233F] text-lg tracking-tight">UniSjak</span></a>
                 <nav class="hidden md:flex items-center space-x-6 text-sm font-bold text-[#566070]">
                     <a href="#lp-funktioner" onclick="lpScroll(event,'lp-funktioner')" class="hover:text-[#12233F]">Funktioner</a>
                     <a href="#lp-sadan" onclick="lpScroll(event,'lp-sadan')" class="hover:text-[#12233F]">Sådan virker det</a>
@@ -401,7 +401,7 @@
         </section>
 
         <footer class="border-t border-[#E7E3DA]"><div class="max-w-6xl mx-auto px-4 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div class="space-y-1.5"><div class="flex items-center space-x-2.5"><img src="logo.png" alt="UniSjak" class="w-8 h-8 object-contain "><span class="font-black text-[#12233F]">UniSjak</span></div><p class="text-xs text-[#566070] leading-relaxed">Nedre Vej 82, Albæk, 8930 Randers NØ<br>Morten Kampmann Jacobsen · <a href="tel:+4553381649" class="underline">53 38 16 49</a> · <a href="mailto:morten@unisjak.dk" class="underline">morten@unisjak.dk</a><br>unisjak.dk · <a href="#lp-contact" onclick="lpContactOpen(event)" class="underline font-bold">Kontakt</a></p></div>
+            <div class="space-y-1.5"><a href="#" onclick="lpTop(event)" aria-label="UniSjak – til toppen" class="flex items-center space-x-2.5"><img src="logo.png" alt="UniSjak" class="w-8 h-8 object-contain "><span class="font-black text-[#12233F]">UniSjak</span></a><p class="text-xs text-[#566070] leading-relaxed">Nedre Vej 82, Albæk, 8930 Randers NØ<br>Morten Kampmann Jacobsen · <a href="tel:+4553381649" class="underline">53 38 16 49</a> · <a href="mailto:morten@unisjak.dk" class="underline">morten@unisjak.dk</a><br>unisjak.dk · <a href="#lp-contact" onclick="lpContactOpen(event)" class="underline font-bold">Kontakt</a></p></div>
             <div class="flex gap-2"><button onclick="lpGo('login')" class="px-4 py-2.5 rounded-xl border-2 border-[#12233F] text-[#12233F] text-sm font-black hover:bg-[#12233F] hover:text-white transition">Log ind</button><button onclick="lpGo('signup')" class="px-4 py-2.5 rounded-xl bg-[#12233F] text-white text-sm font-black">Start gratis prøveperiode</button></div>
         </div></footer>
     </div>
@@ -10324,6 +10324,7 @@ function lpFilmSound() {
     if (v.muted) { v.muted = false; v.currentTime = 0; FILM.user = false; const pr = v.play(); if (pr && pr.catch) pr.catch(() => { v.muted = true; lpFilmUi(); }); } else v.muted = true;
     lpFilmUi();
 }
+function lpTop(e) { if (e) e.preventDefault(); const l = document.getElementById('landing-screen'); if (l) l.scrollTo({ top: 0, behavior: 'smooth' }); }
 function lpScroll(e, id) { e.preventDefault(); const el = $(id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 const LP_PACKS = {
     standard: { name: 'Standard', tag: 'Timer og KS', p: 49, first: 249, list: ['Timeregistrering på sekunder – også med tale', 'Diæt og kørsel pr. virksomhed', 'Ugegodkendelse og løn-eksport som CSV og PDF', 'Fravær og overblik pr. medarbejder', 'KS med foto og GPS', 'Sikkerhed i grøn, gul og rød', 'Fejl og mangler med ansvarlig og status', 'Ekstraarbejde der kan faktureres', 'KS-rapport som PDF til bygherre', 'Udenlandske sjak på dansk, engelsk, tjekkisk og polsk'] },
