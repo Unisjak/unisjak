@@ -32,6 +32,6 @@ export default async (req) => {
   const a = await send(env, { to: 'morten@unisjak.dk', reply_to: l.email, subject: `Nyt lead: ${l.company} – ${l.name}`, html });
   await notifySuper(env, { title: 'Nyt lead: ' + (l.company || l.name || ''), body: [l.name, l.phone, l.email].filter(Boolean).join(' · '), tag: 'lead-' + b.id });
   const first = String(l.name || '').trim().split(/\s+/)[0] || 'der';
-  await send(env, { to: l.email, reply_to: REPLY_MAIN, subject: 'Tak for din henvendelse til UniSjak', html: `<div style="font-family:Arial,Helvetica,sans-serif;color:#12233F"><p>Hej ${esc(first)},</p><p>Tak for din henvendelse. Vi vender tilbage samme dag.</p><p>Du kan altid svare direkte på denne mail.</p><p>Mvh<br>UniSjak</p></div>` });
+  await send(env, { to: l.email, reply_to: REPLY_MAIN, subject: 'Tak for din henvendelse til UniSjak', html: `<div style="font-family:Arial,Helvetica,sans-serif;color:#12233F"><p>Hej ${esc(first)},</p><p>Tak for din henvendelse. Vi kontakter dig inden kl. 20 på hverdage.</p><p>Du kan altid svare direkte på denne mail.</p><p>Mvh<br>UniSjak</p></div>` });
   return json({ ok: true, sent: a });
 };

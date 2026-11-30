@@ -233,7 +233,7 @@
                 <p id="lp-sub" class="text-lg text-[#566070] max-w-xl mx-auto leading-relaxed">Sjakket klarer timer, diæter, materialer og GPS-foto-KS direkte fra telefonen på få sekunder – uanset om man står med kloak, anlæg, murer, tømrer, beton eller belægning. Og kontoret får alt samlet, klar til fakturering og aflevering.</p>
                 <div class="flex flex-wrap justify-center gap-3">
                     <button onclick="lpGo('signup')" class="px-7 py-4 rounded-2xl bg-[#12233F] text-white font-black text-base active:scale-95 hover:brightness-125 transition">Start 30 dages gratis prøveperiode</button>
-                    <button onclick="lpContactOpen(event,'Jeg vil gerne booke en gennemgang på 15 minutter.')" class="px-7 py-4 rounded-2xl border-2 border-[#12233F] text-[#12233F] font-black text-base hover:bg-[#12233F] hover:text-white transition">Book 15 min. gennemgang</button>
+                    <button onclick="lpContactOpen(event,'Jeg vil gerne have et opkald med en gennemgang på 15 minutter.')" class="px-7 py-4 rounded-2xl border-2 border-[#12233F] text-[#12233F] font-black text-base hover:bg-[#12233F] hover:text-white transition">Bed om 15 min. gennemgang</button>
                 </div>
                 <p id="lp-from-line" class="text-sm text-[#566070]">Fra 249 kr. pr. måned (Timer og KS) – derefter 49 kr. pr. ekstra medarbejder.</p>
             </div>
@@ -358,7 +358,7 @@
                     <button id="lp-contact-btn" type="button" onclick="lpContactToggle()" class="shrink-0 px-6 py-3.5 rounded-2xl border-2 border-[#12233F] text-[#12233F] font-black hover:bg-[#12233F] hover:text-white transition text-center">Kontakt os</button>
                 </div>
                 <form id="lp-contact" class="hidden rounded-3xl border border-[#E7E3DA] bg-white p-6 space-y-3" onsubmit="return lpContactSend(event)">
-                    <p class="text-lg font-black">Skriv til os – vi vender tilbage samme dag</p>
+                    <p class="text-lg font-black">Skriv til os – vi kontakter dig inden kl. 20 på hverdage</p>
                     <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="hidden">
                     <div class="grid md:grid-cols-2 gap-3">
                         <input name="name" required maxlength="120" placeholder="Dit navn" autocomplete="name" class="w-full border border-[#E7E3DA] rounded-xl px-4 py-3.5 bg-white text-[#12233F]">
@@ -1566,7 +1566,7 @@ async function lpContactSend(e) {
         if (r.error) { toast(r.error.message || 'Kunne ikke sendes. Skriv til hej@unisjak.dk', 'error'); return false; }
         if (r.data) fetch('/.netlify/functions/lead-notify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: r.data }) }).catch(() => {});
         f.reset(); f.classList.add('hidden');
-        toast('Tak! Vi vender tilbage samme dag.', 'ok');
+        toast('Tak! Vi kontakter dig inden kl. 20 på hverdage.', 'ok');
     } catch (err) { toast('Kunne ikke sendes. Skriv til hej@unisjak.dk', 'error'); }
     finally { btn.disabled = false; btn.textContent = label; }
     return false;
@@ -1767,7 +1767,7 @@ function resetApp() {
         urls: {}, range: { time: null, shifts: null }, weekOffset: 0, shiftOffset: 0, live: 'wait'
     });
     if (typeof resetUg === 'function') resetUg();
-    if (typeof saStop === 'function') { saStop(); S.sa.list = []; S.sa.companies = []; S.sa.threads = []; S.sa.acct = null; S.sa.msgs = []; S.sa.view = 'list'; S.sa.logo = null; S.sa.al = null; S.sa.today = []; S.sa.queue = []; S.sa.tpls = []; S.sa.counts = {}; S.sa.pg = { rows: [], total: 0 }; S.sa.q = ''; S.sa.health = ''; S.sa.filter = 'alle'; S.sa.tab = 'idag'; }
+    if (typeof saStop === 'function') { saStop(); S.sa.list = []; S.sa.companies = []; S.sa.threads = []; S.sa.acct = null; S.sa.msgs = []; S.sa.view = 'list'; S.sa.logo = null; S.sa.al = null; S.sa.today = []; S.sa.queue = []; S.sa.tpls = []; S.sa.counts = {}; S.sa.pg = { rows: [], total: 0 }; S.sa.q = ''; S.sa.health = ''; S.sa.filter = 'alle'; S.sa.tab = 'idag'; S.sa.cal = null; S.sa.appt = null; }
 }
 
 async function loadMyProfile(uid) {
@@ -3275,6 +3275,7 @@ async function saReload() {
     if (bad) { $('sa-main').innerHTML = `<p class="text-xs text-red-300">${esc(bad.message || 'Fejl')}</p>`; return; }
     S.sa.counts = cn.data || {}; S.sa.today = td.data || []; saMerge(S.sa.today); S.sa.threads = t.data || [];
     S.sa.queue = qu.error ? [] : (qu.data || []); if (!tp.error) S.sa.tpls = tp.data || [];
+    try { await saCalFetch(); } catch (e) { /* kalenderen er valgfri her */ }
     try { await saFetchPage(false); } catch (e) { console.error(e); }
     const miss = [...new Set(S.sa.threads.concat(S.sa.queue).map(x => x.account_id).filter(id => id && !S.sa.list.some(a => a.id === id)))].slice(0, 200);
     if (miss.length) { const m = await sb.rpc('sa_crm_page', { p_ids: miss, p_limit: 200, p_offset: 0 }); if (!m.error) saMerge(m.data); }
@@ -3292,7 +3293,7 @@ function saRefresh() { clearTimeout(saTimer); saTimer = setTimeout(() => { if (S
 function saSubscribe() {
     if (S.sa.ch) return;
     const ch = sb.channel('unisjak-sa');
-    ['crm_accounts', 'crm_events', 'mail_threads', 'mail_messages', 'agent_queue', 'mail_campaigns'].forEach(table => ch.on('postgres_changes', { event: '*', schema: 'public', table }, saRefresh));
+    ['crm_accounts', 'crm_events', 'mail_threads', 'mail_messages', 'agent_queue', 'mail_campaigns', 'crm_appointments'].forEach(table => ch.on('postgres_changes', { event: '*', schema: 'public', table }, saRefresh));
     ch.subscribe(st => { document.querySelectorAll('.sa-live-dot').forEach(d => { d.className = 'sa-live-dot w-2.5 h-2.5 rounded-full ' + (st === 'SUBSCRIBED' ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'); }); });
     S.sa.ch = ch;
 }
@@ -3325,18 +3326,18 @@ async function saLoadThread(quiet) {
 function saKeepIn() { const m = {}; $('sa-main').querySelectorAll('[data-sa-f]').forEach(e => { m[e.dataset.saF] = e.value; }); return { view: S.sa.view, m }; }
 function saKeepOut(k) { if (!k || k.view !== S.sa.view) return; $('sa-main').querySelectorAll('[data-sa-f]').forEach(e => { const n = e.dataset.saF, v = k.m[n]; if (v != null && (!e.value || (/^q[sb]-/.test(n) && v !== e.value))) e.value = v; }); }
 
-const SA_FULL = ['new', 'lead', 'cust', 'map', 'compose', 'tpls', 'tpl', 'rules', 'camps', 'camp-new', 'camp', 'ov', 'mkt', 'set', 'log'];
-const SA_TITLES = { idag: 'I dag', kunder: 'Kunder', indbakke: 'Indbakke', godkend: 'Godkend', tpls: 'Skabeloner', camps: 'Udsendelser', rules: 'Regler', ov: 'Overblik', mkt: 'Markedsføring', set: 'Indstillinger', log: 'Log' };
-function saNavKey() { const v = S.sa.view; return ['tpls', 'tpl'].includes(v) ? 'tpls' : ['camps', 'camp', 'camp-new'].includes(v) ? 'camps' : v === 'rules' ? 'rules' : ['ov', 'mkt', 'set', 'log'].includes(v) ? v : S.sa.tab; }
+const SA_FULL = ['appt', 'new', 'lead', 'cust', 'map', 'compose', 'tpls', 'tpl', 'rules', 'camps', 'camp-new', 'camp', 'ov', 'mkt', 'set', 'log'];
+const SA_TITLES = { kalender: 'Kalender', appt: 'Aftale', idag: 'I dag', kunder: 'Kunder', indbakke: 'Indbakke', godkend: 'Godkend', tpls: 'Skabeloner', camps: 'Udsendelser', rules: 'Regler', ov: 'Overblik', mkt: 'Markedsføring', set: 'Indstillinger', log: 'Log' };
+function saNavKey() { const v = S.sa.view; if (v === 'appt') return S.sa.tab === 'idag' ? 'idag' : S.sa.appt && S.sa.appt.from === 'acct' ? 'kunder' : 'kalender'; return ['tpls', 'tpl'].includes(v) ? 'tpls' : ['camps', 'camp', 'camp-new'].includes(v) ? 'camps' : v === 'rules' ? 'rules' : ['ov', 'mkt', 'set', 'log'].includes(v) ? v : S.sa.tab; }
 function saRender() {
     const B = $('sa-main'); if (!B) return;
     const keep = saKeepIn(), v = S.sa.view;
     if (v !== 'map' && MP.sa) mapSaReset();
     const unread = S.sa.threads.filter(t => t.unread).length;
     const todayN = (S.sa.today || []).length;
-    const nav = [['idag', 'I dag', 'fa-bolt', todayN], ['kunder', 'Kunder', 'fa-building', 0], ['indbakke', 'Indbakke', 'fa-inbox', unread], ['godkend', 'Godkend', 'fa-circle-check', (S.sa.queue || []).length]];
+    const nav = [['idag', 'I dag', 'fa-bolt', todayN], ['kalender', 'Kalender', 'fa-calendar-days', 0], ['kunder', 'Kunder', 'fa-building', 0], ['indbakke', 'Indbakke', 'fa-inbox', unread], ['godkend', 'Godkend', 'fa-circle-check', (S.sa.queue || []).length]];
     $('sa-tabs').innerHTML = nav.map(([k, t, ic, n]) =>
-        `<button type="button" data-act="sa-tab" data-tab="${k}" class="flex-1 py-3 rounded-xl font-black text-xs sm:text-sm ${S.sa.tab === k ? 'brand-orange text-white' : 'bg-gray-900 text-gray-300 border border-gray-800'}"><i class="fa-solid ${ic} mr-1"></i>${t}${n ? ` <span class="ml-1 bg-white text-orange-600 rounded-full text-[10px] px-1.5 py-0.5">${n}</span>` : ''}</button>`).join('');
+        `<button type="button" data-act="sa-tab" data-tab="${k}" class="flex-1 min-w-0 py-2.5 sm:py-3 rounded-xl font-black text-[11px] sm:text-sm flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 ${S.sa.tab === k ? 'brand-orange text-white' : 'bg-gray-900 text-gray-300 border border-gray-800'}"><i class="fa-solid ${ic}"></i><span class="truncate max-w-full">${t}</span>${n ? ` <span class="bg-white text-orange-600 rounded-full text-[10px] px-1.5 py-0.5">${n}</span>` : ''}</button>`).join('');
     const key = saNavKey();
     const item = (act, extra, on, ic, t, n) => `<button type="button" data-act="${act}" ${extra} class="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-left font-bold text-sm transition ${on ? 'bg-[#12233F] text-white' : 'text-[#566070] hover:bg-gray-900'}"><i class="fa-solid ${ic} w-5 text-center"></i><span class="flex-1">${t}</span>${n ? `<span class="${on ? 'bg-white text-[#12233F]' : 'bg-[#FF5500] text-white'} rounded-full text-[11px] font-black px-2 py-0.5">${n}</span>` : ''}</button>`;
     const sideNav = $('sa-nav');
@@ -3361,7 +3362,8 @@ function saRender() {
         saKeepOut(keep); return;
     }
     let html;
-    if (v === 'new') html = saNewHtml();
+    if (v === 'appt') html = saApptHtml();
+    else if (v === 'new') html = saNewHtml();
     else if (v === 'lead') html = saLeadHtml();
     else if (v === 'acct') html = saAcctHtml();
     else if (v === 'cust') html = saCustHtml();
@@ -3378,10 +3380,11 @@ function saRender() {
     else if (v === 'mkt') html = saMktHtml();
     else if (v === 'set') html = saSetHtml();
     else if (v === 'log') html = saLogHtml();
+    else if (S.sa.tab === 'kalender') html = saCalHtml();
     else if (S.sa.tab === 'godkend') html = saQueueHtml();
     else if (S.sa.tab === 'idag') html = saTodayHtml();
     else html = saListHtml();
-    B.innerHTML = (S.sa.tab === 'idag' && !SA_FULL.includes(v) && v !== 'acct' && v !== 'thread') ? html : `<div class="${SA_NEWV.includes(v) ? 'md:max-w-5xl' : 'md:max-w-3xl'} space-y-3">${html}</div>`;
+    B.innerHTML = (S.sa.tab === 'idag' && !SA_FULL.includes(v) && v !== 'acct' && v !== 'thread') ? html : `<div class="${SA_NEWV.includes(v) || (S.sa.tab === 'kalender' && v === 'list') ? 'md:max-w-6xl' : 'md:max-w-3xl'} space-y-3">${html}</div>`;
     saKeepOut(keep);
     if (v === 'map' && MP.sa) setTimeout(mapOpen, 0);
 }
@@ -3409,7 +3412,7 @@ function saTodayHtml() {
     const c = S.sa.counts || {}, T = S.sa.today || [];
     const pushCard = saPushHtml();
     const tile = (n, t, cls, k) => `<button type="button" data-act="sa-kpi" data-k="${k}" class="bg-gray-900/80 border border-gray-800 rounded-xl md:rounded-2xl p-3 md:p-5 text-left active:scale-[.98]"><p class="text-2xl md:text-4xl font-black ${cls}">${Number(n) || 0}</p><p class="text-[10px] md:text-xs text-gray-400 font-bold leading-tight mt-0.5 md:mt-1">${t}</p></button>`;
-    return pushCard + `<div class="grid grid-cols-4 gap-2">${tile(c.new_30d, 'Nye<br>30 dage', 'text-white', 'nye')}${tile(c.active, 'Aktive<br>kunder', 'text-emerald-400', 'groen')}${tile(c.at_risk, 'I fare', 'text-red-400', 'roed')}${tile(c.churned_30d, 'Sprunget<br>fra', 'text-gray-300', 'inaktiv')}</div>` +
+    return saTodayApptsHtml() + pushCard + `<div class="grid grid-cols-4 gap-2">${tile(c.new_30d, 'Nye<br>30 dage', 'text-white', 'nye')}${tile(c.active, 'Aktive<br>kunder', 'text-emerald-400', 'groen')}${tile(c.at_risk, 'I fare', 'text-red-400', 'roed')}${tile(c.churned_30d, 'Sprunget<br>fra', 'text-gray-300', 'inaktiv')}</div>` +
         `<div class="grid grid-cols-2 gap-2 md:max-w-md"><button type="button" data-act="sa-new-lead" class="bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-user-plus mr-1.5"></i>Nyt lead</button><button type="button" data-act="sa-new" class="brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-building-circle-check mr-1.5"></i>Ny kunde</button></div>` + saPipelineHtml() +
         ((S.sa.queue || []).length ? `<button type="button" data-act="sa-tab" data-tab="godkend" class="w-full bg-violet-950/60 border border-violet-700/50 text-violet-200 rounded-xl p-3.5 text-left font-black text-sm"><i class="fa-solid fa-circle-check mr-1.5"></i>${S.sa.queue.length} udkast venter på dit ok</button>` : '') +
         (T.length ? `<h3 class="font-black text-white text-sm pt-1">${T.length >= 40 ? '40+' : T.length} ting kræver dig</h3>` : '') +
@@ -3751,7 +3754,8 @@ function saAcctHtml() {
     h += `<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Næste opfølgning</label><input data-sa-f="followup" type="date" class="inp" value="${esc(a.next_followup || '')}"></div>` +
         `<div><label class="lbl">Type</label><select data-sa-f="segment" class="inp">${SA_SEG.map(([k, t]) => `<option value="${k}" ${(a.segment || '') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>` +
         `<div><label class="lbl">CVR</label><input data-sa-f="cvr" class="inp" maxlength="8" inputmode="numeric" value="${esc(a.cvr || '')}" placeholder="8 cifre"></div>` +
-        `<div class="flex items-end"><button type="button" data-act="sa-acct-save" class="w-full bg-gray-800 border border-gray-700 text-white py-3 rounded-xl font-black text-sm">Gem</button></div></div>`;
+        `<div class="flex items-end"><button type="button" data-act="sa-acct-save" class="w-full bg-gray-800 border border-gray-700 text-white py-3 rounded-xl font-black text-sm">Gem</button></div></div>` +
+        `<button type="button" data-act="sa-appt-new" data-acct="${a.id}" class="w-full bg-sky-950/60 border border-sky-800 text-sky-200 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-calendar-plus mr-1.5"></i>Lav aftale med kunden</button>`;
     // Kontakter
     h += `<div class="space-y-2"><span class="lbl">Kontakter</span>` + (X.contacts.map(k => `<div class="flex items-center justify-between gap-2 bg-gray-900/80 border border-gray-800 rounded-xl px-3 py-2.5"><div class="min-w-0"><p class="text-sm font-bold text-white truncate">${esc(k.name)}${k.title ? ` <span class="text-gray-500 font-normal">· ${esc(k.title)}</span>` : ''}</p><p class="text-[11px] text-gray-400 truncate">${esc(k.email || '')}${k.phone ? ' · ' + esc(k.phone) : ''}</p></div><button type="button" data-act="sa-contact-del" data-id="${k.id}" class="text-gray-500 p-2" aria-label="Fjern"><i class="fa-solid fa-trash"></i></button></div>`).join('') || '<p class="text-xs text-gray-500">Ingen kontakter endnu – tilføj én, så svar kan kobles til kunden.</p>') +
         `<div class="grid grid-cols-2 gap-2"><input data-sa-f="c_name" class="inp" maxlength="120" placeholder="Navn"><input data-sa-f="c_email" type="email" class="inp" maxlength="320" placeholder="E-mail"><input data-sa-f="c_phone" class="inp" maxlength="40" placeholder="Telefon"><input data-sa-f="c_title" class="inp" maxlength="80" placeholder="Stilling"></div>` +
@@ -4014,12 +4018,187 @@ async function saSend(reply) {
     } finally { S.sa.busy = false; }
 }
 
+/* ---- Kalender ---- */
+const CAL_H0 = 7, CAL_H1 = 21, CAL_PX = 52;
+const CAL_KINDS = {
+    opkald: ['Opkald', 'fa-phone', 'bg-sky-900/80 border-sky-400 text-sky-50'],
+    moede: ['Møde', 'fa-handshake', 'bg-violet-900/80 border-violet-400 text-violet-50'],
+    opfoelgning: ['Opfølgning', 'fa-rotate-right', 'bg-amber-900/70 border-amber-400 text-amber-50'],
+    andet: ['Andet', 'fa-calendar', 'bg-gray-800 border-gray-400 text-gray-100']
+};
+const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const ymdParse = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d); };
+const calHM = d => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+const calShort = d => d.toLocaleDateString('da-DK', { day: 'numeric', month: 'short' }).replace('.', '');
+function calSt() { return S.sa.cal || (S.sa.cal = { mode: 'week', day: ymd(new Date()), appts: [], accts: [], loaded: false }); }
+function calWeekStart(day) { const d = ymdParse(day); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; }
+function calIsoWeek(d) { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const n = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - n); return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 86400000 + 1) / 7); }
+async function saCalFetch() {
+    const [a, k] = await Promise.all([sb.from('crm_appointments').select('*').order('starts_at').limit(2000), sb.from('crm_accounts').select('id,name,next_followup').order('name').limit(5000)]);
+    if (a.error) throw a.error;
+    const c = calSt(); c.appts = a.data || []; c.accts = k.data || []; c.loaded = true;
+}
+async function saCalLoad() {
+    try { await saCalFetch(); } catch (e) { return fail(e); }
+    if (S.sa.tab === 'kalender' && S.sa.view === 'list') saRender();
+}
+const calAcctName = id => { const x = calSt().accts.find(a => a.id === id) || S.sa.list.find(a => a.id === id); return x ? x.name : ''; };
+const calApptsOn = day => calSt().appts.filter(a => ymd(new Date(a.starts_at)) === day).sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
+const calFuOn = day => calSt().accts.filter(a => a.next_followup === day);
+function calRange(days) {
+    let h0 = CAL_H0, h1 = CAL_H1;
+    days.forEach(d => calApptsOn(d).forEach(a => { const s = new Date(a.starts_at); h0 = Math.min(h0, s.getHours()); h1 = Math.max(h1, Math.ceil((s.getHours() * 60 + s.getMinutes() + a.duration_min) / 60)); }));
+    return [h0, Math.min(24, h1)];
+}
+function calCol(day, h0, h1) {
+    const H = (h1 - h0) * CAL_PX, list = calApptsOn(day), today = ymd(new Date()) === day;
+    const lanes = []; // enkel sporfordeling, så overlappende aftaler står side om side
+    const placed = list.map(a => {
+        const s = new Date(a.starts_at), m0 = s.getHours() * 60 + s.getMinutes(), m1 = m0 + a.duration_min;
+        let l = lanes.findIndex(end => end <= m0); if (l < 0) { l = lanes.length; lanes.push(0); } lanes[l] = m1; return { a, s, m0, l };
+    });
+    const n = Math.max(1, lanes.length);
+    let h = `<div class="flex-1 min-w-0 relative border-l border-gray-800" style="height:${H}px">`;
+    for (let i = 1; i < h1 - h0; i++) h += `<div class="absolute left-0 right-0 border-t border-gray-800/60" style="top:${i * CAL_PX}px"></div>`;
+    if (today) { const now = new Date(), y = ((now.getHours() * 60 + now.getMinutes()) / 60 - h0) * CAL_PX; if (y >= 0 && y <= H) h += `<div class="absolute left-0 right-0 border-t-2 border-red-500 z-10" style="top:${y}px"><span class="absolute -left-1 -top-1.5 w-2.5 h-2.5 rounded-full bg-red-500"></span></div>`; }
+    placed.forEach(({ a, s, m0, l }) => {
+        const k = CAL_KINDS[a.kind] || CAL_KINDS.andet, top = (m0 / 60 - h0) * CAL_PX, ht = Math.max(a.duration_min / 60 * CAL_PX, 30), nm = calAcctName(a.account_id);
+        h += `<button type="button" data-act="sa-appt-open" data-id="${a.id}" style="top:${top}px;height:${ht - 2}px;left:calc(${l * 100 / n}% + 2px);width:calc(${100 / n}% - 4px)" class="absolute rounded-lg border-l-4 px-1.5 py-1 text-left overflow-hidden ${k[2]} ${a.done ? 'opacity-50' : ''}"><span class="block text-[11px] font-black leading-tight ${a.done ? 'line-through' : ''}">${calHM(s)} ${esc(a.title)}</span>${nm && nm !== a.title ? `<span class="block text-[10px] opacity-80 truncate">${esc(nm)}</span>` : ''}</button>`;
+    });
+    return h + '</div>';
+}
+function calLabels(h0, h1) { let h = `<div class="w-10 shrink-0 relative" style="height:${(h1 - h0) * CAL_PX}px">`; for (let i = 0; i < h1 - h0; i++) h += `<span class="absolute right-1.5 text-[10px] font-bold text-gray-500 -translate-y-1.5" style="top:${i * CAL_PX}px">${String(h0 + i).padStart(2, '0')}</span>`; return h + '</div>'; }
+const calFuChip = a => `<button type="button" data-act="sa-acct" data-id="${a.id}" class="w-full text-left bg-amber-950/60 border border-amber-700/60 text-amber-100 rounded-lg px-2 py-1 text-[11px] font-bold truncate"><i class="fa-solid fa-rotate-right mr-1 text-[9px]"></i>${esc(a.name)}</button>`;
+function saCalHtml() {
+    const c = calSt(); if (!c.loaded) return '<p class="text-sm text-gray-400 py-8 text-center">Henter kalender…</p>';
+    const today = ymd(new Date()), sel = c.day, week = c.mode === 'week';
+    let title;
+    if (week) { const a = calWeekStart(sel), b = new Date(a); b.setDate(b.getDate() + 6); title = `Uge ${calIsoWeek(a)} · ${calShort(a)} – ${calShort(b)}`; }
+    else { const d = ymdParse(sel); title = d.toLocaleDateString('da-DK', { month: 'long', year: 'numeric' }); title = title.charAt(0).toUpperCase() + title.slice(1); }
+    const btn = 'bg-gray-900 border border-gray-800 text-gray-200 w-11 h-11 rounded-xl flex items-center justify-center shrink-0';
+    let h = `<div class="flex items-center gap-2"><button type="button" data-act="sa-cal-nav" data-d="-1" class="${btn}" aria-label="Forrige"><i class="fa-solid fa-chevron-left"></i></button><button type="button" data-act="sa-cal-nav" data-d="1" class="${btn}" aria-label="Næste"><i class="fa-solid fa-chevron-right"></i></button>` +
+        `<p class="flex-1 min-w-0 font-black text-white text-sm sm:text-base truncate px-1">${esc(title)}</p><button type="button" data-act="sa-cal-nav" data-d="0" class="bg-gray-900 border border-gray-800 text-gray-200 px-3.5 h-11 rounded-xl font-black text-xs shrink-0">I dag</button></div>` +
+        `<div class="grid grid-cols-[1fr_1fr_1.5fr] gap-2">${[['week', 'Uge'], ['month', 'Måned']].map(([k, t]) => `<button type="button" data-act="sa-cal-mode" data-m="${k}" class="py-3 rounded-xl font-black text-sm ${c.mode === k ? 'bg-[#12233F] text-white border border-sky-700' : 'bg-gray-900 text-gray-300 border border-gray-800'}">${t}</button>`).join('')}` +
+        `<button type="button" data-act="sa-appt-new" data-day="${esc(sel)}" class="brand-orange text-white py-3 rounded-xl font-black text-sm active:scale-95 transition"><i class="fa-solid fa-plus mr-1.5"></i>Ny aftale</button></div>`;
+    if (!week) {
+        const d = ymdParse(sel), first = new Date(d.getFullYear(), d.getMonth(), 1), start = calWeekStart(ymd(first));
+        h += `<div class="grid grid-cols-7 gap-1 text-center">${DAYS_SHORT.map(x => `<p class="text-[10px] font-black uppercase text-gray-500">${x}</p>`).join('')}`;
+        for (let i = 0; i < 42; i++) {
+            const x = new Date(start); x.setDate(start.getDate() + i); const k = ymd(x);
+            if (i >= 35 && x.getMonth() !== d.getMonth()) break;
+            const n = calApptsOn(k).length, f = calFuOn(k).length, out = x.getMonth() !== d.getMonth();
+            h += `<button type="button" data-act="sa-cal-day" data-day="${k}" class="min-h-[58px] rounded-xl border p-1 flex flex-col items-center justify-start gap-1 ${k === today ? 'border-orange-500 bg-orange-950/30' : 'border-gray-800 bg-gray-900/70'} ${out ? 'opacity-40' : ''}"><span class="text-sm font-black ${k === today ? 'text-orange-300' : 'text-white'}">${x.getDate()}</span>` +
+                `<span class="flex gap-1 flex-wrap justify-center">${n ? `<span class="text-[10px] font-black bg-sky-600 text-white rounded-full px-1.5">${n}</span>` : ''}${f ? `<span class="text-[10px] font-black bg-amber-600 text-white rounded-full px-1.5">${f}</span>` : ''}</span></button>`;
+        }
+        return h + `</div><p class="text-[11px] text-gray-500"><span class="inline-block w-2 h-2 rounded-full bg-sky-600 mr-1"></span>aftaler <span class="inline-block w-2 h-2 rounded-full bg-amber-600 ml-3 mr-1"></span>opfølgninger</p>`;
+    }
+    const ws = calWeekStart(sel), days = [...Array(7)].map((_, i) => { const x = new Date(ws); x.setDate(ws.getDate() + i); return ymd(x); });
+    const [h0, h1] = calRange(days);
+    h += `<div class="grid grid-cols-7 gap-1 md:pl-10">${days.map((k, i) => { const x = ymdParse(k), n = calApptsOn(k).length + calFuOn(k).length;
+        return `<button type="button" data-act="sa-cal-day" data-day="${k}" class="py-2 rounded-xl border text-center ${k === sel ? 'bg-[#12233F] border-sky-600 text-white' : 'bg-gray-900/70 border-gray-800 text-gray-300'} ${k === today ? 'ring-1 ring-orange-500' : ''}"><span class="block text-[10px] font-black uppercase">${DAYS_SHORT[i]}</span><span class="block text-base font-black leading-tight">${x.getDate()}</span><span class="block h-1.5 mt-0.5">${n ? '<span class="inline-block w-1.5 h-1.5 rounded-full bg-orange-500"></span>' : ''}</span></button>`; }).join('')}</div>`;
+    // mobil: én dag ad gangen
+    const fu = calFuOn(sel);
+    h += `<div class="md:hidden space-y-2">${fu.length ? `<div class="space-y-1.5">${fu.map(calFuChip).join('')}</div>` : ''}<div class="flex bg-gray-900/60 border border-gray-800 rounded-xl overflow-hidden">${calLabels(...calRange([sel]))}${calCol(sel, ...calRange([sel]))}</div>` +
+        `${calApptsOn(sel).length || fu.length ? '' : '<p class="text-center text-sm text-gray-500 py-2">Ingen aftaler denne dag</p>'}</div>`;
+    // computer: hele ugen
+    h += `<div class="hidden md:block space-y-2"><div class="grid grid-cols-7 gap-1 pl-10">${days.map(k => `<div class="space-y-1 min-h-[8px]">${calFuOn(k).map(calFuChip).join('')}</div>`).join('')}</div>` +
+        `<div class="flex bg-gray-900/60 border border-gray-800 rounded-xl overflow-hidden">${calLabels(h0, h1)}${days.map(k => calCol(k, h0, h1)).join('')}</div></div>`;
+    return h;
+}
+function saTodayApptsHtml() {
+    const c = S.sa.cal; if (!c || !c.loaded) return '';
+    const day = ymd(new Date()), list = c.appts.filter(a => !a.done && ymd(new Date(a.starts_at)) === day);
+    if (!list.length) return '';
+    return `<div class="bg-sky-950/40 border border-sky-800/60 rounded-xl md:rounded-2xl p-3.5 space-y-2"><p class="text-xs font-black text-sky-300 uppercase tracking-wider"><i class="fa-solid fa-calendar-day mr-1.5"></i>Dagens aftaler</p>` +
+        list.map(a => { const nm = calAcctName(a.account_id); return `<button type="button" data-act="sa-appt-open" data-id="${a.id}" class="w-full flex items-center gap-3 text-left min-h-[44px]"><span class="font-black text-sky-300 text-sm w-12 shrink-0">${calHM(new Date(a.starts_at))}</span><span class="min-w-0"><span class="block text-sm font-black text-white truncate">${esc(a.title)}</span>${nm && nm !== a.title ? `<span class="block text-xs text-gray-400 truncate">${esc(nm)}</span>` : ''}</span></button>`; }).join('') + `</div>`;
+}
+/* aftale-formular */
+function saApptNew(day, acct) {
+    const now = new Date(); let d = day || ymd(now), t = '18:00';
+    if (!day && now.getHours() >= 18) { const x = new Date(now); x.setDate(x.getDate() + 1); d = ymd(x); }
+    S.sa.appt = { id: null, account_id: acct || null, title: '', kind: 'opkald', date: d, time: t, dur: 30, note: '', done: false, from: acct && S.sa.view === 'acct' ? 'acct' : 'cal' };
+    S.sa.view = 'appt'; saRender(); window.scrollTo(0, 0);
+}
+function saApptOpen(id) {
+    const a = calSt().appts.find(x => x.id === id); if (!a) return;
+    const s = new Date(a.starts_at);
+    S.sa.appt = { id: a.id, account_id: a.account_id, title: a.title, kind: a.kind, date: ymd(s), time: calHM(s), dur: a.duration_min, note: a.note || '', done: a.done, from: S.sa.view === 'acct' ? 'acct' : 'cal' };
+    if (S.sa.view !== 'acct') S.sa.tab = S.sa.tab === 'idag' ? 'idag' : 'kalender';
+    S.sa.view = 'appt'; saRender(); window.scrollTo(0, 0);
+}
+function saApptRead() {
+    const p = S.sa.appt, g = n => { const e = $('sa-main').querySelector(`[data-sa-f="${n}"]`); return e ? e.value : null; };
+    ['title', 'date', 'time', 'note'].forEach(k => { const v = g('ap_' + k); if (v != null) p[k] = v; });
+    const du = g('ap_dur'); if (du != null) p.dur = Number(du) || 30;
+    const nm = g('ap_acct'); if (nm != null) { const x = nm.trim().toLowerCase(), hit = calSt().accts.find(a => a.name.toLowerCase() === x); p.acctText = nm; p.account_id = hit ? hit.id : (x ? '?' : null); }
+    return p;
+}
+function saApptHtml() {
+    const p = S.sa.appt; if (!p) return '';
+    const nm = p.acctText != null ? p.acctText : (p.account_id ? calAcctName(p.account_id) : '');
+    const back = p.from === 'acct' ? ['sa-appt-back', 'Kunden'] : ['sa-appt-back', 'Kalender'];
+    return saBack(back[0], back[1]) + `<h2 class="font-black text-white text-lg">${p.id ? 'Ret aftale' : 'Ny aftale'}</h2>` +
+        `<div class="grid grid-cols-2 gap-2">${Object.entries(CAL_KINDS).map(([k, v]) => `<button type="button" data-act="sa-appt-kind" data-k="${k}" class="py-3.5 rounded-xl font-black text-sm ${p.kind === k ? 'bg-[#12233F] text-white border border-sky-600' : 'bg-gray-900 text-gray-300 border border-gray-800'}"><i class="fa-solid ${v[1]} mr-1.5"></i>${v[0]}</button>`).join('')}</div>` +
+        `<div><label class="lbl">Kunde (valgfri)</label><input data-sa-f="ap_acct" list="sa-ap-list" class="inp" value="${esc(nm)}" placeholder="Skriv for at søge" autocomplete="off"><datalist id="sa-ap-list">${calSt().accts.map(a => `<option value="${esc(a.name)}"></option>`).join('')}</datalist></div>` +
+        `<div><label class="lbl">Titel</label><input data-sa-f="ap_title" class="inp" maxlength="200" value="${esc(p.title)}" placeholder="Fx Gennemgang af UniSjak"></div>` +
+        `<div class="grid grid-cols-3 gap-2"><div class="col-span-2"><label class="lbl">Dato</label><input data-sa-f="ap_date" type="date" class="inp" value="${esc(p.date)}"></div><div><label class="lbl">Tid</label><input data-sa-f="ap_time" type="time" step="300" class="inp" value="${esc(p.time)}"></div></div>` +
+        `<div><label class="lbl">Varighed</label><select data-sa-f="ap_dur" class="inp">${[15, 30, 45, 60, 90, 120].map(m => `<option value="${m}" ${Number(p.dur) === m ? 'selected' : ''}>${m} min</option>`).join('')}</select></div>` +
+        `<div><label class="lbl">Note</label><textarea data-sa-f="ap_note" rows="3" maxlength="2000" class="inp">${esc(p.note)}</textarea></div>` +
+        `<button type="button" data-act="sa-appt-save" class="w-full brand-orange text-white py-4 rounded-2xl font-black text-base active:scale-95 transition">Gem aftale</button>` +
+        (p.id ? `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="sa-appt-done" class="bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-check mr-1.5"></i>${p.done ? 'Sæt som åben' : 'Markér færdig'}</button><button type="button" data-act="sa-appt-del" class="bg-red-950/60 border border-red-800 text-red-200 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-trash mr-1.5"></i>Slet</button></div>` : '') +
+        (p.account_id && p.account_id !== '?' ? `<button type="button" data-act="sa-acct" data-id="${p.account_id}" class="w-full bg-gray-900 border border-gray-800 text-sky-300 py-3 rounded-xl font-bold text-sm"><i class="fa-solid fa-folder-open mr-1.5"></i>Åbn kunden</button>` : '');
+}
+async function saApptSave() {
+    const p = saApptRead();
+    if (p.account_id === '?') return toast('Vælg en kunde fra listen, eller lad feltet stå tomt.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(p.date) || !/^\d{2}:\d{2}$/.test(p.time)) return toast('Vælg dato og tid.');
+    const [y, m, d] = p.date.split('-').map(Number), [hh, mi] = p.time.split(':').map(Number), starts = new Date(y, m - 1, d, hh, mi);
+    const title = (p.title || '').trim() || ((CAL_KINDS[p.kind] || [''])[0] + (p.account_id ? ' – ' + calAcctName(p.account_id) : ''));
+    const row = { account_id: p.account_id || null, title, kind: p.kind, starts_at: starts.toISOString(), duration_min: Number(p.dur) || 30, note: (p.note || '').trim() || null, done: !!p.done };
+    const r = p.id ? await sb.from('crm_appointments').update(row).eq('id', p.id) : await sb.from('crm_appointments').insert(row);
+    if (r.error) return fail(r.error);
+    try { await saCalFetch(); } catch (e) { return fail(e); }
+    toast('Aftale gemt.', 'ok');
+    return saApptLeave(p.date);
+}
+function saApptLeave(day) {
+    const p = S.sa.appt || {}; S.sa.appt = null;
+    if (p.from === 'acct' && S.sa.sel) return saOpenAcct(S.sa.sel);
+    if (S.sa.tab !== 'idag') S.sa.tab = 'kalender';
+    if (day) calSt().day = day;
+    S.sa.view = 'list'; saRender();
+}
+
 async function saAct(act, el) {
     const d = el.dataset;
     switch (act) {
         case 'sa-open': return saEnter();
         case 'sa-close': return saExit();
-        case 'sa-tab': S.sa.tab = d.tab; S.sa.view = 'list'; return saRender();
+        case 'sa-tab': S.sa.tab = d.tab; S.sa.view = 'list'; saRender(); return d.tab === 'kalender' ? saCalLoad() : undefined;
+        case 'sa-cal-nav': {
+            const c = calSt(), n = Number(d.d);
+            if (!n) c.day = ymd(new Date());
+            else if (c.mode === 'week') { const x = ymdParse(c.day); x.setDate(x.getDate() + 7 * n); c.day = ymd(x); }
+            else { const x = ymdParse(c.day); c.day = ymd(new Date(x.getFullYear(), x.getMonth() + n, 1)); }
+            return saRender();
+        }
+        case 'sa-cal-mode': calSt().mode = d.m; return saRender();
+        case 'sa-cal-day': { const c = calSt(); c.day = d.day; c.mode = 'week'; return saRender(); }
+        case 'sa-appt-new': return saApptNew(d.day || '', d.acct || '');
+        case 'sa-appt-open': return saApptOpen(d.id);
+        case 'sa-appt-kind': saApptRead(); S.sa.appt.kind = d.k; return saRender();
+        case 'sa-appt-save': return saApptSave();
+        case 'sa-appt-back': return saApptLeave();
+        case 'sa-appt-done': {
+            const p = saApptRead(); const r = await sb.from('crm_appointments').update({ done: !p.done }).eq('id', p.id); if (r.error) return fail(r.error);
+            try { await saCalFetch(); } catch (e) { return fail(e); } return saApptLeave();
+        }
+        case 'sa-appt-del': {
+            const p = S.sa.appt; if (!p || !p.id) return;
+            if (!confirm('Slet aftalen "' + (p.title || 'uden titel') + '"?')) return;
+            const r = await sb.from('crm_appointments').delete().eq('id', p.id); if (r.error) return fail(r.error);
+            try { await saCalFetch(); } catch (e) { return fail(e); } toast('Aftale slettet.', 'ok'); return saApptLeave();
+        }
         case 'sa-filter': S.sa.filter = d.f; saRenderRows(); return saPageRefresh();
         case 'sa-health': S.sa.health = S.sa.health === d.h ? '' : d.h; saRenderRows(); return saPageRefresh();
         case 'sa-more': try { await saFetchPage(true); } catch (e) { return fail(e); } return saRenderRows();
