@@ -149,6 +149,11 @@ const FAKE = `
   await p.setViewportSize({ width: 390, height: 800 }); await p.evaluate(() => document.querySelector('[data-act="sa-tab"][data-tab="kalender"]').click()); await p.waitForTimeout(500);
   const ov = await p.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
   check('K14 mobil uden vandret scroll', ov.sw <= ov.cw + 1, JSON.stringify(ov));
+  const clip = await p.evaluate(() => { const lab = [...document.querySelectorAll('#sa-main span')].filter(e => e.offsetParent && e.classList.contains('-translate-y-1/2')); const box = lab[0].closest('.overflow-hidden').getBoundingClientRect(); const f = lab[0].getBoundingClientRect(), l = lab[lab.length - 1].getBoundingClientRect(); return { first: lab[0].textContent, topOk: f.top >= box.top, botOk: l.bottom <= box.bottom, n: lab.length }; });
+  check('K16 første og sidste timelabel er synlige', clip.topOk && clip.botOk && clip.first === '07', JSON.stringify(clip));
+  await p.evaluate(() => document.querySelector('[data-act="sa-cal-find"]').click()); await p.waitForTimeout(200);
+  await p.fill('[data-sa-f="cal_go"]', '2027-02-17'); await p.evaluate(() => document.querySelector('[data-act="sa-cal-go"]').click()); await p.waitForTimeout(300);
+  check('K17 find dato hopper til ugen', /Uge 7 · 15 feb/.test(await txt('#sa-main')) , (await txt('#sa-main')).slice(0, 120));
   await p.screenshot({ path: '/var/tmp/cal_mobile.png' });
   await p.setViewportSize({ width: 1280, height: 900 }); await p.waitForTimeout(300); await p.screenshot({ path: '/var/tmp/cal_desktop.png' });
   check('K15 ingen sidefejl', errors.length === 0, errors.join('|'));

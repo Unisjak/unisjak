@@ -4067,7 +4067,7 @@ function calCol(day, h0, h1) {
     });
     return h + '</div>';
 }
-function calLabels(h0, h1) { let h = `<div class="w-10 shrink-0 relative" style="height:${(h1 - h0) * CAL_PX}px">`; for (let i = 0; i < h1 - h0; i++) h += `<span class="absolute right-1.5 text-[10px] font-bold text-gray-500 -translate-y-1.5" style="top:${i * CAL_PX}px">${String(h0 + i).padStart(2, '0')}</span>`; return h + '</div>'; }
+function calLabels(h0, h1) { let h = `<div class="w-10 shrink-0 relative" style="height:${(h1 - h0) * CAL_PX}px">`; for (let i = 0; i <= h1 - h0; i++) h += `<span class="absolute right-1.5 text-[10px] font-bold text-gray-500 -translate-y-1/2" style="top:${i * CAL_PX}px">${String(h0 + i).padStart(2, '0')}</span>`; return h + '</div>'; }
 const calFuChip = a => `<button type="button" data-act="sa-acct" data-id="${a.id}" class="w-full text-left bg-amber-950/60 border border-amber-700/60 text-amber-100 rounded-lg px-2 py-1 text-[11px] font-bold truncate"><i class="fa-solid fa-rotate-right mr-1 text-[9px]"></i>${esc(a.name)}</button>`;
 function saCalHtml() {
     const c = calSt(); if (!c.loaded) return '<p class="text-sm text-gray-400 py-8 text-center">Henter kalender…</p>';
@@ -4078,7 +4078,9 @@ function saCalHtml() {
     const btn = 'bg-gray-900 border border-gray-800 text-gray-200 w-11 h-11 rounded-xl flex items-center justify-center shrink-0';
     let h = `<div class="flex items-center gap-2"><button type="button" data-act="sa-cal-nav" data-d="-1" class="${btn}" aria-label="Forrige"><i class="fa-solid fa-chevron-left"></i></button><button type="button" data-act="sa-cal-nav" data-d="1" class="${btn}" aria-label="Næste"><i class="fa-solid fa-chevron-right"></i></button>` +
         `<p class="flex-1 min-w-0 font-black text-white text-sm sm:text-base truncate px-1">${esc(title)}</p><button type="button" data-act="sa-cal-nav" data-d="0" class="bg-gray-900 border border-gray-800 text-gray-200 px-3.5 h-11 rounded-xl font-black text-xs shrink-0">I dag</button></div>` +
-        `<div class="grid grid-cols-[1fr_1fr_1.5fr] gap-2">${[['week', 'Uge'], ['month', 'Måned']].map(([k, t]) => `<button type="button" data-act="sa-cal-mode" data-m="${k}" class="py-3 rounded-xl font-black text-sm ${c.mode === k ? 'bg-[#12233F] text-white border border-sky-700' : 'bg-gray-900 text-gray-300 border border-gray-800'}">${t}</button>`).join('')}` +
+        `<div class="grid grid-cols-[1fr_1fr_auto_1.5fr] gap-2">${[['week', 'Uge'], ['month', 'Måned']].map(([k, t]) => `<button type="button" data-act="sa-cal-mode" data-m="${k}" class="py-3 rounded-xl font-black text-sm ${c.mode === k ? 'bg-[#12233F] text-white border border-sky-700' : 'bg-gray-900 text-gray-300 border border-gray-800'}">${t}</button>`).join('')}` +
+        `<button type="button" data-act="sa-cal-find" aria-label="Find dato" class="px-4 rounded-xl border ${c.find ? 'bg-[#12233F] text-white border-sky-600' : 'bg-gray-900 text-gray-300 border-gray-800'}"><i class="fa-solid fa-magnifying-glass"></i></button>` +
+        (c.find ? `<div class="col-span-4 grid grid-cols-[1fr_auto] gap-2"><input data-sa-f="cal_go" type="date" class="inp" value="${esc(sel)}"><button type="button" data-act="sa-cal-go" class="bg-[#12233F] text-white border border-sky-600 px-5 rounded-xl font-black text-sm">Gå til dato</button></div>` : '') +
         `<button type="button" data-act="sa-appt-new" data-day="${esc(sel)}" class="brand-orange text-white py-3 rounded-xl font-black text-sm active:scale-95 transition"><i class="fa-solid fa-plus mr-1.5"></i>Ny aftale</button></div>`;
     if (!week) {
         const d = ymdParse(sel), first = new Date(d.getFullYear(), d.getMonth(), 1), start = calWeekStart(ymd(first));
@@ -4098,11 +4100,11 @@ function saCalHtml() {
         return `<button type="button" data-act="sa-cal-day" data-day="${k}" class="py-2 rounded-xl border text-center ${k === sel ? 'bg-[#12233F] border-sky-600 text-white' : 'bg-gray-900/70 border-gray-800 text-gray-300'} ${k === today ? 'ring-1 ring-orange-500' : ''}"><span class="block text-[10px] font-black uppercase">${DAYS_SHORT[i]}</span><span class="block text-base font-black leading-tight">${x.getDate()}</span><span class="block h-1.5 mt-0.5">${n ? '<span class="inline-block w-1.5 h-1.5 rounded-full bg-orange-500"></span>' : ''}</span></button>`; }).join('')}</div>`;
     // mobil: én dag ad gangen
     const fu = calFuOn(sel);
-    h += `<div class="md:hidden space-y-2">${fu.length ? `<div class="space-y-1.5">${fu.map(calFuChip).join('')}</div>` : ''}<div class="flex bg-gray-900/60 border border-gray-800 rounded-xl overflow-hidden">${calLabels(...calRange([sel]))}${calCol(sel, ...calRange([sel]))}</div>` +
+    h += `<div class="md:hidden space-y-2">${fu.length ? `<div class="space-y-1.5">${fu.map(calFuChip).join('')}</div>` : ''}<div class="flex bg-gray-900/60 border border-gray-800 rounded-xl overflow-hidden py-3">${calLabels(...calRange([sel]))}${calCol(sel, ...calRange([sel]))}</div>` +
         `${calApptsOn(sel).length || fu.length ? '' : '<p class="text-center text-sm text-gray-500 py-2">Ingen aftaler denne dag</p>'}</div>`;
     // computer: hele ugen
     h += `<div class="hidden md:block space-y-2"><div class="grid grid-cols-7 gap-1 pl-10">${days.map(k => `<div class="space-y-1 min-h-[8px]">${calFuOn(k).map(calFuChip).join('')}</div>`).join('')}</div>` +
-        `<div class="flex bg-gray-900/60 border border-gray-800 rounded-xl overflow-hidden">${calLabels(h0, h1)}${days.map(k => calCol(k, h0, h1)).join('')}</div></div>`;
+        `<div class="flex bg-gray-900/60 border border-gray-800 rounded-xl overflow-hidden py-3">${calLabels(h0, h1)}${days.map(k => calCol(k, h0, h1)).join('')}</div></div>`;
     return h;
 }
 function saTodayApptsHtml() {
@@ -4182,6 +4184,8 @@ async function saAct(act, el) {
             else { const x = ymdParse(c.day); c.day = ymd(new Date(x.getFullYear(), x.getMonth() + n, 1)); }
             return saRender();
         }
+        case 'sa-cal-find': { const c = calSt(); c.find = !c.find; return saRender(); }
+        case 'sa-cal-go': { const e = $('sa-main').querySelector('[data-sa-f="cal_go"]'), v = e && e.value; if (!/^\d{4}-\d{2}-\d{2}$/.test(v || '')) return toast('Vælg en dato.'); const c = calSt(); c.day = v; c.mode = 'week'; c.find = false; return saRender(); }
         case 'sa-cal-mode': calSt().mode = d.m; return saRender();
         case 'sa-cal-day': { const c = calSt(); c.day = d.day; c.mode = 'week'; return saRender(); }
         case 'sa-appt-new': return saApptNew(d.day || '', d.acct || '');
