@@ -11216,7 +11216,7 @@ function dwgColor(ci, tc) {
     return '#000000';
 }
 function dwgBuild(db, maxPrims) {
-    const prims = [], types = {}, P = o => o && typeof o.x === 'number' && isFinite(o.x) && isFinite(o.y) ? o : null;
+    const lc = {}, prims = [], types = {}, P = o => o && typeof o.x === 'number' && isFinite(o.x) && isFinite(o.y) ? o : null;
     const layers = {}, lent = (db && db.tables && db.tables.LAYER && db.tables.LAYER.entries) || [];
     lent.forEach(l => { layers[l.name] = l; });
     const blocks = {}, bent = (db && db.tables && db.tables.BLOCK_RECORD && db.tables.BLOCK_RECORD.entries) || [];
@@ -11246,7 +11246,7 @@ function dwgBuild(db, maxPrims) {
     function walk(list, M, inh, depth) {
         for (const e of list || []) {
             if (prims.length > maxPrims) return; if (!e || hidden(e)) continue;
-            const t = e.type; types[t] = (types[t] || 0) + 1; const col = colorOf(e, inh);
+            const t = e.type; types[t] = (types[t] || 0) + 1; lc[e.layer] = (lc[e.layer] || 0) + 1; const col = colorOf(e, inh);
             if (t === 'LINE') { const a = P(e.startPoint), b = P(e.endPoint); if (a && b) prims.push({ k: 'l', p: [ap(M, a.x, a.y), ap(M, b.x, b.y)], c: col }); }
             else if (t === 'LWPOLYLINE') { const v = (e.vertices || []).filter(P); if (v.length > 1) prims.push({ k: 'l', p: bulgePts(v, (e.flag & 1) === 1 || e.closed === true, M), c: col, z: (e.flag & 1) === 1 || e.closed === true }); }
             else if (t === 'POLYLINE' || t === 'POLYLINE2D' || t === 'POLYLINE3D') { const v = (e.vertices || []).filter(P); if (v.length > 1) prims.push({ k: 'l', p: bulgePts(v, (e.flag & 1) === 1, M), c: col, z: (e.flag & 1) === 1 }); }
@@ -11268,7 +11268,7 @@ function dwgBuild(db, maxPrims) {
     if (!top.length) top = blocks['*Model_Space'] || blocks['*MODEL_SPACE'] || [];
     walk(top, [1, 0, 0, 1, 0, 0], '#000000', 0);
     (function scan(list, d) { for (const e of list || []) { if (e && e.type === 'INSERT' && !blocks[e.name]) unres[e.name] = (unres[e.name] || 0) + 1; } })(top, 0);
-    return { prims, types, nTop: top.length, nBlocks: Object.keys(blocks).length, nLayers: lent.length, unres, keys: Object.keys(db || {}) };
+    return { prims, types, lc, top, nTop: top.length, nBlocks: Object.keys(blocks).length, nLayers: lent.length, unres, keys: Object.keys(db || {}) };
 }
 function dwgExtent(prims) {
     const pts = [];
@@ -11283,6 +11283,20 @@ function dwgExtent(prims) {
     const keep = pts.filter(a => a[0] >= lim.x0 && a[0] <= lim.x1 && a[1] >= lim.y0 && a[1] <= lim.y1);
     const core = keep.length ? box(keep) : full;
     core.full = full; core.dropped = n - keep.length; core.n = n; return core;
+}
+function dwgClusters(pts) {
+    const full = { x0: 1e300, y0: 1e300, x1: -1e300, y1: -1e300 };
+    for (const a of pts) { if (a[0] < full.x0) full.x0 = a[0]; if (a[0] > full.x1) full.x1 = a[0]; if (a[1] < full.y0) full.y0 = a[1]; if (a[1] > full.y1) full.y1 = a[1]; }
+    const G = 400, gx = Math.max(1e-9, (full.x1 - full.x0) / G), gy = Math.max(1e-9, (full.y1 - full.y0) / G), cell = new Map();
+    for (const a of pts) { const i = Math.min(G - 1, Math.floor((a[0] - full.x0) / gx)), j = Math.min(G - 1, Math.floor((a[1] - full.y0) / gy)), k = i * G + j; let c = cell.get(k); if (!c) cell.set(k, c = { n: 0, x0: 1e300, y0: 1e300, x1: -1e300, y1: -1e300 }); c.n++; if (a[0] < c.x0) c.x0 = a[0]; if (a[0] > c.x1) c.x1 = a[0]; if (a[1] < c.y0) c.y0 = a[1]; if (a[1] > c.y1) c.y1 = a[1]; }
+    const seen = new Set(), out = [];
+    for (const k0 of cell.keys()) {
+        if (seen.has(k0)) continue; const st = [k0]; seen.add(k0); const cl = { n: 0, x0: 1e300, y0: 1e300, x1: -1e300, y1: -1e300 };
+        while (st.length) { const k = st.pop(), c = cell.get(k); cl.n += c.n; cl.x0 = Math.min(cl.x0, c.x0); cl.x1 = Math.max(cl.x1, c.x1); cl.y0 = Math.min(cl.y0, c.y0); cl.y1 = Math.max(cl.y1, c.y1);
+            const i = Math.floor(k / G), j = k % G; for (let di = -2; di <= 2; di++) for (let dj = -2; dj <= 2; dj++) { const ni = i + di, nj = j + dj; if (ni < 0 || nj < 0 || ni >= G || nj >= G) continue; const nk = ni * G + nj; if (cell.has(nk) && !seen.has(nk)) { seen.add(nk); st.push(nk); } } }
+        out.push(cl);
+    }
+    return out.sort((a, b) => b.n - a.n);
 }
 function dwgDiag(txt) {
     let d = document.getElementById('dwg-diag'); if (d) d.remove();
@@ -11303,6 +11317,16 @@ async function mapDwgToImage(file, prog) {
     const bb = dwgExtent(prims);
     const fx = v => Math.round(v * 100) / 100;
     window.__dwgDiag = 'DWG læst: ' + Math.round(buf.byteLength / 1024) + ' KB · felter: ' + st.keys.join(',') + '\nTopniveau-elementer: ' + st.nTop + ' · blokke: ' + st.nBlocks + ' · lag: ' + st.nLayers + '\nTegnet: ' + prims.length + ' stykker\nTyper (inkl. i blokke): ' + Object.entries(types).sort((a, b) => b[1] - a[1]).slice(0, 14).map(e => e[0] + ' ' + e[1]).join(', ') + '\nBlok-navne uden indhold: ' + (Object.keys(st.unres).slice(0, 8).join(', ') || 'ingen') + (bb ? '\nUdstrækning brugt: x ' + fx(bb.x0) + '..' + fx(bb.x1) + ', y ' + fx(bb.y0) + '..' + fx(bb.y1) + ' (udeladt ' + bb.dropped + ' af ' + bb.n + ' punkter)\nFuld udstrækning: x ' + fx(bb.full.x0) + '..' + fx(bb.full.x1) + ', y ' + fx(bb.full.y0) + '..' + fx(bb.full.y1) : '');
+    try {
+        const pts = []; prims.forEach(q => { if (q.k === 'l') q.p.forEach(a => pts.push(a)); else pts.push([q.x, q.y]); });
+        const sx = pts.map(a => a[0]).sort((a, b) => a - b), sy = pts.map(a => a[1]).sort((a, b) => a - b), pc = (arr, f) => Math.round(arr[Math.min(arr.length - 1, Math.floor(arr.length * f))]);
+        const cl = dwgClusters(pts), r0 = v => Math.round(v);
+        const ln = (st.top || []).find(e => e.type === 'LINE'), tx = (st.top || []).find(e => e.type === 'TEXT');
+        window.__dwgDiag += '\nPercentiler x (1,25,50,75,99): ' + [0.01, 0.25, 0.5, 0.75, 0.99].map(f => pc(sx, f)).join(' | ') + '\nPercentiler y: ' + [0.01, 0.25, 0.5, 0.75, 0.99].map(f => pc(sy, f)).join(' | ') +
+            '\nKlynger (' + cl.length + '): ' + cl.slice(0, 8).map(c => c.n + 'p x' + r0(c.x0) + '..' + r0(c.x1) + ' y' + r0(c.y0) + '..' + r0(c.y1)).join(' ; ') +
+            '\nLag: ' + Object.entries(st.lc).sort((a, b) => b[1] - a[1]).slice(0, 8).map(e => e[0] + ' ' + e[1]).join(', ') +
+            '\nEksempel LINE: ' + (ln ? JSON.stringify({ a: ln.startPoint, b: ln.endPoint, l: ln.layer }) : '-') + '\nEksempel TEXT: ' + (tx ? JSON.stringify({ t: tx.text, p: tx.startPoint, h: tx.textHeight }) : '-');
+    } catch (e) { window.__dwgDiag += '\n(diag-fejl ' + e.message + ')'; }
     dwgDiag(window.__dwgDiag);
     if (!bb) throw new Error('Fandt ingen tegneelementer i DWG-filen (' + (Object.keys(types).slice(0, 6).join(', ') || 'tom') + '). Upload en PDF af den.');
     const w = Math.max(1e-6, bb.x1 - bb.x0), h = Math.max(1e-6, bb.y1 - bb.y0), top = 10000, k = Math.min(top / Math.max(w, h), Math.sqrt(8e7 / (w * h)));
