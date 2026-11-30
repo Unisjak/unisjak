@@ -11153,12 +11153,13 @@ function mapTilePool(done) {
         async flush() { await Promise.all([...pend]); if (err) throw err; }
     };
 }
-async function mapUploadOne(file, isPdf, doc, page, name, prog) {
+async function mapUploadOne(file, isPdf, doc, page, name, prog, vec) {
     const id = crypto.randomUUID(), base = mapCompanyId() + '/' + mapProjectId() + '/' + id + '/', done = [];
     let previewPath = null;
     try {
         let tiled = false, W = 0, H = 0, bandFn = null, preview = null, bmp = null, pg = null, sc0 = 1;
-        if (isPdf) {
+        if (vec) { tiled = true; W = vec.W; H = vec.H; bandFn = vec.band; }
+        else if (isPdf) {
             pg = await doc.getPage(page); const v1 = pg.getViewport({ scale: 1 }), long = Math.max(v1.width, v1.height);
             if (long / 72 * 150 > MAP_TILED_AT) {
                 tiled = true; sc0 = Math.min(MAP_TOP, Math.max(MAP_TILED_AT, long / 72 * 200)) / long; W = Math.round(v1.width * sc0); H = Math.round(v1.height * sc0);
@@ -11189,7 +11190,7 @@ async function mapUploadOne(file, isPdf, doc, page, name, prog) {
         const meta = mapTileMeta(W, H, base), total = mapTilePaths(meta).length, pool = mapTilePool(done); let n = 0;
         await mapBuildTiles(bandFn, meta, W, H, pool.put, () => { n++; prog(n, total); });
         await pool.flush();
-        const pc = isPdf ? await mapPdfToCanvas(file, page, doc) : await mapImgToCanvas(file);
+        const pc = vec ? vec.preview() : isPdf ? await mapPdfToCanvas(file, page, doc) : await mapImgToCanvas(file);
         const pb = await new Promise(r => pc.toBlob(r, 'image/jpeg', 0.82)); if (!pb) throw new Error('Kunne ikke lave billedet.');
         previewPath = base + 'preview.jpg';
         const up = await sb.storage.from(MB).upload(previewPath, pb, { contentType: 'image/jpeg', upsert: true }); if (up.error) throw up.error;
@@ -11201,6 +11202,7 @@ async function mapUploadOne(file, isPdf, doc, page, name, prog) {
     }
 }
 /* ---- DWG: læses i browseren (libredwg-web, WASM) og tegnes som billede, så resten af kortet virker som før ---- */
+const DWG_TOP = 30000, DWG_PIX = 6e8;
 const DWG_LIB = 'https://cdn.jsdelivr.net/npm/@mlightcad/libredwg-web@0.9.6/dist/libredwg-web.js';
 async function mapLoadDwgLib() {
     if (MP.dwg) return MP.dwg;
@@ -11300,7 +11302,7 @@ function dwgDiag(txt) {
     d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:#111;color:#e5e7eb;font:12px/1.4 monospace;padding:12px;border-radius:12px;max-height:45vh;overflow:auto;white-space:pre-wrap';
     d.textContent = txt; const b = document.createElement('button'); b.textContent = 'Luk'; b.style.cssText = 'display:block;margin-top:8px;padding:8px 16px;background:#374151;color:#fff;border-radius:8px'; b.onclick = () => d.remove(); d.appendChild(b); document.body.appendChild(d);
 }
-async function mapDwgToImage(file, prog) {
+async function mapDwgPrepare(file, prog) {
     prog && prog('Henter DWG-læser…');
     const { m, L } = await mapLoadDwgLib();
     prog && prog('Læser tegningen…');
@@ -11311,32 +11313,34 @@ async function mapDwgToImage(file, prog) {
     finally { try { if (dwg) L.dwg_free(dwg); } catch (e) { /* ignore */ } }
     const st = dwgBuild(db, 3000000), prims = st.prims, types = st.types;
     const bb = dwgExtent(prims);
-    const fx = v => Math.round(v * 100) / 100;
-    window.__dwgDiag = 'DWG læst: ' + Math.round(buf.byteLength / 1024) + ' KB · felter: ' + st.keys.join(',') + '\nTopniveau-elementer: ' + st.nTop + ' · blokke: ' + st.nBlocks + ' · lag: ' + st.nLayers + '\nTegnet: ' + prims.length + ' stykker\nTyper (inkl. i blokke): ' + Object.entries(types).sort((a, b) => b[1] - a[1]).slice(0, 14).map(e => e[0] + ' ' + e[1]).join(', ') + '\nBlok-navne uden indhold: ' + (Object.keys(st.unres).slice(0, 8).join(', ') || 'ingen') + (bb ? '\nUdstrækning brugt: x ' + fx(bb.x0) + '..' + fx(bb.x1) + ', y ' + fx(bb.y0) + '..' + fx(bb.y1) + ' (udeladt ' + bb.dropped + ' af ' + bb.n + ' punkter)\nFuld udstrækning: x ' + fx(bb.full.x0) + '..' + fx(bb.full.x1) + ', y ' + fx(bb.full.y0) + '..' + fx(bb.full.y1) : '');
-    try {
-        const pts = []; prims.forEach(q => { if (q.k === 'l') q.p.forEach(a => pts.push(a)); else pts.push([q.x, q.y]); });
-        const sx = pts.map(a => a[0]).sort((a, b) => a - b), sy = pts.map(a => a[1]).sort((a, b) => a - b), pc = (arr, f) => Math.round(arr[Math.min(arr.length - 1, Math.floor(arr.length * f))]);
-        const cl = dwgClusters(pts), r0 = v => Math.round(v);
-        const ln = (st.top || []).find(e => e.type === 'LINE'), tx = (st.top || []).find(e => e.type === 'TEXT');
-        window.__dwgDiag += '\nPercentiler x (1,25,50,75,99): ' + [0.01, 0.25, 0.5, 0.75, 0.99].map(f => pc(sx, f)).join(' | ') + '\nPercentiler y: ' + [0.01, 0.25, 0.5, 0.75, 0.99].map(f => pc(sy, f)).join(' | ') +
-            '\nKlynger (' + cl.length + '): ' + cl.slice(0, 8).map(c => c.n + 'p x' + r0(c.x0) + '..' + r0(c.x1) + ' y' + r0(c.y0) + '..' + r0(c.y1)).join(' ; ') +
-            '\nLag: ' + Object.entries(st.lc).sort((a, b) => b[1] - a[1]).slice(0, 8).map(e => e[0] + ' ' + e[1]).join(', ') +
-            '\nEksempel LINE: ' + (ln ? JSON.stringify({ a: ln.startPoint, b: ln.endPoint, l: ln.layer }) : '-') + '\nEksempel TEXT: ' + (tx ? JSON.stringify({ t: tx.text, p: tx.startPoint, h: tx.textHeight }) : '-');
-    } catch (e) { window.__dwgDiag += '\n(diag-fejl ' + e.message + ')'; }
-    dwgDiag(window.__dwgDiag);
     if (!bb) throw new Error('Fandt ingen tegneelementer i DWG-filen (' + (Object.keys(types).slice(0, 6).join(', ') || 'tom') + '). Upload en PDF af den.');
-    const w = Math.max(1e-6, bb.x1 - bb.x0), h = Math.max(1e-6, bb.y1 - bb.y0), top = 10000, k = Math.min(top / Math.max(w, h), Math.sqrt(8e7 / (w * h)));
-    const W = Math.max(200, Math.round(w * k)), H = Math.max(200, Math.round(h * k));
-    const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
-    g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.lineJoin = 'round'; g.lineCap = 'round'; g.lineWidth = W > 6000 ? 1.8 : 1.4;
-    const X = x => (x - bb.x0) * k, Y = y => H - (y - bb.y0) * k;
+    const fx = v => Math.round(v * 100) / 100;
+    window.__dwgDiag = 'DWG læst: ' + Math.round(buf.byteLength / 1024) + ' KB · elementer ' + st.nTop + ' · blokke ' + st.nBlocks + ' · lag ' + st.nLayers + ' · tegnet ' + prims.length + '\nTyper: ' + Object.entries(types).sort((a, b) => b[1] - a[1]).slice(0, 12).map(e => e[0] + ' ' + e[1]).join(', ') + '\nUdstrækning: x ' + fx(bb.x0) + '..' + fx(bb.x1) + ', y ' + fx(bb.y0) + '..' + fx(bb.y1) + ' (udeladt ' + bb.dropped + ' af ' + bb.n + ' punkter)';
+    const use = [];
     for (const q of prims) {
-        if (q.k === 'l') { g.strokeStyle = q.c; g.beginPath(); q.p.forEach((a, i) => i ? g.lineTo(X(a[0]), Y(a[1])) : g.moveTo(X(a[0]), Y(a[1]))); if (q.z) g.closePath(); g.stroke(); }
-        else { const sz = q.s * k; if (sz < 3 || sz > 400) continue; g.save(); g.translate(X(q.x), Y(q.y)); g.rotate(-q.r); g.fillStyle = q.c; g.font = sz + 'px sans-serif'; g.fillText(q.tx, 0, 0); g.restore(); }
+        let x0 = 1e300, x1 = -1e300, y0 = 1e300, y1 = -1e300;
+        if (q.k === 'l') for (const a of q.p) { if (a[0] < x0) x0 = a[0]; if (a[0] > x1) x1 = a[0]; if (a[1] < y0) y0 = a[1]; if (a[1] > y1) y1 = a[1]; } else { x0 = x1 = q.x; y0 = y1 = q.y; }
+        if (x1 >= bb.x0 && x0 <= bb.x1 && y1 >= bb.y0 && y0 <= bb.y1) { q.y0 = y0; q.y1 = y1; use.push(q); }
     }
-    const blob = await new Promise(r => c.toBlob(r, 'image/png'));
-    if (!blob) throw new Error('Kunne ikke tegne DWG-filen.');
-    return { file: new File([blob], file.name.replace(/\.dwg$/i, '') + '.png', { type: 'image/png' }), count: prims.length, types };
+    const w = Math.max(1e-6, bb.x1 - bb.x0), h = Math.max(1e-6, bb.y1 - bb.y0), k = Math.min(DWG_TOP / Math.max(w, h), Math.sqrt(DWG_PIX / (w * h)));
+    const W = Math.max(200, Math.round(w * k)), H = Math.max(200, Math.round(h * k));
+    const draw = (g, kk, Hk, oy, ylo, yhi, lw) => {
+        g.lineJoin = 'round'; g.lineCap = 'round'; g.lineWidth = lw;
+        const X = x => (x - bb.x0) * kk, Y = y => Hk - (y - bb.y0) * kk - oy, mg = 3 / kk;
+        for (const q of use) {
+            if (q.y1 < ylo - mg || q.y0 > yhi + mg) continue;
+            if (q.k === 'l') { g.strokeStyle = q.c; g.beginPath(); q.p.forEach((a, i) => i ? g.lineTo(X(a[0]), Y(a[1])) : g.moveTo(X(a[0]), Y(a[1]))); if (q.z) g.closePath(); g.stroke(); }
+            else { const sz = q.s * kk; if (sz < 3 || sz > 400) continue; g.save(); g.translate(X(q.x), Y(q.y)); g.rotate(-q.r); g.fillStyle = q.c; g.font = sz + 'px sans-serif'; g.fillText(q.tx, 0, 0); g.restore(); }
+        }
+    };
+    return {
+        W, H, count: prims.length, types,
+        band: async (kLvl, sc, Wk, ty, th) => {
+            const c = document.createElement('canvas'); c.width = Wk; c.height = th; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, Wk, th);
+            const kk = k * sc, Hk = H * sc, oy = ty * MAP_TILE; draw(g, kk, Hk, oy, bb.y0 + (Hk - oy - th) / kk, bb.y0 + (Hk - oy) / kk, sc < 0.5 ? 1.2 : 1.6); return c;
+        },
+        preview: () => { const f = Math.min(1, 1600 / Math.max(W, H)), pw = Math.max(50, Math.round(W * f)), ph = Math.max(50, Math.round(H * f)), c = document.createElement('canvas'); c.width = pw; c.height = ph; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, pw, ph); draw(g, k * f, H * f, 0, bb.y0, bb.y1, 1.2); return c; }
+    };
 }
 async function mapUpload() {
     if (MP.busy || !mapMgr() || !mapProjectId()) return;
@@ -11346,13 +11350,14 @@ async function mapUpload() {
     const btn = $('map-up-btn'); MP.busy = true; if (btn) { btn.disabled = true; btn.textContent = 'Behandler tegningen…'; }
     const made = [];
     try {
-        if (/\.dwg$/i.test(file.name)) { const r = await mapDwgToImage(file, t => { if (btn) btn.textContent = t; }); file = r.file; }
+        let vec = null;
+        if (/\.dwg$/i.test(file.name)) { vec = await mapDwgPrepare(file, t => { if (btn) btn.textContent = t; }); dwgDiag(window.__dwgDiag); }
         const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
         let doc = null, pages = [0];
         if (isPdf) { const lib = await mapLoadPdfJs(); doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise; pages = mapParsePages(spec, doc.numPages); }
         for (let i = 0; i < pages.length; i++) {
             const nm = pages.length > 1 ? (name + ' · side ' + pages[i]).slice(0, 80) : name, pre = pages.length > 1 ? 'Side ' + (i + 1) + ' af ' + pages.length + ' · ' : '';
-            const row = await mapUploadOne(file, isPdf, doc, pages[i], nm, (n, t) => { if (btn) btn.textContent = pre + 'Gør tegningen klar… ' + Math.round(n * 100 / t) + ' %'; });
+            const row = await mapUploadOne(file, isPdf, doc, pages[i], nm, (n, t) => { if (btn) btn.textContent = pre + 'Gør tegningen klar… ' + Math.round(n * 100 / t) + ' %'; }, vec);
             made.push(row); MP.list.push(row);
         }
         MP.cur = made[0].id; MP.mode = 'view';

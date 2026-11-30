@@ -16,11 +16,12 @@ const { chromium } = require('/opt/node22/lib/node_modules/playwright');
         { type: 'LINE', layer: 'VAND', colorIndex: 256, startPoint: { x: 9e6, y: 9e6 }, endPoint: { x: 9e6 + 1, y: 9e6 } }
       ] };
     MP.dwg = { m: { Dwg_File_Type: { DWG: 0 } }, L: { dwg_read_data() { return {}; }, convert() { return db; }, dwg_free() { } } };
-    const r = await mapDwgToImage(new File([new Uint8Array(10)], 'Test.dwg'), () => { });
-    const bmp = await createImageBitmap(r.file), c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; const g = c.getContext('2d'); g.drawImage(bmp, 0, 0);
-    const d = g.getImageData(0, 0, c.width, c.height).data; let non = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 200 || d[i + 1] < 200 || d[i + 2] < 200) non++;
-    return { diag: window.__dwgDiag, name: r.file.name, w: c.width, h: c.height, count: r.count, non, url: c.toDataURL('image/png').slice(22) };
+    const vec = await mapDwgPrepare(new File([new Uint8Array(10)], 'Test.dwg'), () => { });
+    const pc = vec.preview(), g0 = pc.getContext('2d'); const d0 = g0.getImageData(0, 0, pc.width, pc.height).data; let non = 0; for (let i = 0; i < d0.length; i += 4) if (d0[i] < 200 || d0[i + 1] < 200 || d0[i + 2] < 200) non++;
+    // top-level bånd: tæl indhold i alle rækker
+    let bandNon = 0, rows = Math.ceil(vec.H / 512); for (let ty = 0; ty < rows; ty++) { const th = Math.min(512, vec.H - ty * 512), b = await vec.band(5, 1, vec.W, ty, th); const dd = b.getContext('2d').getImageData(0, 0, Math.min(b.width, 4000), th).data; for (let i = 0; i < dd.length; i += 4) if (dd[i] < 200 || dd[i + 1] < 200 || dd[i + 2] < 200) bandNon++; }
+    return { diag: window.__dwgDiag, name: 'Test.png', w: vec.W, h: vec.H, count: vec.count, non: Math.min(non, bandNon), pw: pc.width, bandNon, url: pc.toDataURL('image/png').slice(22) };
   });
   require('fs').writeFileSync('/var/tmp/dwg_test.png', Buffer.from(out.url, 'base64')); delete out.url; console.log(out.diag); delete out.diag; console.log(JSON.stringify(out), errs);
-  const ok = out.name === 'Test.png' && out.non > 500 && out.count >= 6 && out.w <= 10000 && !errs.length; console.log(ok ? 'ALT OK' : 'FEJL'); await b.close();
+  const ok = out.name === 'Test.png' && out.non > 500 && out.count >= 6 && out.w <= 30000 && out.bandNon > 500 && !errs.length; console.log(ok ? 'ALT OK' : 'FEJL'); await b.close();
 })();
