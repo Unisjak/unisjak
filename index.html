@@ -707,7 +707,7 @@
                 <div id="pc-view-materials" class="hidden space-y-4">
                     <div class="flex justify-between items-center bg-card border border-card p-4 rounded-2xl">
                         <h3 class="font-black text-base text-white">Modtagne Materialer</h3>
-                        <div class="flex space-x-2"><button onclick="openExport('materiale')" class="bg-gray-800 border border-gray-700 text-gray-200 px-4 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-file-export mr-1"></i>Eksportér</button><button onclick="quickVoice('materiale')" class="bg-red-600 text-white px-4 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-microphone mr-1"></i>Indtal</button><button onclick="triggerCamera('materiale')" class="bg-purple-600 text-white px-4 py-2 rounded-xl text-xs font-bold">+ Registrér</button></div>
+                        <div class="flex space-x-2"><button onclick="openExport('materiale')" class="bg-gray-800 border border-gray-700 text-gray-200 px-4 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-file-export mr-1"></i>Eksportér</button><button data-voiceonly onclick="quickVoice('materiale')" class="bg-red-600 text-white px-4 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-microphone mr-1"></i>Indtal</button><button onclick="triggerCamera('materiale')" class="bg-purple-600 text-white px-4 py-2 rounded-xl text-xs font-bold">+ Registrér</button></div>
                     </div>
                     <div id="pc-materials-grid" class="grid grid-cols-3 gap-4"></div>
                 </div>
@@ -812,7 +812,7 @@
             <div id="tab-ks" class="hidden space-y-3">
                 <div class="flex justify-between items-center bg-card p-2 rounded-xl border border-card">
                     <span class="text-sm font-bold text-gray-300 pl-2">KS &amp; Dokumentation</span>
-                    <div id="ks-head-btns" class="flex space-x-2"><button onclick="quickVoice('ks')" class="bg-red-600 text-white px-3.5 py-2.5 rounded-lg text-sm font-bold shadow flex items-center space-x-1.5"><i class="fa-solid fa-microphone"></i><span>Indtal</span></button><button onclick="triggerCamera('ks')" class="brand-orange text-white px-4 py-2.5 rounded-lg text-sm font-bold shadow flex items-center space-x-1.5"><i class="fa-solid fa-camera"></i><span>Nyt foto</span></button></div>
+                    <div id="ks-head-btns" class="flex space-x-2"><button data-voiceonly onclick="quickVoice('ks')" class="bg-red-600 text-white px-3.5 py-2.5 rounded-lg text-sm font-bold shadow flex items-center space-x-1.5"><i class="fa-solid fa-microphone"></i><span>Indtal</span></button><button onclick="triggerCamera('ks')" class="brand-orange text-white px-4 py-2.5 rounded-lg text-sm font-bold shadow flex items-center space-x-1.5"><i class="fa-solid fa-camera"></i><span>Nyt foto</span></button></div>
                 </div>
                 <button id="ks-export-btn" onclick="openExport('ks')" class="w-full bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 py-3 rounded-xl font-bold text-sm flex items-center justify-center space-x-2"><i class="fa-solid fa-file-export text-orange-400"></i><span>Eksportér KS-rapport</span></button>
                 <div class="bg-card border border-card rounded-2xl p-2 space-y-2">
@@ -898,7 +898,7 @@
             <div id="tab-materials" class="hidden space-y-3">
                 <div class="flex justify-between items-center">
                     <h3 class="font-bold text-base text-gray-300">Modtagne Materialer (<span id="mat-count">0</span>)</h3>
-                    <div class="flex space-x-2"><button onclick="quickVoice('materiale')" class="bg-red-600 text-white px-3.5 py-2.5 rounded-lg text-sm font-bold flex items-center space-x-1.5"><i class="fa-solid fa-microphone"></i><span>Indtal</span></button><button onclick="triggerCamera('materiale')" class="bg-purple-600 text-white px-4 py-2.5 rounded-lg text-sm font-bold flex items-center space-x-1.5"><i class="fa-solid fa-camera"></i><span>Foto</span></button></div>
+                    <div class="flex space-x-2"><button data-voiceonly onclick="quickVoice('materiale')" class="bg-red-600 text-white px-3.5 py-2.5 rounded-lg text-sm font-bold flex items-center space-x-1.5"><i class="fa-solid fa-microphone"></i><span>Indtal</span></button><button onclick="triggerCamera('materiale')" class="bg-purple-600 text-white px-4 py-2.5 rounded-lg text-sm font-bold flex items-center space-x-1.5"><i class="fa-solid fa-camera"></i><span>Foto</span></button></div>
                 </div>
                 <button onclick="openExport('materiale')" class="w-full bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 py-3 rounded-xl font-bold text-sm flex items-center justify-center space-x-2"><i class="fa-solid fa-file-export text-purple-400"></i><span>Eksportér materialer</span></button>
                 <div id="materials-list" class="space-y-3"></div>
@@ -1424,7 +1424,7 @@ const isTilsyn = () => isGuest() && S.profile.guest_kind === 'tilsyn';   // Bygh
 const PLAN_KOMPLET = ['conv', 'plan', 'map', 'materials', 'tasks'];
 const planOf = () => (S.company && S.company.modules && S.company.modules.plan === 'standard') ? 'standard' : 'komplet';
 const modOn = k => !(S.company && S.company.modules && typeof S.company.modules === 'object' && S.company.modules[k] === false) && !(planOf() === 'standard' && PLAN_KOMPLET.includes(k));
-const FEATS = [['time', 'Timer', 'fa-clock'], ['ks', 'Kvalitetssikring (KS)', 'fa-camera'], ['map', 'Byggepladskort', 'fa-map'], ['materials', 'Materialemodtagelse', 'fa-truck-ramp-box'], ['tasks', 'Opgaver og pakkelister', 'fa-list-check'], ['plan', 'Planlægning', 'fa-chart-gantt'], ['conv', 'Beskeder', 'fa-comments']];
+const FEATS = [['time', 'Timer', 'fa-clock'], ['ks', 'Kvalitetssikring (KS)', 'fa-camera'], ['map', 'Byggepladskort', 'fa-map'], ['materials', 'Materialemodtagelse', 'fa-truck-ramp-box'], ['tasks', 'Opgaver og pakkelister', 'fa-list-check'], ['plan', 'Planlægning', 'fa-chart-gantt'], ['conv', 'Beskeder', 'fa-comments'], ['voice', 'Indtaling (stemme)', 'fa-microphone']];
 /* Funktion pr. medarbejder: tildelt af admin (profiles.features) – og aldrig ud over virksomhedens pakke (modOn). Uden valg gælder gamle standarder. */
 function uAllows(p, k) {
     if (!p) return true;
@@ -1436,6 +1436,8 @@ function uAllows(p, k) {
     return true;
 }
 const myOn = k => modOn(k) && (isGuest() || uAllows(S.profile, k));
+/* Stemme: til som standard; kan slås fra pr. virksomhed (companies.modules.voice) og pr. medarbejder (profiles.features.voice). */
+const voiceOn = () => modOn('voice') && uAllows(S.profile, 'voice');
 const canPlan = () => !!S.profile && !isGuest() && (isAdmin() || uAllows(S.profile, 'plan'));
 const LBL = () => (S.company && S.company.labels && typeof S.company.labels === 'object') ? S.company.labels : {};
 const lbl = (k, d) => { const v = LBL()[k]; return typeof v === 'string' && v.trim() ? v.trim().slice(0, 40) : d; };
@@ -3206,7 +3208,7 @@ async function empCreate() {
     } finally { btn.disabled = false; }
 }
 /* ---- Superadmin-Kontrolcenter: kunder (CRM), indbakke, kundeindstillinger (kun profiler med is_superadmin) ---- */
-const SA_MODULES = [['ks', 'KS / kvalitetssikring'], ['map', 'Byggepladskort'], ['safety', 'Sikkerhed (grøn/gul/rød)'], ['extra', 'Ekstraarbejde'], ['materials', 'Materialer'], ['time', 'Timer & stempling'], ['tasks', 'Opgaver'], ['plan', 'Planlægning'], ['conv', 'Beskeder'], ['shifts', 'Vagtplan (butik)']];
+const SA_MODULES = [['ks', 'KS / kvalitetssikring'], ['map', 'Byggepladskort'], ['safety', 'Sikkerhed (grøn/gul/rød)'], ['extra', 'Ekstraarbejde'], ['materials', 'Materialer'], ['time', 'Timer & stempling'], ['tasks', 'Opgaver'], ['plan', 'Planlægning'], ['conv', 'Beskeder'], ['shifts', 'Vagtplan (butik)'], ['voice', 'Indtaling (stemme)']];
 const SA_LABELS = [['sag', 'Sag (ental)'], ['sager', 'Sager (flertal)'], ['ks', 'KS'], ['opgaver', 'Opgaver']];
 const SA_STAGES = [['lead', 'Lead'], ['kontaktet', 'Kontaktet'], ['tilbud', 'Tilbud'], ['proeve', 'Prøve'], ['aktiv', 'Aktiv'], ['inaktiv', 'Inaktiv'], ['tabt', 'Tabt']];
 const SA_SEG = [['', 'Ikke valgt'], ['enkeltmand', 'Enkeltmand'], ['entreprenor', 'Entreprenør'], ['offentlig', 'Offentlig'], ['butik', 'Butik / restaurant'], ['andet', 'Andet']];
@@ -7882,9 +7884,12 @@ const VOICE_CFG = {
 const VC = { rec: null, box: null, kind: null, text: '', err: null, cancel: false, busy: false };
 const VOICE_BTN_IDLE = 'vbtn w-full bg-red-600 hover:bg-red-500 text-white py-4 rounded-xl font-black text-sm shadow-lg flex items-center justify-center space-x-2 transition active:scale-95';
 function renderVoiceBoxes() {
+    const on = voiceOn();
+    document.querySelectorAll('[data-voiceonly]').forEach(el => el.classList.toggle('hidden', !on));
     document.querySelectorAll('[data-voicebox]').forEach(el => {
         const box = el.dataset.voicebox, cfg = VOICE_CFG[box.split(':')[0]];
         if (!cfg) return;
+        if (!on) { if (el.innerHTML) el.innerHTML = ''; return; }
         if (VC.rec && VC.box === box) return;
         const hint = typeof cfg.hint === 'function' ? cfg.hint() : cfg.hint;
         if (cfg.compact) { el.innerHTML = `<button type="button" onclick="toggleVoice('${box}')" aria-label="Indtal" class="vbtn bg-red-600 hover:bg-red-500 text-white w-12 h-12 rounded-xl flex items-center justify-center shrink-0 shadow active:scale-95"><i class="fa-solid fa-microphone"></i></button>`; return; }
@@ -7928,7 +7933,72 @@ function toggleVoice(box) {
     }
     startVoice(box);
 }
+/* Primær motor: optag lyd -> Netlify-funktion 'voice-transcribe' (OpenAI, dansk + fagord) -> samme tolkning som før.
+   Kan optagelse/serveren ikke bruges, falder vi tilbage til browserens egen talegenkendelse (startSrVoice). */
 function startVoice(box) {
+    if (!voiceOn()) return;
+    if (!S.sttOff && window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) return startRecVoice(box);
+    return startSrVoice(box);
+}
+function voiceHint(kind) {
+    const w = [];
+    try {
+        activeProjects().slice(0, 12).forEach(p => { if (p.title) w.push(String(p.title).slice(0, 40)); });
+        S.profiles.filter(p => p.active).slice(0, 15).forEach(p => w.push(firstName(p.full_name)));
+        if (kind === 'ks') w.push(...KS_CATS);
+    } catch (e) { /* ignore */ }
+    return [...new Set(w.filter(Boolean))].join(', ').slice(0, 380);
+}
+async function transcribeVoice(blob, kind) {
+    const ses = await sb.auth.getSession(), tok = ses && ses.data && ses.data.session && ses.data.session.access_token;
+    if (!tok) throw Object.assign(new Error('auth'), { code: 'auth' });
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 30000);
+    try {
+        const r = await fetch('/.netlify/functions/voice-transcribe?kind=' + encodeURIComponent(kind || '') + '&hint=' + encodeURIComponent(voiceHint(kind)), { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': blob.type || 'audio/webm' }, body: blob, signal: ctl.signal });
+        if (!r.ok) throw Object.assign(new Error('http'), { code: r.status });
+        const j = await r.json();
+        return String((j && j.text) || '').trim();
+    } finally { clearTimeout(t); }
+}
+async function startRecVoice(box) {
+    let stream;
+    VC.busy = true; voiceUi(box, 'think', 'Starter mikrofonen…');
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+    catch (e) { VC.busy = false; voiceUi(box, 'idle'); return toast('Giv adgang til mikrofonen i browseren – eller skriv selv i felterne.'); }
+    const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
+    let mr;
+    try { mr = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 32000 } : { audioBitsPerSecond: 32000 }); }
+    catch (e) { stream.getTracks().forEach(t => t.stop()); VC.busy = false; S.sttOff = true; return startSrVoice(box); }
+    const chunks = [], t0 = Date.now();
+    let limit;
+    const handle = { stop() { if (mr.state !== 'inactive') mr.stop(); }, abort() { VC.cancel = true; if (mr.state !== 'inactive') mr.stop(); } };
+    VC.rec = handle; VC.box = box; VC.kind = voiceKindOf(box); VC.text = ''; VC.err = null; VC.cancel = false; VC.busy = false;
+    mr.ondataavailable = ev => { if (ev.data && ev.data.size) chunks.push(ev.data); };
+    mr.onstop = async () => {
+        clearTimeout(limit); stream.getTracks().forEach(t => t.stop());
+        const b = VC.box, k = VC.kind, cancelled = VC.cancel;
+        VC.rec = null;
+        if (cancelled) return voiceUi(b, 'idle');
+        const blob = new Blob(chunks, { type: mr.mimeType || mime || 'audio/webm' });
+        if (Date.now() - t0 < 700 || blob.size < 800) { voiceUi(b, 'idle'); return toast('Jeg hørte ingenting – prøv igen eller skriv selv.', 'info'); }
+        VC.busy = true; voiceUi(b, 'think', 'Skriver din tale ud…');
+        let text = '';
+        try { text = await transcribeVoice(blob, k); S.sttFails = 0; }
+        catch (e) {
+            VC.busy = false; voiceUi(b, 'idle');
+            const code = e && e.code;
+            S.sttFails = (S.sttFails || 0) + 1;
+            if (code === 503 || code === 404 || code === 415 || S.sttFails >= 2) { S.sttOff = true; return toast('Indtalingen bruger nu browserens egen talegenkendelse. Tryk på Indtal igen.', 'info'); }
+            return toast('Indtalingen mislykkedes. Prøv igen eller skriv selv.');
+        }
+        VC.busy = false;
+        if (!text) { voiceUi(b, 'idle'); return toast('Jeg hørte ingenting – prøv igen eller skriv selv.', 'info'); }
+        processVoice(b, k, text);
+    };
+    try { mr.start(); voiceUi(box, 'listen', ''); limit = setTimeout(() => handle.stop(), 110000); }
+    catch (e) { VC.rec = null; stream.getTracks().forEach(t => t.stop()); voiceUi(box, 'idle'); toast('Mikrofonen kunne ikke startes. Skriv selv i felterne.', 'info'); }
+}
+function startSrVoice(box) {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) return toast('Indtaling virker ikke i denne browser (brug Chrome eller Safari). Skriv selv i felterne.', 'info');
     let r;
