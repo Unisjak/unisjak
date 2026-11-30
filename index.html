@@ -8531,7 +8531,7 @@ function ugBadge(c, conf, lang, editable, big) {
         (n ? `<span class="shrink-0 text-gray-300 font-black">×${esc(n)}</span>` : '') + ugWhoHtml(c, big) + cellProgHtml(c) +
         (c.status === 'flyttet' ? '<span class="shrink-0" title="Flyttet">↪</span>' : '') + (stop ? '<span class="shrink-0" title="Stoppet">⛔</span>' : '') +
         (cf ? `<span class="shrink-0 text-amber-300" title="${esc(cf.join(' · '))}">⚠</span>` : '');
-    const style = `background:${col}33;border:1px solid ${col}99;color:#fafaf9`;
+    const style = `background:${col}33;border:1px solid ${col}99;color:#12233F`;
     return editable ? `<button data-act="ug-cell" data-id="${c.id}" class="${cls}" style="${style}">${inner}</button>` : `<div class="${cls}" style="${style}">${inner}</div>`;
 }
 function ugNeedsSql() {
