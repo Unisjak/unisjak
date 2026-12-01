@@ -4461,6 +4461,7 @@ function empModalHtml(id) {
     const row = (lab, inner) => `<div><span class="lbl">${lab}</span>${inner}</div>`;
     let h = `<div class="flex items-center gap-2 flex-wrap">${roleBadge(p.role, p.guest_kind)}${staffBadge(p)}${p.active ? '' : '<span class="text-[11px] font-bold text-gray-400">inaktiv</span>'}</div>`;
     if (admin) h += row('Navn', `<div class="flex gap-2"><input data-f="emp-name" class="inp flex-1" maxlength="120" value="${esc(p.full_name)}"><button type="button" data-act="emp-name-save" data-user="${p.id}" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div>`);
+    if (admin && !p.is_draft && !p.is_superadmin) h += row('Login-e-mail', `<div class="flex gap-2"><input data-f="emp-email" type="email" autocomplete="off" class="inp flex-1" maxlength="200" placeholder="Henter…" value="${esc((S.empEmail || {})[p.id] || '')}"><button type="button" data-act="emp-email-save" data-user="${p.id}" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div><p class="text-[10px] text-gray-500 mt-1">Ændres med det samme. Brug den nye e-mail næste gang du logger ind.</p>`);
     if (admin && !self && !g) h += row('Rolle', `<select data-chg="set-role" data-user="${p.id}" class="inp">${['svend', 'admin'].map(r => `<option value="${r}" ${(p.role === r || (r === 'admin' && p.role === 'formand')) ? 'selected' : ''}>${roleLabel(r)}</option>`).join('')}</select>`);
     if (g && p.guest_kind === 'tilsyn') h += `<p class="text-xs text-sky-200 bg-sky-950/30 border border-sky-800/50 rounded-xl p-3"><i class="fa-solid fa-clipboard-check mr-1.5"></i>Bygherre / Tilsyn: ser de punkter, der er tildelt vedkommende, og må oprette fejl og mangler og sikkerhed på de sager, der er tilknyttet under Sager &amp; hold. Alt dokumenteres med navn, tid og GPS. Ingen adgang til timer, løn, materialer eller andre sager.</p>`;
     else if (g) h += `<p class="text-xs text-violet-300 bg-violet-950/30 border border-violet-800/50 rounded-xl p-3">Gæstebruger: ser kun de opgaver, vedkommende er tildelt, og kan dokumentere arbejdet med billeder, kommentar og status. Ingen adgang til resten af systemet.</p>`;
@@ -4495,6 +4496,27 @@ function renderEmpModal(force) {
     if (!force && ae && $('modal-emp').contains(ae) && /INPUT|SELECT|TEXTAREA/.test(ae.tagName) && ae.type !== 'checkbox') return;
     $('emp-title').textContent = p.full_name;
     $('emp-body').innerHTML = empModalHtml(p.id);
+    empEmailLoad(p.id);
+}
+async function empFn(body) {
+    const ses = await sb.auth.getSession(), tok = ses && ses.data && ses.data.session && ses.data.session.access_token; if (!tok) return null;
+    try { const r = await fetch('/.netlify/functions/admin-user-email', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(body) }); const d = await r.json().catch(() => ({})); return { status: r.status, d }; } catch (e) { return null; }
+}
+async function empEmailLoad(id) {
+    const inp = $('emp-body').querySelector('[data-f="emp-email"]'); if (!inp) return;
+    S.empEmail = S.empEmail || {};
+    if (S.empEmail[id] == null) { const r = await empFn({ user_id: id }); if (r && r.d && r.d.ok) S.empEmail[id] = r.d.email; else { inp.placeholder = 'Kunne ikke hentes'; return; } }
+    const cur = $('emp-body').querySelector('[data-f="emp-email"]'); if (cur && !cur.value) cur.value = S.empEmail[id];
+}
+async function empEmailSave(id) {
+    const inp = $('emp-body').querySelector('[data-f="emp-email"]'); const e = String((inp || {}).value || '').trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return toast('Skriv en gyldig e-mailadresse.');
+    if (e === (S.empEmail || {})[id]) return toast('E-mailen er den samme.');
+    const r = await empFn({ user_id: id, email: e });
+    if (!r) return toast('Kunne ikke ændre e-mailen. Prøv igen.');
+    if (r.status === 409) return toast('Den e-mail bruges allerede af en anden bruger.');
+    if (!r.d || !r.d.ok) return toast('Kunne ikke ændre e-mailen. Prøv igen.');
+    S.empEmail[id] = r.d.email; toast('E-mailen er ændret til ' + r.d.email + '.', 'ok'); renderEmpModal(true);
 }
 async function empNameSave(id) {
     const v = ($('emp-body').querySelector('[data-f="emp-name"]') || {}).value;
@@ -10842,6 +10864,7 @@ async function handleAct(act, el) {
         case 'emp-create': return empCreate();
         case 'emp-open': return openEmp(d.user);
         case 'emp-name-save': return empNameSave(d.user);
+        case 'emp-email-save': return empEmailSave(d.user);
         case 'draft-invite': { const root = el.closest('[data-teamroot], #modal-emp'); const inp = root.querySelector('[data-f="dr-email-' + d.user + '"]'); return draftInvite(d.user, inp ? inp.value : ''); }
         case 'draft-delete': return draftDelete(d.user);
         case 'ug-wk': return ugWeek(Number(d.dir));
