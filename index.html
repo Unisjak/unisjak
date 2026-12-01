@@ -818,14 +818,16 @@
                     <span class="text-sm font-bold text-gray-300 pl-2">KS &amp; Dokumentation</span>
                     <div id="ks-head-btns" class="flex space-x-2"><button data-voiceonly onclick="quickVoice('ks')" class="bg-red-600 text-white px-3.5 py-2.5 rounded-lg text-sm font-bold shadow flex items-center space-x-1.5"><i class="fa-solid fa-microphone"></i><span>Indtal</span></button><button onclick="triggerCamera('ks')" class="brand-orange text-white px-4 py-2.5 rounded-lg text-sm font-bold shadow flex items-center space-x-1.5"><i class="fa-solid fa-camera"></i><span>Nyt foto</span></button></div>
                 </div>
-                <button id="ks-export-btn" onclick="openExport('ks')" class="w-full bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 py-3 rounded-xl font-bold text-sm flex items-center justify-center space-x-2"><i class="fa-solid fa-file-export text-orange-400"></i><span>Eksportér KS-rapport</span></button>
                 <button id="ks-compact-btn" type="button" onclick="cpOpen()" class="hidden w-full brand-orange text-white py-5 rounded-2xl text-lg font-black shadow flex items-center justify-center gap-3 active:scale-[.98]"><i class="fa-solid fa-gauge-high"></i>Ny komprimeringsmåling</button>
-                <button id="ks-compact-export" type="button" onclick="openExport('compact')" class="hidden w-full bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 py-3 rounded-xl font-bold text-sm items-center justify-center space-x-2"><i class="fa-solid fa-file-pdf text-orange-400"></i><span>Eksportér komprimering</span></button>
                 <button id="ks-map-card" type="button" onclick="switchTab('map')" class="w-full bg-card border border-card rounded-2xl px-4 py-4 flex items-center gap-4 text-left active:scale-[.98]">
                     <span class="w-12 h-12 rounded-xl brand-orange text-white flex items-center justify-center text-xl shrink-0"><i class="fa-solid fa-map"></i></span>
                     <span class="flex-1 min-w-0"><span class="block text-base font-black text-white">Se byggepladskort</span><span id="map-point-count" class="block text-sm text-orange-400 font-semibold">0 punkter</span></span>
                     <i class="fa-solid fa-chevron-right text-gray-500"></i>
                 </button>
+                <div class="flex gap-2">
+                    <button id="ks-export-btn" onclick="openExport('ks')" class="flex-1 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 py-3 rounded-xl font-bold text-sm flex items-center justify-center space-x-2"><i class="fa-solid fa-file-export text-orange-400"></i><span>KS-rapport</span></button>
+                    <button id="ks-compact-export" type="button" onclick="openExport('compact')" class="hidden flex-1 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 py-3 rounded-xl font-bold text-sm items-center justify-center space-x-2"><i class="fa-solid fa-file-pdf text-orange-400"></i><span>Komprimering</span></button>
+                </div>
                 <div id="ks-tilsyn-stat"></div>
                 <div id="ks-tilsyn-bar" class="hidden space-y-2"><button type="button" onclick="tilsynNew('Afvigelse')" class="w-full bg-red-600 text-white py-5 rounded-2xl text-lg font-black shadow flex items-center justify-center gap-3 active:scale-[.98]"><i class="fa-solid fa-camera"></i>Ny fejl og mangel</button><button type="button" onclick="tilsynNew('Sikkerhed')" class="w-full bg-amber-500 text-gray-950 py-5 rounded-2xl text-lg font-black shadow flex items-center justify-center gap-3 active:scale-[.98]"><i class="fa-solid fa-triangle-exclamation"></i>Ny sikkerhed</button></div>
                 <div id="ks-extra-bar" class="hidden"></div>
@@ -6586,7 +6588,7 @@ function cpData() {
     c.read_by = c.ai ? (CP_KEYS.every(k => (c[k] == null && c.ai[k] == null) || c[k] === c.ai[k]) ? 'ai' : 'ai_corrected') : 'manual';
     return c;
 }
-const cpNote = c => [cpLine(c), [c.station ? 'Station ' + c.station : '', c.side || '', c.level || '', c.material || ''].filter(Boolean).join(' · '), c.user_note || ''].filter(Boolean).join('\n').slice(0, 2000);
+const cpNote = c => [cpLine(c) + ([c.station ? 'Station ' + c.station : '', c.side || '', c.level || '', c.material || ''].filter(Boolean).map(x => ' · ' + x).join('')), c.user_note || ''].filter(Boolean).join('\n').slice(0, 2000);
 async function cpSave(btn) {
     if (!CP || CP.busy) return;
     const c = cpData();
