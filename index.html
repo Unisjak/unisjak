@@ -432,8 +432,8 @@
 
             <div id="auth-form-signup" class="hidden space-y-4">
                 <div id="su-invite-box" class="hidden rounded-xl border border-green-700/50 bg-green-950/30 p-4 text-sm text-green-200"><p class="font-black text-base text-green-100">Du er inviteret til <span id="su-invite-co"></span></p><p class="mt-1">Vælg en adgangskode, så er du klar. Resten er udfyldt.</p></div>
-                <div id="su-mode" class="flex bg-gray-900 p-1 rounded-xl border border-gray-800" role="group" aria-label="Hvem er du?"><button type="button" id="su-mode-new" onclick="suMode('new')" class="flex-1 py-2.5 text-xs font-bold rounded-lg transition">Jeg opretter en virksomhed</button><button type="button" id="su-mode-inv" onclick="suMode('invited')" class="flex-1 py-2.5 text-xs font-bold rounded-lg transition">Min formand har inviteret mig</button></div>
-                <p id="su-mode-hint" class="hidden text-xs text-gray-400">Skriv præcis den e-mail, din formand har inviteret. Så kommer du automatisk ind i virksomheden, når du har bekræftet din e-mail.</p>
+                <div id="su-mode" class="flex bg-gray-900 p-1 rounded-xl border border-gray-800" role="group" aria-label="Hvem er du?"><button type="button" id="su-mode-new" onclick="suMode('new')" class="flex-1 py-2.5 text-xs font-bold rounded-lg transition">Jeg opretter en virksomhed</button><button type="button" id="su-mode-inv" onclick="suMode('invited')" class="flex-1 py-2.5 text-xs font-bold rounded-lg transition">Jeg er inviteret</button></div>
+                <p id="su-mode-hint" class="hidden text-xs text-gray-400">Skriv præcis den e-mail, du er inviteret på. Så kommer du automatisk ind i virksomheden, når du har bekræftet din e-mail.</p>
                 <div><label class="lbl">Dit navn</label><input type="text" id="su-name" autocomplete="name" placeholder="f.eks. Morten Kampmann Jacobsen" class="inp"></div>
                 <div id="su-w-company"><label class="lbl">Virksomhedsnavn</label><input type="text" id="su-company" placeholder="f.eks. Kampmann Entreprenør ApS" class="inp"></div>
                 <select id="su-industry" class="hidden"><option value="haandvaerk" selected>Håndværk &amp; Byggeri</option></select>
@@ -1471,7 +1471,6 @@ function uAllows(p, k) {
     if (p.role === 'admin') return true;
     const f = p.features && typeof p.features === 'object' ? p.features : {};
     if (k === 'compact') return f.compact === true;      // komprimering: kun admin som standard, alle andre tilvælges af admin
-    if (p.role === 'formand') return true;
     if (k in f) return f[k] === true;
     if (k === 'plan') return p.perm_plan === true || !('perm_plan' in p);
     if (k === 'map') return p.perm_map !== false;
@@ -1780,7 +1779,7 @@ function invApply() {
 function invClear() { INV.ok = false; INV.bad = false; show('su-invite-box', false); show('su-mode', true); $('su-email').readOnly = false; suMode(SU.mode); }
 function showLanding() {
     if (INV.ok) { showScreen('auth'); switchAuthTab('signup'); invApply(); return; }
-    if (INV.bad) { INV.bad = false; showScreen('auth'); switchAuthTab('login'); authMsg('Linket til invitationen virker ikke længere (brugt eller udløbet). Har du allerede oprettet dig, så log ind her. Ellers kan din formand sende en ny invitation.'); return; }
+    if (INV.bad) { INV.bad = false; showScreen('auth'); switchAuthTab('login'); authMsg('Linket til invitationen virker ikke længere (brugt eller udløbet). Har du allerede oprettet dig, så log ind her. Ellers kan din administrator sende en ny invitation.'); return; }
     showScreen('landing');
 }
 function invBoot() {
@@ -2268,7 +2267,7 @@ function renderChrome() {
     document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', !isAdmin() || !hasShifts()));
     const p = curProj();
     $('pc-header-subtitle').textContent = 'Live fra marken' + (p ? ' • ' + projLabel(p) : '');
-    const msg = S.currentProject ? '' : (isManager() ? 'Opret din første ' + placeW() + ' med "+ Opret ' + placeW() + '" for at komme i gang.' : 'Du er ikke tildelt nogen ' + placeW(true) + ' endnu. Bed din formand tilføje dig.');
+    const msg = S.currentProject ? '' : (isManager() ? 'Opret din første ' + placeW() + ' med "+ Opret ' + placeW() + '" for at komme i gang.' : 'Du er ikke tildelt nogen ' + placeW(true) + ' endnu. Bed din administrator tilføje dig.');
     ['pc-empty-banner', 'm-empty-banner'].forEach(id => { const el = $(id); el.textContent = msg; el.classList.toggle('hidden', !msg); });
     setLive(S.live);
     applyIndustry();
@@ -3256,7 +3255,7 @@ function empFilter(el, root) {
 }
 S.empNewRole = 'svend'; S.empOpen = null;
 function empRoleBtns() {
-    const opts = [['svend', 'Medarbejder', 'Alt til hverdagen'], ['admin', 'Admin', 'Styrer hele virksomheden'], ['tilsyn', 'Bygherre / Tilsyn', 'Ser og opretter fejl og mangler + sikkerhed'], ['gaest', 'Gæstebruger', 'Ser kun egne opgaver']];
+    const opts = [['svend', 'Medarbejder', 'Din egen medarbejder: timer, KS og opgaver'], ['admin', 'Admin', 'Styrer hele virksomheden'], ['tilsyn', 'Bygherre / Tilsyn', 'Følger sagen og godkender – ser kun det, du deler'], ['gaest', 'Gæst (fagmand)', 'Ekstern, der kun ser opgaver, han er tildelt']];
     return opts.map(([r, t, sub]) => `<button type="button" data-act="emp-n-role" data-r="${r}" class="rounded-xl border-2 px-2 py-3 text-center transition ${S.empNewRole === r ? 'border-orange-500 bg-orange-950/40 text-white' : 'border-gray-700 bg-gray-900 text-gray-300'}"><span class="block text-sm font-black">${t}</span><span class="block text-[10px] ${S.empNewRole === r ? 'text-orange-200' : 'text-gray-500'} mt-0.5 leading-tight">${sub}</span></button>`).join('');
 }
 function openEmpNew() {
@@ -4476,9 +4475,9 @@ function empModalHtml(id) {
     if (hasKs() && modOn('map') && !mgrRole && ('perm_map' in p)) h += `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl p-3.5 cursor-pointer"><span class="min-w-0"><span class="block font-black text-sm text-white"><i class="fa-solid fa-map text-orange-500 mr-1.5"></i>Må se Byggepladskort</span><span class="block text-[11px] text-gray-400">Som standard slået til</span></span><input type="checkbox" data-chg="emp-perm-map" data-user="${p.id}" class="w-6 h-6 accent-orange-500" ${p.perm_map !== false ? 'checked' : ''}></label>`;
     }
     if (admin && !g && industry() === 'haandvaerk') {
-        const avail = FEATS.filter(([k]) => k === 'compact' ? compactCo() : modOn(k)).filter(([k]) => p.role !== 'formand' || k === 'compact');
+        const avail = FEATS.filter(([k]) => k === 'compact' ? compactCo() : modOn(k));
         h += p.role === 'admin' ? `<p class="text-xs text-gray-400 bg-gray-900 border border-gray-800 rounded-xl p-3"><i class="fa-solid fa-key text-orange-500 mr-1.5"></i>Admin har adgang til alle funktioner i pakken.</p>`
-            : (('features' in p && avail.length) ? `<div><span class="lbl">${p.role === 'formand' ? 'Ekstra funktioner' : 'Funktioner (' + (planOf() === 'standard' ? 'Standard' : 'Komplet') + ')'}</span><div class="space-y-1.5">${avail.map(([k, t, ic]) => `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl p-3.5 cursor-pointer"><span class="font-black text-sm text-white"><i class="fa-solid ${ic} text-orange-500 mr-1.5"></i>${t}</span><input type="checkbox" data-chg="emp-feat" data-k="${k}" data-user="${p.id}" ${uAllows(p, k) ? 'checked' : ''} class="w-6 h-6 accent-orange-500"></label>`).join('')}</div>${planOf() === 'standard' ? '<p class="text-[11px] text-gray-500 mt-1">Beskeder, Planlægning, Byggepladskort, Opgaver og Materialer er ikke med i Standard. Skift til Komplet for at give adgang.</p>' : ''}</div>` : '');
+            : (('features' in p && avail.length) ? `<div><span class="lbl">Funktioner (${planOf() === 'standard' ? 'Standard' : 'Komplet'})</span><div class="space-y-1.5">${avail.map(([k, t, ic]) => `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl p-3.5 cursor-pointer"><span class="font-black text-sm text-white"><i class="fa-solid ${ic} text-orange-500 mr-1.5"></i>${t}</span><input type="checkbox" data-chg="emp-feat" data-k="${k}" data-user="${p.id}" ${uAllows(p, k) ? 'checked' : ''} class="w-6 h-6 accent-orange-500"></label>`).join('')}</div>${planOf() === 'standard' ? '<p class="text-[11px] text-gray-500 mt-1">Beskeder, Planlægning, Byggepladskort, Opgaver og Materialer er ikke med i Standard. Skift til Komplet for at give adgang.</p>' : ''}</div>` : '');
     }
     if (admin && 'lang' in p) h += row('Sprog', `<select data-chg="staff-lang" data-user="${p.id}" class="inp" aria-label="Sprog">${Object.keys(UG_LANGS).map(l => `<option value="${l}" ${(p.lang || 'da') === l ? 'selected' : ''}>${UG_LANGS[l]}</option>`).join('')}</select>`);
     if (admin && !g && 'employee_no' in p) h += row('Medarbejdernummer (til løn)', `<input data-chg="set-eno" data-user="${p.id}" class="inp" maxlength="30" value="${esc(p.employee_no || '')}" placeholder="Valgfrit">`);
