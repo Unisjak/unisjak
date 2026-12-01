@@ -1455,7 +1455,8 @@ const isManager = () => !!S.profile && (S.profile.role === 'admin' || S.profile.
 const isAdmin = () => !!S.profile && S.profile.role === 'admin';
 
 /* ---- branche: 'haandvaerk' (Kvalitetssikring) eller 'butik' (Vagtplan) ---- */
-const normIndustry = v => (v === 'butik' ? 'butik' : 'haandvaerk');
+/* Butik/vagtplan er udfaset: alle virksomheder er håndværk. Butik-koden nedenfor er slukket via hasShifts() = false. */
+const normIndustry = () => 'haandvaerk';
 const industry = () => normIndustry(S.company && S.company.industry);
 /* ---- adgang: gæst, planlægnings-ret, moduler og egne navne (labels) pr. virksomhed ---- */
 const isGuest = () => !!S.profile && S.profile.role === 'gaest';
@@ -1483,7 +1484,7 @@ const lbl = (k, d) => { const v = LBL()[k]; return typeof v === 'string' && v.tr
 const hasKs = () => industry() === 'haandvaerk' && myOn('ks') && (!isGuest() || isTilsyn() || (S.caseReady && S.photos.some(isCasePt)));
 const hasMap = () => hasKs() && (!isGuest() || isTilsyn()) && myOn('map');
 const hasMat = () => hasKs() && myOn('materials') && !isGuest();
-const hasShifts = () => industry() === 'butik';
+const hasShifts = () => false;
 async function applyChosenPlan(metaPlan) {
     try { const p = metaPlan || localStorage.getItem('unisjak_plan'); if (p === 'standard' || p === 'komplet') { const r = await sb.rpc('choose_company_plan', { p_plan: p }); if (r.error) console.warn(r.error); localStorage.removeItem('unisjak_plan'); } } catch (e) { /* ignore */ }
 }
