@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kom i gang med UniSjak – få appen på din hjemmeskærm</title>
-<meta name="description" content="Se på under et minut, hvordan du får UniSjak på din hjemmeskærm (iPhone og Android), så du åbner den som en almindelig app.">
+<meta name="description" content="Se på under et minut, hvordan du får UniSjak på din hjemmeskærm, så du åbner den som en almindelig app.">
 <meta name="robots" content="noindex, follow">
 <link rel="canonical" href="https://unisjak.dk/kom-i-gang">
 <link rel="icon" type="image/x-icon" href="favicon.ico">
@@ -13,7 +13,7 @@
 <meta name="theme-color" content="#F7F5F1">
 <meta property="og:title" content="Kom i gang med UniSjak">
 <meta property="og:description" content="Se på under et minut, hvordan du får UniSjak på din hjemmeskærm.">
-<meta property="og:image" content="https://unisjak.dk/media/kom-i-gang-iphone.jpg">
+<meta property="og:image" content="https://unisjak.dk/media/kom-i-gang-iphone.jpg?v=2">
 <meta property="og:locale" content="da_DK">
 <style>
 :root{--bg:#F7F5F1;--ink:#12233F;--muted:#566070;--line:#E7E3DA;--card:#fff;--orange:#FF5500;--navy:#12233F}
@@ -27,11 +27,7 @@ header b{font-size:20px;letter-spacing:-.01em}
 h1{font-size:clamp(28px,8vw,38px);line-height:1.08;letter-spacing:-.02em;margin:0 0 10px;font-weight:900}
 h1 span{color:var(--orange)}
 .lead{font-size:17px;color:var(--muted);margin:0 0 22px}
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:18px}
-.tab{appearance:none;border:2px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:800;font-size:17px;padding:16px 10px;border-radius:16px;cursor:pointer}
-.tab[aria-selected="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
-.tab:focus-visible,.btn:focus-visible,summary:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
-.panel[hidden]{display:none}
+.btn:focus-visible,summary:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
 .video{display:block;width:min(100%,330px);margin:0 auto 22px;border-radius:30px;background:#000;box-shadow:0 14px 40px rgba(18,35,63,.22)}
 .note{background:#FFF3E8;border:1px solid #FFD2B0;border-radius:16px;padding:14px 16px;margin:0 0 18px;font-size:15px}
 .note b{display:block;margin-bottom:2px}
@@ -57,56 +53,37 @@ details p{margin:10px 0 0;color:var(--muted)}
   <h1>Få UniSjak på din <span>hjemmeskærm</span></h1>
   <p class="lead">Det tager under et minut. Bagefter åbner du UniSjak som en helt almindelig app.</p>
 
-  <div class="tabs" role="tablist" aria-label="Vælg telefon">
-    <button class="tab" role="tab" id="t-ios" aria-controls="p-ios" aria-selected="true" type="button">iPhone</button>
-    <button class="tab" role="tab" id="t-and" aria-controls="p-and" aria-selected="false" type="button">Android</button>
-  </div>
+  <video class="video" controls playsinline preload="metadata" poster="media/kom-i-gang-iphone.jpg?v=2" aria-label="Video: sådan får du UniSjak på hjemmeskærmen på iPhone">
+    <source src="media/kom-i-gang-iphone.mp4?v=2" type="video/mp4">
+  </video>
 
-  <section class="panel" id="p-ios" role="tabpanel" aria-labelledby="t-ios">
-    <video class="video" controls playsinline preload="metadata" poster="media/kom-i-gang-iphone.jpg" aria-label="Video: sådan får du UniSjak på hjemmeskærmen på iPhone">
-      <source src="media/kom-i-gang-iphone.mp4" type="video/mp4">
-    </video>
-    <div class="note"><b>Åbnede du linket fra din mail?</b>Mailprogrammet har sin egen browser, hvor det ikke virker. Tryk på <b style="display:inline">kompas-ikonet</b> eller <b style="display:inline">···</b> og vælg <b style="display:inline">Åbn i Safari</b> først.</div>
-    <ol class="steps">
-      <li><div><b>Tryk på menuen</b> nederst i Safari<small>Ikonet med de tre streger til venstre for unisjak.dk</small></div></li>
-      <li><div><b>Tryk på Del</b></div></li>
-      <li><div><b>Stryg op</b> i listen<small>Så du kan se hele listen</small></div></li>
-      <li><div><b>Tryk på Føj til hjemmeskærm</b></div></li>
-      <li><div><b>Tryk på Tilføj</b> øverst til højre<small>Lad "Åbn som webapp" stå slået til</small></div></li>
-    </ol>
-  </section>
+  <div class="note"><b>Åbnede du linket fra din mail?</b>Mailprogrammet har sin egen browser, hvor det ikke virker. Åbn <b style="display:inline">unisjak.dk</b> i <b style="display:inline">Chrome</b> eller <b style="display:inline">Safari</b> først.</div>
 
-  <section class="panel" id="p-and" role="tabpanel" aria-labelledby="t-and" hidden>
-    <div class="note"><b>Brug Chrome</b>Åbnede du linket fra din mail? Tryk på <b style="display:inline">⋮</b> og vælg <b style="display:inline">Åbn i Chrome</b> først.</div>
-    <ol class="steps">
-      <li><div><b>Tryk på ⋮</b> øverst til højre i Chrome<small>De tre prikker</small></div></li>
+  <ol class="steps">
+    <li><div><b>Tryk på Del-knappen</b> øverst, ved siden af unisjak.dk<small>Firkanten med pilen op. I Safari: tryk på menuen nederst og vælg Del</small></div></li>
+    <li><div><b>Stryg op</b> i listen<small>Så du kan se hele listen</small></div></li>
+    <li><div><b>Tryk på Føj til hjemmeskærm</b></div></li>
+    <li><div><b>Tryk på Tilføj</b> øverst til højre<small>Lad "Åbn som webapp" stå slået til</small></div></li>
+  </ol>
+
+  <details><summary>Har du Android?</summary>
+    <ol class="steps" style="margin-top:12px">
+      <li><div><b>Åbn unisjak.dk i Chrome</b></div></li>
+      <li><div><b>Tryk på ⋮</b> øverst til højre<small>De tre prikker</small></div></li>
       <li><div><b>Tryk på Installer app</b><small>Står der i stedet Føj til startskærm, så tryk på den</small></div></li>
-      <li><div><b>Tryk på Installer</b></div></li>
-      <li><div><b>Find UniSjak</b> blandt dine apps<small>Hold fingeren på ikonet og træk det frem på startskærmen, hvis du vil</small></div></li>
+      <li><div><b>Tryk på Installer</b>, og find UniSjak blandt dine apps</div></li>
     </ol>
-  </section>
+  </details>
 
   <a class="btn" href="/">Gå til UniSjak og log ind</a>
 
   <h2 style="font-size:20px;margin:30px 0 10px">Spørgsmål</h2>
   <details><summary>Hvilken e-mail skal jeg bruge?</summary><p>Brug præcis den e-mailadresse, som invitationen blev sendt til. Så kommer du automatisk ind i din virksomhed.</p></details>
-  <details><summary>Jeg kan ikke finde "Føj til hjemmeskærm"</summary><p>Så er du ikke i Safari. Åbn unisjak.dk direkte i Safari og prøv igen. I Chrome på iPhone ligger valget under Del-knappen i adresselinjen.</p></details>
+  <details><summary>Jeg kan ikke finde "Føj til hjemmeskærm"</summary><p>Så er du sandsynligvis i mailprogrammets egen browser. Åbn unisjak.dk direkte i Chrome eller Safari og prøv igen. Valget ligger i listen under Del-knappen.</p></details>
   <details><summary>Skal jeg hente noget i App Store eller Google Play?</summary><p>Nej. UniSjak åbner direkte fra hjemmeskærmen, uden at du skal hente noget.</p></details>
 
   <p class="help">Brug for hjælp? Skriv til <a href="mailto:hej@unisjak.dk">hej@unisjak.dk</a></p>
 </div>
-<script>
-(function(){
-  var tabs={ios:document.getElementById('t-ios'),and:document.getElementById('t-and')},panels={ios:document.getElementById('p-ios'),and:document.getElementById('p-and')};
-  function pick(k){
-    for(var n in tabs){var on=n===k;tabs[n].setAttribute('aria-selected',on?'true':'false');panels[n].hidden=!on;}
-    if(k!=='ios'){var v=panels.ios.querySelector('video');if(v&&!v.paused)v.pause();}
-  }
-  tabs.ios.addEventListener('click',function(){pick('ios')});
-  tabs.and.addEventListener('click',function(){pick('and')});
-  var ua=navigator.userAgent||'';
-  if(/android/i.test(ua))pick('and');
-})();
-</script>
+
 </body>
 </html>
