@@ -3231,9 +3231,19 @@ function empBoxHtml(box) {
     const loose = S.invitations.filter(i => !i.profile_id && !i.accepted_at);
     if (loose.length) h += `<div class="space-y-2 pt-1"><p class="text-[10px] uppercase font-bold text-gray-400">Åbne invitationer</p>` + loose.map(i =>
         `<div class="flex justify-between items-center bg-gray-900/80 border border-gray-800 rounded-xl p-3 text-xs"><div class="min-w-0"><p class="font-bold text-white truncate">${esc(i.full_name)} ${roleBadge(i.role)}</p><p class="text-gray-400 truncate">${esc(i.email)}</p></div>` +
-        `<div class="flex shrink-0"><button data-act="resend-inv" data-id="${i.id}" class="text-sky-300 p-2" aria-label="Send invitationsmail igen"><i class="fa-solid fa-paper-plane"></i></button><button data-act="revoke-inv" data-id="${i.id}" class="text-red-400 p-2"><i class="fa-solid fa-trash"></i></button></div></div>`).join('') + `</div>`;
+        `<div class="flex shrink-0"><button data-act="edit-inv" data-id="${i.id}" class="text-gray-300 p-2" aria-label="Ret e-mail"><i class="fa-solid fa-pen"></i></button><button data-act="resend-inv" data-id="${i.id}" class="text-sky-300 p-2" aria-label="Send invitationsmail igen"><i class="fa-solid fa-paper-plane"></i></button><button data-act="revoke-inv" data-id="${i.id}" class="text-red-400 p-2"><i class="fa-solid fa-trash"></i></button></div></div>`).join('') + `</div>`;
     if (admin) h += `<button type="button" data-act="test-mail" class="w-full text-[11px] text-gray-500 hover:text-gray-300 py-1.5">Send testmail til mig</button>`;
     return h + `</div>`;
+}
+async function editInvitationEmail(id) {
+    const iv = S.invitations.find(x => x.id === id); if (!iv) return;
+    const v = window.prompt('Ny e-mail til ' + iv.full_name + ':', iv.email); if (v == null) return;
+    const e = v.trim().toLowerCase(); if (e === iv.email) return;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return toast('Skriv en gyldig e-mailadresse.');
+    const r = await sb.rpc('update_invitation_email', { p_id: id, p_email: e });
+    if (r.error) return fail(r.error);
+    iv.email = e; renderTeam();
+    await sendInviteMail(e, invLangStore(e));
 }
 function empFilter(el, root) {
     root = root || el.closest('[data-teamroot]'); if (!root) return;
@@ -10967,6 +10977,7 @@ async function handleAct(act, el) {
         case 'new-project': return openNewCaseModal();
         case 'toggle-active': return setActive(d.user, d.val === '1');
         case 'invite': return invite(el);
+        case 'edit-inv': return editInvitationEmail(d.id);
         case 'revoke-inv': return revokeInvitation(d.id);
         case 'shot-del': return shotDelete(Number(d.i));
         case 'shot-add': return shotAdd(d.src, d.tgt);
