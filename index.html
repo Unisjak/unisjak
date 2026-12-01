@@ -815,10 +815,11 @@
                     <div id="ks-head-btns" class="flex space-x-2"><button data-voiceonly onclick="quickVoice('ks')" class="bg-red-600 text-white px-3.5 py-2.5 rounded-lg text-sm font-bold shadow flex items-center space-x-1.5"><i class="fa-solid fa-microphone"></i><span>Indtal</span></button><button onclick="triggerCamera('ks')" class="brand-orange text-white px-4 py-2.5 rounded-lg text-sm font-bold shadow flex items-center space-x-1.5"><i class="fa-solid fa-camera"></i><span>Nyt foto</span></button></div>
                 </div>
                 <button id="ks-export-btn" onclick="openExport('ks')" class="w-full bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 py-3 rounded-xl font-bold text-sm flex items-center justify-center space-x-2"><i class="fa-solid fa-file-export text-orange-400"></i><span>Eksportér KS-rapport</span></button>
-                <div class="bg-card border border-card rounded-2xl p-2 space-y-2">
-                    <div class="flex justify-between items-center px-1"><span class="text-[10px] font-bold uppercase text-gray-400">Byggepladskort</span><span class="text-[10px] text-orange-400 font-semibold" id="map-point-count">0 punkter</span></div>
-                    <div id="leaflet-map" class="w-full h-48 rounded-xl overflow-hidden border border-gray-800 z-0"></div>
-                </div>
+                <button id="ks-map-card" type="button" onclick="switchTab('map')" class="w-full bg-card border border-card rounded-2xl px-4 py-4 flex items-center gap-4 text-left active:scale-[.98]">
+                    <span class="w-12 h-12 rounded-xl brand-orange text-white flex items-center justify-center text-xl shrink-0"><i class="fa-solid fa-map"></i></span>
+                    <span class="flex-1 min-w-0"><span class="block text-base font-black text-white">Se byggepladskort</span><span id="map-point-count" class="block text-sm text-orange-400 font-semibold">0 punkter</span></span>
+                    <i class="fa-solid fa-chevron-right text-gray-500"></i>
+                </button>
                 <div id="ks-tilsyn-stat"></div>
                 <div id="ks-tilsyn-bar" class="hidden space-y-2"><button type="button" onclick="tilsynNew('Afvigelse')" class="w-full bg-red-600 text-white py-5 rounded-2xl text-lg font-black shadow flex items-center justify-center gap-3 active:scale-[.98]"><i class="fa-solid fa-camera"></i>Ny fejl og mangel</button><button type="button" onclick="tilsynNew('Sikkerhed')" class="w-full bg-amber-500 text-gray-950 py-5 rounded-2xl text-lg font-black shadow flex items-center justify-center gap-3 active:scale-[.98]"><i class="fa-solid fa-triangle-exclamation"></i>Ny sikkerhed</button></div>
                 <div id="ks-extra-bar" class="hidden"></div>
@@ -1467,7 +1468,7 @@ function applyIndustry() {
     const set = (el, on) => { if (el) el.style.display = on ? '' : 'none'; };
     const g = isGuest(), mat = hasMat(), tm = myOn('time') && !g, tk = myOn('tasks'), shOn = sh && modOn('shifts') && !g, plOn = !sh && hasPlan();
     ['pc-nav-ks', 'pc-view-ks', 'nav-ks', 'tab-ks'].forEach(id => set($(id), ks));
-    ['pc-nav-map', 'pc-view-map', 'nav-map', 'tab-map'].forEach(id => set($(id), hasMap()));
+    ['pc-nav-map', 'pc-view-map', 'nav-map', 'tab-map', 'ks-map-card'].forEach(id => set($(id), hasMap()));
     if (!hasMap() && S.pcView === 'map' && !MP.sa) switchPcView('overview');
     if (!hasMap() && S.mobTab === 'map' && !MP.sa) switchTab('home');
     ['pc-nav-materials', 'pc-view-materials', 'nav-materials', 'tab-materials'].forEach(id => set($(id), mat));
@@ -6401,7 +6402,7 @@ function updateMaps() {
     try { mapSync(); } catch (e) { console.error('mapSync', e); }
     const nums = numbering();
     const pts = photosOf('ks').filter(p => p.lat != null && p.lng != null);
-    $('map-point-count').textContent = pts.length + ' punkter';
+    $('map-point-count').textContent = pts.length === 1 ? '1 punkt' : pts.length + ' punkter';
     const sig = S.currentProject + '|' + (mobileMap ? 1 : 0) + (pcMap ? 1 : 0) + '|' + pts.map(p => p.id + ':' + (p.title || '') + (p.note || '')).join(',');
     if (sig === lastMapSig) return;
     lastMapSig = sig;
@@ -6525,7 +6526,6 @@ function switchTab(tab) {
         const nav = $('nav-' + t); if (nav) { nav.className = 'flex flex-col items-center flex-1 min-w-0 py-2 justify-center ' + (t === tab ? 'active-tab' : 'inactive-tab'); }
     });
     navLayout();
-    if (tab === 'ks') setTimeout(initMobileMap, 200);
     if (tab === 'map') { if (MP.sa) mapSaReset(); mapOpen(); } else mapStopLocate();
     if (tab === 'overview') renderMobOverview();
     if (tab === 'conv') cvEnter();
