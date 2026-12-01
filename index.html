@@ -431,8 +431,11 @@
             </div>
 
             <div id="auth-form-signup" class="hidden space-y-4">
+                <div id="su-invite-box" class="hidden rounded-xl border border-green-700/50 bg-green-950/30 p-4 text-sm text-green-200"><p class="font-black text-base text-green-100">Du er inviteret til <span id="su-invite-co"></span></p><p class="mt-1">Vælg en adgangskode, så er du klar. Resten er udfyldt.</p></div>
+                <div id="su-mode" class="flex bg-gray-900 p-1 rounded-xl border border-gray-800" role="group" aria-label="Hvem er du?"><button type="button" id="su-mode-new" onclick="suMode('new')" class="flex-1 py-2.5 text-xs font-bold rounded-lg transition">Jeg opretter en virksomhed</button><button type="button" id="su-mode-inv" onclick="suMode('invited')" class="flex-1 py-2.5 text-xs font-bold rounded-lg transition">Min formand har inviteret mig</button></div>
+                <p id="su-mode-hint" class="hidden text-xs text-gray-400">Skriv præcis den e-mail, din formand har inviteret. Så kommer du automatisk ind i virksomheden, når du har bekræftet din e-mail.</p>
                 <div><label class="lbl">Dit navn</label><input type="text" id="su-name" autocomplete="name" placeholder="f.eks. Morten Kampmann Jacobsen" class="inp"></div>
-                <div><label class="lbl">Virksomhedsnavn</label><input type="text" id="su-company" placeholder="f.eks. Kampmann Entreprenør ApS" class="inp"><p class="text-[10px] text-gray-500 mt-1">Lad feltet stå tomt, hvis din formand har inviteret dig.</p></div>
+                <div id="su-w-company"><label class="lbl">Virksomhedsnavn</label><input type="text" id="su-company" placeholder="f.eks. Kampmann Entreprenør ApS" class="inp"></div>
                 <select id="su-industry" class="hidden"><option value="haandvaerk" selected>Håndværk &amp; Byggeri</option></select>
                 <div><label class="lbl">E-mail</label><input type="email" id="su-email" autocomplete="username" placeholder="din@email.dk" class="inp"></div>
                 <div><label class="lbl">Vælg adgangskode (mindst 8 tegn)</label><input type="password" id="su-pass" autocomplete="new-password" placeholder="••••••••" class="inp"></div>
@@ -1757,9 +1760,41 @@ async function doLogin(btn) {
     $('login-password').value = '';
     // Resten sker i onAuthStateChange
 }
+/* ---- invitationslink (?inv=<id>): tilmeldingen kender virksomhed, navn og e-mail, så medarbejderen kun vælger en adgangskode ---- */
+const INV = { id: null, ok: false, bad: false, company: '', email: '', name: '' };
+const SU = { mode: 'new' };
+function suMode(m) {
+    SU.mode = m === 'invited' ? 'invited' : 'new';
+    const on = 'flex-1 py-2.5 text-xs font-bold rounded-lg transition bg-orange-600 text-white', off = 'flex-1 py-2.5 text-xs font-bold rounded-lg transition text-gray-400 hover:text-white';
+    $('su-mode-new').className = SU.mode === 'new' ? on : off; $('su-mode-inv').className = SU.mode === 'invited' ? on : off;
+    show('su-w-company', SU.mode === 'new' && !INV.ok); show('su-mode-hint', SU.mode === 'invited' && !INV.ok);
+}
+function invApply() {
+    show('su-invite-box', true); $('su-invite-co').textContent = INV.company; show('su-mode', false); show('su-mode-hint', false); show('su-w-company', false);
+    if (!$('su-name').value.trim()) $('su-name').value = INV.name || '';
+    $('su-email').value = INV.email; $('su-email').readOnly = true;
+}
+function invClear() { INV.ok = false; INV.bad = false; show('su-invite-box', false); show('su-mode', true); $('su-email').readOnly = false; suMode(SU.mode); }
+function showLanding() {
+    if (INV.ok) { showScreen('auth'); switchAuthTab('signup'); invApply(); return; }
+    if (INV.bad) { INV.bad = false; showScreen('auth'); switchAuthTab('login'); authMsg('Linket til invitationen virker ikke længere (brugt eller udløbet). Har du allerede oprettet dig, så log ind her. Ellers kan din formand sende en ny invitation.'); return; }
+    showScreen('landing');
+}
+function invBoot() {
+    let id = ''; try { id = new URLSearchParams(location.search).get('inv') || ''; } catch (e) { /* ignore */ }
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return;
+    try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* ignore */ }
+    INV.id = id;
+    sb.rpc('invitation_info', { p_id: id }).then(r => {
+        const row = r && !r.error && Array.isArray(r.data) ? r.data[0] : null;
+        if (r && r.error) { console.warn('invitation_info', r.error); return; }
+        if (row) Object.assign(INV, { ok: true, company: String(row.company_name || ''), email: String(row.email || '').toLowerCase(), name: String(row.full_name || '') }); else INV.bad = true;
+        if (!S.started && !S.resolving && !S.session) showLanding();
+    }).catch(e => console.warn('invitation_info', e));
+}
 async function doSignup(btn) {
-    const name = $('su-name').value.trim(), company = $('su-company').value.trim();
-    const email = $('su-email').value.trim().toLowerCase(), password = $('su-pass').value;
+    const name = $('su-name').value.trim(), company = (INV.ok || SU.mode === 'invited') ? '' : $('su-company').value.trim();
+    const email = (INV.ok ? INV.email : $('su-email').value.trim().toLowerCase()), password = $('su-pass').value;
     if (name.length < 2 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return authMsg('Udfyld dit navn og en gyldig e-mail.');
     if (password.length < 8) return authMsg('Adgangskoden skal være mindst 8 tegn.');
     if (company && !$('su-industry').value) return authMsg('Vælg branche – den kan ikke ændres bagefter.');
@@ -1775,7 +1810,7 @@ async function doSignup(btn) {
     }
     $('su-pass').value = '';
     if (!data.session) {
-        authMsg('Vi har sendt en e-mail til ' + email + '. Åbn den, bekræft din konto, og log derefter ind her.', 'ok');
+        authMsg(INV.ok ? 'Næsten færdig! Vi har sendt en e-mail til ' + email + '. Åbn den og tryk på bekræft, så kommer du direkte ind i ' + INV.company + '.' : 'Vi har sendt en e-mail til ' + email + '. Åbn den, bekræft din konto, og log derefter ind her.', 'ok');
     }
 }
 async function doForgot() {
@@ -1799,7 +1834,7 @@ async function doSetNewPassword(btn) {
 async function doLogout() {
     await sb.auth.signOut();
     resetApp();
-    showScreen('landing');
+    showLanding();
 }
 
 function resetApp() {
@@ -1881,7 +1916,8 @@ async function doOnboard(btn) {
 }
 
 async function handleSession(session) {
-    if (!session) { resetApp(); showScreen('landing'); return; }
+    if (session) INV.ok = false;
+    if (!session) { resetApp(); showLanding(); return; }
     if ((S.started || S.saMode) && S.profile && S.profile.id === session.user.id) { S.session = session; return; }
     if (S.resolving) return;
     S.resolving = true;
@@ -1898,7 +1934,7 @@ async function handleSession(session) {
 }
 
 function onAuthEvent(event, session) {
-    if (event === 'SIGNED_OUT') { resetApp(); showScreen('landing'); return; }
+    if (event === 'SIGNED_OUT') { resetApp(); showLanding(); return; }
     if (event === 'PASSWORD_RECOVERY') { S.session = session; show('modal-recovery', true); }
     if (event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') { if (session) S.session = session; return; }
     if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'PASSWORD_RECOVERY') handleSession(session);
@@ -12462,7 +12498,7 @@ async function mapReportImages(list, nums) {
 }
 
 (function init() {
-    switchAuthTab('login');
+    switchAuthTab('login'); suMode('new'); invBoot();
     lpPack();
     loadGlobalSettings(); setInterval(loadGlobalSettings, 300000);
     $('timer-date-input').value = fmtDate(new Date());

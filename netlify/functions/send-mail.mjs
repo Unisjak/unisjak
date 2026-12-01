@@ -76,7 +76,7 @@ export default async (req) => {
     if (b.action === 'invite') {
       const email = clean(b.email, 120).toLowerCase();
       if (!EMAIL.test(email)) return json({ error: 'to' }, 400);
-      let inv = (await rest(`invitations?email=eq.${encodeURIComponent(email)}&accepted_at=is.null&company_id=eq.${encodeURIComponent(prof.company_id)}&select=full_name,role,expires_at`))?.[0];
+      let inv = (await rest(`invitations?email=eq.${encodeURIComponent(email)}&accepted_at=is.null&company_id=eq.${encodeURIComponent(prof.company_id)}&select=id,full_name,role,expires_at`))?.[0];
       let company = '';
       if (inv) {
         const co = (await rest(`companies?id=eq.${encodeURIComponent(prof.company_id)}&select=name`))?.[0];
@@ -93,8 +93,9 @@ export default async (req) => {
       company = company || 'UniSjak';
       const name = clean(inv.full_name, 80);
       const guide = siteUrl + '/kom-i-gang';
-      const text = `${t.hi(name)}\n\n${t.body(who, company)}\n\n${t.how(email)}\n${siteUrl}\n\n${t.vid}\n${guide}\n\n${t.foot}`;
-      const html = shell(`<p style="font-size:16px;font-weight:700">${esc(t.hi(name))}</p><p style="font-size:15px;line-height:1.5">${esc(t.body(who, company))}</p><p style="font-size:15px;line-height:1.5">${esc(t.how(email))}</p>${btnHtml(siteUrl, t.btn)}${guideHtml(guide, t)}<p style="font-size:12px;color:#78716c">${esc(t.foot)}</p>`, siteUrl);
+      const link = (inv.id && /^[0-9a-f-]{36}$/i.test(String(inv.id))) ? siteUrl + '/?inv=' + inv.id : siteUrl;   // linket kender invitationen, så tilmeldingen er forudfyldt
+      const text = `${t.hi(name)}\n\n${t.body(who, company)}\n\n${t.how(email)}\n${link}\n\n${t.vid}\n${guide}\n\n${t.foot}`;
+      const html = shell(`<p style="font-size:16px;font-weight:700">${esc(t.hi(name))}</p><p style="font-size:15px;line-height:1.5">${esc(t.body(who, company))}</p><p style="font-size:15px;line-height:1.5">${esc(t.how(email))}</p>${btnHtml(link, t.btn)}${guideHtml(guide, t)}<p style="font-size:12px;color:#78716c">${esc(t.foot)}</p>`, siteUrl);
       const ok = await resend(env, { to: [email], subject: t.subj(company), text, html, reply_to: user.email });
       return ok ? json({ ok: true }) : json({ error: 'upstream' }, 502);
     }
