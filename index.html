@@ -648,7 +648,11 @@
                             <h3 class="font-black text-base text-white">Live KS-Kort</h3>
                             <button onclick="openExport('ks')" class="bg-orange-600 hover:bg-orange-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold flex items-center space-x-1.5"><i class="fa-solid fa-file-export"></i><span>Eksportér KS</span></button>
                         </div>
-                        <div id="pc-leaflet-map" class="w-full h-64 rounded-xl border border-gray-800 z-0"></div>
+                        <button id="pc-map-card" type="button" onclick="switchPcView('map')" class="w-full bg-gray-800/60 hover:bg-gray-800 border border-gray-700 rounded-xl px-4 py-4 flex items-center gap-4 text-left">
+                            <span class="w-12 h-12 rounded-xl brand-orange text-white flex items-center justify-center text-xl shrink-0"><i class="fa-solid fa-map"></i></span>
+                            <span class="flex-1 min-w-0"><span class="block text-base font-black text-white">Se byggepladskort</span><span id="pc-map-point-count" class="block text-sm text-orange-400 font-semibold">0 punkter</span></span>
+                            <i class="fa-solid fa-chevron-right text-gray-500"></i>
+                        </button>
                         <div class="space-y-2 max-h-48 overflow-y-auto pr-1" id="pc-overview-ks-list"></div>
                     </div>
                 </div>
@@ -1501,7 +1505,8 @@ function applyIndustry() {
     set(kpiCard, ks);
     kpiCard.parentElement.classList.toggle('grid-cols-4', ks);
     kpiCard.parentElement.classList.toggle('grid-cols-3', !ks);
-    set($('pc-leaflet-map').parentElement, ks);
+    set($('pc-map-card').parentElement, ks);
+    set($('pc-map-card'), hasMap());
     const tableCard = $('pc-week-table-body').closest('div[class*="col-span-"]');
     if (tableCard) { tableCard.classList.toggle('col-span-7', ks); tableCard.classList.toggle('col-span-12', !ks); }
     if (!ks && S.pcView === 'ks') switchPcView('overview');
@@ -6402,7 +6407,9 @@ function updateMaps() {
     try { mapSync(); } catch (e) { console.error('mapSync', e); }
     const nums = numbering();
     const pts = photosOf('ks').filter(p => p.lat != null && p.lng != null);
-    $('map-point-count').textContent = pts.length === 1 ? '1 punkt' : pts.length + ' punkter';
+    const cnt = pts.length === 1 ? '1 punkt' : pts.length + ' punkter';
+    $('map-point-count').textContent = cnt;
+    const pcCnt = $('pc-map-point-count'); if (pcCnt) pcCnt.textContent = cnt;
     const sig = S.currentProject + '|' + (mobileMap ? 1 : 0) + (pcMap ? 1 : 0) + '|' + pts.map(p => p.id + ':' + (p.title || '') + (p.note || '')).join(',');
     if (sig === lastMapSig) return;
     lastMapSig = sig;
