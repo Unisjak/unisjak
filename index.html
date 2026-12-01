@@ -1468,8 +1468,10 @@ const FEATS = [['time', 'Timer', 'fa-clock'], ['ks', 'Kvalitetssikring (KS)', 'f
 /* Funktion pr. medarbejder: tildelt af admin (profiles.features) – og aldrig ud over virksomhedens pakke (modOn). Uden valg gælder gamle standarder. */
 function uAllows(p, k) {
     if (!p) return true;
-    if (p.role === 'admin' || p.role === 'formand') return true;
+    if (p.role === 'admin') return true;
     const f = p.features && typeof p.features === 'object' ? p.features : {};
+    if (k === 'compact') return f.compact === true;      // komprimering: kun admin som standard, alle andre tilvælges af admin
+    if (p.role === 'formand') return true;
     if (k in f) return f[k] === true;
     if (k === 'plan') return p.perm_plan === true || !('perm_plan' in p);
     if (k === 'map') return p.perm_map !== false;
@@ -4474,9 +4476,9 @@ function empModalHtml(id) {
     if (hasKs() && modOn('map') && !mgrRole && ('perm_map' in p)) h += `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl p-3.5 cursor-pointer"><span class="min-w-0"><span class="block font-black text-sm text-white"><i class="fa-solid fa-map text-orange-500 mr-1.5"></i>Må se Byggepladskort</span><span class="block text-[11px] text-gray-400">Som standard slået til</span></span><input type="checkbox" data-chg="emp-perm-map" data-user="${p.id}" class="w-6 h-6 accent-orange-500" ${p.perm_map !== false ? 'checked' : ''}></label>`;
     }
     if (admin && !g && industry() === 'haandvaerk') {
-        const avail = FEATS.filter(([k]) => k === 'compact' ? compactCo() : modOn(k));
-        h += mgrRole ? `<p class="text-xs text-gray-400 bg-gray-900 border border-gray-800 rounded-xl p-3"><i class="fa-solid fa-key text-orange-500 mr-1.5"></i>Admin har adgang til alle funktioner i pakken.</p>`
-            : (('features' in p) ? `<div><span class="lbl">Funktioner (${planOf() === 'standard' ? 'Standard' : 'Komplet'})</span><div class="space-y-1.5">${avail.map(([k, t, ic]) => `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl p-3.5 cursor-pointer"><span class="font-black text-sm text-white"><i class="fa-solid ${ic} text-orange-500 mr-1.5"></i>${t}</span><input type="checkbox" data-chg="emp-feat" data-k="${k}" data-user="${p.id}" ${uAllows(p, k) ? 'checked' : ''} class="w-6 h-6 accent-orange-500"></label>`).join('')}</div>${planOf() === 'standard' ? '<p class="text-[11px] text-gray-500 mt-1">Beskeder, Planlægning, Byggepladskort, Opgaver og Materialer er ikke med i Standard. Skift til Komplet for at give adgang.</p>' : ''}</div>` : '');
+        const avail = FEATS.filter(([k]) => k === 'compact' ? compactCo() : modOn(k)).filter(([k]) => p.role !== 'formand' || k === 'compact');
+        h += p.role === 'admin' ? `<p class="text-xs text-gray-400 bg-gray-900 border border-gray-800 rounded-xl p-3"><i class="fa-solid fa-key text-orange-500 mr-1.5"></i>Admin har adgang til alle funktioner i pakken.</p>`
+            : (('features' in p && avail.length) ? `<div><span class="lbl">${p.role === 'formand' ? 'Ekstra funktioner' : 'Funktioner (' + (planOf() === 'standard' ? 'Standard' : 'Komplet') + ')'}</span><div class="space-y-1.5">${avail.map(([k, t, ic]) => `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl p-3.5 cursor-pointer"><span class="font-black text-sm text-white"><i class="fa-solid ${ic} text-orange-500 mr-1.5"></i>${t}</span><input type="checkbox" data-chg="emp-feat" data-k="${k}" data-user="${p.id}" ${uAllows(p, k) ? 'checked' : ''} class="w-6 h-6 accent-orange-500"></label>`).join('')}</div>${planOf() === 'standard' ? '<p class="text-[11px] text-gray-500 mt-1">Beskeder, Planlægning, Byggepladskort, Opgaver og Materialer er ikke med i Standard. Skift til Komplet for at give adgang.</p>' : ''}</div>` : '');
     }
     if (admin && 'lang' in p) h += row('Sprog', `<select data-chg="staff-lang" data-user="${p.id}" class="inp" aria-label="Sprog">${Object.keys(UG_LANGS).map(l => `<option value="${l}" ${(p.lang || 'da') === l ? 'selected' : ''}>${UG_LANGS[l]}</option>`).join('')}</select>`);
     if (admin && !g && 'employee_no' in p) h += row('Medarbejdernummer (til løn)', `<input data-chg="set-eno" data-user="${p.id}" class="inp" maxlength="30" value="${esc(p.employee_no || '')}" placeholder="Valgfrit">`);
