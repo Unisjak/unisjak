@@ -1853,7 +1853,7 @@ function resetApp() {
     if (S.channel) { try { sb.removeChannel(S.channel); } catch (e) {} S.channel = null; }
     if (S.chCompany) { try { sb.removeChannel(S.chCompany); } catch (e) {} S.chCompany = null; }
     if (S.chPlan) { try { sb.removeChannel(S.chPlan); } catch (e) {} S.chPlan = null; }
-    Object.assign(S, {
+    Object.assign(S, { contacts: null, contactsBusy: false,
         session: null, profile: null, company: null, logo: null, started: false,
         projects: [], members: [], profiles: [], time: [], approvals: [], photos: [], tasks: [], shifts: [], invitations: [], taskUpdates: [], updReady: false, ksUpdates: [], caseReady: false,
         urls: {}, range: { time: null, shifts: null }, weekOffset: 0, shiftOffset: 0, live: 'wait'
@@ -3168,7 +3168,7 @@ const logoBoxHtml = (b64, chg, delAct, hint) =>
 function teamHtml() {
     const mgr = isManager(), admin = isAdmin(), me = S.profile;
     const box = 'bg-card border border-card rounded-2xl p-4 md:p-6 space-y-3';
-    let h = pushBoxHtml(box);
+    let h = pushBoxHtml(box) + contactsHtml(box);
     if (admin) h += `<div class="${box} md:col-span-2"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-image text-orange-500 mr-2"></i>Virksomhedslogo</h3>` +
         logoBoxHtml(S.logo && S.logo.b64, 'logo-file', 'logo-del', 'Vises øverst på alle PDF\'er sammen med virksomhedsnavnet og teksten "Genereret af UniSjak.dk". PNG eller JPG.') + `</div>`;
     if (mgr) {
@@ -3203,6 +3203,7 @@ function teamHtml() {
     }
     h += `<div class="${box}"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-user-shield text-orange-500 mr-2"></i>Din profil</h3>` +
         `<div><label class="lbl">Dit navn</label><div class="flex gap-2"><input data-f="my-name" class="inp flex-1" value="${esc(me.full_name)}"><button data-act="save-name" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div></div>` +
+        `<div><label class="lbl">Dit telefonnummer</label><div class="flex gap-2"><input data-f="my-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" class="inp flex-1" placeholder="Fx 12 34 56 78" value="${esc(me.phone || '')}"><button data-act="save-phone" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div><p class="text-[10px] text-gray-500 mt-1">Vises i Kontakt for dine kollegaer, så de kan ringe til dig. Tomt felt = ingen kan se et nummer.</p></div>` +
         `<div><label class="lbl">Ny adgangskode (mindst 8 tegn)</label><div class="flex gap-2"><input data-f="my-pass" type="password" autocomplete="new-password" class="inp flex-1"><button data-act="save-pass" class="bg-gray-700 text-white px-5 rounded-xl font-bold">Skift</button></div></div>` +
         `<div><label class="lbl">${esc(tr('lang'))} / Language</label><select data-chg="set-lang" class="inp">${Object.keys(UG_LANGS).map(l => `<option value="${l}" ${myLang() === l ? 'selected' : ''}>${UG_LANGS[l]}</option>`).join('')}</select></div>` +
         `<p class="text-[11px] text-gray-500">Din rolle: <b class="text-orange-400">${roleLabel(me.role)}</b></p>` +
@@ -3881,6 +3882,7 @@ function saLeadHtml() {
         `<div><label class="lbl">Virksomhed / organisation</label><div class="flex gap-2"><input data-sa-f="name" class="inp flex-1" maxlength="160" placeholder="Navn eller CVR"><button type="button" data-act="sa-cvr" class="shrink-0 bg-gray-800 border border-gray-700 text-sky-300 px-4 rounded-xl text-sm font-black"><i class="fa-solid fa-magnifying-glass mr-1.5"></i>Find i CVR</button></div><p id="sa-cvr-info" class="text-[11px] text-gray-400 mt-1.5"></p></div>` +
         `<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Type</label><select data-sa-f="segment" class="inp">${SA_SEG.map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></div><div><label class="lbl">CVR (valgfri)</label><input data-sa-f="cvr" class="inp" maxlength="8" inputmode="numeric"></div></div>` +
         `<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Kontakt – navn</label><input data-sa-f="c_name" class="inp" maxlength="120"></div><div><label class="lbl">Kontakt – e-mail</label><input data-sa-f="c_email" type="email" class="inp" maxlength="320"></div></div>` +
+        `<div><label class="lbl">Kontakt – telefon</label><input data-sa-f="c_phone" type="tel" inputmode="tel" autocomplete="off" class="inp" maxlength="40" placeholder="Fx 12 34 56 78"></div>` +
         `<div><label class="lbl">Hvor kom de fra? (valgfri)</label><input data-sa-f="source" class="inp" maxlength="120" placeholder="Fx anbefaling, messe, hjemmeside"></div>` +
         `<button type="button" data-act="sa-lead-create" class="w-full brand-orange text-white py-4 rounded-xl font-black">Gem lead</button>`;
 }
@@ -4021,11 +4023,11 @@ async function saLeadCreate() {
     if (f('name').length < 1) return toast('Skriv navnet på virksomheden.');
     if (email && !saEmailOk(email)) return toast('E-mailen ser ikke rigtig ud.');
     if (f('cvr') && !/^[0-9]{8}$/.test(f('cvr'))) return toast('CVR skal være 8 cifre.');
-    const r = await sb.from('crm_accounts').insert({ name: f('name'), stage: 'lead', segment: f('segment') || null, cvr: f('cvr') || null, source: f('source') || null }).select().single();
+    const r = await sb.from('crm_accounts').insert({ name: f('name'), stage: 'lead', segment: f('segment') || null, cvr: f('cvr') || null, source: f('source') || null, phone: f('c_phone') || null }).select().single();
     if (r.error) return fail(r.error);
     const ci = S.sa.cvrInfo; S.sa.cvrInfo = null;
     if (ci && ci.cvr === f('cvr')) { const t = ['CVR ' + ci.cvr, ci.address && (ci.address + ', ' + ci.zip + ' ' + ci.city), ci.industry, ci.employees && (ci.employees + ' ansatte'), ci.phone && ('Tlf. ' + ci.phone)].filter(Boolean).join(' · '); await sb.from('crm_events').insert({ account_id: r.data.id, kind: 'note', text: t }); }
-    if (f('c_name') || email) { const k = await sb.from('crm_contacts').insert({ account_id: r.data.id, name: f('c_name') || email, email: email || null }); if (k.error) fail(k.error); }
+    if (f('c_name') || email || f('c_phone')) { const k = await sb.from('crm_contacts').insert({ account_id: r.data.id, name: f('c_name') || email || f('c_phone'), email: email || null, phone: f('c_phone') || null }); if (k.error) fail(k.error); }
     await saReload(); await saOpenAcct(r.data.id);
 }
 async function saAcctSave() {
@@ -4473,6 +4475,7 @@ function empModalHtml(id) {
     let h = `<div class="flex items-center gap-2 flex-wrap">${roleBadge(p.role, p.guest_kind)}${staffBadge(p)}${p.active ? '' : '<span class="text-[11px] font-bold text-gray-400">inaktiv</span>'}</div>`;
     if (admin) h += row('Navn', `<div class="flex gap-2"><input data-f="emp-name" class="inp flex-1" maxlength="120" value="${esc(p.full_name)}"><button type="button" data-act="emp-name-save" data-user="${p.id}" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div>`);
     if (admin && !p.is_draft && !p.is_superadmin) h += row('Login-e-mail', `<div class="flex gap-2"><input data-f="emp-email" type="email" autocomplete="off" class="inp flex-1" maxlength="200" placeholder="Henter…" value="${esc((S.empEmail || {})[p.id] || '')}"><button type="button" data-act="emp-email-save" data-user="${p.id}" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div><p class="text-[10px] text-gray-500 mt-1">Ændres med det samme. Brug den nye e-mail næste gang du logger ind.</p>`);
+    if (admin && !p.is_draft) h += row('Telefon', `<div class="flex gap-2"><input data-f="emp-phone" type="tel" inputmode="tel" class="inp flex-1" maxlength="30" placeholder="Fx 12 34 56 78" value="${esc(p.phone || '')}"><button type="button" data-act="emp-phone-save" data-user="${p.id}" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div>`);
     if (admin && !self && !g) h += row('Rolle', `<select data-chg="set-role" data-user="${p.id}" class="inp">${['svend', 'admin'].map(r => `<option value="${r}" ${(p.role === r || (r === 'admin' && p.role === 'formand')) ? 'selected' : ''}>${roleLabel(r)}</option>`).join('')}</select>`);
     if (g && p.guest_kind === 'tilsyn') h += `<p class="text-xs text-sky-200 bg-sky-950/30 border border-sky-800/50 rounded-xl p-3"><i class="fa-solid fa-clipboard-check mr-1.5"></i>Bygherre / Tilsyn: ser de punkter, der er tildelt vedkommende, og må oprette fejl og mangler og sikkerhed på de sager, der er tilknyttet under Sager &amp; hold. Alt dokumenteres med navn, tid og GPS. Ingen adgang til timer, løn, materialer eller andre sager.</p>`;
     else if (g) h += `<p class="text-xs text-violet-300 bg-violet-950/30 border border-violet-800/50 rounded-xl p-3">Gæstebruger: ser kun de opgaver, vedkommende er tildelt, og kan dokumentere arbejdet med billeder, kommentar og status. Ingen adgang til resten af systemet.</p>`;
@@ -4712,6 +4715,37 @@ async function saveName(el) {
     mergeRow(S.profiles, data);
     toast('Navn gemt.', 'ok');
     renderAll();
+}
+/* ---- telefon + kontaktliste ---- */
+const phoneOk = v => v === '' || (/^[0-9+() .-]{3,30}$/.test(v) && /[0-9]{3}/.test(v.replace(/\D/g, '')));
+const telHref = v => 'tel:' + String(v || '').replace(/[^0-9+]/g, '');
+async function savePhone(el) {
+    const root = el.closest('[data-teamroot]'), v = root.querySelector('[data-f="my-phone"]').value.trim();
+    if (!phoneOk(v)) return toast('Skriv et gyldigt telefonnummer, fx 12 34 56 78.');
+    const { data, error } = await sb.from('profiles').update({ phone: v || null }).eq('id', myId()).select().single();
+    if (error) return fail(error);
+    S.profile = Object.assign({}, S.profile, data); mergeRow(S.profiles, data); S.contacts = null;
+    toast(v ? 'Nummer gemt.' : 'Nummer fjernet.', 'ok'); renderAll();
+}
+async function empPhoneSave(id) {
+    const v = (($('emp-body').querySelector('[data-f="emp-phone"]') || {}).value || '').trim();
+    if (!phoneOk(v)) return toast('Skriv et gyldigt telefonnummer, fx 12 34 56 78.');
+    const r = await sb.from('profiles').update({ phone: v || null }).eq('id', id).select().single();
+    if (r.error) return fail(r.error);
+    mergeRow(S.profiles, r.data); S.contacts = null; toast('Gemt.', 'ok'); renderTeam(); renderEmpModal(true);
+}
+async function loadContacts() {
+    if (S.contactsBusy) return; S.contactsBusy = true;
+    try { const r = await sb.rpc('team_contacts'); S.contacts = r.error ? [] : (r.data || []); } catch (e) { S.contacts = []; }
+    S.contactsBusy = false; renderTeam();
+}
+function contactsHtml(box) {
+    if (!S.contacts) { loadContacts(); return ''; }
+    const list = S.contacts.filter(c => c.id !== myId());
+    if (!list.length) return '';
+    return `<div class="${box} md:col-span-2"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-address-book text-orange-500 mr-2"></i>Kontakt</h3><div class="space-y-1.5">` + list.map(c => c.phone
+        ? `<div class="flex items-center justify-between gap-2 bg-gray-900/80 border border-gray-800 rounded-xl pl-3.5 pr-1.5 py-1.5"><div class="min-w-0"><p class="font-bold text-white text-sm truncate">${esc(c.full_name)} ${roleBadge(c.role)}</p><p class="text-xs text-gray-400">${esc(c.phone)}</p></div><div class="flex gap-1.5 shrink-0"><a href="${telHref(c.phone)}" class="brand-orange text-white w-12 h-12 rounded-xl flex items-center justify-center" aria-label="Ring til ${esc(c.full_name)}"><i class="fa-solid fa-phone"></i></a><a href="${telHref(c.phone).replace('tel:', 'sms:')}" class="bg-gray-800 border border-gray-700 text-sky-300 w-12 h-12 rounded-xl flex items-center justify-center" aria-label="Send SMS til ${esc(c.full_name)}"><i class="fa-solid fa-comment-sms"></i></a></div></div>`
+        : `<div class="flex items-center justify-between gap-2 bg-gray-900/40 border border-gray-800 rounded-xl px-3.5 py-3"><p class="font-bold text-gray-400 text-sm truncate">${esc(c.full_name)}</p><span class="text-[10px] text-gray-500 shrink-0">Intet nummer endnu</span></div>`).join('') + `</div></div>`;
 }
 async function savePass(el) {
     const root = el.closest('[data-teamroot]');
@@ -11037,6 +11071,8 @@ async function handleAct(act, el) {
         case 'test-mail': return sendTestMail();
         case 'resend-inv': { const iv = S.invitations.find(x => x.id === d.id); return iv ? sendInviteMail(iv.email, invLangStore(iv.email)) : null; }
         case 'save-name': return saveName(el);
+        case 'save-phone': return savePhone(el);
+        case 'emp-phone-save': return empPhoneSave(d.user);
         case 'save-pass': return savePass(el);
         case 'logout': return doLogout();
         case 'plan-open': return openPlanModal();
