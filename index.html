@@ -1027,6 +1027,16 @@
         </div>
     </div>
 
+    <div id="modal-cp-lic" class="hidden fixed inset-0 bg-stone-900/90 backdrop-blur-sm z-[70] flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-card w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-card p-5 space-y-4">
+            <h3 class="font-black text-lg text-white"><i class="fa-solid fa-circle-exclamation text-orange-500 mr-2"></i>Det koster ekstra</h3>
+            <p id="cp-lic-txt" class="text-sm text-gray-200 leading-relaxed"></p>
+            <label class="flex items-start gap-3 bg-gray-900 border border-gray-700 rounded-xl p-3.5 cursor-pointer"><input type="checkbox" id="cp-lic-ok" onchange="$('cp-lic-go').disabled = !this.checked" class="w-6 h-6 accent-orange-500 shrink-0 mt-0.5"><span id="cp-lic-lbl" class="text-sm font-bold text-white"></span></label>
+            <button type="button" id="cp-lic-go" onclick="cpLicGo()" disabled class="w-full brand-orange text-white py-4 rounded-xl font-black shadow-lg disabled:opacity-40">Tilføj licens</button>
+            <button type="button" onclick="cpLicCancel()" class="w-full bg-gray-800 border border-gray-700 text-gray-200 py-3 rounded-xl font-bold text-sm">Annullér</button>
+        </div>
+    </div>
+
     <div id="modal-edit-ks" class="hidden fixed inset-0 bg-stone-900/90 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="bg-card w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-card p-5 space-y-4 max-h-[92vh] overflow-y-auto">
             <div class="flex justify-between items-center border-b border-gray-800 pb-2">
@@ -4527,8 +4537,22 @@ async function empNameSave(id) {
     if (r.error) return fail(r.error);
     mergeRow(S.profiles, r.data); toast('Gemt.', 'ok'); renderTeam(); renderEmpModal(true); scheduleRender();
 }
-async function setFeature(id, k, on) {
+/* ---- komprimering som licens: i en betalingsperiode skal admin godkende to gange, at tilvalget koster ekstra (aldrig i prøveperioden) ---- */
+const cpLicPrice = () => Number(GS.pricing && GS.pricing.c_license) || 0;
+const cpInTrial = () => !!(S.company && S.company.trial_ends_at && new Date(S.company.trial_ends_at).getTime() > Date.now());
+const CPL = { id: null };
+function cpLicAsk(id) {
     const p = S.profiles.find(x => x.id === id); if (!p) return;
+    CPL.id = id; const kr = cpLicPrice().toLocaleString('da-DK') + ' kr.';
+    $('cp-lic-txt').textContent = 'Komprimering er et tilkøb: ' + kr + ' pr. måned for hver bruger, der har det. Når du tilføjer ' + p.full_name + ', bliver jeres månedlige pris ' + kr + ' højere.';
+    $('cp-lic-lbl').textContent = 'Jeg ved, at det koster ' + kr + ' ekstra pr. måned for ' + p.full_name + '.';
+    $('cp-lic-ok').checked = false; $('cp-lic-go').disabled = true; show('modal-cp-lic', true);
+}
+function cpLicCancel() { show('modal-cp-lic', false); CPL.id = null; renderEmpModal(true); }
+function cpLicGo() { const id = CPL.id; if (!id || !$('cp-lic-ok').checked) return; show('modal-cp-lic', false); CPL.id = null; return setFeature(id, 'compact', true, true); }
+async function setFeature(id, k, on, approved) {
+    const p = S.profiles.find(x => x.id === id); if (!p) return;
+    if (k === 'compact' && on && !approved && !uAllows(p, 'compact') && cpLicPrice() > 0 && !cpInTrial()) return cpLicAsk(id);
     const f = {}; FEATS.forEach(([x]) => { f[x] = uAllows(p, x); }); f[k] = !!on;
     const upd = { features: f }; if (k === 'plan') upd.perm_plan = !!on; if (k === 'map') upd.perm_map = !!on;
     const r = await sb.from('profiles').update(upd).eq('id', id).select().single();
@@ -11639,6 +11663,14 @@ const saTile = (n, t, cls) => `<div class="bg-gray-900/80 border border-gray-800
 const saFld = (name, label, val, ph, extra) => `<div><label class="lbl">${label}</label><input data-sa-f="${name}" class="inp" ${extra || ''} value="${esc(val == null ? '' : String(val))}" placeholder="${esc(ph || '')}"></div>`;
 const saOnOff = (name, label, on) => `<div><label class="lbl">${label}</label><select data-sa-f="${name}" class="inp"><option value="off" ${on ? '' : 'selected'}>Fra</option><option value="on" ${on ? 'selected' : ''}>Til</option></select></div>`;
 
+function saCpCard(o, cs) {
+    const rows = cs.filter(c => Number(c.cp_lic) > 0 || Number(c.cp_30d) > 0), price = Number(o.cp_price) || 0;
+    if (!rows.length) return '';
+    const bills = c => c.stage === 'aktiv' && Number(c.cp_lic) > 0 && price > 0 ? Number(c.cp_lic) * price : 0;
+    return saCard('Komprimering', `<div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-left text-[10px] uppercase tracking-wider text-gray-500"><th class="py-2 pr-3">Kunde</th><th class="py-2 pr-3 text-right">Licenser</th><th class="py-2 pr-3 text-right">Aflæsninger 30 d.</th><th class="py-2 text-right">Pr. måned</th></tr></thead><tbody>` +
+        rows.map(c => `<tr class="border-t border-gray-800"><td class="py-2.5 pr-3 font-black text-white">${esc(c.name)}</td><td class="py-2.5 pr-3 text-right text-gray-200">${Number(c.cp_lic) || 0}</td><td class="py-2.5 pr-3 text-right text-gray-200">${Number(c.cp_30d) || 0}</td><td class="py-2.5 text-right font-black text-white">${bills(c) ? saKr(bills(c)) : '–'}</td></tr>`).join('') +
+        `</tbody></table></div>`, price > 0 ? 'Licenser = aktive brugere med komprimering. Medregnet i "pr. måned" ovenfor for aktive kunder.' : 'Ingen pris fastsat endnu (Markedsføring → Priser). Aflæsninger bruger du til at måle omkostningen.');
+}
 function saOvHtml() {
     const o = S.sa.ov; if (!o) return '<p class="text-xs text-gray-500">Henter…</p>';
     if (o.error) return `<p class="text-xs text-red-300">${esc(o.error)}</p>`;
@@ -11649,13 +11681,14 @@ function saOvHtml() {
         saCard('Kunder', `<div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-left text-[10px] uppercase tracking-wider text-gray-500"><th class="py-2 pr-3">Kunde</th><th class="py-2 pr-3">Fase</th><th class="py-2 pr-3 text-right">Brugere</th><th class="py-2 pr-3 text-right">KS 7 d.</th><th class="py-2 pr-3 text-right">Timer 7 d.</th><th class="py-2 text-right">Pr. måned</th></tr></thead><tbody>` +
             (cs.map(c => `<tr class="border-t border-gray-800"><td class="py-2.5 pr-3 font-black text-white">${esc(c.name)}${(Number(c.ks_7d) + Number(c.time_7d)) === 0 ? ' <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-red-950 text-red-300 ml-1">ingen brug</span>' : ''}</td><td class="py-2.5 pr-3">${saChip(SA_STAGE_CLS[c.stage] || 'bg-gray-800 text-gray-300', saStage(c.stage))}</td><td class="py-2.5 pr-3 text-right text-gray-200">${c.users}</td><td class="py-2.5 pr-3 text-right text-gray-200">${c.ks_7d}</td><td class="py-2.5 pr-3 text-right text-gray-200">${c.time_7d}</td><td class="py-2.5 text-right font-black text-white">${Number(c.mrr) ? saKr(c.mrr) : '–'}</td></tr>`).join('') || '<tr><td colspan="6" class="py-6 text-center text-xs text-gray-500">Ingen kunder endnu.</td></tr>') +
             `</tbody></table></div>`, 'Beregnet ud fra priserne under Markedsføring: første medarbejder + resten.') +
+        saCpCard(o, cs) +
         saCard('Mailstatus (30 dage)', `<div class="flex flex-wrap gap-2">${Object.keys(mail).map(k => saChip(['bounced', 'complained', 'failed'].includes(k) ? 'bg-red-950 text-red-300' : 'bg-gray-800 text-gray-200', (SA_MAIL_ST[k] || k) + ': ' + mail[k])).join('') || '<span class="text-xs text-gray-500">Ingen udgående mails endnu.</span>'}</div>`);
 }
 function saMktHtml() {
     const P = saSet('pricing'), L = saSet('landing'), sf = Number(P.s_first) || 249, se = Number(P.s_extra) || 49, kf = Number(P.k_first) || 499, ke = Number(P.k_extra) || 99;
     const st = (S.sa.counts || {}).stages || {}, flow = SA_STAGES.filter(x => !['inaktiv', 'tabt'].includes(x[0])), leads = flow.reduce((n, x) => n + (Number(st[x[0]]) || 0), 0), act = Number(st.aktiv) || 0;
     const src = {}; (S.sa.srcs || []).forEach(a => { const k = (a.source || 'Ukendt').trim() || 'Ukendt'; src[k] = (src[k] || 0) + 1; });
-    return saCard('Priser', `<p class="text-xs font-black text-gray-300">Standard (Timer og KS)</p><div class="grid grid-cols-2 gap-3">${saFld('p_sfirst', 'Første medarbejder (kr./md.)', sf, '', 'type="number" min="1" max="100000"')}${saFld('p_sextra', 'Hver ekstra (kr./md.)', se, '', 'type="number" min="1" max="100000"')}</div><p class="text-xs font-black text-gray-300">Komplet</p><div class="grid grid-cols-2 gap-3">${saFld('p_kfirst', 'Første medarbejder (kr./md.)', kf, '', 'type="number" min="1" max="100000"')}${saFld('p_kextra', 'Hver ekstra (kr./md.)', ke, '', 'type="number" min="1" max="100000"')}</div>` +
+    return saCard('Priser', `<p class="text-xs font-black text-gray-300">Standard (Timer og KS)</p><div class="grid grid-cols-2 gap-3">${saFld('p_sfirst', 'Første medarbejder (kr./md.)', sf, '', 'type="number" min="1" max="100000"')}${saFld('p_sextra', 'Hver ekstra (kr./md.)', se, '', 'type="number" min="1" max="100000"')}</div><p class="text-xs font-black text-gray-300">Komplet</p><div class="grid grid-cols-2 gap-3">${saFld('p_kfirst', 'Første medarbejder (kr./md.)', kf, '', 'type="number" min="1" max="100000"')}${saFld('p_kextra', 'Hver ekstra (kr./md.)', ke, '', 'type="number" min="1" max="100000"')}</div><p class="text-xs font-black text-gray-300">Tilkøb: Komprimering</p><div class="grid grid-cols-2 gap-3">${saFld('p_clic', 'Pr. licens (kr./md.)', P.c_license || '', 'Ikke fastsat', 'type="number" min="1" max="100000"')}</div><p class="text-[11px] text-gray-500">En licens er en bruger med komprimering slået til (admin tæller med). Tom = ingen pris, så vises og kræves intet.</p>` +
         `<p class="text-xs text-gray-400">Eksempel, 10 medarbejdere: Standard <b class="text-white">${saKr(sf + se * 9)}</b>, Komplet <b class="text-white">${saKr(kf + ke * 9)}</b> om måneden. Ændringen vises med det samme på forsiden og i prisberegneren.</p>` +
         `<button type="button" data-act="sa-set-save" data-k="pricing" class="brand-orange text-white py-3.5 px-6 rounded-xl font-black text-sm">Gem priser</button>`) +
         saCard('Tekster på forsiden', `<div class="grid md:grid-cols-2 gap-3">${saFld('l_badge', 'Lille tekst over overskriften', L.badge, 'Til håndværkere i byggeriet', 'maxlength="80"')}${saFld('l_h1a', 'Overskrift, linje 1', L.h1a, 'Timer og KS.', 'maxlength="60"')}${saFld('l_h1b', 'Overskrift, linje 2 (orange)', L.h1b, 'Færdigt på sekunder.', 'maxlength="60"')}</div>` +
@@ -11684,7 +11717,7 @@ function saLogHtml() {
 async function saSetSave(k) {
     const B = $('sa-main'), g = n => { const e = B.querySelector('[data-sa-f="' + n + '"]'); return e ? e.value.trim() : ''; };
     let v;
-    if (k === 'pricing') { const n = ['p_sfirst', 'p_sextra', 'p_kfirst', 'p_kextra'].map(x => Math.round(Number(g(x)))); if (n.some(x => !(x >= 1 && x <= 100000))) return toast('Skriv gyldige priser.'); v = { s_first: n[0], s_extra: n[1], k_first: n[2], k_extra: n[3] }; }
+    if (k === 'pricing') { const n = ['p_sfirst', 'p_sextra', 'p_kfirst', 'p_kextra'].map(x => Math.round(Number(g(x)))); if (n.some(x => !(x >= 1 && x <= 100000))) return toast('Skriv gyldige priser.'); v = { s_first: n[0], s_extra: n[1], k_first: n[2], k_extra: n[3] }; const cl = Math.round(Number(g('p_clic'))); if (g('p_clic') !== '') { if (!(cl >= 1 && cl <= 100000)) return toast('Skriv en gyldig pris for komprimering, eller lad feltet stå tomt.'); v.c_license = cl; } v = Object.assign({}, saSet('pricing'), v); if (g('p_clic') === '') delete v.c_license; }
     else if (k === 'landing') v = { badge: g('l_badge'), h1a: g('l_h1a'), h1b: g('l_h1b'), sub: g('l_sub') };
     else if (k === 'banner') v = { on: g('b_on') === 'on', level: g('b_level') === 'warn' ? 'warn' : 'info', text: g('b_text') };
     else if (k === 'maintenance') { v = { on: g('m_on') === 'on', message: g('m_text') }; if (v.on && !confirm('Slå vedligehold til? Alle andre end dig bliver låst ude af appen.')) return; }
