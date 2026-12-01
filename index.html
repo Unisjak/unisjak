@@ -558,6 +558,7 @@
                     <button onclick="switchPcView('timers')" id="pc-nav-timers" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-clock w-4 text-center"></i><span>Timer &amp; Løngodkendelse</span></button>
                     <button onclick="switchPcView('ks')" id="pc-nav-ks" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-map-location-dot w-4 text-center"></i><span>Kvalitetssikring</span></button>
                     <button onclick="switchPcView('cal')" id="pc-nav-cal" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-calendar-days w-4 text-center"></i><span>Kalender</span></button>
+                    <button onclick="switchPcView('contacts')" id="pc-nav-contacts" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-address-book w-4 text-center"></i><span>Kontakt</span></button>
                     <button onclick="switchPcView('map')" id="pc-nav-map" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-map w-4 text-center"></i><span>Byggepladskort</span></button>
                     <button onclick="switchPcView('materials')" id="pc-nav-materials" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-boxes-stacked w-4 text-center"></i><span>Materialemodtagelse</span></button>
                     <button onclick="switchPcView('tasks')" id="pc-nav-tasks" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-list-check w-4 text-center"></i><span>Opgaver</span></button>
@@ -722,6 +723,7 @@
                 <!-- OPGAVER -->
                 <div id="pc-view-conv" class="hidden bg-card border border-card rounded-2xl p-6"><div class="cv-root"></div></div>
                 <div id="pc-view-cal" class="hidden bg-card border border-card rounded-2xl p-6"><div class="cal-root"></div></div>
+                <div id="pc-view-contacts" class="hidden max-w-2xl"><div class="contacts-root space-y-3"></div></div>
 
                 <div id="pc-view-tasks" class="hidden bg-card border border-card rounded-2xl p-6 space-y-4">
                     <div class="flex justify-between items-center border-b border-gray-800 pb-4 gap-3">
@@ -930,6 +932,7 @@
             <!-- BESKEDER -->
             <div id="tab-conv" class="hidden"><div class="cv-root"></div></div>
             <div id="tab-cal" class="hidden"><div class="cal-root"></div></div>
+            <div id="tab-contacts" class="hidden"><div class="contacts-root space-y-3"></div></div>
 
             <!-- ADMIN / PROFIL -->
             <div id="tab-admin" class="hidden space-y-4">
@@ -950,6 +953,7 @@
             <button onclick="switchTab('materials')" id="nav-materials" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-boxes-stacked text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Materiale</span></button>
             <button onclick="switchTab('tasks')" id="nav-tasks" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><span class="relative"><i class="fa-solid fa-list-check text-xl"></i><span id="nav-tasks-badge" class="hidden absolute -top-2 -right-3 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center">0</span></span><span class="text-[11px] font-bold mt-1 truncate max-w-full">Opgaver</span></button>
             <button onclick="switchTab('conv')" id="nav-conv" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><span class="relative"><i class="fa-solid fa-comments text-xl"></i><span id="nav-conv-badge" class="hidden absolute -top-2 -right-3 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center">0</span></span><span class="text-[11px] font-bold mt-1 truncate max-w-full">Beskeder</span></button>
+            <button onclick="switchTab('contacts')" id="nav-contacts" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-address-book text-xl"></i><span class="text-[11px] font-bold mt-1 truncate">Kontakt</span></button>
             <button onclick="navMore()" id="nav-more" style="display:none" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-grip text-xl"></i><span class="text-[11px] font-bold mt-1">Mere</span></button>
         </nav>
     </div>
@@ -1527,6 +1531,7 @@ function applyIndustry() {
     ['nav-home', 'pc-nav-overview', 'pc-nav-admin'].forEach(id => set($(id), !g));
     ['nav-conv', 'pc-nav-conv', 'tab-conv', 'pc-view-conv'].forEach(id => set($(id), myOn('conv')));
     ['nav-cal', 'pc-nav-cal', 'tab-cal', 'pc-view-cal'].forEach(id => set($(id), true));
+    ['nav-contacts', 'pc-nav-contacts', 'tab-contacts', 'pc-view-contacts'].forEach(id => set($(id), true));
     set(document.querySelector('#tab-home button[onclick*="openTimerModal"]'), tm);
     set(document.querySelector('#tab-home button[onclick*="triggerCamera(\'materiale\')"]'), mat);
     set(document.querySelector('#pc-shell header button[onclick*="triggerCamera(\'materiale\')"]'), mat);
@@ -3168,7 +3173,7 @@ const logoBoxHtml = (b64, chg, delAct, hint) =>
 function teamHtml() {
     const mgr = isManager(), admin = isAdmin(), me = S.profile;
     const box = 'bg-card border border-card rounded-2xl p-4 md:p-6 space-y-3';
-    let h = pushBoxHtml(box) + contactsHtml(box);
+    let h = pushBoxHtml(box);
     if (admin) h += `<div class="${box} md:col-span-2"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-image text-orange-500 mr-2"></i>Virksomhedslogo</h3>` +
         logoBoxHtml(S.logo && S.logo.b64, 'logo-file', 'logo-del', 'Vises øverst på alle PDF\'er sammen med virksomhedsnavnet og teksten "Genereret af UniSjak.dk". PNG eller JPG.') + `</div>`;
     if (mgr) {
@@ -3203,7 +3208,8 @@ function teamHtml() {
     }
     h += `<div class="${box}"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-user-shield text-orange-500 mr-2"></i>Din profil</h3>` +
         `<div><label class="lbl">Dit navn</label><div class="flex gap-2"><input data-f="my-name" class="inp flex-1" value="${esc(me.full_name)}"><button data-act="save-name" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div></div>` +
-        `<div><label class="lbl">Dit telefonnummer</label><div class="flex gap-2"><input data-f="my-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" class="inp flex-1" placeholder="Fx 12 34 56 78" value="${esc(me.phone || '')}"><button data-act="save-phone" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div><p class="text-[10px] text-gray-500 mt-1">Vises i Kontakt for dine kollegaer, så de kan ringe til dig. Tomt felt = ingen kan se et nummer.</p></div>` +
+        `<div><label class="lbl">Dit telefonnummer</label><div class="flex gap-2"><input data-f="my-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" class="inp flex-1" placeholder="Fx 12 34 56 78" value="${esc(me.phone || '')}"></div><p class="text-[10px] text-gray-500 mt-1">Vises under Kontakt for dine kollegaer, så de kan ringe til dig. Tomt felt = ingen kan se et nummer.</p></div>` +
+        `<div><label class="lbl">Din stilling</label><div class="flex gap-2"><input data-f="my-title" maxlength="60" class="inp flex-1" placeholder="Fx Rørlægger, Formand, Geotekniker" value="${esc(me.title || '')}"><button data-act="save-phone" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div></div>` +
         `<div><label class="lbl">Ny adgangskode (mindst 8 tegn)</label><div class="flex gap-2"><input data-f="my-pass" type="password" autocomplete="new-password" class="inp flex-1"><button data-act="save-pass" class="bg-gray-700 text-white px-5 rounded-xl font-bold">Skift</button></div></div>` +
         `<div><label class="lbl">${esc(tr('lang'))} / Language</label><select data-chg="set-lang" class="inp">${Object.keys(UG_LANGS).map(l => `<option value="${l}" ${myLang() === l ? 'selected' : ''}>${UG_LANGS[l]}</option>`).join('')}</select></div>` +
         `<p class="text-[11px] text-gray-500">Din rolle: <b class="text-orange-400">${roleLabel(me.role)}</b></p>` +
@@ -4475,7 +4481,7 @@ function empModalHtml(id) {
     let h = `<div class="flex items-center gap-2 flex-wrap">${roleBadge(p.role, p.guest_kind)}${staffBadge(p)}${p.active ? '' : '<span class="text-[11px] font-bold text-gray-400">inaktiv</span>'}</div>`;
     if (admin) h += row('Navn', `<div class="flex gap-2"><input data-f="emp-name" class="inp flex-1" maxlength="120" value="${esc(p.full_name)}"><button type="button" data-act="emp-name-save" data-user="${p.id}" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div>`);
     if (admin && !p.is_draft && !p.is_superadmin) h += row('Login-e-mail', `<div class="flex gap-2"><input data-f="emp-email" type="email" autocomplete="off" class="inp flex-1" maxlength="200" placeholder="Henter…" value="${esc((S.empEmail || {})[p.id] || '')}"><button type="button" data-act="emp-email-save" data-user="${p.id}" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div><p class="text-[10px] text-gray-500 mt-1">Ændres med det samme. Brug den nye e-mail næste gang du logger ind.</p>`);
-    if (admin && !p.is_draft) h += row('Telefon', `<div class="flex gap-2"><input data-f="emp-phone" type="tel" inputmode="tel" class="inp flex-1" maxlength="30" placeholder="Fx 12 34 56 78" value="${esc(p.phone || '')}"><button type="button" data-act="emp-phone-save" data-user="${p.id}" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div>`);
+    if (admin && !p.is_draft) h += row('Telefon og stilling', `<div class="space-y-2"><input data-f="emp-phone" type="tel" inputmode="tel" class="inp" maxlength="30" placeholder="Telefon, fx 12 34 56 78" value="${esc(p.phone || '')}"><div class="flex gap-2"><input data-f="emp-title" class="inp flex-1" maxlength="60" placeholder="Stilling, fx Rørlægger" value="${esc(p.title || '')}"><button type="button" data-act="emp-phone-save" data-user="${p.id}" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div></div>`);
     if (admin && !self && !g) h += row('Rolle', `<select data-chg="set-role" data-user="${p.id}" class="inp">${['svend', 'admin'].map(r => `<option value="${r}" ${(p.role === r || (r === 'admin' && p.role === 'formand')) ? 'selected' : ''}>${roleLabel(r)}</option>`).join('')}</select>`);
     if (g && p.guest_kind === 'tilsyn') h += `<p class="text-xs text-sky-200 bg-sky-950/30 border border-sky-800/50 rounded-xl p-3"><i class="fa-solid fa-clipboard-check mr-1.5"></i>Bygherre / Tilsyn: ser de punkter, der er tildelt vedkommende, og må oprette fejl og mangler og sikkerhed på de sager, der er tilknyttet under Sager &amp; hold. Alt dokumenteres med navn, tid og GPS. Ingen adgang til timer, løn, materialer eller andre sager.</p>`;
     else if (g) h += `<p class="text-xs text-violet-300 bg-violet-950/30 border border-violet-800/50 rounded-xl p-3">Gæstebruger: ser kun de opgaver, vedkommende er tildelt, og kan dokumentere arbejdet med billeder, kommentar og status. Ingen adgang til resten af systemet.</p>`;
@@ -4720,32 +4726,40 @@ async function saveName(el) {
 const phoneOk = v => v === '' || (/^[0-9+() .-]{3,30}$/.test(v) && /[0-9]{3}/.test(v.replace(/\D/g, '')));
 const telHref = v => 'tel:' + String(v || '').replace(/[^0-9+]/g, '');
 async function savePhone(el) {
-    const root = el.closest('[data-teamroot]'), v = root.querySelector('[data-f="my-phone"]').value.trim();
+    const root = el.closest('[data-teamroot]'), v = root.querySelector('[data-f="my-phone"]').value.trim(), t = root.querySelector('[data-f="my-title"]').value.trim().slice(0, 60);
     if (!phoneOk(v)) return toast('Skriv et gyldigt telefonnummer, fx 12 34 56 78.');
-    const { data, error } = await sb.from('profiles').update({ phone: v || null }).eq('id', myId()).select().single();
+    const { data, error } = await sb.from('profiles').update({ phone: v || null, title: t || null }).eq('id', myId()).select().single();
     if (error) return fail(error);
     S.profile = Object.assign({}, S.profile, data); mergeRow(S.profiles, data); S.contacts = null;
-    toast(v ? 'Nummer gemt.' : 'Nummer fjernet.', 'ok'); renderAll();
+    toast('Gemt.', 'ok'); renderAll();
 }
 async function empPhoneSave(id) {
-    const v = (($('emp-body').querySelector('[data-f="emp-phone"]') || {}).value || '').trim();
+    const b = $('emp-body'), v = ((b.querySelector('[data-f="emp-phone"]') || {}).value || '').trim(), t = ((b.querySelector('[data-f="emp-title"]') || {}).value || '').trim().slice(0, 60);
     if (!phoneOk(v)) return toast('Skriv et gyldigt telefonnummer, fx 12 34 56 78.');
-    const r = await sb.from('profiles').update({ phone: v || null }).eq('id', id).select().single();
+    const r = await sb.from('profiles').update({ phone: v || null, title: t || null }).eq('id', id).select().single();
     if (r.error) return fail(r.error);
     mergeRow(S.profiles, r.data); S.contacts = null; toast('Gemt.', 'ok'); renderTeam(); renderEmpModal(true);
 }
 async function loadContacts() {
+    renderContacts();
     if (S.contactsBusy) return; S.contactsBusy = true;
     try { const r = await sb.rpc('team_contacts'); S.contacts = r.error ? [] : (r.data || []); } catch (e) { S.contacts = []; }
-    S.contactsBusy = false; renderTeam();
+    S.contactsBusy = false; renderContacts();
 }
-function contactsHtml(box) {
-    if (!S.contacts) { loadContacts(); return ''; }
+function renderContacts() {
+    const html = contactsHtml();
+    document.querySelectorAll('.contacts-root').forEach(el => { el.innerHTML = html; });
+}
+function contactsHtml() {
+    if (!S.contacts) return '<p class="text-sm text-gray-400 py-6 text-center">Henter…</p>';
     const list = S.contacts.filter(c => c.id !== myId());
-    if (!list.length) return '';
-    return `<div class="${box} md:col-span-2"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-address-book text-orange-500 mr-2"></i>Kontakt</h3><div class="space-y-1.5">` + list.map(c => c.phone
-        ? `<div class="flex items-center justify-between gap-2 bg-gray-900/80 border border-gray-800 rounded-xl pl-3.5 pr-1.5 py-1.5"><div class="min-w-0"><p class="font-bold text-white text-sm truncate">${esc(c.full_name)} ${roleBadge(c.role)}</p><p class="text-xs text-gray-400">${esc(c.phone)}</p></div><div class="flex gap-1.5 shrink-0"><a href="${telHref(c.phone)}" class="brand-orange text-white w-12 h-12 rounded-xl flex items-center justify-center" aria-label="Ring til ${esc(c.full_name)}"><i class="fa-solid fa-phone"></i></a><a href="${telHref(c.phone).replace('tel:', 'sms:')}" class="bg-gray-800 border border-gray-700 text-sky-300 w-12 h-12 rounded-xl flex items-center justify-center" aria-label="Send SMS til ${esc(c.full_name)}"><i class="fa-solid fa-comment-sms"></i></a></div></div>`
-        : `<div class="flex items-center justify-between gap-2 bg-gray-900/40 border border-gray-800 rounded-xl px-3.5 py-3"><p class="font-bold text-gray-400 text-sm truncate">${esc(c.full_name)}</p><span class="text-[10px] text-gray-500 shrink-0">Intet nummer endnu</span></div>`).join('') + `</div></div>`;
+    if (!list.length) return '<p class="text-sm text-gray-400 py-6 text-center">Ingen kollegaer at vise endnu.</p>';
+    return list.map(c => {
+        const sub = [c.title, c.phone].filter(Boolean).join(' · ');
+        return c.phone
+            ? `<div class="flex items-center justify-between gap-3 bg-card border border-card rounded-2xl pl-4 pr-2 py-2.5"><div class="min-w-0"><p class="font-black text-white truncate">${esc(c.full_name)}</p><p class="text-xs text-gray-400 truncate">${esc(sub)}</p></div><a href="${telHref(c.phone)}" class="brand-orange text-white w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 text-xl" aria-label="Ring til ${esc(c.full_name)}"><i class="fa-solid fa-phone"></i></a></div>`
+            : `<div class="flex items-center justify-between gap-3 bg-card border border-card rounded-2xl px-4 py-4 opacity-70"><div class="min-w-0"><p class="font-black text-white truncate">${esc(c.full_name)}</p>${c.title ? `<p class="text-xs text-gray-400 truncate">${esc(c.title)}</p>` : ''}</div><span class="text-[11px] text-gray-500 shrink-0">Intet nummer endnu</span></div>`;
+    }).join('');
 }
 async function savePass(el) {
     const root = el.closest('[data-teamroot]');
@@ -6897,8 +6911,8 @@ function renderPcOvKs() {
 
 /* ------------------------------ NAVIGATION ------------------------------ */
 /* Bundmenu: maks. 4 store faste knapper + "Mere" (ingen sidelæns rulning, så tryk aldrig tolkes som swipe) */
-const NAV_ORDER = ['home', 'ks', 'map', 'timer', 'cal', 'tasks', 'shifts', 'plan', 'materials', 'overview', 'conv'];
-const NAV_META = { cal: ['fa-calendar-days', 'Kalender'], conv: ['fa-comments', 'Beskeder'], home: ['fa-house', 'Hjem'], overview: ['fa-chart-column', 'Overblik'], ks: ['fa-camera', 'KS'], map: ['fa-map', 'Kort'], timer: ['fa-clock', 'Timer'], shifts: ['fa-calendar-week', 'Vagter'], plan: ['fa-chart-gantt', 'Planlægning'], materials: ['fa-boxes-stacked', 'Materiale'], tasks: ['fa-list-check', 'Opgaver'] };
+const NAV_ORDER = ['home', 'ks', 'map', 'timer', 'cal', 'contacts', 'tasks', 'shifts', 'plan', 'materials', 'overview', 'conv'];
+const NAV_META = { contacts: ['fa-address-book', 'Kontakt'], cal: ['fa-calendar-days', 'Kalender'], conv: ['fa-comments', 'Beskeder'], home: ['fa-house', 'Hjem'], overview: ['fa-chart-column', 'Overblik'], ks: ['fa-camera', 'KS'], map: ['fa-map', 'Kort'], timer: ['fa-clock', 'Timer'], shifts: ['fa-calendar-week', 'Vagter'], plan: ['fa-chart-gantt', 'Planlægning'], materials: ['fa-boxes-stacked', 'Materiale'], tasks: ['fa-list-check', 'Opgaver'] };
 function navEnabled() { return NAV_ORDER.filter(t => { const e = $('nav-' + t); return e && e.style.display !== 'none'; }); }
 function navLayout() {
     const en = navEnabled(), over = en.length > 5 ? en.slice(4) : [];
@@ -6921,7 +6935,7 @@ function navMore() {
 }
 function switchTab(tab) {
     S.mobTab = tab;
-    ['home', 'overview', 'ks', 'map', 'timer', 'shifts', 'plan', 'materials', 'tasks', 'conv', 'cal', 'admin'].forEach(t => {
+    ['home', 'overview', 'ks', 'map', 'timer', 'shifts', 'plan', 'materials', 'tasks', 'conv', 'cal', 'contacts', 'admin'].forEach(t => {
         const el = $('tab-' + t); if (el) el.classList.toggle('hidden', t !== tab);
         const nav = $('nav-' + t); if (nav) { nav.className = 'flex flex-col items-center flex-1 min-w-0 py-2 justify-center ' + (t === tab ? 'active-tab' : 'inactive-tab'); }
     });
@@ -6930,12 +6944,13 @@ function switchTab(tab) {
     if (tab === 'overview') renderMobOverview();
     if (tab === 'conv') cvEnter();
     if (tab === 'cal') ccEnter();
+    if (tab === 'contacts') loadContacts();
     if (tab === 'plan') { U.week = 0; U.day = null; ugEnsure().then(scheduleRender).catch(() => {}); }
     const c = $('app-content'); if (c) c.scrollTop = 0;
 }
 function switchPcView(view) {
     S.pcView = view;
-    const titles = { overview: 'Kontor Overblik', plan: 'Planlægning', shifts: 'Vagtplan', timers: 'Timer & Løngodkendelse', ks: 'Kvalitetssikring', map: 'Byggepladskort', materials: 'Materialemodtagelse', tasks: 'Opgaver & Pakkeliste', conv: 'Beskeder', cal: 'Kalender', admin: 'Hold & Indstillinger' };
+    const titles = { overview: 'Kontor Overblik', plan: 'Planlægning', shifts: 'Vagtplan', timers: 'Timer & Løngodkendelse', ks: 'Kvalitetssikring', map: 'Byggepladskort', materials: 'Materialemodtagelse', tasks: 'Opgaver & Pakkeliste', conv: 'Beskeder', cal: 'Kalender', contacts: 'Kontakt', admin: 'Hold & Indstillinger' };
     Object.keys(titles).forEach(v => {
         const el = $('pc-view-' + v); if (el) el.classList.toggle('hidden', v !== view);
         const nav = $('pc-nav-' + v);
@@ -6945,6 +6960,7 @@ function switchPcView(view) {
     if (view === 'overview') { setTimeout(initPcMap, 150); scheduleRender(); }
     if (view === 'conv') cvEnter();
     if (view === 'cal') ccEnter();
+    if (view === 'contacts') loadContacts();
     if (view === 'map') { if (MP.sa) mapSaReset(); mapOpen(); } else mapStopLocate();
     if (view === 'plan') { ugEnsure().then(() => isAdmin() ? ensureRange('time', ugMonday(), addDays(ugMonday(), 6)) : null).then(scheduleRender).catch(() => {}); scheduleRender(); }
 }
