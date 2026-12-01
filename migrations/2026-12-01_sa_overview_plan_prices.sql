@@ -1,0 +1,4 @@
+-- sa_overview: månedsomsætning efter kundens pakke (Standard/Komplet) med priserne fra app_settings.pricing
+-- (s_first, s_extra, k_first, k_extra; standard 249/49/499/99) + komprimeringslicenser. Anvendt via migration sa_overview_plan_prices.
+-- Se funktionsdefinitionen i databasen for den fulde tekst; denne ændring erstatter 'first'/'extra' med pakkens priser:
+--   'mrr' = (case when modules->>'plan' = 'standard' then s_first + s_extra*(n-1) else k_first + k_extra*(n-1) end) + licenser * c_license
