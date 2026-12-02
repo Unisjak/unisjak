@@ -6692,11 +6692,10 @@ function cpRender() {
         `<div id="cp-check" class="space-y-2" role="status"></div>` +
         `<div class="space-y-2"><span class="lbl !mb-0">Hvor og hvad</span><div class="grid grid-cols-2 gap-3">` +
         meta('sample_no', 'Prøvenr.', 'fx 12', 'maxlength="30"') + meta('station', 'Station', 'fx 1250', 'maxlength="40"') +
-        `<div><label class="lbl" for="cp-m-side">Side</label><select id="cp-m-side" data-m="side" onchange="cpMeta(this)" class="inp"><option value="">Vælg…</option>${CP_SIDES.map(x => `<option ${CP.m.side === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>` +
-        meta('level', 'Niveau / dybde', 'fx 0,5 m u. færdig vej', 'maxlength="60"') + cpMatSel() +
+                meta('level', 'Niveau / dybde', 'fx 0,5 m u. færdig vej', 'maxlength="60"') + cpMatSel() +
         `</div><div class="space-y-2"><label class="lbl" for="cp-m-reqsel">Krav (godkendt værdi)</label><select id="cp-m-reqsel" onchange="cpReqSel(this)" class="inp"><option value="">Intet krav</option>${cpReqs().map(r => `<option value="${esc(r.id)}" ${CP.m.req_sel === r.id ? 'selected' : ''}>${esc(r.name)} – min. ${cpFmt(r.min)} % PR</option>`).join('')}<option value="__other" ${CP.m.req_sel === '__other' ? 'selected' : ''}>Andet krav…</option></select>` +
         `<input id="cp-m-req" data-m="req_pct" inputmode="decimal" oninput="cpMeta(this)" class="inp ${CP.m.req_sel === '__other' ? '' : 'hidden'}" placeholder="Mindste %PR, fx 97" value="${CP.m.req_pct != null ? cpFmt(CP.m.req_pct, 1) : ''}">` +
-        (isAdmin() ? `<button type="button" onclick="cpReqsOpen()" class="text-[11px] text-gray-400 underline">Ret godkendte værdier</button>` : '') + `</div>` +
+        `</div>` +
         `<div><label class="lbl" for="cp-m-note">Bemærkninger</label><textarea id="cp-m-note" data-m="note" oninput="cpMeta(this)" maxlength="1500" class="w-full bg-gray-900 border border-gray-700 rounded-xl p-3 text-sm text-white h-16 focus:outline-none focus:border-orange-500">${esc(CP.m.note)}</textarea></div></div>`;
     $('cp-save').textContent = ed ? 'Gem ændringer' : 'Gem måling';
     cpShots(); cpMark();
@@ -6758,7 +6757,7 @@ function cpReqSel(el) {
 function cpMatSel() {
     const cur = String(CP.m.material || ''), l = cpMats(), extra = cur && !l.includes(cur) ? [cur] : [];
     return `<div><label class="lbl" for="cp-m-material">Materiale</label><select id="cp-m-material" data-m="material" onchange="cpMeta(this)" class="inp"><option value="">Vælg…</option>${l.concat(extra).map(x => `<option ${cur === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` +
-        (isAdmin() ? `<button type="button" onclick="cpMatsOpen()" class="mt-1 text-[11px] text-gray-400 underline">Ret materialer</button>` : '') + `</div>`;
+        `</div>`;
 }
 let CPM = null;
 function cpMatsOpen() { if (!isAdmin()) return; CPM = { list: cpMats().slice(), busy: false }; cpMatsRender(); show('modal-cp-mats', true); }
@@ -6825,7 +6824,7 @@ function cpCloseModal() { if (CP) CP.shots.forEach(s => { try { URL.revokeObject
 function cpData() {
     const c = { wd: null, max_pct: null, voids_pct: null, moist: null, dd: null, moist_pct: null, pr_pct: null };
     CP_KEYS.forEach(k => { c[k] = CP.v[k] != null ? CP.v[k] : null; });
-    ['sample_no', 'station', 'side', 'level', 'material'].forEach(k => { c[k] = String(CP.m[k] || '').trim().slice(0, 60) || null; });
+    ['sample_no', 'station', 'level', 'material'].forEach(k => { c[k] = String(CP.m[k] || '').trim().slice(0, 60) || null; });
     c.req_pct = CP.m.req_pct != null ? CP.m.req_pct : null;
     c.req_name = CP.m.req_sel && CP.m.req_sel !== '__other' ? (CP.m.req_name || null) : null;
     c.user_note = String(CP.m.note || '').trim().slice(0, 1500) || null;
@@ -10364,21 +10363,22 @@ async function buildExport(kind, fmt, opt) {
         const nums = numbering(), subject = comp + ' – Komprimeringskontrol – ' + projLabel(pr);
         const n1 = (v, d) => v == null ? '' : cpFmt(v, d), resTxt = c => { const r = cpResult(c, c.req_pct); return r === 'ok' ? 'Opfylder' : r === 'under' ? 'Under krav' : ''; };
         if (fmt === 'csv') {
-            return { bytes: enc(csvOf(['Nr', 'Prøvenr.', 'Dato', 'Station', 'Side', 'Niveau/dybde', 'Materiale', 'WD kg/m3', 'Moist kg/m3', 'DD kg/m3', '%MOIST', '%MAX', '%Voids', '%PR', 'Krav %', 'Krav (navn)', 'Resultat', 'Kilde', 'Lat', 'Lng', 'Udført af', 'Bemærkning'],
-                list.map(p => { const c = p.compaction; return [nums[p.id], c.sample_no || '', dkWhen(p.created_at), c.station || '', c.side || '', c.level || '', c.material || '', n1(c.wd, 0), n1(c.moist, 0), n1(c.dd, 0), n1(c.moist_pct), n1(c.max_pct), n1(c.voids_pct), n1(c.pr_pct), n1(c.req_pct), c.req_name || '', resTxt(c), cpSource(c), p.lat != null ? p.lat : '', p.lng != null ? p.lng : '', userName(p.user_id), c.user_note || '']; }))), mime: 'text/csv', filename: 'UniSjak_Komprimering_' + safeName(pr.case_number || pr.name) + '.csv', subject };
+            return { bytes: enc(csvOf(['Nr', 'Prøvenr.', 'Dato', 'Station', 'Niveau/dybde', 'Materiale', 'WD kg/m3', 'Moist kg/m3', 'DD kg/m3', '%MOIST', '%MAX', '%Voids', '%PR', 'Krav %', 'Krav (navn)', 'Resultat', 'Kilde', 'Lat', 'Lng', 'Udført af', 'Bemærkning'],
+                list.map(p => { const c = p.compaction; return [nums[p.id], c.sample_no || '', dkWhen(p.created_at), c.station || '', c.level || '', c.material || '', n1(c.wd, 0), n1(c.moist, 0), n1(c.dd, 0), n1(c.moist_pct), n1(c.max_pct), n1(c.voids_pct), n1(c.pr_pct), n1(c.req_pct), c.req_name || '', resTxt(c), cpSource(c), p.lat != null ? p.lat : '', p.lng != null ? p.lng : '', userName(p.user_id), c.user_note || '']; }))), mime: 'text/csv', filename: 'UniSjak_Komprimering_' + safeName(pr.case_number || pr.name) + '.csv', subject };
         }
         const doc = newReport({ company: comp, title: 'Komprimeringskontrol', sub: placeCap() + ': ' + projLabel(pr), sub2: 'Rapport pr. ' + dkFull(fmtDate(new Date())) }, true);
         const vals = list.map(p => cpVal(p.compaction)).filter(v => v != null);
         const withReq = list.filter(p => p.compaction.req_pct != null && cpVal(p.compaction) != null), under = withReq.filter(p => cpResult(p.compaction, p.compaction.req_pct) === 'under');
         doc.paragraph(list.length + (list.length === 1 ? ' måling' : ' målinger') + (vals.length ? '  ·  Gennemsnit ' + cpFmt(vals.reduce((a, b) => a + b, 0) / vals.length) + ' %  ·  Laveste ' + cpFmt(Math.min(...vals)) + ' %' : '') + (withReq.length ? '  ·  Under krav: ' + under.length + ' af ' + withReq.length : ''), { size: 10, bold: true });
         doc.y += 6;
-        const base = [['Nr', 24], ['Prøve', 38], ['Dato', 62], ['Station', 52], ['Side', 46], ['Niveau', 62], ['Materiale', 62], ['WD', 36, 1], ['DD', 36, 1], ['Fugt %', 34, 1], ['%MAX', 34, 1], ['%PR', 34, 1], ['Hulrum', 36, 1], ['Krav', 54, 1], ['Resultat', 46], ['Kilde', 48]];
+        const base = [['Nr', 24], ['Prøve', 38], ['Dato', 62], ['Station', 52], ['Niveau', 62], ['Materiale', 62], ['WD', 36, 1], ['DD', 36, 1], ['Fugt %', 34, 1], ['%MAX', 34, 1], ['%PR', 34, 1], ['Hulrum', 36, 1], ['Krav', 54, 1], ['Resultat', 46], ['Kilde', 48]];
         const sc = (doc.W - 2 * doc.margin) / base.reduce((a, c) => a + c[1], 0);
         doc.table(base.map(c => ({ title: c[0], w: c[1] * sc, align: c[2] ? 'right' : 'left' })), list.map(p => {
             const c = p.compaction, r = cpResult(c, c.req_pct), col = r === 'ok' ? [20, 110, 60] : r === 'under' ? [190, 30, 30] : undefined;
-            return [nums[p.id], { t: c.sample_no || '', bold: true }, dkWhen(p.created_at), c.station || '', c.side || '', c.level || '', c.material || '', n1(c.wd, 0), n1(c.dd, 0), n1(c.moist_pct), n1(c.max_pct), { t: n1(c.pr_pct), bold: true }, n1(c.voids_pct), n1(c.req_pct) + (c.req_name ? ' ' + c.req_name : ''), { t: resTxt(c), bold: true, color: col }, cpSource(c)];
+            return [nums[p.id], { t: c.sample_no || '', bold: true }, dkWhen(p.created_at), c.station || '', c.level || '', c.material || '', n1(c.wd, 0), n1(c.dd, 0), n1(c.moist_pct), n1(c.max_pct), { t: n1(c.pr_pct), bold: true }, n1(c.voids_pct), n1(c.req_pct) + (c.req_name ? ' ' + c.req_name : ''), { t: resTxt(c), bold: true, color: col }, cpSource(c)];
         }), { size: 8 });
         doc.y += 8;
+        { const nt = list.filter(p => p.compaction.user_note); if (nt.length) { doc.paragraph('Bemærkninger', { size: 10, bold: true }); nt.forEach(p => doc.paragraph('#' + nums[p.id] + (p.compaction.sample_no ? ' (prøve ' + p.compaction.sample_no + ')' : '') + ': ' + p.compaction.user_note, { size: 9 })); doc.y += 8; } }
         doc.paragraph('WD = våd massefylde, DD = tør massefylde (kg/m³). %MAX og %PR er procent af Proctor-maksimum. "Foto" betyder, at tallene er aflæst automatisk fra billedet af måleren og kontrolleret af brugeren; originalbillederne er vedlagt.', { size: 8, color: [110, 110, 110] });
         doc.y += 8;
         try {
