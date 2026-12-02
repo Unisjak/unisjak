@@ -1,0 +1,4 @@
+-- companies.compaction_materials rummer nu enten tekster eller objekter:
+-- [{"name":"Stabilgrus","min":97,"proctor":"Modificeret","dmax":2.18,"wopt":6.5}]
+-- min = krav (mindste %PR), proctor = Standard/Modificeret, dmax = største tørdensitet (Mg/m3), wopt = optimalt vandindhold (%)
+-- Ingen skemaændring: kolonnen er jsonb og gamle tekstlister læses stadig.
