@@ -20,7 +20,7 @@ const CSS = '.flex{display:flex}.hidden{display:none}@media(min-width:768px){.md
     r.fri = Math.abs(o.by.u1.pc[50] - 3) < 1e-9 && Math.abs(o.by.u1.pc[100] - 2) < 1e-9;
     S.company.overtime_rules = Object.assign({}, base, { weekend: '100' }); o = otCalc([{ user_id: 'u1', work_date: d(4), hours: 5 }], d(0), d(6)); r.fri100 = o.by.u1.pc[100] === 5;
     S.company.overtime_rules = Object.assign({}, base, { basis: 'week', week_norm: 36 });
-    o = otCalc([0, 1, 2, 3].map(i => ({ user_id: 'u1', work_date: d(i), hours: 10 })), d(0), d(6)); r.week4 = Math.abs(o.by.u1.pc[50] - 3) < 1e-9 && !o.by.u1.pc[100];
+    o = otCalc([0, 1, 2, 3].map(i => ({ user_id: 'u1', work_date: d(i), hours: 10 })), d(0), d(6)); r.week4 = Math.abs(o.by.u1.pc[50] - 3) < 1e-9 && Math.abs(o.by.u1.pc[100] - 1) < 1e-9;
     o = otCalc([{ user_id: 'u1', work_date: d(2), hours: 10 }, { user_id: 'u1', work_date: d(3), hours: 10 }], d(2), d(6)); r.part4 = Math.abs(otSum(o.by.u1) - 2) < 1e-9;   // norm 36*2/4=18
     S.company.overtime_rules = null; r.defDays = true; S.company.overtime_rules = { on: true, tiers: base.tiers }; r.defFive = otRules().days.length === 5;
     // UI
