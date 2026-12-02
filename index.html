@@ -6626,7 +6626,11 @@ const compactCo = () => !!(S.company && S.company.modules && typeof S.company.mo
 const compactOn = () => !!S.profile && !isGuest() && hasKs() && compactCo() && uAllows(S.profile, 'compact');
 const cpNum = s => { const n = parseFloat(String(s == null ? '' : s).replace(',', '.')); return Number.isFinite(n) ? n : null; };
 const cpFmt = (n, d) => n == null || !Number.isFinite(Number(n)) ? '–' : String(Math.round(Number(n) * Math.pow(10, d == null ? 1 : d)) / Math.pow(10, d == null ? 1 : d)).replace('.', ',');
-const cpVal = c => c ? (c.pr_pct != null ? c.pr_pct : c.max_pct != null ? c.max_pct : null) : null;
+const cpVal = c => c ? (c.pr_lab != null ? c.pr_lab : c.pr_pct != null ? c.pr_pct : c.max_pct != null ? c.max_pct : null) : null;
+const cpHasPR = c => !!c && (c.pr_lab != null || c.pr_pct != null);
+/* %PR regnet af UniSjak: målt tør densitet (DD, kg/m³) ÷ laboratoriets største tørdensitet (Mg/m³ × 1000) */
+function cpLabPR(dd, name) { const d = cpMatDef(name); if (dd == null || !d || d.dmax == null || d.dmax <= 0) return null; return Math.round(dd / (d.dmax * 1000) * 1000) / 10; }
+const cpView = () => Object.assign({}, CP.v, { pr_lab: cpLabPR(CP.v.dd, CP.m.material) });
 const CP_TOL = 3;   // en enkeltmåling må ligge op til 3 procentpoint under kravet (gennemsnittet skal stadig opfylde kravet)
 function cpResult(c, req) { const v = cpVal(c); if (v == null || req == null) return null; return v >= req ? 'ok' : v >= req - CP_TOL ? 'warn' : 'under'; }
 const CP_RES = { ok: { t: 'Opfylder kravet', short: 'Opfylder', cls: 'bg-green-950 text-green-300 border-green-700/60', box: 'bg-green-950/40 border border-green-700/50 text-green-300', ic: 'fa-circle-check', pin: '#16A34A', pdf: [20, 110, 60] }, warn: { t: 'Lige under kravet', short: 'Lige under krav', cls: 'bg-amber-950 text-amber-300 border-amber-700/60', box: 'bg-amber-950/40 border border-amber-600/50 text-amber-300', ic: 'fa-triangle-exclamation', pin: '#EAB308', pdf: [180, 120, 0] }, under: { t: 'Under kravet', short: 'Under krav', cls: 'bg-red-950 text-red-300 border-red-700/60', box: 'bg-red-950/40 border border-red-700/50 text-red-300', ic: 'fa-circle-xmark', pin: '#DC2626', pdf: [190, 30, 30] } };
@@ -6640,11 +6644,11 @@ function cpCheck(v) {
     return { warnings: w, bad };
 }
 const cpSource = c => { if (!c) return ''; if (!c.ai) return 'Indtastet'; return CP_KEYS.every(k => (c[k] == null && c.ai[k] == null) || c[k] === c.ai[k]) ? 'Foto' : 'Foto, rettet'; };
-const cpLine = c => 'Komprimering' + (c.sample_no ? ' ' + c.sample_no : '') + ': ' + [cpVal(c) != null ? cpFmt(cpVal(c)) + (c.pr_pct != null ? ' % PR' : ' % MAX') : '', c.dd != null ? 'tør ' + cpFmt(c.dd, 0) + ' kg/m³' : '', c.moist_pct != null ? 'fugt ' + cpFmt(c.moist_pct) + ' %' : ''].filter(Boolean).join(' · ');
+const cpLine = c => 'Komprimering' + (c.sample_no ? ' ' + c.sample_no : '') + ': ' + [cpVal(c) != null ? cpFmt(cpVal(c)) + (cpHasPR(c) ? ' % PR' : ' % MAX') : '', c.dd != null ? 'tør ' + cpFmt(c.dd, 0) + ' kg/m³' : '', c.moist_pct != null ? 'fugt ' + cpFmt(c.moist_pct) + ' %' : ''].filter(Boolean).join(' · ');
 function compactTag(p) {
     const c = p && p.compaction; if (!c) return '';
     const r = cpResult(c, c.req_pct), R = r ? CP_RES[r] : null;
-    const val = cpVal(c) != null ? cpFmt(cpVal(c)) + (c.pr_pct != null ? ' % PR' : ' %') : 'Komprimering';
+    const val = cpVal(c) != null ? cpFmt(cpVal(c)) + (cpHasPR(c) ? ' % PR' : ' %') : 'Komprimering';
     return `<span class="inline-flex items-center gap-1 ${R ? R.cls + ' border' : 'bg-gray-800 text-gray-300'} px-2 py-1 rounded-lg text-[11px] font-black"><i class="fa-solid ${R ? R.ic : 'fa-gauge-high'}"></i>${val}${R ? ' · ' + R.short : ''}</span> `;
 }
 let CP = null;
@@ -6792,11 +6796,12 @@ function cpMark() {
         b.innerHTML = flag ? '<span class="text-[10px] text-amber-300 font-black">tjek</span>' : CP.auto.has(k) ? '<span class="text-[10px] text-sky-300 font-bold">fra foto</span>' : '';
     });
     const c = $('cp-check'); if (!c) return;
-    const any = CP_KEYS.some(k => CP.v[k] != null), res = cpResult(CP.v, CP.m.req_pct);
+    const any = CP_KEYS.some(k => CP.v[k] != null), V = cpView(), res = cpResult(V, CP.m.req_pct);
     let h = '';
     if (chk.warnings.length) h += `<div class="rounded-xl border border-amber-600/60 bg-amber-950/30 p-3 text-xs text-amber-200 space-y-1"><p class="font-black text-amber-300"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Tjek tallene mod displayet</p>${chk.warnings.map(x => `<p>${esc(x)}</p>`).join('')}</div>`;
     else if (any && CP.v.wd != null && CP.v.dd != null && CP.v.moist != null) h += `<p class="rounded-xl border border-green-700/50 bg-green-950/30 p-3 text-xs text-green-300 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>Tallene går op med hinanden.</p>`;
-    if (res) h += `<div class="rounded-xl p-3 text-sm font-black ${CP_RES[res].box}"><i class="fa-solid ${CP_RES[res].ic} mr-1"></i>${CP_RES[res].t} (${cpFmt(cpVal(CP.v))} % mod krav ${cpFmt(CP.m.req_pct)} %)</div>`;
+    if (V.pr_lab != null) h += `<p class="text-xs text-sky-300 font-bold"><i class="fa-solid fa-flask mr-1"></i>%PR regnet ud fra laboratoriets ${cpFmt(cpMatDef(CP.m.material).dmax, 3)} Mg/m³: ${cpFmt(V.pr_lab)} %${CP.v.pr_pct != null ? ' (måleren viser ' + cpFmt(CP.v.pr_pct) + ' %)' : ''}</p>`;
+    if (res) h += `<div class="rounded-xl p-3 text-sm font-black ${CP_RES[res].box}"><i class="fa-solid ${CP_RES[res].ic} mr-1"></i>${CP_RES[res].t} (${cpFmt(cpVal(V))} % mod krav ${cpFmt(CP.m.req_pct)} %)</div>`;
     c.innerHTML = h;
 }
 function cpCloseModal() { if (CP) CP.shots.forEach(s => { try { URL.revokeObjectURL(s.url); } catch (e) { /* ignore */ } }); CP = null; show('modal-compact', false); }
@@ -6804,6 +6809,7 @@ function cpData() {
     const c = { wd: null, max_pct: null, voids_pct: null, moist: null, dd: null, moist_pct: null, pr_pct: null };
     CP_KEYS.forEach(k => { c[k] = CP.v[k] != null ? CP.v[k] : null; });
     ['sample_no', 'station', 'level', 'material'].forEach(k => { c[k] = String(CP.m[k] || '').trim().slice(0, 60) || null; });
+    { const lab = cpLabPR(c.dd, c.material); if (lab != null) { c.pr_lab = lab; c.ref_dmax = cpMatDef(c.material).dmax; const pt = cpMatDef(c.material).proctor; if (pt) c.ref_proctor = pt; } }
     c.req_pct = CP.m.req_pct != null ? CP.m.req_pct : null;
     c.req_name = CP.m.req_pct != null ? (CP.m.req_name || null) : null;
     c.user_note = String(CP.m.note || '').trim().slice(0, 1500) || null;
@@ -6857,7 +6863,7 @@ function renderEditCompact(p) {
     el.innerHTML = `<div class="rounded-xl border border-gray-700 bg-gray-900/70 p-3 space-y-1.5"><p class="text-[10px] font-bold uppercase text-gray-400"><i class="fa-solid fa-gauge-high text-orange-400 mr-1"></i>Komprimeringsmåling · ${esc(cpSource(c))}</p>` +
         row('Prøvenr.', c.sample_no) + row('Station', c.station) + row('Side', c.side) + row('Niveau / dybde', c.level) + row('Materiale', c.material) +
         row('WD', c.wd != null ? cpFmt(c.wd, 0) : null, 'kg/m³') + row('Moist', c.moist != null ? cpFmt(c.moist, 0) : null, 'kg/m³') + row('DD (tør)', c.dd != null ? cpFmt(c.dd, 0) : null, 'kg/m³') +
-        row('%MOIST', c.moist_pct != null ? cpFmt(c.moist_pct) : null, '%') + row('%MAX', c.max_pct != null ? cpFmt(c.max_pct) : null, '%') + row('%Voids', c.voids_pct != null ? cpFmt(c.voids_pct) : null, '%') + row('%PR', c.pr_pct != null ? cpFmt(c.pr_pct) : null, '%') + row('Krav', c.req_pct != null ? (c.req_name ? c.req_name + ' – ' : '') + 'min. ' + cpFmt(c.req_pct) : null, '%') +
+        row('%MOIST', c.moist_pct != null ? cpFmt(c.moist_pct) : null, '%') + row('%MAX', c.max_pct != null ? cpFmt(c.max_pct) : null, '%') + row('%Voids', c.voids_pct != null ? cpFmt(c.voids_pct) : null, '%') + row('%PR (måler)', c.pr_pct != null ? cpFmt(c.pr_pct) : null, '%') + row('%PR (lab, regnet)', c.pr_lab != null ? cpFmt(c.pr_lab) : null, '%') + row('Lab ρd,max', c.ref_dmax != null ? cpFmt(c.ref_dmax, 3) : null, 'Mg/m³') + row('Krav', c.req_pct != null ? (c.req_name ? c.req_name + ' – ' : '') + 'min. ' + cpFmt(c.req_pct) : null, '%') +
         (r ? `<p class="rounded-lg border px-3 py-2 text-sm font-black ${CP_RES[r].cls}"><i class="fa-solid ${CP_RES[r].ic} mr-1.5"></i>${CP_RES[r].t}</p>` : '') +
         (chk.warnings.length ? `<p class="text-[11px] text-amber-300"><i class="fa-solid fa-triangle-exclamation mr-1"></i>${esc(chk.warnings[0])}</p>` : '') +
         (canEditPt(p) ? `<button type="button" onclick="cpOpen('${p.id}')" class="w-full mt-1 bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-pen mr-1.5 text-orange-400"></i>Ret målinger</button>` : '') + `</div>`;
@@ -10341,8 +10347,8 @@ async function buildExport(kind, fmt, opt) {
         const nums = numbering(), subject = comp + ' – Komprimeringskontrol – ' + projLabel(pr);
         const n1 = (v, d) => v == null ? '' : cpFmt(v, d), resTxt = c => { const r = cpResult(c, c.req_pct); return r ? CP_RES[r].short : ''; };
         if (fmt === 'csv') {
-            return { bytes: enc(csvOf(['Nr', 'Prøvenr.', 'Dato', 'Station', 'Niveau/dybde', 'Materiale', 'WD kg/m3', 'Moist kg/m3', 'DD kg/m3', '%MOIST', '%MAX', '%Voids', '%PR', 'Krav %', 'Krav (navn)', 'Resultat', 'Kilde', 'Lat', 'Lng', 'Udført af', 'Bemærkning'],
-                list.map(p => { const c = p.compaction; return [nums[p.id], c.sample_no || '', dkWhen(p.created_at), c.station || '', c.level || '', c.material || '', n1(c.wd, 0), n1(c.moist, 0), n1(c.dd, 0), n1(c.moist_pct), n1(c.max_pct), n1(c.voids_pct), n1(c.pr_pct), n1(c.req_pct), c.req_name || '', resTxt(c), cpSource(c), p.lat != null ? p.lat : '', p.lng != null ? p.lng : '', userName(p.user_id), c.user_note || '']; }))), mime: 'text/csv', filename: 'UniSjak_Komprimering_' + safeName(pr.case_number || pr.name) + '.csv', subject };
+            return { bytes: enc(csvOf(['Nr', 'Prøvenr.', 'Dato', 'Station', 'Niveau/dybde', 'Materiale', 'WD kg/m3', 'Moist kg/m3', 'DD kg/m3', '%MOIST', '%MAX', '%Voids', '%PR måler', '%PR lab (regnet)', 'Lab dmax Mg/m3', 'Krav %', 'Krav (navn)', 'Resultat', 'Kilde', 'Lat', 'Lng', 'Udført af', 'Bemærkning'],
+                list.map(p => { const c = p.compaction; return [nums[p.id], c.sample_no || '', dkWhen(p.created_at), c.station || '', c.level || '', c.material || '', n1(c.wd, 0), n1(c.moist, 0), n1(c.dd, 0), n1(c.moist_pct), n1(c.max_pct), n1(c.voids_pct), n1(c.pr_pct), n1(c.pr_lab), n1(c.ref_dmax, 3), n1(c.req_pct), c.req_name || '', resTxt(c), cpSource(c), p.lat != null ? p.lat : '', p.lng != null ? p.lng : '', userName(p.user_id), c.user_note || '']; }))), mime: 'text/csv', filename: 'UniSjak_Komprimering_' + safeName(pr.case_number || pr.name) + '.csv', subject };
         }
         const doc = newReport({ company: comp, title: 'Komprimeringskontrol', sub: placeCap() + ': ' + projLabel(pr), sub2: 'Rapport pr. ' + dkFull(fmtDate(new Date())) }, true);
         const vals = list.map(p => cpVal(p.compaction)).filter(v => v != null);
@@ -10361,6 +10367,7 @@ async function buildExport(kind, fmt, opt) {
             const cols = [['Materiale', 80], ['Antal', 34, 1], ['Krav %', 44, 1], ['Gns. %', 44, 1], ['Laveste %', 50, 1], ['Vurdering', 70], ['Reference fra laboratorium', 190]], k2 = (doc.W - 2 * doc.margin) / cols.reduce((a, c) => a + c[1], 0);
             doc.paragraph('Opsummering pr. materiale', { size: 10, bold: true });
             doc.table(cols.map(c => ({ title: c[0], w: c[1] * k2, align: c[2] ? 'right' : 'left' })), rows, { size: 8 });
+            if (list.some(p => p.compaction.pr_lab != null)) doc.paragraph('%PR er regnet ud fra den målte tørdensitet (DD) og laboratoriets største tørdensitet for materialet (se referencen ovenfor). Målerens egen %PR står i CSV-filen og i målingens detaljer.', { size: 8 });
             doc.paragraph('Vurdering: gennemsnittet skal opfylde kravet, og ingen enkeltmåling må ligge mere end ' + CP_TOL + ' procentpoint under kravet.', { size: 8 });
             doc.y += 8;
         }
@@ -10368,7 +10375,7 @@ async function buildExport(kind, fmt, opt) {
         const sc = (doc.W - 2 * doc.margin) / base.reduce((a, c) => a + c[1], 0);
         doc.table(base.map(c => ({ title: c[0], w: c[1] * sc, align: c[2] ? 'right' : 'left' })), list.map(p => {
             const c = p.compaction, r = cpResult(c, c.req_pct), col = r ? CP_RES[r].pdf : undefined;
-            return [nums[p.id], { t: c.sample_no || '', bold: true }, dkWhen(p.created_at), c.station || '', c.level || '', c.material || '', n1(c.wd, 0), n1(c.dd, 0), n1(c.moist_pct), n1(c.max_pct), { t: n1(c.pr_pct), bold: true }, n1(c.voids_pct), n1(c.req_pct) + (c.req_name ? ' ' + c.req_name : ''), { t: resTxt(c), bold: true, color: col }, cpSource(c)];
+            return [nums[p.id], { t: c.sample_no || '', bold: true }, dkWhen(p.created_at), c.station || '', c.level || '', c.material || '', n1(c.wd, 0), n1(c.dd, 0), n1(c.moist_pct), n1(c.max_pct), { t: n1(cpVal(c)), bold: true }, n1(c.voids_pct), n1(c.req_pct) + (c.req_name ? ' ' + c.req_name : ''), { t: resTxt(c), bold: true, color: col }, cpSource(c)];
         }), { size: 8 });
         doc.y += 8;
         { const nt = list.filter(p => p.compaction.user_note); if (nt.length) { doc.paragraph('Bemærkninger', { size: 10, bold: true }); nt.forEach(p => doc.paragraph('#' + nums[p.id] + (p.compaction.sample_no ? ' (prøve ' + p.compaction.sample_no + ')' : '') + ': ' + p.compaction.user_note, { size: 9 })); doc.y += 8; } }
