@@ -1253,7 +1253,7 @@
                 <div class="grid grid-cols-2 gap-2"><button type="button" data-act="ex-pick-all" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-xs font-bold">Vælg alle</button><button type="button" data-act="ex-pick-none" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-xs font-bold">Fravælg alle</button></div>
                 <div id="ex-pick-list" class="max-h-60 overflow-y-auto space-y-1.5 pr-0.5"></div>
             </div>
-            <label id="ex-w-photos" class="hidden flex items-center space-x-3 bg-gray-900 border border-gray-800 rounded-xl p-3"><input type="checkbox" id="ex-photos" checked class="w-6 h-6 accent-orange-500"><span class="text-sm font-bold text-white">Medtag fotos i rapporten</span></label>
+            <label id="ex-w-photos" class="hidden flex items-center space-x-3 bg-gray-900 border border-gray-800 rounded-xl p-3"><input type="checkbox" id="ex-photos" checked class="w-6 h-6 accent-orange-500"><span id="ex-photos-lbl" class="text-sm font-bold text-white">Medtag fotos i rapporten</span></label>
             <div id="ex-w-mail" class="hidden space-y-2 border-t border-gray-800 pt-3" style="display:none" aria-hidden="true">
                 <label class="lbl">Send til (e-mailadresse)</label>
                 <div class="flex gap-2 items-center">
@@ -10129,7 +10129,7 @@ function openExport(kind) {
     } else { EX.sel = null; show('ex-w-pick', false); }
     $('ex-title').textContent = EX_TITLES[kind] || 'Eksportér';
     const wk = kind === 'timer' || kind === 'shifts' || kind === 'plan' || kind === 'planrapport';
-    show('ex-w-week', wk); show('ex-w-scope', kind === 'timer'); show('ex-w-lang', kind === 'plan'); if (kind === 'plan') $('ex-lang').value = myLang(); show('ex-w-photos', kind === 'ks' || kind === 'extra' || kind === 'safety' || kind === 'compact'); show('ex-w-done', kind === 'extra'); show('ex-w-range', kind === 'safety'); show('ex-w-open', kind === 'safety'); if ($('ex-done')) $('ex-done').checked = false;
+    show('ex-w-week', wk); show('ex-w-scope', kind === 'timer'); show('ex-w-lang', kind === 'plan'); if (kind === 'plan') $('ex-lang').value = myLang(); show('ex-w-photos', kind === 'ks' || kind === 'extra' || kind === 'safety' || kind === 'compact'); $('ex-photos').checked = kind !== 'compact'; $('ex-photos-lbl').textContent = kind === 'compact' ? 'Medtag billeder af måleren (valgfrit)' : 'Medtag fotos i rapporten'; show('ex-w-done', kind === 'extra'); show('ex-w-range', kind === 'safety'); show('ex-w-open', kind === 'safety'); if ($('ex-done')) $('ex-done').checked = false;
     if (wk) {
         const base = kind === 'timer' ? activeMonday() : (kind === 'plan' || kind === 'planrapport') ? ugMonday() : shiftMonday(), cur = mondayOf(new Date());
         let h = '';
