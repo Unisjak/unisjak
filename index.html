@@ -1022,7 +1022,7 @@
                 <h3 class="font-bold text-base text-white">Godkendte værdier</h3>
                 <button type="button" onclick="show('modal-cp-reqs', false); CPR = null;" class="text-gray-400 hover:text-white p-1" aria-label="Luk"><i class="fa-solid fa-xmark text-xl"></i></button>
             </div>
-            <p class="text-xs text-gray-400">Navn og den mindste %PR (af Proctor), der er godkendt. Hver måling vælger blandt disse, og resultatet vises som Opfylder / Under krav.</p>
+            <p class="text-xs text-gray-400">Navn og den mindste %PR (af Proctor), der er godkendt. Vælg "Gælder" ud for det krav, nye målinger skal måles op imod. Resultatet vises automatisk som Opfylder / Under krav. Målinger, der allerede er gemt, beholder deres krav.</p>
             <div id="cpr-list" class="space-y-2"></div>
             <button type="button" onclick="cpReqsAdd()" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-plus mr-1.5 text-orange-400"></i>Tilføj</button>
             <button type="button" onclick="cpReqsSave(this)" class="w-full brand-orange text-white py-4 rounded-xl font-black shadow-lg">Gem</button>
@@ -6660,13 +6660,13 @@ function compactTag(p) {
 let CP = null;
 const CP_MATS0 = ['Råjord', 'Stabilgrus', 'Bundsand'];
 const cpMats = () => { const a = S.company && S.company.compaction_materials; const l = Array.isArray(a) ? a.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().slice(0, 40)) : null; return l && l.length ? l : CP_MATS0.slice(); };
-const cpReqs = () => { const a = S.company && S.company.compaction_reqs; return Array.isArray(a) ? a.filter(r => r && typeof r.name === 'string' && r.name.trim() && Number.isFinite(Number(r.min))).map(r => ({ id: String(r.id || r.name), name: r.name.trim().slice(0, 40), min: Number(r.min) })) : []; };
+const cpReqs = () => { const a = S.company && S.company.compaction_reqs; return Array.isArray(a) ? a.filter(r => r && typeof r.name === 'string' && r.name.trim() && Number.isFinite(Number(r.min))).map(r => ({ id: String(r.id || r.name), name: r.name.trim().slice(0, 40), min: Number(r.min), active: r.active === true })) : []; };
+const cpActiveReq = () => cpReqs().find(r => r.active) || null;
 function cpReqInit(c) {   // hvilket krav er valgt: et godkendt navn, "andet" (selvskrevet tal) eller intet
     const L = cpReqs();
     if (c) { const pre = c.req_name && L.find(r => r.name === c.req_name && r.min === c.req_pct); return pre ? { req_sel: pre.id, req_pct: pre.min, req_name: pre.name } : c.req_pct != null ? { req_sel: '__other', req_pct: c.req_pct, req_name: null } : { req_sel: '', req_pct: null, req_name: null }; }
-    let sel = '', num = null; try { sel = localStorage.getItem('unisjak_cp_req_sel') || ''; num = cpNum(localStorage.getItem('unisjak_cp_req')); } catch (e) { /* ignore */ }
-    const pre = L.find(r => r.id === sel); if (pre) return { req_sel: pre.id, req_pct: pre.min, req_name: pre.name };
-    return sel === '__other' || (!sel && num != null) ? { req_sel: '__other', req_pct: num, req_name: null } : { req_sel: '', req_pct: null, req_name: null };
+    const a = cpActiveReq();   // nyt punkt: det krav, admin har valgt i indstillinger
+    return a ? { req_sel: a.id, req_pct: a.min, req_name: a.name } : { req_sel: '', req_pct: null, req_name: null };
 }
 const cpNew = () => ({ editId: null, shots: [], v: {}, ai: null, auto: new Set(), low: new Set(), touched: new Set(), m: Object.assign({ sample_no: String(photosOf('ks').filter(p => p.compaction).length + 1), station: '', side: '', level: '', material: '', note: '' }, cpReqInit(null)), reading: false, busy: false });
 function cpOpen(id) {
@@ -6693,9 +6693,8 @@ function cpRender() {
         `<div class="space-y-2"><span class="lbl !mb-0">Hvor og hvad</span><div class="grid grid-cols-2 gap-3">` +
         meta('sample_no', 'Prøvenr.', 'fx 12', 'maxlength="30"') + meta('station', 'Station', 'fx 1250', 'maxlength="40"') +
                 meta('level', 'Niveau / dybde', 'fx 0,5 m u. færdig vej', 'maxlength="60"') + cpMatSel() +
-        `</div><div class="space-y-2"><label class="lbl" for="cp-m-reqsel">Krav (godkendt værdi)</label><select id="cp-m-reqsel" onchange="cpReqSel(this)" class="inp"><option value="">Intet krav</option>${cpReqs().map(r => `<option value="${esc(r.id)}" ${CP.m.req_sel === r.id ? 'selected' : ''}>${esc(r.name)} – min. ${cpFmt(r.min)} % PR</option>`).join('')}<option value="__other" ${CP.m.req_sel === '__other' ? 'selected' : ''}>Andet krav…</option></select>` +
-        `<input id="cp-m-req" data-m="req_pct" inputmode="decimal" oninput="cpMeta(this)" class="inp ${CP.m.req_sel === '__other' ? '' : 'hidden'}" placeholder="Mindste %PR, fx 97" value="${CP.m.req_pct != null ? cpFmt(CP.m.req_pct, 1) : ''}">` +
         `</div>` +
+        (CP.m.req_pct != null ? `<p class="text-xs text-gray-400"><i class="fa-solid fa-circle-check text-orange-400 mr-1"></i>Krav: ${CP.m.req_name ? esc(CP.m.req_name) + ' – ' : ''}min. ${cpFmt(CP.m.req_pct)} % PR</p>` : '') +
         `<div><label class="lbl" for="cp-m-note">Bemærkninger</label><textarea id="cp-m-note" data-m="note" oninput="cpMeta(this)" maxlength="1500" class="w-full bg-gray-900 border border-gray-700 rounded-xl p-3 text-sm text-white h-16 focus:outline-none focus:border-orange-500">${esc(CP.m.note)}</textarea></div></div>`;
     $('cp-save').textContent = ed ? 'Gem ændringer' : 'Gem måling';
     cpShots(); cpMark();
@@ -6747,13 +6746,6 @@ async function cpRead() {
 }
 function cpInput(el) { const k = el.dataset.k; CP.v[k] = cpNum(el.value); CP.touched.add(k); CP.auto.delete(k); CP.low.delete(k); cpMark(); }
 function cpMeta(el) { const k = el.dataset.m; CP.m[k] = k === 'req_pct' ? cpNum(el.value) : el.value; if (k === 'req_pct') { CP.m.req_name = null; cpMark(); } }
-function cpReqSel(el) {
-    const v = el.value, pre = cpReqs().find(r => r.id === v), inp = $('cp-m-req');
-    CP.m.req_sel = v;
-    if (pre) { CP.m.req_pct = pre.min; CP.m.req_name = pre.name; } else if (v === '__other') { CP.m.req_name = null; CP.m.req_pct = cpNum(inp && inp.value); } else { CP.m.req_pct = null; CP.m.req_name = null; }
-    if (inp) { inp.classList.toggle('hidden', v !== '__other'); if (v === '__other') inp.focus(); }
-    cpMark();
-}
 function cpMatSel() {
     const cur = String(CP.m.material || ''), l = cpMats(), extra = cur && !l.includes(cur) ? [cur] : [];
     return `<div><label class="lbl" for="cp-m-material">Materiale</label><select id="cp-m-material" data-m="material" onchange="cpMeta(this)" class="inp"><option value="">Vælg…</option>${l.concat(extra).map(x => `<option ${cur === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` +
@@ -6783,16 +6775,17 @@ async function cpMatsSave(btn) {
 }
 /* Godkendte værdier: admin laver en liste (navn + mindste %PR), som alle vælger imellem ved hver måling */
 let CPR = null;
-function cpReqsOpen() { if (!isAdmin()) return; CPR = { list: cpReqs().map(r => Object.assign({}, r)), busy: false }; cpReqsRender(); show('modal-cp-reqs', true); }
+function cpReqsOpen() { if (!isAdmin()) return; CPR = { list: cpReqs().map(r => Object.assign({}, r)), active: (cpActiveReq() || {}).id || '', busy: false }; cpReqsRender(); show('modal-cp-reqs', true); }
 function cpReqsRender() {
-    $('cpr-list').innerHTML = CPR.list.length ? CPR.list.map((r, i) => `<div class="flex gap-2 items-center"><input class="inp flex-1 min-w-0" maxlength="40" value="${esc(r.name)}" oninput="CPR.list[${i}].name = this.value" placeholder="Navn, fx Bærelag" aria-label="Navn"><input class="inp w-24 text-center shrink-0" inputmode="decimal" value="${r.min != null ? cpFmt(r.min, 1) : ''}" oninput="CPR.list[${i}].min = cpNum(this.value)" placeholder="% PR" aria-label="Mindste %PR"><button type="button" onclick="cpReqsDel(${i})" class="text-red-400 p-2 shrink-0" aria-label="Slet"><i class="fa-solid fa-trash"></i></button></div>`).join('') : '<p class="text-xs text-gray-400">Ingen endnu. Tryk "Tilføj" og skriv fx navnet på laget og den mindste %PR, der er godkendt.</p>';
+    const row = (r, i) => `<div class="flex gap-2 items-center"><label class="shrink-0 flex flex-col items-center text-[9px] text-gray-400 font-bold w-10"><input type="radio" name="cpr-act" class="w-5 h-5 accent-orange-500" ${CPR.active === r.id ? 'checked' : ''} onchange="CPR.active = CPR.list[${i}].id">Gælder</label><input class="inp flex-1 min-w-0" maxlength="40" value="${esc(r.name)}" oninput="CPR.list[${i}].name = this.value" placeholder="Navn, fx Bærelag" aria-label="Navn"><input class="inp w-24 text-center shrink-0" inputmode="decimal" value="${r.min != null ? cpFmt(r.min, 1) : ''}" oninput="CPR.list[${i}].min = cpNum(this.value)" placeholder="% PR" aria-label="Mindste %PR"><button type="button" onclick="cpReqsDel(${i})" class="text-red-400 p-2 shrink-0" aria-label="Slet"><i class="fa-solid fa-trash"></i></button></div>`;
+    $('cpr-list').innerHTML = CPR.list.length ? CPR.list.map(row).join('') + `<label class="flex items-center gap-2 text-xs text-gray-300 font-bold pt-1"><input type="radio" name="cpr-act" class="w-5 h-5 accent-orange-500" ${CPR.active ? '' : 'checked'} onchange="CPR.active = ''">Intet krav gælder</label>` : '<p class="text-xs text-gray-400">Ingen endnu. Tryk "Tilføj" og skriv fx navnet på laget og den mindste %PR, der er godkendt.</p>';
 }
 function cpReqsAdd() { if (!CPR) return; CPR.list.push({ id: newUuid(), name: '', min: null }); cpReqsRender(); const ins = $('cpr-list').querySelectorAll('input'); if (ins.length >= 2) ins[ins.length - 2].focus(); }
-function cpReqsDel(i) { if (!CPR) return; CPR.list.splice(i, 1); cpReqsRender(); }
+function cpReqsDel(i) { if (!CPR) return; if (CPR.list[i] && CPR.list[i].id === CPR.active) CPR.active = ''; CPR.list.splice(i, 1); cpReqsRender(); }
 async function cpReqsSave(btn) {
     if (!CPR || CPR.busy) return;
     if (CPR.list.some(r => !!String(r.name || '').trim() !== Number.isFinite(r.min))) return toast('Skriv både navn og procent på hver række – eller slet rækken.', 'info');
-    const list = CPR.list.filter(r => String(r.name || '').trim()).map(r => ({ id: r.id, name: String(r.name).trim().slice(0, 40), min: Math.round(r.min * 10) / 10 }));
+    const list = CPR.list.filter(r => String(r.name || '').trim()).map(r => ({ id: r.id, name: String(r.name).trim().slice(0, 40), min: Math.round(r.min * 10) / 10, active: r.id === CPR.active }));
     CPR.busy = true; btn.disabled = true;
     try {
         const { data, error } = await sb.from('companies').update({ compaction_reqs: list }).eq('id', S.profile.company_id).select().single();
@@ -6837,7 +6830,6 @@ async function cpSave(btn) {
     if (!CP || CP.busy) return;
     const c = cpData();
     if (!CP_KEYS.some(k => c[k] != null) && !CP.shots.length) return toast('Tag et billede af displayet eller skriv tallene ind først.', 'info');
-    try { localStorage.setItem('unisjak_cp_req_sel', CP.m.req_sel || ''); if (CP.m.req_sel === '__other' && c.req_pct != null) localStorage.setItem('unisjak_cp_req', String(c.req_pct)); } catch (e) { /* ignore */ }
     CP.busy = true; btn.disabled = true; const label = btn.textContent;
     try {
         if (CP.editId) {
