@@ -151,6 +151,11 @@
         ::-webkit-scrollbar { width: 5px; height: 5px; }
         ::-webkit-scrollbar-track { background: #F7F5F1; }
         ::-webkit-scrollbar-thumb { background: #D6D1C7; border-radius: 4px; }
+        /* knapper i gang: spinner + låst, så man kan se systemet arbejder og ikke klikker flere gange */
+        button:not(:disabled):active { transform: scale(.97); }
+        .btn-busy { pointer-events: none !important; cursor: progress !important; opacity: .85; }
+        .btn-busy > i.fa-solid:not(.busy-i) { display: none !important; }
+        .btn-busy .busy-i { margin-right: .4rem; }
         .inp { width: 100%; background: #FFFFFF; border: 1px solid #D6D1C7; border-radius: 0.75rem; padding: 0.85rem; color: #12233F; font-weight: 700; font-size: 0.875rem; }
         .inp:focus { outline: none; border-color: #12233F; }
         .chip { padding: 0.55rem 0.85rem; border-radius: 0.75rem; border: 1px solid #D6D1C7; background: #FFFFFF; color: #566070; font-weight: 800; font-size: 0.8rem; }
@@ -12948,5 +12953,31 @@ async function mapReportImages(list, nums) {
     window.addEventListener('resize', () => { if (S.started) { try { tabletAuto(); } catch (e) { /* ignore */ } } if (S.started && window.innerWidth >= 768) initPcMap(); });
 })();
     </script>
+<script>
+/* ---- "Systemet arbejder": hver knap, der starter noget asynkront, får spinner og låses, til det er færdigt ---- */
+(function () {
+    var CUR = null, PICK = null, PICKT = 0;
+    function target(e) { var t = e.target && e.target.closest ? e.target.closest('button, label, [role=button]') : null; return t && (t.tagName === 'BUTTON' || t.tagName === 'LABEL') ? t : null; }
+    document.addEventListener('click', function (e) { var b = target(e); if (b) { PICK = b; PICKT = Date.now(); } CUR = b; setTimeout(function () { CUR = null; }, 0); }, true);
+    document.addEventListener('change', function (e) {
+        var inp = e.target; CUR = (inp && inp.type === 'file' && PICK && Date.now() - PICKT < 180000) ? PICK : (target(e) || null); setTimeout(function () { CUR = null; }, 0);
+    }, true);
+    function busy(btn, p) {
+        if (!btn || btn.classList.contains('btn-busy') || btn.hasAttribute('data-nobusy')) return;
+        btn.classList.add('btn-busy'); btn.setAttribute('aria-busy', 'true');
+        var sp = null, t = setTimeout(function () { sp = document.createElement('i'); sp.className = 'fa-solid fa-spinner fa-spin busy-i'; btn.insertBefore(sp, btn.firstChild); }, 120);
+        var done = function () { clearTimeout(t); btn.classList.remove('btn-busy'); btn.removeAttribute('aria-busy'); if (sp && sp.parentNode) sp.parentNode.removeChild(sp); };
+        p.then(done, done);
+    }
+    var txt = document.documentElement.innerHTML;
+    var names = {}; (txt.match(/(?:onclick|onchange)="([A-Za-z_]\w*)\(/g) || []).forEach(function (m) { names[m.replace(/^[a-z]+="/, '').replace(/\($/, '')] = 1; });
+    names.handleAct = 1; names.handleChg = 1;
+    Object.keys(names).forEach(function (n) {
+        var f = window[n]; if (typeof f !== 'function' || f.constructor.name !== 'AsyncFunction' || f.__busy) return;
+        var w = function () { var btn = CUR, p = f.apply(this, arguments); if (btn && p && typeof p.then === 'function') busy(btn, p); return p; };
+        w.__busy = 1; window[n] = w;
+    });
+})();
+</script>
 </body>
 </html>
