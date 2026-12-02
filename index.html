@@ -5830,7 +5830,7 @@ const casePoints = () => S.photos.filter(p => (isGuest() || p.project_id === S.c
 const devNo = p => 'FM-' + String(p && p.dev_no || 0).padStart(3, '0');
 const caseNo = p => p.safety_level ? sfNo(p) : (p.dev_no ? devNo(p) : '');
 const caseUpdatesOf = p => S.ksUpdates.filter(u => u.photo_id === p.id);
-const canEditPt = p => isManager() || (!!p && p.user_id === myId() && !isCasePt(p));
+const canEditPt = p => isManager() || (!!p && p.user_id === myId() && !isCasePt(p)) || (!!p && !!p.compaction && compactOn());
 const caseAuthor = u => u.user_id === myId() ? 'Dig' : caseWho(u.user_id);
 const tilsynTxt = p => {   // status for bygherre-godkendelse til rapporter
     const who = p.tilsyn_decision_by ? userName(p.tilsyn_decision_by) : (tilsynIdsOf(p).map(userName).join(', ') || 'bygherre');
@@ -6756,7 +6756,7 @@ function cpMatSel() {
         `</div>`;
 }
 let CPM = null;
-function cpMatsOpen() { if (!isAdmin()) return; CPM = { list: cpMatDefs().map(d => ({ name: d.name, min: d.min != null ? cpFmt(d.min, 1) : '', proctor: d.proctor, dmax: d.dmax != null ? String(d.dmax).replace('.', ',') : '', wopt: d.wopt != null ? cpFmt(d.wopt, 1) : '', files: d.files || [] })), busy: false }; cpMatsRender(); show('modal-cp-mats', true); }
+function cpMatsOpen() { if (!compactOn()) return; CPM = { list: cpMatDefs().map(d => ({ name: d.name, min: d.min != null ? cpFmt(d.min, 1) : '', proctor: d.proctor, dmax: d.dmax != null ? String(d.dmax).replace('.', ',') : '', wopt: d.wopt != null ? cpFmt(d.wopt, 1) : '', files: d.files || [] })), busy: false }; cpMatsRender(); show('modal-cp-mats', true); }
 function cpMatsRender() {
     const f = (i, k, l, ph, extra) => `<div><label class="lbl">${l}</label><input class="inp" ${extra || 'inputmode="decimal"'} value="${esc(CPM.list[i][k])}" oninput="CPM.list[${i}].${k} = this.value" placeholder="${ph}"></div>`;
     $('cpm-list').innerHTML = CPM.list.map((m, i) => `<div class="bg-gray-900 border border-gray-800 rounded-xl p-3 space-y-2">` +
@@ -6782,9 +6782,7 @@ async function cpMatsSave(btn) {
     if (!list.length) return toast('Skriv mindst ét materiale.', 'info');
     CPM.busy = true; btn.disabled = true;
     try {
-        const { data, error } = await sb.from('companies').update({ compaction_materials: list }).eq('id', S.profile.company_id).select().single();
-        if (error) throw error;
-        S.company = Object.assign({}, S.company, data);
+        await cpMatsPersist(list);
         show('modal-cp-mats', false); CPM = null;
         if (CP) cpRender();
         renderTeam(); renderPhotos(); renderComp();
@@ -6793,10 +6791,10 @@ async function cpMatsSave(btn) {
 }
 /* ---- Komprimering som egen menu: målinger + laboratorie (krav, tal og bilag) ---- */
 const defToObj = d => { const o = { name: d.name }; ['min', 'dmax', 'wopt'].forEach(k => { if (d[k] != null) o[k] = d[k]; }); if (d.proctor) o.proctor = d.proctor; if (d.files && d.files.length) o.files = d.files; return o; };
-async function cpMatsPersist(list) {
-    const { data, error } = await sb.from('companies').update({ compaction_materials: list }).eq('id', S.profile.company_id).select().single();
+async function cpMatsPersist(list) {   // gemmes via en funktion, så alle med komprimeringsmodulet kan det (ikke kun admin)
+    const { error } = await sb.rpc('set_compaction_materials', { p_list: list });
     if (error) throw error;
-    S.company = Object.assign({}, S.company, data);
+    S.company = Object.assign({}, S.company, { compaction_materials: list });
     renderComp(); renderTeam();
 }
 function renderComp() {
@@ -6824,7 +6822,7 @@ function compListHtml() {
     return btns + chips + sum + cards;
 }
 function compLabHtml() {
-    const adm = isAdmin(), defs = cpMatDefs();
+    const adm = compactOn(), defs = cpMatDefs();
     const row = (l, v) => v ? `<div class="flex justify-between gap-3 text-sm"><span class="text-gray-400">${l}</span><span class="font-black text-white">${esc(v)}</span></div>` : '';
     const cards = defs.map(d => `<div class="bg-card border border-card rounded-2xl p-4 space-y-2"><h4 class="font-black text-white text-base">${esc(d.name)}</h4>` +
         (row('Krav', d.min != null ? 'min. ' + cpFmt(d.min) + ' % PR' : '') + row('Proctor', d.proctor) + row('Største tørdensitet', d.dmax != null ? cpFmt(d.dmax, 3) + ' Mg/m³' : '') + row('Optimalt vandindhold', d.wopt != null ? cpFmt(d.wopt) + ' %' : '') || '<p class="text-xs text-amber-300 font-bold">Intet krav eller laboratorietal endnu.</p>') +
@@ -6835,7 +6833,7 @@ function compLabHtml() {
 }
 async function labUpload(el) {
     const f = el.files && el.files[0], name = S.labFor; el.value = '';
-    if (!f || !name || !isAdmin()) return;
+    if (!f || !name || !compactOn()) return;
     if (!/^(application\/pdf|image\/(jpeg|png|webp))$/.test(f.type)) return toast('Vælg en PDF eller et billede (JPG, PNG).', 'info');
     if (f.size > 15 * 1024 * 1024) return toast('Filen er for stor (højst 15 MB).', 'info');
     const ext = f.type === 'application/pdf' ? 'pdf' : f.type === 'image/png' ? 'png' : f.type === 'image/webp' ? 'webp' : 'jpg', path = S.profile.company_id + '/' + newUuid() + '.' + ext;
@@ -6851,7 +6849,7 @@ async function labOpen(path) {
     try { const r = await sb.storage.from('lab-files').createSignedUrl(path, 300); if (r.error || !r.data) throw (r.error || new Error('Kunne ikke åbne bilaget.')); window.open(r.data.signedUrl, '_blank', 'noopener'); } catch (e) { fail(e); }
 }
 async function labDel(name, path) {
-    if (!isAdmin()) return;
+    if (!compactOn()) return;
     try {
         const list = cpMatDefs().map(d => d.name === name ? Object.assign({}, d, { files: d.files.filter(f => f.path !== path) }) : d).map(defToObj);
         await cpMatsPersist(list); await sb.storage.from('lab-files').remove([path]);
