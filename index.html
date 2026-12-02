@@ -844,7 +844,6 @@
 
             <!-- TIMER -->
             <div id="tab-timer" class="hidden space-y-3">
-                <button type="button" onclick="otOpen()" id="ot-btn-m" class="hidden w-full bg-gray-800 border border-gray-700 text-gray-200 py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-gear mr-1.5"></i>Indstillinger for timer</button>
                 <div class="bg-card border border-card rounded-2xl p-3 flex justify-between items-center shadow-lg">
                     <button onclick="changeWeek(-1)" class="w-12 h-12 rounded-xl bg-gray-800 flex items-center justify-center text-gray-300 active:scale-95"><i class="fa-solid fa-chevron-left"></i></button>
                     <div class="text-center">
@@ -857,36 +856,34 @@
                     <button onclick="changeWeek(1)" class="w-12 h-12 rounded-xl bg-gray-800 flex items-center justify-center text-gray-300 active:scale-95"><i class="fa-solid fa-chevron-right"></i></button>
                 </div>
 
-                <div class="bg-card border border-card rounded-2xl p-4 flex items-center space-x-4 shadow-lg">
-                    <div class="relative w-24 h-24 flex items-center justify-center shrink-0">
-                        <svg class="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
-                            <path class="text-gray-800" stroke-width="3.5" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
-                            <path id="week-progress-circle" class="brand-orange-text" stroke-dasharray="0, 100" stroke-width="3.5" stroke-linecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
-                        </svg>
-                        <div class="absolute flex flex-col items-center"><span class="text-xl font-black text-white leading-none" id="week-total-hours">0,0</span><span class="text-[8px] text-gray-400 uppercase font-bold mt-0.5">Timer</span></div>
+                <div class="bg-card border border-card rounded-2xl p-4 shadow-lg">
+                    <div class="flex items-start justify-between gap-3">
+                        <div><p class="text-[10px] font-black uppercase tracking-wide text-gray-400">Din uge</p><p class="mt-1 leading-none"><span class="text-4xl font-black text-white" id="week-total-hours">0,0</span><span class="text-sm font-bold text-gray-400"> timer</span></p></div>
+                        
                     </div>
-                    <div class="flex-1 text-xs space-y-1 text-gray-300">
-                        <p class="font-bold text-white text-xs border-b border-gray-800 pb-1">Dine timer</p>
-                        <p class="flex justify-between"><span>Registreringer:</span> <strong class="text-white" id="stat-count">0 stk</strong></p>
-                        <p class="flex justify-between"><span>Arbejdsdage:</span> <strong class="text-emerald-400" id="stat-days">0 / 5</strong></p>
-                        <p class="flex justify-between hidden" id="stat-ot-row"><span>Overarbejde:</span> <strong class="text-amber-300 text-right" id="stat-ot">–</strong></p>
-                        <p class="flex justify-between"><span>Status:</span> <strong class="text-amber-400" id="stat-status">Åben</strong></p>
+                    <div class="h-2 rounded-full bg-gray-800 overflow-hidden mt-3"><div id="week-bar" class="h-full rounded-full brand-orange" style="width:0%"></div></div>
+                    <p class="text-[11px] text-gray-400 mt-1.5" id="week-bar-txt"></p>
+                    <div class="grid grid-cols-3 gap-2 mt-3">
+                        <div class="bg-gray-900 border border-gray-800 rounded-xl p-2.5"><p class="text-[10px] font-black uppercase text-gray-400">Dage</p><p class="text-lg font-black text-white mt-0.5" id="stat-days">0 / 5</p></div>
+                        <div class="bg-gray-900 border border-gray-800 rounded-xl p-2.5"><p class="text-[10px] font-black uppercase text-gray-400">Registr.</p><p class="text-lg font-black text-white mt-0.5" id="stat-count">0 stk</p></div>
+                        <div class="bg-gray-900 border border-gray-800 rounded-xl p-2.5 hidden" id="stat-ot-row"><p class="text-[10px] font-black uppercase text-gray-400">Overarb.</p><p class="text-xs font-black text-amber-300 mt-1 leading-tight" id="stat-ot">–</p></div>
                     </div>
                 </div>
+
+                <button id="btn-new-timer" onclick="openTimerModal()" class="w-full brand-orange hover:bg-orange-600 text-white py-4 rounded-2xl font-black text-base shadow-xl active:scale-95 transition flex items-center justify-center space-x-2"><i class="fa-solid fa-plus"></i><span>Registrér timer</span></button>
+                <button onclick="openTimerModal(true)" class="w-full bg-red-600 hover:bg-red-500 text-white py-4 rounded-2xl font-black text-base shadow-xl active:scale-95 transition flex items-center justify-center space-x-2"><i class="fa-solid fa-microphone"></i><span>Indtal dagen</span></button>
 
                 <div class="bg-card border border-card rounded-2xl overflow-hidden divide-y divide-gray-800 shadow-lg" id="week-days-container"></div>
 
                 <div id="m-payroll"></div>
 
-                <button id="btn-new-timer" onclick="openTimerModal()" class="w-full brand-orange hover:bg-orange-600 text-white py-4 rounded-2xl font-black text-base shadow-xl active:scale-95 transition flex items-center justify-center space-x-2"><i class="fa-solid fa-plus"></i><span>Registrér timer</span></button>
-                <button onclick="openTimerModal(true)" class="w-full bg-red-600 hover:bg-red-500 text-white py-4 rounded-2xl font-black text-base shadow-xl active:scale-95 transition flex items-center justify-center space-x-2"><i class="fa-solid fa-microphone"></i><span>Indtal dagen</span></button>
-
+                
                 <div id="m-approvals-box" class="mgr-only hidden bg-card border border-card rounded-2xl p-3 space-y-2">
                     <h4 class="font-bold text-sm text-white">Godkendelse af uge</h4>
                     <div id="m-approvals" class="space-y-2"></div>
                 </div>
 
-                <div class="mgr-only hidden"><div class="grid grid-cols-2 gap-2"><button onclick="openAbsence()" class="bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-bold text-sm"><i class="fa-solid fa-umbrella-beach mr-1.5 text-orange-400"></i>Fravær</button><button onclick="openPayExport()" class="brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-file-invoice-dollar mr-1.5"></i>Løn-eksport</button></div></div>
+                <div class="mgr-only hidden space-y-2"><button type="button" onclick="otOpen()" id="ot-btn-m" class="hidden w-full bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-bold text-sm"><i class="fa-solid fa-gear mr-1.5 text-orange-400"></i>Indstillinger for timer</button><div class="grid grid-cols-2 gap-2"><button onclick="openAbsence()" class="bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-bold text-sm"><i class="fa-solid fa-umbrella-beach mr-1.5 text-orange-400"></i>Fravær</button><button onclick="openPayExport()" class="brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-file-invoice-dollar mr-1.5"></i>Løn-eksport</button></div></div>
                 <button onclick="openExport('timer')" class="w-full bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 py-3.5 rounded-xl font-bold text-sm flex items-center justify-center space-x-2"><i class="fa-solid fa-file-export text-emerald-400"></i><span>Eksportér timer (PDF / CSV)</span></button>
             </div>
 
@@ -2420,7 +2417,7 @@ function renderTimerTab() {
     const badge = $('week-lock-badge');
     badge.className = 'text-[10px] px-2 py-0.5 rounded-full font-bold border ' + (thr ? 'bg-emerald-950 text-emerald-400 border-emerald-500/40' : 'bg-amber-950 text-amber-400 border-amber-500/30');
     badge.innerHTML = locked ? '<i class="fa-solid fa-lock mr-1"></i>Godkendt' : thr ? '<i class="fa-solid fa-lock mr-1"></i>Låst til og med ' + dayName(thr).slice(0, 3) : '<i class="fa-solid fa-lock-open mr-1"></i>Åben';
-    $('stat-status').textContent = locked ? 'Godkendt & låst' : thr ? 'Delvist låst' : 'Åben';
+    { const st = $('stat-status'); if (st) st.textContent = locked ? 'Godkendt & låst' : thr ? 'Delvist låst' : 'Åben'; }
     $('btn-new-timer').classList.toggle('hidden', locked && !isAdmin());
 
     const all = weekEntries(wk, sun);
@@ -2440,7 +2437,7 @@ function renderTimerTab() {
     $('stat-days').textContent = days + ' / 5';
     { const r = $('stat-ot-row'), o = otCalc(mine, wk, sun); if (r) { r.classList.toggle('hidden', !otRules()); $('stat-ot').innerHTML = otSum(o) > 0.004 ? otList(o).split(' · ').map(esc).join('<br>') : 'Ingen'; } }
     { const b = $('ot-btn-m'); if (b) b.classList.toggle('hidden', !isAdmin()); const b2 = $('ot-btn-pc'); if (b2) b2.classList.toggle('hidden', !isAdmin()); }
-    $('week-progress-circle').setAttribute('stroke-dasharray', Math.min((total / 37) * 100, 100) + ', 100');
+    { const R = otRules(), wn = R ? (R.basis === 'day' ? R.dayNorm * 5 : R.weekNorm) : 37; $('week-bar').style.width = Math.min(100, total / wn * 100) + '%'; $('week-bar-txt').textContent = hFmt(total) + ' af ' + hFmt(wn) + ' timer' + (total >= wn ? ' – norm nået' : ' – ' + hFmt(wn - total) + ' t til norm'); }
 
     if (isManager()) {
         const uids = [...new Set(all.map(e => e.user_id))].sort((a, b) => userName(a).localeCompare(userName(b), 'da'));
