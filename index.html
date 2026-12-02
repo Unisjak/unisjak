@@ -1031,6 +1031,19 @@
         </div>
     </div>
 
+    <div id="modal-cp-mats" class="hidden fixed inset-0 bg-stone-900/90 backdrop-blur-sm z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-card w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-card p-5 space-y-4 max-h-[92vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-gray-800 pb-2">
+                <h3 class="font-bold text-base text-white">Materialer</h3>
+                <button type="button" onclick="show('modal-cp-mats', false); CPM = null;" class="text-gray-400 hover:text-white p-1" aria-label="Luk"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <p class="text-xs text-gray-400">Listen man vælger fra under "Materiale", når man opretter en komprimering.</p>
+            <div id="cpm-list" class="space-y-2"></div>
+            <button type="button" onclick="cpMatsAdd()" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-plus mr-1.5 text-orange-400"></i>Tilføj</button>
+            <button type="button" onclick="cpMatsSave(this)" class="w-full brand-orange text-white py-4 rounded-xl font-black shadow-lg">Gem</button>
+        </div>
+    </div>
+
     <div id="modal-cp-lic" class="hidden fixed inset-0 bg-stone-900/90 backdrop-blur-sm z-[70] flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="bg-card w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-card p-5 space-y-4">
             <h3 class="font-black text-lg text-white"><i class="fa-solid fa-circle-exclamation text-orange-500 mr-2"></i>Det koster ekstra</h3>
@@ -1248,6 +1261,7 @@
             <label id="ex-w-done" class="hidden flex items-center space-x-3 bg-gray-900 border border-gray-800 rounded-xl p-3"><input type="checkbox" id="ex-done" class="w-6 h-6 accent-emerald-500"><span class="text-sm font-bold text-white">Kun udførte ekstraarbejder</span></label>
             <div id="ex-w-pick" class="hidden space-y-2">
                 <div class="flex items-center justify-between"><label class="lbl !mb-0">Vælg punkter til eksport</label><span id="ex-pick-count" class="text-xs font-black text-orange-300"></span></div>
+                <button id="ex-compact-hint" type="button" onclick="openExport('compact')" class="hidden w-full text-left bg-orange-950/40 border border-orange-700/50 text-orange-200 rounded-xl px-3 py-2.5 text-xs font-bold"><i class="fa-solid fa-gauge-high mr-1.5"></i>Kun komprimering? Tryk her for en rapport kun med målingerne.</button>
                 <input id="ex-pick-q" type="search" oninput="exPickRender()" placeholder="Søg i punkter…" class="inp">
                 <select id="ex-pick-cat" onchange="exPickRender()" class="inp hidden" aria-label="Kategori"></select>
                 <div class="grid grid-cols-2 gap-2"><button type="button" data-act="ex-pick-all" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-xs font-bold">Vælg alle</button><button type="button" data-act="ex-pick-none" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-xs font-bold">Fravælg alle</button></div>
@@ -2125,7 +2139,7 @@ function subscribeCompany() {
     const ch = sb.channel('unisjak-company');
     ch.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'companies' }, p => {
         if (S.started && p.new && S.profile && p.new.id === S.profile.company_id) {
-            const sig = c => JSON.stringify([c && c.modules, c && c.labels, c && c.allowance_types]);
+            const sig = c => JSON.stringify([c && c.modules, c && c.labels, c && c.allowance_types, c && c.compaction_materials]);
             const changed = sig(S.company) !== sig(Object.assign({}, S.company, p.new));
             S.company = Object.assign({}, S.company, p.new);
             if (changed) { refreshAll(); return; }
@@ -2458,7 +2472,7 @@ function renderPhotos() {
     const ks = S.ksExtraOnly ? ksAll.filter(p => p.is_extra) : sf ? ksAll.filter(p => sf === 'open' ? ((isCasePt(p) || p.safety_level) && !isClosed(p)) : sf === 'fm' ? (isCasePt(p) && p.category === 'Afvigelse') : sf === 'mine' ? (isCasePt(p) && (p.case_assignees || []).includes(myId()) && !isClosed(p)) : (p.safety_level === sf)) : ksAll;
     const barH = ksBarHtml();
     ['ks-extra-bar', 'pc-ks-extra-bar'].forEach(id => { const el = $(id); if (el) { el.innerHTML = barH; el.classList.toggle('hidden', !barH); } });
-    { const cOn = compactOn(), cAny = cOn && ksAll.some(p => p.compaction); ['ks-compact-btn', 'pc-ks-compact-btn'].forEach(id => show(id, cOn)); ['ks-compact-export', 'pc-ks-compact-export'].forEach(id => { show(id, cAny); const e = $(id); if (e && id === 'ks-compact-export') e.classList.toggle('flex', cAny); }); }
+    { const cOn = compactOn(), cAny = cOn && ksAll.some(p => p.compaction); ['ks-compact-btn', 'pc-ks-compact-btn'].forEach(id => show(id, cOn)); ['ks-compact-export', 'pc-ks-compact-export'].forEach(id => { show(id, cOn); const e = $(id); if (e && id === 'ks-compact-export') e.classList.toggle('flex', cOn); }); }
 
     $('ks-list').innerHTML = ks.length ? ks.map(p =>
         `<div data-act="open-photo" data-id="${p.id}" class="bg-card border border-card rounded-xl p-3 flex space-x-3 items-center cursor-pointer hover:border-orange-500/50 transition">${photoThumb(p, 'w-16 h-16 object-cover rounded-lg shrink-0', 'fa-clipboard-check', 'orange')}` +
@@ -3185,6 +3199,9 @@ function teamHtml() {
         }
         if (admin) h += `<div class="${box}"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-file-invoice-dollar text-orange-500 mr-2"></i>Løn &amp; fravær</h3>` +
             (S.payReady ? `<p class="text-xs text-gray-400">Registrér syg, ferie m.m. og hent godkendte timer som data til lønsystemet. Medarbejdernummer skrives på hver medarbejder nedenfor.</p><div class="grid grid-cols-1 gap-2"><button data-act="open-absence" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-bold text-sm"><i class="fa-solid fa-umbrella-beach mr-1.5 text-orange-400"></i>Registrér fravær</button><button data-act="open-payexp" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-file-arrow-down mr-1.5"></i>Løn-eksport</button></div>` : '<p class="text-xs text-amber-300 font-bold">Kør den nyeste unisjak_pro.sql i Supabase for at aktivere løn og fravær.</p>') + `</div>`;
+        if (admin && compactCo()) h += `<div class="${box}"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-gauge-high text-orange-500 mr-2"></i>Komprimering</h3>` +
+            `<p class="text-xs text-gray-400">Materialer, man vælger imellem, når man opretter en måling.</p><div class="flex flex-wrap gap-1.5">${cpMats().map(m => `<span class="chip chip-on">${esc(m)}</span>`).join('')}</div>` +
+            `<div class="grid grid-cols-2 gap-2"><button type="button" onclick="cpMatsOpen()" class="bg-gray-800 border border-gray-700 text-white py-3 rounded-xl font-black text-sm">Ret materialer</button><button type="button" onclick="cpReqsOpen()" class="bg-gray-800 border border-gray-700 text-white py-3 rounded-xl font-black text-sm">Godkendte værdier</button></div></div>`;
         h += empBoxHtml(box);
 
         const projs = S.projects;
@@ -5073,7 +5090,7 @@ function gpsBlock(p, full) {
     const upd = canEdit ? `<button type="button" data-act="update-gps" data-id="${p.id}" class="bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 px-2.5 py-2 rounded-lg text-[11px] font-bold"><i class="fa-solid fa-rotate mr-1"></i>Opdater GPS</button>` : '';
     if (p.lat == null) return `<div class="mt-1.5 flex items-center justify-between gap-2"><span class="text-[11px] text-amber-300 font-bold"><i class="fa-solid fa-location-dot mr-1"></i>Ingen GPS gemt</span>${upd}</div>`;
     const acc = p.gps_accuracy != null ? ` <span class="${accClass(p.gps_accuracy)} font-bold">±${Math.round(p.gps_accuracy)} m</span>` : '';
-    const link = `<a href="${mapsUrl(p.lat, p.lng)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="bg-sky-950/60 hover:bg-sky-900 border border-sky-700/50 text-sky-300 px-2.5 py-2 rounded-lg text-[11px] font-bold"><i class="fa-solid fa-map-location-dot mr-1"></i>Åbn i Google Maps</a>`;
+    const link = `<button type="button" data-act="pt-map" data-id="${p.id}" class="bg-sky-950/60 hover:bg-sky-900 border border-sky-700/50 text-sky-300 px-2.5 py-2 rounded-lg text-[11px] font-bold"><i class="fa-solid fa-map-location-dot mr-1"></i>Vis på tegning</button>`;
     return `<div class="mt-1.5 space-y-1.5"><p class="text-[11px] text-gray-400"><i class="fa-solid fa-location-dot text-gray-500 mr-1"></i>${Number(p.lat).toFixed(5)}, ${Number(p.lng).toFixed(5)}${acc}</p>` +
         (p.address ? `<p class="text-[11px] text-gray-300">${esc(p.address)}</p>` : '') +
         `<div class="flex flex-wrap gap-1.5">${link}${upd}</div></div>`;
@@ -5089,6 +5106,12 @@ async function updateGps(id, btn) {
     mergeRow(S.photos, res.data); renderAll(); refreshEditGps();
     toast('GPS opdateret · ±' + Math.round(pos.accuracy) + ' m', 'ok');
     fillAddress(res.data);
+}
+function ptOnDrawing(id) {   // åbner virksomhedens egen tegning (Kort) og sætter fokus på KS-punktet
+    const p = S.photos.find(x => x.id === id); if (!p || p.lat == null) return;
+    ['modal-edit-ks', 'modal-photo-note'].forEach(m => { const e = $(m); if (e && !e.classList.contains('hidden')) closeModal(m); });
+    MP.focus = id; MP.focusAt = Date.now();
+    if (mapPcMode()) switchPcView('map'); else switchTab('map');
 }
 function refreshEditGps() {
     const p = S.photos.find(x => x.id === S.editPhotoId), el = $('edit-gps');
@@ -6637,6 +6660,8 @@ function compactTag(p) {
     return `<span class="${cls} px-1.5 py-0.5 rounded text-[9px] font-bold"><i class="fa-solid fa-gauge-high mr-0.5"></i>${cpVal(c) != null ? cpFmt(cpVal(c)) + (c.pr_pct != null ? ' % PR' : ' %') : 'Komprimering'}${r === 'ok' ? ' ✓' : r === 'under' ? ' – under krav' : ''}</span> `;
 }
 let CP = null;
+const CP_MATS0 = ['Råjord', 'Stabilgrus', 'Bundsand'];
+const cpMats = () => { const a = S.company && S.company.compaction_materials; const l = Array.isArray(a) ? a.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().slice(0, 40)) : null; return l && l.length ? l : CP_MATS0.slice(); };
 const cpReqs = () => { const a = S.company && S.company.compaction_reqs; return Array.isArray(a) ? a.filter(r => r && typeof r.name === 'string' && r.name.trim() && Number.isFinite(Number(r.min))).map(r => ({ id: String(r.id || r.name), name: r.name.trim().slice(0, 40), min: Number(r.min) })) : []; };
 function cpReqInit(c) {   // hvilket krav er valgt: et godkendt navn, "andet" (selvskrevet tal) eller intet
     const L = cpReqs();
@@ -6670,7 +6695,7 @@ function cpRender() {
         `<div class="space-y-2"><span class="lbl !mb-0">Hvor og hvad</span><div class="grid grid-cols-2 gap-3">` +
         meta('sample_no', 'Prøvenr.', 'fx 12', 'maxlength="30"') + meta('station', 'Station', 'fx 1250', 'maxlength="40"') +
         `<div><label class="lbl" for="cp-m-side">Side</label><select id="cp-m-side" data-m="side" onchange="cpMeta(this)" class="inp"><option value="">Vælg…</option>${CP_SIDES.map(x => `<option ${CP.m.side === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>` +
-        meta('level', 'Niveau / dybde', 'fx 0,5 m u. færdig vej', 'maxlength="60"') + meta('material', 'Materiale', 'fx stabilgrus', 'maxlength="60"') +
+        meta('level', 'Niveau / dybde', 'fx 0,5 m u. færdig vej', 'maxlength="60"') + cpMatSel() +
         `</div><div class="space-y-2"><label class="lbl" for="cp-m-reqsel">Krav (godkendt værdi)</label><select id="cp-m-reqsel" onchange="cpReqSel(this)" class="inp"><option value="">Intet krav</option>${cpReqs().map(r => `<option value="${esc(r.id)}" ${CP.m.req_sel === r.id ? 'selected' : ''}>${esc(r.name)} – min. ${cpFmt(r.min)} % PR</option>`).join('')}<option value="__other" ${CP.m.req_sel === '__other' ? 'selected' : ''}>Andet krav…</option></select>` +
         `<input id="cp-m-req" data-m="req_pct" inputmode="decimal" oninput="cpMeta(this)" class="inp ${CP.m.req_sel === '__other' ? '' : 'hidden'}" placeholder="Mindste %PR, fx 97" value="${CP.m.req_pct != null ? cpFmt(CP.m.req_pct, 1) : ''}">` +
         (isAdmin() ? `<button type="button" onclick="cpReqsOpen()" class="text-[11px] text-gray-400 underline">Ret godkendte værdier</button>` : '') + `</div>` +
@@ -6731,6 +6756,33 @@ function cpReqSel(el) {
     if (pre) { CP.m.req_pct = pre.min; CP.m.req_name = pre.name; } else if (v === '__other') { CP.m.req_name = null; CP.m.req_pct = cpNum(inp && inp.value); } else { CP.m.req_pct = null; CP.m.req_name = null; }
     if (inp) { inp.classList.toggle('hidden', v !== '__other'); if (v === '__other') inp.focus(); }
     cpMark();
+}
+function cpMatSel() {
+    const cur = String(CP.m.material || ''), l = cpMats(), extra = cur && !l.includes(cur) ? [cur] : [];
+    return `<div><label class="lbl" for="cp-m-material">Materiale</label><select id="cp-m-material" data-m="material" onchange="cpMeta(this)" class="inp"><option value="">Vælg…</option>${l.concat(extra).map(x => `<option ${cur === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` +
+        (isAdmin() ? `<button type="button" onclick="cpMatsOpen()" class="mt-1 text-[11px] text-gray-400 underline">Ret materialer</button>` : '') + `</div>`;
+}
+let CPM = null;
+function cpMatsOpen() { if (!isAdmin()) return; CPM = { list: cpMats().slice(), busy: false }; cpMatsRender(); show('modal-cp-mats', true); }
+function cpMatsRender() {
+    $('cpm-list').innerHTML = CPM.list.map((m, i) => `<div class="flex gap-2 items-center"><input class="inp flex-1 min-w-0" maxlength="40" value="${esc(m)}" oninput="CPM.list[${i}] = this.value" placeholder="Fx Stabilgrus" aria-label="Materiale"><button type="button" onclick="cpMatsDel(${i})" class="text-red-400 p-2 shrink-0" aria-label="Slet"><i class="fa-solid fa-trash"></i></button></div>`).join('') || '<p class="text-xs text-gray-400">Ingen endnu. Tryk "Tilføj".</p>';
+}
+function cpMatsAdd() { if (!CPM) return; CPM.list.push(''); cpMatsRender(); const ins = $('cpm-list').querySelectorAll('input'); if (ins.length) ins[ins.length - 1].focus(); }
+function cpMatsDel(i) { if (!CPM) return; CPM.list.splice(i, 1); cpMatsRender(); }
+async function cpMatsSave(btn) {
+    if (!CPM || CPM.busy) return;
+    const list = [...new Set(CPM.list.map(x => String(x || '').trim().slice(0, 40)).filter(Boolean))];
+    if (!list.length) return toast('Skriv mindst ét materiale.', 'info');
+    CPM.busy = true; btn.disabled = true;
+    try {
+        const { data, error } = await sb.from('companies').update({ compaction_materials: list }).eq('id', S.profile.company_id).select().single();
+        if (error) throw error;
+        S.company = Object.assign({}, S.company, data);
+        show('modal-cp-mats', false); CPM = null;
+        if (CP) cpRender();
+        renderTeam();
+        toast('Materialer er gemt.', 'ok');
+    } catch (e) { fail(missingCol(e) ? { message: 'Materialer kan ikke gemmes endnu – databasen mangler kolonnen.' } : e); } finally { if (CPM) CPM.busy = false; btn.disabled = false; }
 }
 /* Godkendte værdier: admin laver en liste (navn + mindste %PR), som alle vælger imellem ved hver måling */
 let CPR = null;
@@ -10115,6 +10167,7 @@ function lastMailTo() { try { return JSON.parse(localStorage.getItem('unisjak_ma
 function rememberMailTo(a) { try { const l = [a].concat(lastMailTo().filter(x => x !== a)).slice(0, 8); localStorage.setItem('unisjak_mail_to', JSON.stringify(l)); } catch (e) { /* ignore */ } }
 
 function openExport(kind) {
+    if (kind === 'compact' && S.currentProject && !photosOf('ks').some(p => p.compaction)) return toast('Der er ingen komprimeringsmålinger på denne ' + placeW(true) + ' endnu.', 'info');
     if ((kind === 'ks' || kind === 'materiale' || kind === 'extra' || kind === 'safety' || kind === 'compact') && !S.currentProject) return toast(isManager() ? 'Opret først en ' + placeW() + '.' : 'Du er ikke tildelt nogen ' + placeW(true) + ' endnu.');
     EX.kind = kind; EX.fmt = 'pdf';
     show('ex-w-extra', kind === 'timer'); if ($('ex-extra')) $('ex-extra').checked = false;
@@ -10150,6 +10203,7 @@ function openExport(kind) {
     $('ex-msg').value = '';
     exSetFmt('pdf');
     renderVoiceBoxes();
+    show('ex-compact-hint', kind === 'ks' && compactOn() && photosOf('ks').some(p => p.compaction));
     show('modal-export', true);
 }
 const exCaseList = () => S.caseReady ? casePoints() : safetyPoints();
@@ -11051,6 +11105,7 @@ async function handleAct(act, el) {
         case 'clock-fix-out': return clockFixOut(d.id);
         case 'clock-out': return clockOut(d.id);
         case 'clock-edit': return openClockEdit(d.id || null, d.user || null, d.shift || null);
+        case 'pt-map': return ptOnDrawing(d.id);
         case 'update-gps': return updateGps(d.id, el);
         case 'gps-retry': return acquireGps();
         case 'edit-task': return openTaskEdit(d.id);
@@ -11941,6 +11996,7 @@ function mapRender() {
     if (MP.missing) { root.innerHTML = '<div class="bg-card border border-card rounded-2xl p-5 text-sm text-amber-300 font-bold">Kortfunktionen er ikke slået til i databasen endnu.</div>'; return; }
     const m = mapCur();
     if (!m || MP.mode === 'new') {
+        if (MP.focus) { MP.focus = null; toast('Der er ikke lagt en tegning op på ' + placeW() + ' endnu.', 'info'); }
         if (!mgr) { root.innerHTML = `<div class="bg-card border border-card rounded-2xl p-5 space-y-1"><p class="font-black text-white">Der er ikke lagt noget kort op endnu</p><p class="text-xs text-gray-400">Kontoret eller formanden kan lægge en tegning op på ${esc(mapProjLabel(pr))}.</p></div>`; return; }
         root.innerHTML = mapUploadHtml(!!m); return;
     }
@@ -12130,6 +12186,17 @@ function mapPins() {
         mk.bindTooltip(esc((p.title || p.cat || 'KS') + ''), { direction: 'top', offset: [0, -12] });
         if (!MP.sa) mk.on('click', () => openPhoto(p.id));
     });
+    if (MP.focus) {
+        const id = MP.focus; MP.focus = null;
+        const fp = pts.find(x => x.id === id), q = fit && fp ? fit.toPx(fp.lat, fp.lng) : null;
+        if (!fit) toast('Tegningen er ikke justeret endnu, så punktet kan ikke vises.', 'info');
+        else if (!q || !mapInside(m, q)) toast('Punktet ligger uden for tegningen.', 'info');
+        else if (MP.map) {
+            const c = [-q.py, q.px];
+            MP.map.setView(c, Math.max(MP.map.getZoom(), 1));
+            L.circleMarker(c, { radius: 22, color: '#FF5500', weight: 4, fillColor: '#FF5500', fillOpacity: 0.15, interactive: false }).addTo(MP.layer);
+        }
+    }
     const t = $('map-pin-txt');
     if (t) t.textContent = !fit ? '' : inn + ' KS-punkter på kortet' + (out ? ' · ' + out + ' ligger uden for tegningen' : '') + (pts.length < PT.all ? ' · ' + (PT.all - pts.length) + ' uden GPS' : '');
 }
