@@ -689,6 +689,7 @@
                         <h3 class="font-black text-base text-white">Komplet Timeregistrering &amp; Løngrundlag</h3>
                         <div class="flex space-x-2">
                             <button onclick="openTimerModal()" class="bg-blue-600 hover:bg-blue-500 text-white px-3.5 py-2 rounded-xl text-xs font-bold">+ Tilføj dag</button>
+                            <button onclick="otOpen()" id="ot-btn-pc" class="hidden bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 px-3.5 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-gear mr-1"></i>Indstillinger</button>
                             <button onclick="openAbsence()" class="mgr-only hidden bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 px-3.5 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-umbrella-beach mr-1"></i>Fravær</button>
                             <button onclick="openPayExport()" class="mgr-only hidden brand-orange text-white px-3.5 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-file-invoice-dollar mr-1"></i>Løn-eksport</button>
                             <button onclick="openExport('timer')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-file-export mr-1"></i>Eksportér (PDF / CSV)</button>
@@ -843,6 +844,7 @@
 
             <!-- TIMER -->
             <div id="tab-timer" class="hidden space-y-3">
+                <button type="button" onclick="otOpen()" id="ot-btn-m" class="hidden w-full bg-gray-800 border border-gray-700 text-gray-200 py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-gear mr-1.5"></i>Indstillinger for timer</button>
                 <div class="bg-card border border-card rounded-2xl p-3 flex justify-between items-center shadow-lg">
                     <button onclick="changeWeek(-1)" class="w-12 h-12 rounded-xl bg-gray-800 flex items-center justify-center text-gray-300 active:scale-95"><i class="fa-solid fa-chevron-left"></i></button>
                     <div class="text-center">
@@ -1018,6 +1020,16 @@
             <input type="file" id="cp-input-cam" accept="image/*" capture="environment" class="hidden" onchange="cpFiles(this)">
             <input type="file" id="cp-input-gal" accept="image/*" multiple class="hidden" onchange="cpFiles(this)">
             <button id="cp-save" type="button" onclick="cpSave(this)" class="w-full brand-orange text-white py-4 rounded-xl font-black shadow-lg">Gem måling</button>
+        </div>
+    </div>
+
+    <div id="modal-ot" class="hidden fixed inset-0 bg-stone-900/90 backdrop-blur-sm z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-card w-full max-w-lg rounded-t-2xl sm:rounded-2xl border border-card p-5 space-y-4 max-h-[92vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-gray-800 pb-2">
+                <h3 class="font-bold text-base text-white"><i class="fa-solid fa-gear text-orange-400 mr-1.5"></i>Indstillinger for timer</h3>
+                <button type="button" onclick="show('modal-ot', false)" class="text-gray-400 hover:text-white p-1" aria-label="Luk"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <div id="ot-body" class="space-y-3"></div>
         </div>
     </div>
 
@@ -2337,7 +2349,7 @@ function renderKpis() {
     if (!users.length) { st.textContent = 'Ingen registreringer'; st.className = 'text-[11px] font-bold text-gray-400 mt-1 block'; }
     else if (ap === users.length) { st.textContent = 'Godkendt & låst til løn'; st.className = 'text-[11px] font-bold text-emerald-400 mt-1 block'; }
     else { const part = users.filter(u => approvedThrough(u, wk) && !approvedFor(u, wk)).length; st.textContent = ap + ' af ' + users.length + ' godkendt' + (part ? ' (+' + part + ' delvist)' : ''); st.className = 'text-[11px] font-bold text-amber-400 mt-1 block'; }
-    { const k = $('pc-kpi-ot'), o = otCalc(entries, wk, sun); if (k) { k.classList.toggle('hidden', !otRules()); k.textContent = otRules() ? (o.ot50 + o.ot100 > 0.004 ? 'Overarbejde: 50 % ' + hFmt(o.ot50) + ' t · 100 % ' + hFmt(o.ot100) + ' t' : 'Intet overarbejde') : ''; } }
+    { const k = $('pc-kpi-ot'), o = otCalc(entries, wk, sun); if (k) { k.classList.toggle('hidden', !otRules()); k.textContent = otTxt(o); } }
     $('pc-kpi-ks').textContent = photosOf('ks').filter(p => !p.compaction).length + ' punkter';
     $('pc-kpi-mat').textContent = photosOf('materiale').length + ' leverancer';
     $('pc-kpi-tasks').textContent = S.tasks.filter(t => t.project_id === S.currentProject && !t.done).length + ' åbne';
@@ -2362,7 +2374,7 @@ function renderPcOverview() {
             const list = byUser[uid];
             const total = list.reduce((s, e) => s + Number(e.hours), 0);
             const al = approvalLabel(uid, wk);
-            const head = `<tr class="bg-gray-900/70"><td colspan="3" class="py-3 px-2 font-black text-orange-400">${esc(userName(uid))}${otRules() ? (o => o.ot50 + o.ot100 > 0.004 ? ` <span class="text-[10px] text-amber-300 font-bold ml-2">Overarbejde: 50 % ${hFmt(o.ot50)} t · 100 % ${hFmt(o.ot100)} t</span>` : '')(otCalc(list, wk, sun)) : ''}</td>` +
+            const head = `<tr class="bg-gray-900/70"><td colspan="3" class="py-3 px-2 font-black text-orange-400">${esc(userName(uid))}${otRules() ? (o => otSum(o) > 0.004 ? ` <span class="text-[10px] text-amber-300 font-bold ml-2">${esc(otTxt(o))}</span>` : '')(otCalc(list, wk, sun).by[uid] || { pc: {} }) : ''}</td>` +
                 `<td class="py-3 px-2"><span class="text-[10px] px-2 py-0.5 rounded font-bold ${al.ok ? 'bg-emerald-950 text-emerald-400' : 'bg-amber-950 text-amber-400'}">${al.txt}</span>` +
                 (isManager() ? ` <span class="inline-flex flex-wrap items-center gap-1 ml-2 align-middle">${approvalControls(uid, wk)}</span>` : '') +
                 `</td><td class="py-3 px-2 text-right font-black text-emerald-400">${hFmt(total)} t</td></tr>`;
@@ -2426,7 +2438,8 @@ function renderTimerTab() {
     $('week-total-hours').textContent = hFmt(total);
     $('stat-count').textContent = mine.length + ' stk';
     $('stat-days').textContent = days + ' / 5';
-    { const r = $('stat-ot-row'), o = otCalc(mine, wk, sun); if (r) { r.classList.toggle('hidden', !otRules()); $('stat-ot').innerHTML = o.ot50 + o.ot100 > 0.004 ? '50 % ' + hFmt(o.ot50) + ' t<br>100 % ' + hFmt(o.ot100) + ' t' : 'Ingen'; } }
+    { const r = $('stat-ot-row'), o = otCalc(mine, wk, sun); if (r) { r.classList.toggle('hidden', !otRules()); $('stat-ot').innerHTML = otSum(o) > 0.004 ? otList(o).split(' · ').map(esc).join('<br>') : 'Ingen'; } }
+    { const b = $('ot-btn-m'); if (b) b.classList.toggle('hidden', !isAdmin()); const b2 = $('ot-btn-pc'); if (b2) b2.classList.toggle('hidden', !isAdmin()); }
     $('week-progress-circle').setAttribute('stroke-dasharray', Math.min((total / 37) * 100, 100) + ', 100');
 
     if (isManager()) {
@@ -2560,40 +2573,88 @@ function readAllow(root) {
     allowTypes().forEach(t => { const el = root.querySelector('[data-al="' + t.key + '"]'); if (!el) return; if (t.kind === 'check') { if (el.checked) o[t.key] = true; } else { const n = Math.min(2000, Math.max(0, parseFloat(String(el.value).replace(',', '.')) || 0)); if (n > 0) o[t.key] = n; } });
     return o;
 }
-/* ---- overarbejde: ugens normtid og 50 %/100 % (slås til af admin) ---- */
-const otRules = () => { const o = S.company && S.company.overtime_rules; if (!o || o.on !== true) return null; const n = Number(o.norm), h = Number(o.h50); return { norm: n > 0 && n <= 80 ? n : 37, h50: h >= 0 && h <= 80 ? h : 3 }; };
+/* ---- overarbejde: regler sættes op af admin (Timer → Indstillinger) ---- */
+const OT_DEF = { on: false, basis: 'day', start: '07:00', end: '16:00', pause: 1, week_norm: 37, tiers: [{ h: 3, pct: 50 }, { h: null, pct: 100 }], weekend: 'tiers' };
+const otMin = t => { const m = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return m ? (+m[1]) * 60 + (+m[2]) : null; };
+function otDayNorm(o) { const a = otMin(o.start), b = otMin(o.end); if (a == null || b == null) return 8; let m = b - a; if (m < 0) m += 1440; return Math.max(0, m / 60 - (Number(o.pause) || 0)); }
+function otRules() {
+    const o = S.company && S.company.overtime_rules; if (!o || o.on !== true) return null;
+    let tiers = (Array.isArray(o.tiers) ? o.tiers : []).filter(t => t && Number(t.pct) > 0 && Number(t.pct) <= 300).slice(0, 4).map(t => ({ h: t.h == null || t.h === '' ? null : Math.max(0, Number(t.h)), pct: Number(t.pct) }));
+    if (!tiers.length) tiers = OT_DEF.tiers.map(t => Object.assign({}, t));
+    tiers.forEach((t, i) => { if (i === tiers.length - 1) t.h = null; else if (t.h == null) t.h = 0; });
+    const wn = Number(o.week_norm);
+    return { basis: o.basis === 'week' ? 'week' : 'day', dayNorm: otDayNorm(o), weekNorm: wn > 0 && wn <= 80 ? wn : 37, tiers, weekend: ['tiers', '50', '100', 'none'].includes(o.weekend) ? o.weekend : 'tiers' };
+}
+function otSplit(ot, tiers, into) {
+    let left = ot; tiers.forEach(t => { if (left <= 0) return; const take = t.h == null ? left : Math.min(left, t.h); if (take > 0) { into[t.pct] = (into[t.pct] || 0) + take; left -= take; } });
+}
 function otCalc(rows, from, to) {
-    const R = otRules(), res = { by: {}, h: 0, ot50: 0, ot100: 0 }; if (!R) return res;
-    const wk = {};
-    rows.forEach(r => { const d = parseDate(r.work_date), mon = fmtDate(addDays(d, -((d.getDay() + 6) % 7))), k = r.user_id + '|' + mon; (wk[k] = wk[k] || { u: r.user_id, mon, h: 0 }).h += Number(r.hours) || 0; });
-    Object.values(wk).forEach(w => {
-        let days = 0; for (let i = 0; i < 5; i++) { const ds = fmtDate(addDays(parseDate(w.mon), i)); if (ds >= from && ds <= to) days++; }
-        const ot = Math.max(0, w.h - R.norm * Math.max(days, 1) / 5), o50 = Math.min(ot, R.h50), o100 = ot - o50;
-        const u = res.by[w.u] = res.by[w.u] || { h: 0, ot50: 0, ot100: 0 };
-        u.h += w.h; u.ot50 += o50; u.ot100 += o100; res.h += w.h; res.ot50 += o50; res.ot100 += o100;
+    const R = otRules(), res = { by: {}, h: 0, pc: {} }; if (!R) return res;
+    const grp = {};
+    rows.forEach(r => {
+        const d = parseDate(r.work_date), dow = (d.getDay() + 6) % 7, mon = fmtDate(addDays(d, -dow));
+        const key = r.user_id + '|' + (R.basis === 'day' || (dow >= 5 && R.weekend !== 'tiers') ? r.work_date : mon);
+        const g = grp[key] = grp[key] || { u: r.user_id, h: 0, dow, mon, wkend: dow >= 5, day: R.basis === 'day' || (dow >= 5 && R.weekend !== 'tiers') };
+        g.h += Number(r.hours) || 0;
+    });
+    Object.values(grp).forEach(g => {
+        const u = res.by[g.u] = res.by[g.u] || { h: 0, pc: {} };
+        u.h += g.h; res.h += g.h;
+        const add = (pct, h) => { if (h > 0) { u.pc[pct] = (u.pc[pct] || 0) + h; res.pc[pct] = (res.pc[pct] || 0) + h; } };
+        if (g.wkend && R.weekend === '50') return add(50, g.h);
+        if (g.wkend && R.weekend === '100') return add(100, g.h);
+        if (g.wkend && R.weekend === 'none') return;
+        let norm;
+        if (R.basis === 'day') norm = g.wkend ? 0 : R.dayNorm;
+        else { let days = 0; for (let i = 0; i < 5; i++) { const ds = fmtDate(addDays(parseDate(g.mon), i)); if (ds >= from && ds <= to) days++; } norm = R.weekNorm * Math.max(days, 1) / 5; }
+        const tmp = {}; otSplit(Math.max(0, g.h - norm), R.tiers, tmp); Object.keys(tmp).forEach(k => add(+k, tmp[k]));
     });
     return res;
 }
-const otTxt = (o, short) => !otRules() ? '' : (o && (o.ot50 > 0.004 || o.ot100 > 0.004) ? (short ? '' : 'Heraf overarbejde: ') + '50 % ' + hFmt(o.ot50) + ' t · 100 % ' + hFmt(o.ot100) + ' t' : (short ? '' : 'Intet overarbejde'));
-function otCfgHtml() {
-    const o = (S.company && S.company.overtime_rules) || {}, R = otRules();
-    return `<div class="mt-2 bg-gray-900 border border-gray-700 rounded-xl p-2.5 space-y-2" data-otcfg><p class="text-[11px] text-gray-300 font-bold">Overarbejde <span class="text-gray-500 font-normal">– regnes ud pr. uge og vises i timeoversigterne</span></p>` +
-        `<label class="flex items-center justify-between gap-3 bg-gray-950/60 rounded-lg px-3 py-2.5 cursor-pointer"><span class="text-sm font-bold text-white">Regn overarbejde ud</span><input type="checkbox" data-ot-on ${R ? 'checked' : ''} class="w-5 h-5 accent-orange-500"></label>` +
-        `<div class="grid grid-cols-2 gap-2"><label class="text-[11px] text-gray-300">Normtid pr. uge (timer)<input type="number" min="1" max="80" step="0.5" data-ot-norm value="${o.norm || 37}" class="mt-1 w-full bg-gray-950 border border-gray-700 rounded-lg px-2 py-2 text-sm text-white"></label>` +
-        `<label class="text-[11px] text-gray-300">Timer med 50 % pr. uge<input type="number" min="0" max="80" step="0.5" data-ot-h50 value="${o.h50 != null ? o.h50 : 3}" class="mt-1 w-full bg-gray-950 border border-gray-700 rounded-lg px-2 py-2 text-sm text-white"></label></div>` +
-        `<p class="text-[10px] text-gray-500">Timer ud over normtiden giver 50 % op til grænsen og 100 % derefter. Tjek med jeres overenskomst.</p>` +
-        `<button data-act="ot-save" class="w-full bg-emerald-500 text-gray-950 py-2.5 rounded-lg text-xs font-black">Gem overarbejde</button></div>`;
+const otSum = o => o && o.pc ? Object.values(o.pc).reduce((a, b) => a + b, 0) : 0;
+const otList = o => Object.keys((o && o.pc) || {}).map(Number).sort((a, b) => a - b).filter(k => o.pc[k] > 0.004).map(k => k + ' % ' + hFmt(o.pc[k]) + ' t').join(' · ');
+const otTxt = (o, short) => !otRules() ? '' : (otSum(o) > 0.004 ? (short ? '' : 'Overarbejde: ') + otList(o) : (short ? '' : 'Intet overarbejde'));
+function otOpen() {
+    if (!isAdmin()) return;
+    const o = Object.assign({}, OT_DEF, (S.company && S.company.overtime_rules) || {});
+    S.otDraft = { on: o.on === true, basis: o.basis === 'week' ? 'week' : 'day', start: o.start || '07:00', end: o.end || '16:00', pause: o.pause != null ? o.pause : 1, week_norm: o.week_norm || 37, weekend: o.weekend || 'tiers', tiers: (Array.isArray(o.tiers) && o.tiers.length ? o.tiers : OT_DEF.tiers).map(t => ({ h: t.h == null ? null : t.h, pct: t.pct })) };
+    otRender(); show('modal-ot', true);
+}
+function otRead() {
+    const d = S.otDraft, q = s => document.querySelector('#ot-body ' + s), n = v => parseFloat(String(v).replace(',', '.'));
+    d.on = q('[data-ot=on]').checked; d.basis = q('[data-ot=basis]').value; d.start = q('[data-ot=start]').value; d.end = q('[data-ot=end]').value; d.pause = n(q('[data-ot=pause]').value) || 0; d.week_norm = n(q('[data-ot=week]').value) || 37; d.weekend = q('[data-ot=weekend]').value;
+    document.querySelectorAll('#ot-body [data-tier]').forEach((r, i) => { const h = r.querySelector('[data-th]'), pc = r.querySelector('[data-tp]'); d.tiers[i].pct = n(pc.value) || 0; d.tiers[i].h = h ? (String(h.value).trim() === '' ? 0 : n(h.value)) : null; });
+}
+function otRender() {
+    const d = S.otDraft, el = $('ot-body'); if (!d || !el) return;
+    const inp = 'bg-gray-950 border border-gray-700 rounded-lg px-2 py-2.5 text-sm text-white text-center';
+    const dn = otDayNorm(d);
+    el.innerHTML = `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl p-3.5 cursor-pointer"><span class="font-black text-white">Regn overarbejde ud</span><input type="checkbox" data-ot="on" ${d.on ? 'checked' : ''} class="w-6 h-6 accent-orange-500"></label>` +
+        `<div class="space-y-1.5"><span class="lbl">Overarbejde regnes</span><select data-ot="basis" class="inp" onchange="otRead(); otRender()"><option value="day" ${d.basis === 'day' ? 'selected' : ''}>Pr. dag – timer ud over normal dag</option><option value="week" ${d.basis === 'week' ? 'selected' : ''}>Pr. uge – timer ud over ugens normtid</option></select></div>` +
+        (d.basis === 'day'
+            ? `<div class="space-y-1.5"><span class="lbl">Normal arbejdsdag</span><div class="grid grid-cols-3 gap-2"><label class="text-[11px] text-gray-400">Fra<input type="time" data-ot="start" value="${esc(d.start)}" onchange="otRead(); otRender()" class="mt-1 w-full ${inp}"></label><label class="text-[11px] text-gray-400">Til<input type="time" data-ot="end" value="${esc(d.end)}" onchange="otRead(); otRender()" class="mt-1 w-full ${inp}"></label><label class="text-[11px] text-gray-400">Pause (t)<input type="number" step="0.25" min="0" data-ot="pause" value="${esc(d.pause)}" onchange="otRead(); otRender()" class="mt-1 w-full ${inp}"></label></div><p class="text-xs text-emerald-300 font-bold">Normal tid = ${hFmt(dn)} timer pr. dag</p></div><input type="hidden" data-ot="week" value="${esc(d.week_norm)}">`
+            : `<div class="space-y-1.5"><span class="lbl">Normtid pr. uge (timer)</span><input type="number" step="0.5" min="1" max="80" data-ot="week" value="${esc(d.week_norm)}" class="${inp} w-full"></div><input type="hidden" data-ot="start" value="${esc(d.start)}"><input type="hidden" data-ot="end" value="${esc(d.end)}"><input type="hidden" data-ot="pause" value="${esc(d.pause)}">`) +
+        `<div class="space-y-1.5"><span class="lbl">Tillæg for overarbejde</span><p class="text-[11px] text-gray-400">Trin for trin ${d.basis === 'day' ? 'pr. dag' : 'pr. uge'}, fx de første 3 timer 50 %, derefter 100 %.</p>` +
+        d.tiers.map((t, i) => { const last = i === d.tiers.length - 1; return `<div data-tier class="flex items-center gap-2 bg-gray-900 border border-gray-800 rounded-xl p-2.5"><span class="text-xs text-gray-300 flex-1 min-w-0">${last ? (i === 0 ? 'Alle timer ud over normal tid' : 'Derefter alle timer') : (i === 0 ? 'De første' : 'De næste')}</span>` +
+            (last ? '' : `<input type="number" step="0.5" min="0" data-th value="${t.h == null ? '' : esc(t.h)}" class="w-16 ${inp}"><span class="text-xs text-gray-400">timer</span>`) +
+            `<span class="text-xs text-gray-400">=</span><input type="number" step="5" min="1" max="300" data-tp value="${esc(t.pct)}" class="w-16 ${inp}"><span class="text-xs text-gray-400">%</span>${d.tiers.length > 1 ? `<button type="button" data-act="ot-tier-del" data-i="${i}" class="text-gray-500 hover:text-red-400 p-1" aria-label="Fjern trin"><i class="fa-solid fa-xmark"></i></button>` : ''}</div>`; }).join('') +
+        (d.tiers.length < 4 ? `<button type="button" data-act="ot-tier-add" class="text-xs font-bold text-orange-300 underline">+ Tilføj trin</button>` : '') + `</div>` +
+        `<div class="space-y-1.5"><span class="lbl">Lørdag og søndag</span><select data-ot="weekend" class="inp"><option value="tiers" ${d.weekend === 'tiers' ? 'selected' : ''}>Alle timer er overarbejde (efter trinene ovenfor)</option><option value="50" ${d.weekend === '50' ? 'selected' : ''}>Alle timer med 50 %</option><option value="100" ${d.weekend === '100' ? 'selected' : ''}>Alle timer med 100 %</option><option value="none" ${d.weekend === 'none' ? 'selected' : ''}>Intet overarbejde i weekenden</option></select></div>` +
+        `<p class="text-[10px] text-gray-500">Tjek reglerne mod jeres overenskomst. Helligdage tælles ikke automatisk.</p>` +
+        `<button type="button" data-act="ot-save" class="w-full brand-orange text-white py-4 rounded-xl font-black shadow-lg">Gem</button>`;
 }
 async function saveOvertime(btn) {
-    const box = btn.closest('[data-otcfg]'), on = box.querySelector('[data-ot-on]').checked;
-    const norm = parseFloat(String(box.querySelector('[data-ot-norm]').value).replace(',', '.')), h50 = parseFloat(String(box.querySelector('[data-ot-h50]').value).replace(',', '.'));
-    if (!(norm > 0 && norm <= 80) || !(h50 >= 0 && h50 <= 80)) return toast('Tjek normtid og timer med 50 %.', 'info');
+    otRead(); const d = S.otDraft;
+    if (d.on && (!d.tiers.length || d.tiers.some(t => !(t.pct > 0 && t.pct <= 300)))) return toast('Skriv et procenttal for hvert trin.', 'info');
+    if (d.on && d.basis === 'day' && otDayNorm(d) <= 0) return toast('Tjek normal arbejdsdag og pause.', 'info');
+    if (d.on && d.basis === 'week' && !(d.week_norm > 0 && d.week_norm <= 80)) return toast('Tjek normtiden pr. uge.', 'info');
+    const val = { on: d.on, basis: d.basis, start: d.start, end: d.end, pause: d.pause, week_norm: d.week_norm, weekend: d.weekend, tiers: d.tiers.map((t, i) => ({ h: i === d.tiers.length - 1 ? null : (t.h || 0), pct: t.pct })) };
     btn.disabled = true;
-    const { data, error } = await sb.from('companies').update({ overtime_rules: { on, norm, h50 } }).eq('id', S.profile.company_id).select().single();
+    const { data, error } = await sb.from('companies').update({ overtime_rules: val }).eq('id', S.profile.company_id).select().single();
     btn.disabled = false;
     if (error) return fail(error);
-    S.company = Object.assign({}, S.company, data); renderAll();
-    toast(on ? 'Overarbejde regnes nu ud.' : 'Overarbejde er slået fra.', 'ok');
+    S.company = Object.assign({}, S.company, data); show('modal-ot', false); renderAll();
+    toast(d.on ? 'Overarbejde regnes nu ud.' : 'Overarbejde er slået fra.', 'ok');
 }
 const payCutoff = () => { const c = S.company && Number(S.company.payroll_cutoff); return c >= 1 && c <= 28 ? c : 20; };
 function payPeriod(offset) {
@@ -2631,14 +2692,14 @@ function renderPayroll() {
     }).join('');
     const perUser = users.map(u => { const rs = rows.filter(r => r.user_id === u), h = rs.reduce((a, r) => a + Number(r.hours), 0); return { u, h, d: new Set(rs.map(r => r.work_date)).size }; }).sort((a, b) => b.h - a.h);
     const ot = otCalc(rows, f, t);
-    const legend = mgr && perUser.length ? `<div class="mt-3 space-y-1">` + perUser.map(x => `<div class="flex items-center justify-between text-xs"><span class="flex items-center min-w-0"><span class="w-2.5 h-2.5 rounded-sm mr-2 shrink-0" style="background:hsl(${hue(x.u)} 80% 55%)"></span><span class="text-gray-200 font-bold truncate">${esc(userName(x.u))}</span></span><span class="text-gray-400 shrink-0"><strong class="text-white">${hFmt(x.h)} t</strong> · ${x.d} dage</span></div>` + (otRules() && ot.by[x.u] && (ot.by[x.u].ot50 > 0.004 || ot.by[x.u].ot100 > 0.004) ? `<div class="text-[10px] text-amber-300 text-right -mt-0.5">${esc(otTxt(ot.by[x.u]))}</div>` : '')).join('') + `</div>` : '';
+    const legend = mgr && perUser.length ? `<div class="mt-3 space-y-1">` + perUser.map(x => `<div class="flex items-center justify-between text-xs"><span class="flex items-center min-w-0"><span class="w-2.5 h-2.5 rounded-sm mr-2 shrink-0" style="background:hsl(${hue(x.u)} 80% 55%)"></span><span class="text-gray-200 font-bold truncate">${esc(userName(x.u))}</span></span><span class="text-gray-400 shrink-0"><strong class="text-white">${hFmt(x.h)} t</strong> · ${x.d} dage</span></div>` + (otRules() && otSum(ot.by[x.u]) > 0.004 ? `<div class="text-[10px] text-amber-300 text-right -mt-0.5">${esc(otTxt(ot.by[x.u]))}</div>` : '')).join('') + `</div>` : '';
     const cur = S.payOffset === 0;
-    const edit = isAdmin() ? (S.payEdit ? `<div class="mt-3 flex items-center gap-2 bg-gray-900 border border-gray-700 rounded-xl p-2.5"><span class="text-[11px] text-gray-300">Perioden slutter den</span><input type="number" min="1" max="28" value="${payCutoff()}" data-payday class="w-16 bg-gray-950 border border-gray-700 rounded-lg px-2 py-1.5 text-sm text-white text-center"><span class="text-[11px] text-gray-300">. i måneden</span><button data-act="pay-save" class="ml-auto bg-emerald-500 text-gray-950 px-3 py-1.5 rounded-lg text-xs font-black">Gem</button></div>` + allowCfgHtml() + otCfgHtml() : `<button data-act="pay-edit" class="mt-2 text-[11px] text-gray-500 hover:text-gray-300 underline">Indstillinger: lønperiode, tillæg og overarbejde</button>`) : '';
+    const edit = isAdmin() ? (S.payEdit ? `<div class="mt-3 flex items-center gap-2 bg-gray-900 border border-gray-700 rounded-xl p-2.5"><span class="text-[11px] text-gray-300">Perioden slutter den</span><input type="number" min="1" max="28" value="${payCutoff()}" data-payday class="w-16 bg-gray-950 border border-gray-700 rounded-lg px-2 py-1.5 text-sm text-white text-center"><span class="text-[11px] text-gray-300">. i måneden</span><button data-act="pay-save" class="ml-auto bg-emerald-500 text-gray-950 px-3 py-1.5 rounded-lg text-xs font-black">Gem</button></div>` + allowCfgHtml() : `<button data-act="pay-edit" class="mt-2 text-[11px] text-gray-500 hover:text-gray-300 underline">Indstillinger: lønperiode og tillæg (diæt, kørsel)</button>`) : '';
     const html = `<div data-payroll class="bg-card border border-card rounded-2xl p-4 shadow-lg"><div class="flex items-center justify-between gap-2">` +
         `<button data-act="pay-nav" data-dir="-1" aria-label="Forrige lønperiode" class="w-10 h-10 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-300 active:scale-95"><i class="fa-solid fa-chevron-left"></i></button>` +
         `<div class="text-center"><p class="text-[10px] font-black uppercase text-gray-400">Lønperiode${cur ? ' · gældende' : ''}</p><p class="font-black text-white text-sm">${payLbl(per.start)} – ${payLbl(per.end)} ${per.end.getFullYear()}</p></div>` +
         `<button data-act="pay-nav" data-dir="1" aria-label="Næste lønperiode" class="w-10 h-10 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-300 active:scale-95"><i class="fa-solid fa-chevron-right"></i></button></div>` +
-        `<div class="flex items-end justify-between mt-3"><div><span class="text-3xl font-black text-white">${hFmt(total)}</span><span class="text-sm text-gray-400 font-bold"> timer i alt</span>${otRules() ? `<p class="text-[11px] font-bold ${ot.ot50 + ot.ot100 > 0.004 ? 'text-amber-300' : 'text-gray-500'} mt-0.5">${esc(otTxt(mgr ? ot : (ot.by[myId()] || ot)))}</p>` : ''}</div>${cur ? '' : '<button data-act="pay-nav" data-dir="0" class="bg-gray-800 border border-gray-700 text-gray-200 px-3 py-1.5 rounded-lg text-[11px] font-bold">Til nu</button>'}</div>` +
+        `<div class="flex items-end justify-between mt-3"><div><span class="text-3xl font-black text-white">${hFmt(total)}</span><span class="text-sm text-gray-400 font-bold"> timer i alt</span>${otRules() ? `<p class="text-[11px] font-bold ${otSum(mgr ? ot : ot.by[myId()]) > 0.004 ? 'text-amber-300' : 'text-gray-500'} mt-0.5">${esc(otTxt(mgr ? ot : (ot.by[myId()] || { pc: {} })))}</p>` : ''}</div>${cur ? '' : '<button data-act="pay-nav" data-dir="0" class="bg-gray-800 border border-gray-700 text-gray-200 px-3 py-1.5 rounded-lg text-[11px] font-bold">Til nu</button>'}</div>` +
         `<div class="overflow-x-auto mt-2 pb-1"><div class="flex items-end" style="min-width:${days.length * 22}px">${bars}</div></div>${legend}${edit}</div>`;
     targets.forEach(el => { if (el.innerHTML !== html) el.innerHTML = html; });
 }
@@ -11264,6 +11325,8 @@ async function handleAct(act, el) {
         case 'pay-edit': S.payEdit = true; return renderPayroll();
         case 'pay-save': return savePayday(el);
         case 'ot-save': return saveOvertime(el);
+        case 'ot-tier-add': { otRead(); const t = S.otDraft.tiers; t[t.length - 1].h = t[t.length - 1].h == null ? 3 : t[t.length - 1].h; t.push({ h: null, pct: 100 }); return otRender(); }
+        case 'ot-tier-del': { otRead(); S.otDraft.tiers.splice(+d.i, 1); return otRender(); }
         case 'al-cfg': return toggleAllowType(el);
         case 'shift-today': S.shiftOffset = 0; scheduleRender(); return;
         case 'publish-week': return publishWeek();
