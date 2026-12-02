@@ -625,7 +625,6 @@
                 <!-- OVERBLIK -->
                 <div id="pc-view-overview" class="grid grid-cols-12 gap-6">
                     <div id="pc-overview-butik" class="hidden col-span-12"></div>
-                    <div id="pc-ov-ks" class="hidden col-span-12"></div>
                     <div id="ug-ov" class="hidden col-span-12 bg-card border border-card rounded-2xl p-5 space-y-3"></div>
                     <div class="col-span-7 bg-card border border-card rounded-2xl p-5 space-y-4">
                         <div class="flex justify-between items-center border-b border-gray-800 pb-3">
@@ -1541,7 +1540,7 @@ function applyIndustry() {
     ['pc-nav-materials', 'pc-view-materials', 'nav-materials', 'tab-materials'].forEach(id => set($(id), mat));
     ['pc-nav-timers', 'pc-view-timers', 'nav-timer', 'tab-timer'].forEach(id => set($(id), tm));
     ['pc-nav-tasks', 'pc-view-tasks', 'nav-tasks', 'tab-tasks'].forEach(id => set($(id), tk));
-    ['nav-home', 'pc-nav-overview', 'pc-nav-admin'].forEach(id => set($(id), !g));
+    ['nav-home', 'pc-nav-admin'].forEach(id => set($(id), !g)); set($('pc-nav-overview'), !g && isManager());
     ['nav-conv', 'pc-nav-conv', 'tab-conv', 'pc-view-conv'].forEach(id => set($(id), myOn('conv')));
     ['nav-cal', 'pc-nav-cal', 'tab-cal', 'pc-view-cal'].forEach(id => set($(id), true));
     ['nav-contacts', 'pc-nav-contacts', 'tab-contacts', 'pc-view-contacts'].forEach(id => set($(id), true));
@@ -2240,7 +2239,7 @@ function renderTilsynStat() {
     el.innerHTML = '<div class="grid grid-cols-3 gap-2">' + tiles.map(t => `<div class="bg-card border border-card rounded-xl p-3 text-center"><p class="text-2xl font-black ${t[2]}">${t[1]}</p><p class="text-[10px] font-bold uppercase text-gray-400">${t[0]}</p></div>`).join('') + '</div>';
 }
 function renderAll() {
-    [renderTilsynStat, renderChrome, renderProjectSelectors, renderKpis, renderMobOverview, renderPcOvKs, renderPcOverview, renderPcTimersList, renderTimerTab, renderPayroll, renderPhotos, renderTasks, renderShifts, renderClock, renderQuick, renderTeam, renderPlanUi, renderUgeplan, updateMaps]
+    [renderTilsynStat, renderChrome, renderProjectSelectors, renderKpis, renderMobOverview, renderPcOverview, renderPcTimersList, renderTimerTab, renderPayroll, renderPhotos, renderTasks, renderShifts, renderClock, renderQuick, renderTeam, renderPlanUi, renderUgeplan, updateMaps]
         .forEach(f => { try { f(); } catch (e) { console.error(f.name, e); } });
 }
 
@@ -6929,36 +6928,6 @@ function renderMobOverview() {
 }
 
 /* ---- pc-overblik: KS i fokus (åbne punkter, fordeling, pr. sag) ---- */
-function renderPcOvKs() {
-    const el = $('pc-ov-ks'); if (!el) return;
-    const on = !!S.profile && isManager() && !isGuest() && hasKs();
-    el.classList.toggle('hidden', !on);
-    if (!on) return;
-    const o = ovOpenPoints(), all = o.sik.concat(o.afv, o.eks), n = all.length;
-    const wkAgo = Date.now() - 7 * 86400000;
-    const closed7 = S.photos.filter(p => p.kind === 'ks' && !p.is_extra && closedAt(p) && new Date(closedAt(p)).getTime() >= wkAgo).length;
-    const card = (v, t, cls, big) => `<div class="${big ? 'bg-[#12233F]' : 'bg-card border border-card'} rounded-3xl p-5"><p class="text-5xl font-black leading-none ${cls}">${v}</p><p class="text-sm mt-2 ${big ? 'text-[#D5DCE8]' : 'text-gray-400'} font-semibold">${t}</p></div>`;
-    let h = '<div class="space-y-4"><div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="text-2xl font-black text-white tracking-tight">Kvalitetssikring</h3><p class="text-sm text-gray-400">Alle sager · åbne punkter lige nu</p></div>' +
-        '<div class="flex gap-2"><button onclick="openExport(\'ks\')" class="bg-gray-800 hover:bg-gray-700 border border-gray-600 text-white px-5 py-3 rounded-xl text-sm font-black">Eksportér KS-rapport</button><button onclick="triggerCamera(\'ks\')" class="brand-orange text-white px-5 py-3 rounded-xl text-sm font-black">Ny KS-registrering</button></div></div>' +
-        '<div class="grid grid-cols-4 gap-4">' + card(n, 'åbne KS-punkter i alt', 'text-white', true) + card(o.sik.length, o.sik.length === 1 ? 'sikkerhedspunkt åbent' : 'sikkerhedspunkter åbne', o.sik.length ? 'text-amber-400' : 'text-white') + card(o.afv.length, o.afv.length === 1 ? 'afvigelse åben' : 'afvigelser åbne', 'text-white') + card(closed7, 'lukket de seneste 7 dage', 'text-emerald-400') + '</div>';
-    const rows = all.sort((a, b) => (b.safety_level ? 1 : 0) - (a.safety_level ? 1 : 0) || new Date(a.created_at) - new Date(b.created_at)).slice(0, 8);
-    const perProj = {}; all.forEach(p => { perProj[p.project_id] = (perProj[p.project_id] || 0) + 1; });
-    const projRows = Object.keys(perProj).sort((a, b) => perProj[b] - perProj[a]).slice(0, 6), mx = Math.max(1, ...Object.values(perProj));
-    h += '<div class="grid grid-cols-12 gap-4"><div class="col-span-8 bg-card border border-card rounded-3xl p-5"><p class="text-lg font-black text-white mb-2">Åbne KS-punkter</p>';
-    if (!rows.length) h += '<p class="text-sm text-gray-400 py-6">Ingen åbne punkter. Godt gået.</p>';
-    else {
-        h += '<table class="w-full text-left text-sm"><thead><tr class="text-gray-400 text-xs"><th class="py-2 font-bold">Type</th><th class="py-2 px-3 font-bold">Beskrivelse</th><th class="py-2 px-3 font-bold">Sag</th><th class="py-2 font-bold text-right">Alder</th></tr></thead><tbody class="divide-y divide-gray-800/70">' +
-            rows.map(p => {
-                const tag = p.safety_level ? ['Sikkerhed', 'bg-amber-500 text-gray-950'] : (p.is_extra ? ['Ekstra', 'bg-violet-900 text-violet-100'] : ['Afvigelse', 'bg-gray-700 text-gray-100']);
-                const d = Math.max(0, Math.floor((Date.now() - new Date(p.created_at)) / 86400000));
-                return `<tr class="cursor-pointer hover:bg-gray-800/40" onclick="openPhoto('${esc(p.id)}')"><td class="py-3"><span class="${tag[1]} px-2 py-1 rounded-lg text-[11px] font-black">${tag[0]}</span></td><td class="py-3 px-3 font-bold text-white">${esc(photoHead(p, p.category || 'KS-punkt'))}</td><td class="py-3 px-3 text-gray-400">${esc(projShort(proj(p.project_id)))}</td><td class="py-3 text-right ${d === 0 && p.safety_level ? 'text-amber-400 font-black' : 'text-gray-400'}">${d === 0 ? 'i dag' : d + (d === 1 ? ' dag' : ' dage')}</td></tr>`;
-            }).join('') + '</tbody></table>';
-    }
-    h += '</div><div class="col-span-4 bg-card border border-card rounded-3xl p-5 space-y-3"><p class="text-lg font-black text-white">Pr. sag</p>';
-    h += projRows.length ? projRows.map(id => { const pr = proj(id); return `<div><div class="flex justify-between text-sm"><span class="font-bold text-white truncate">${esc(projShort(pr))}</span><span class="text-gray-400">${perProj[id]} åbne</span></div><div class="h-2.5 rounded-full bg-gray-800 mt-1.5"><div class="h-2.5 rounded-full bg-orange-500" style="width:${Math.round(perProj[id] / mx * 100)}%"></div></div></div>`; }).join('') : '<p class="text-sm text-gray-400">Ingen åbne punkter på nogen sag.</p>';
-    h += '</div></div></div>';
-    el.innerHTML = h;
-}
 
 /* ------------------------------ NAVIGATION ------------------------------ */
 /* Bundmenu: maks. 4 store faste knapper + "Mere" (ingen sidelæns rulning, så tryk aldrig tolkes som swipe) */
@@ -7000,6 +6969,10 @@ function switchTab(tab) {
     const c = $('app-content'); if (c) c.scrollTop = 0;
 }
 function switchPcView(view) {
+    if (view === 'overview' && S.profile && !isGuest() && !isManager()) {   // medarbejdere får ikke kontor-overblikket
+        const nav = v => { const e = $('pc-nav-' + v); return !!e && e.style.display !== 'none' && !e.classList.contains('hidden'); };
+        view = ['timers', 'ks', 'tasks', 'materials', 'plan', 'conv', 'cal', 'contacts', 'admin'].find(nav) || 'cal';
+    }
     S.pcView = view;
     const titles = { overview: 'Kontor Overblik', plan: 'Planlægning', shifts: 'Vagtplan', timers: 'Timer & Løngodkendelse', ks: 'Kvalitetssikring', map: 'Byggepladskort', materials: 'Materialemodtagelse', tasks: 'Opgaver & Pakkeliste', conv: 'Beskeder', cal: 'Kalender', contacts: 'Kontakt', admin: 'Hold & Indstillinger' };
     Object.keys(titles).forEach(v => {
