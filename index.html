@@ -856,19 +856,7 @@
                     <button onclick="changeWeek(1)" class="w-12 h-12 rounded-xl bg-gray-800 flex items-center justify-center text-gray-300 active:scale-95"><i class="fa-solid fa-chevron-right"></i></button>
                 </div>
 
-                <div class="bg-card border border-card rounded-2xl p-4 shadow-lg">
-                    <div class="flex items-start justify-between gap-3">
-                        <div><p class="text-[10px] font-black uppercase tracking-wide text-gray-400">Din uge</p><p class="mt-1 leading-none"><span class="text-4xl font-black text-white" id="week-total-hours">0,0</span><span class="text-sm font-bold text-gray-400"> timer</span></p></div>
-                        
-                    </div>
-                    <div class="h-2 rounded-full bg-gray-800 overflow-hidden mt-3"><div id="week-bar" class="h-full rounded-full brand-orange" style="width:0%"></div></div>
-                    <p class="text-[11px] text-gray-400 mt-1.5" id="week-bar-txt"></p>
-                    <div class="grid grid-cols-3 gap-2 mt-3">
-                        <div class="bg-gray-900 border border-gray-800 rounded-xl p-2.5"><p class="text-[10px] font-black uppercase text-gray-400">Dage</p><p class="text-lg font-black text-white mt-0.5" id="stat-days">0 / 5</p></div>
-                        <div class="bg-gray-900 border border-gray-800 rounded-xl p-2.5"><p class="text-[10px] font-black uppercase text-gray-400">Registr.</p><p class="text-lg font-black text-white mt-0.5" id="stat-count">0 stk</p></div>
-                        <div class="bg-gray-900 border border-gray-800 rounded-xl p-2.5 hidden" id="stat-ot-row"><p class="text-[10px] font-black uppercase text-gray-400">Overarb.</p><p class="text-xs font-black text-amber-300 mt-1 leading-tight" id="stat-ot">–</p></div>
-                    </div>
-                </div>
+                <div id="m-weekstats" class="bg-card border border-card rounded-2xl p-4 shadow-lg"></div>
 
                 <button id="btn-new-timer" onclick="openTimerModal()" class="w-full brand-orange hover:bg-orange-600 text-white py-4 rounded-2xl font-black text-base shadow-xl active:scale-95 transition flex items-center justify-center space-x-2"><i class="fa-solid fa-plus"></i><span>Registrér timer</span></button>
                 <button onclick="openTimerModal(true)" class="w-full bg-red-600 hover:bg-red-500 text-white py-4 rounded-2xl font-black text-base shadow-xl active:scale-95 transition flex items-center justify-center space-x-2"><i class="fa-solid fa-microphone"></i><span>Indtal dagen</span></button>
@@ -2408,6 +2396,15 @@ function renderPcTimersList() {
     }).join('') : '<p class="text-xs text-gray-500 py-4 text-center">Ingen registreringer.</p>';
 }
 
+const otTile = (label, val, sub, hot) => `<div class="bg-gray-900 border ${hot ? 'border-amber-600/50' : 'border-gray-800'} rounded-xl p-3 min-w-0"><p class="text-[10px] font-black uppercase tracking-wide text-gray-400 truncate">${label}</p><p class="text-2xl font-black ${hot ? 'text-amber-300' : 'text-white'} mt-1 leading-none">${val}<span class="text-xs font-bold text-gray-400"> t</span></p>${sub ? `<p class="text-[10px] text-gray-500 mt-1 truncate">${sub}</p>` : ''}</div>`;
+const otPcs = R => R ? [...new Set(R.tiers.map(x => x.pct).concat(R.weekend === '50' ? [50] : R.weekend === '100' ? [100] : []))].sort((a, b) => a - b) : [];
+function renderWeekStats(mine, wk, sun, total, days) {
+    const el = $('m-weekstats'); if (!el) return;
+    const R = otRules(), o = otCalc(mine, wk, sun), os = otSum(o), wn = R ? (R.basis === 'day' ? R.dayNorm * R.days.length : R.weekNorm) : 37;
+    const sub = total >= wn ? 'Norm på ' + hFmt(wn) + ' t nået' : hFmt(wn - total) + ' t til norm (' + hFmt(wn) + ')';
+    const tiles = [otTile('Timer i alt', hFmt(total), sub)].concat(R ? [otTile('Normal tid', hFmt(Math.max(0, total - os)), ''), ...otPcs(R).map(pc => otTile('Overarbejde ' + pc + ' %', hFmt(o.pc[pc] || 0), '', (o.pc[pc] || 0) > 0.004))] : [`<div class="bg-gray-900 border border-gray-800 rounded-xl p-3 min-w-0"><p class="text-[10px] font-black uppercase tracking-wide text-gray-400">Arbejdsdage</p><p class="text-2xl font-black text-white mt-1 leading-none">${days}<span class="text-xs font-bold text-gray-400"> / 5</span></p></div>`]).join('');
+    el.innerHTML = `<p class="text-[10px] font-black uppercase text-gray-400">Din uge</p><div class="grid grid-cols-2 gap-2 mt-2">${tiles}</div>`;
+}
 function renderTimerTab() {
     const { mon, wk, sun } = weekRange();
     const iw = isoWeek(mon);
@@ -2432,12 +2429,8 @@ function renderTimerTab() {
     }
     putExtraBar('m-extra-bar', $('week-days-container'), 'beforebegin', mine);
     $('week-days-container').innerHTML = html;
-    $('week-total-hours').textContent = hFmt(total);
-    $('stat-count').textContent = mine.length + ' stk';
-    $('stat-days').textContent = days + ' / ' + (otRules() ? otRules().days.length : 5);
-    { const r = $('stat-ot-row'), o = otCalc(mine, wk, sun); if (r) { r.classList.toggle('hidden', !otRules()); $('stat-ot').innerHTML = otSum(o) > 0.004 ? otList(o).split(' · ').map(esc).join('<br>') : 'Ingen'; } }
+    renderWeekStats(mine, wk, sun, total, days);
     { const b = $('ot-btn-m'); if (b) b.classList.toggle('hidden', !isAdmin()); const b2 = $('ot-btn-pc'); if (b2) b2.classList.toggle('hidden', !isAdmin()); }
-    { const R = otRules(), wn = R ? (R.basis === 'day' ? R.dayNorm * R.days.length : R.weekNorm) : 37; $('week-bar').style.width = Math.min(100, total / wn * 100) + '%'; $('week-bar-txt').textContent = hFmt(total) + ' af ' + hFmt(wn) + ' timer' + (total >= wn ? ' – norm nået' : ' – ' + hFmt(wn - total) + ' t til norm'); }
 
     if (isManager()) {
         const uids = [...new Set(all.map(e => e.user_id))].sort((a, b) => userName(a).localeCompare(userName(b), 'da'));
@@ -2696,16 +2689,16 @@ function renderPayroll() {
     }).join('');
     const perUser = users.map(u => { const rs = rows.filter(r => r.user_id === u), h = rs.reduce((a, r) => a + Number(r.hours), 0); return { u, h, d: new Set(rs.map(r => r.work_date)).size }; }).sort((a, b) => b.h - a.h);
     const ot = otCalc(rows, f, t), R = otRules(), cur = S.payOffset === 0;
-    const pcs = R ? [...new Set(R.tiers.map(x => x.pct).concat(R.weekend === '50' ? [50] : R.weekend === '100' ? [100] : []))].sort((a, b) => a - b) : [];
+    const pcs = otPcs(R);
     const mine = mgr ? ot : (ot.by[myId()] || { h: total, pc: {} });
     const otAll = otSum(mine), normal = Math.max(0, total - otAll);
-    const tile = (label, val, sub, hot) => `<div class="bg-gray-900 border ${hot ? 'border-amber-600/50' : 'border-gray-800'} rounded-xl p-3 min-w-0"><p class="text-[10px] font-black uppercase tracking-wide text-gray-400 truncate">${label}</p><p class="text-2xl font-black ${hot ? 'text-amber-300' : 'text-white'} mt-1 leading-none">${val}<span class="text-xs font-bold text-gray-400"> t</span></p>${sub ? `<p class="text-[10px] text-gray-500 mt-1 truncate">${sub}</p>` : ''}</div>`;
+    const tile = otTile;
     const tiles = [tile('Timer i alt', hFmt(total), mgr ? users.length + (users.length === 1 ? ' medarbejder' : ' medarbejdere') : new Set(rows.map(r => r.work_date)).size + ' dage')]
         .concat(R ? [tile('Normal tid', hFmt(normal), ''), ...pcs.map(pc => tile('Overarbejde ' + pc + ' %', hFmt((mine.pc || {})[pc] || 0), '', ((mine.pc || {})[pc] || 0) > 0.004))] : []).join('');
-    const th = 'py-2 px-2 text-[10px] font-black uppercase text-gray-400 text-right whitespace-nowrap', td = 'py-2.5 px-2 text-right tabular-nums whitespace-nowrap';
+    const th = 'py-2 px-1.5 text-[10px] font-black uppercase text-gray-400 text-right whitespace-nowrap', td = 'py-2.5 px-1.5 text-right tabular-nums whitespace-nowrap';
     const dash = v => v > 0.004 ? hFmt(v) : '<span class="text-gray-600">–</span>';
     const table = mgr && perUser.length ? `<div class="overflow-x-auto mt-4"><table class="w-full text-xs"><thead><tr class="border-b border-gray-800"><th class="${th} !text-left">Medarbejder</th><th class="${th}">Dage</th>${R ? `<th class="${th}">Normal</th>` + pcs.map(pc => `<th class="${th}">${pc} %</th>`).join('') : ''}<th class="${th}">I alt</th></tr></thead><tbody class="divide-y divide-gray-800/70">` +
-        perUser.map(x => { const o = ot.by[x.u] || { pc: {} }, os = otSum(o); return `<tr><td class="py-2.5 px-2 font-bold text-white"><span class="inline-flex items-center"><span class="w-2.5 h-2.5 rounded-sm mr-2 shrink-0" style="background:hsl(${hue(x.u)} 80% 55%)"></span>${esc(userName(x.u))}</span></td><td class="${td} text-gray-300">${x.d}</td>${R ? `<td class="${td} text-gray-200">${dash(Math.max(0, x.h - os))}</td>` + pcs.map(pc => `<td class="${td} ${(o.pc[pc] || 0) > 0.004 ? 'text-amber-300 font-bold' : ''}">${dash(o.pc[pc] || 0)}</td>`).join('') : ''}<td class="${td} font-black text-white">${hFmt(x.h)}</td></tr>`; }).join('') +
+        perUser.map(x => { const o = ot.by[x.u] || { pc: {} }, os = otSum(o); return `<tr><td class="py-2.5 px-1.5 font-bold text-white max-w-[110px]"><span class="inline-flex items-center max-w-full"><span class="w-2.5 h-2.5 rounded-sm mr-2 shrink-0" style="background:hsl(${hue(x.u)} 80% 55%)"></span><span class="truncate">${esc(userName(x.u))}</span></span></td><td class="${td} text-gray-300">${x.d}</td>${R ? `<td class="${td} text-gray-200">${dash(Math.max(0, x.h - os))}</td>` + pcs.map(pc => `<td class="${td} ${(o.pc[pc] || 0) > 0.004 ? 'text-amber-300 font-bold' : ''}">${dash(o.pc[pc] || 0)}</td>`).join('') : ''}<td class="${td} font-black text-white">${hFmt(x.h)}</td></tr>`; }).join('') +
         (perUser.length > 1 ? `<tr class="border-t-2 border-gray-700"><td class="py-2.5 px-2 font-black text-white">I alt</td><td class="${td}"></td>${R ? `<td class="${td} font-black text-gray-200">${dash(normal)}</td>` + pcs.map(pc => `<td class="${td} font-black ${(ot.pc[pc] || 0) > 0.004 ? 'text-amber-300' : ''}">${dash(ot.pc[pc] || 0)}</td>`).join('') : ''}<td class="${td} font-black text-white">${hFmt(total)}</td></tr>` : '') + `</tbody></table></div>` : '';
     const chart = rows.length ? `<p class="text-[10px] font-black uppercase tracking-wide text-gray-400 mt-5">Timer pr. dag</p><div class="overflow-x-auto mt-1 pb-1"><div class="flex items-end" style="min-width:${days.length * 22}px">${bars}</div></div>` : `<p class="text-sm text-gray-500 text-center py-6">Ingen timer i denne lønperiode.</p>`;
     const html = `<div data-payroll class="bg-card border border-card rounded-2xl p-4 shadow-lg"><div class="flex items-center justify-between gap-2">` +

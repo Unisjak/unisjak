@@ -18,12 +18,13 @@ const CSS = '.flex{display:flex}.hidden{display:none}@media(min-width:768px){.md
     S.time = [{ id: 'a', user_id: S.profile.id, work_date: wk, hours: 11.5, start_time: '06:00', end_time: '18:00' }];
     switchTab('timer'); renderTimerTab(); renderPayroll();
     const t = document.getElementById('tab-timer').innerText;
-    r.week = document.getElementById('week-total-hours').textContent === '11,5' && /af 40,0 timer/.test(document.getElementById('week-bar-txt').textContent) && parseFloat(document.getElementById('week-bar').style.width) > 20;
-    r.ot = !document.getElementById('stat-ot-row').classList.contains('hidden') && /50 % 3,0 t/.test(document.getElementById('stat-ot').innerText);
+    const w = () => document.getElementById('m-weekstats').innerText;
+    r.week = /11,5/.test(w()) && /Normal tid/i.test(w()) && /Overarbejde 50 %/i.test(w()) && /Overarbejde 100 %/i.test(w()) && /28,5 t til norm/.test(w());
+    r.ot = /3,0/.test(w()) && /0,5/.test(w());
     r.btnOrder = t.indexOf('Registrér timer') < t.indexOf('Lønperiode') && t.indexOf('Registrér timer') >= 0;
     r.payroll = /Timer i alt/i.test(document.getElementById('m-payroll').innerText);
     r.adminGear = !document.getElementById('ot-btn-m').classList.contains('hidden');
     S.profile.role = 'svend'; renderAll(); switchTab('timer'); renderTimerTab(); r.empNoGear = document.getElementById('ot-btn-m').classList.contains('hidden') && !/Godkendelse af uge/.test(Array.from(document.querySelectorAll('#tab-timer .mgr-only')).filter(e => getComputedStyle(e).display !== 'none').map(e => e.innerText).join(''));
-    S.company.overtime_rules = null; renderTimerTab(); r.off = document.getElementById('stat-ot-row').classList.contains('hidden') && /af 37,0 timer/.test(document.getElementById('week-bar-txt').textContent);
+    S.company.overtime_rules = null; renderTimerTab(); r.off = !/Normal tid/i.test(w()) && /Arbejdsdage/i.test(w()) && /11,5/.test(w());
     return r; });
   console.log(JSON.stringify(out)); console.log('fejl', errs.join('|')||'ingen'); await b.close(); })();
