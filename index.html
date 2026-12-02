@@ -1261,7 +1261,7 @@
                 <div class="flex items-center justify-between"><label class="lbl !mb-0">Vælg punkter til eksport</label><span id="ex-pick-count" class="text-xs font-black text-orange-300"></span></div>
                 <button id="ex-compact-hint" type="button" onclick="openExport('compact')" class="hidden w-full text-left bg-orange-950/40 border border-orange-700/50 text-orange-200 rounded-xl px-3 py-2.5 text-xs font-bold"><i class="fa-solid fa-gauge-high mr-1.5"></i>Kun komprimering? Tryk her for en rapport kun med målingerne.</button>
                 <input id="ex-pick-q" type="search" oninput="exPickRender()" placeholder="Søg i punkter…" class="inp">
-                <select id="ex-pick-cat" onchange="exPickRender()" class="inp hidden" aria-label="Kategori"></select>
+                <select id="ex-pick-cat" onchange="exPickCat()" class="inp hidden" aria-label="Kategori"></select>
                 <div class="grid grid-cols-2 gap-2"><button type="button" data-act="ex-pick-all" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-xs font-bold">Vælg alle</button><button type="button" data-act="ex-pick-none" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-xs font-bold">Fravælg alle</button></div>
                 <div id="ex-pick-list" class="max-h-60 overflow-y-auto space-y-1.5 pr-0.5"></div>
             </div>
@@ -10199,6 +10199,11 @@ function exPickRender() {
     }).join('') : '<p class="text-xs text-gray-500 text-center py-3">Ingen punkter matcher søgningen.</p>';
     exPickCount();
 }
+function exPickCat() {   // valg af kategori = eksporten omfatter præcis den kategori
+    const cat = $('ex-pick-cat').value;
+    EX.sel = new Set(exPickList().filter(p => !cat || (p.category || '') === cat).map(p => p.id));
+    exPickRender();
+}
 function exPickToggle(id, on) { if (on) EX.sel.add(id); else EX.sel.delete(id); exPickCount(); const lb = document.querySelector('#ex-pick-list [data-id="' + id + '"]'); if (lb && lb.parentElement) lb.parentElement.classList.toggle('border-orange-500/60', on); }
 function exSetFmt(f) {
     EX.fmt = f;
@@ -11111,7 +11116,7 @@ async function handleAct(act, el) {
         case 'eg-del': return editDeletePhoto(Number(d.i));
         case 'extra-filter': S.extraOnly = !S.extraOnly; return scheduleRender();
         case 'ex-pick-all': (EX.vis || []).forEach(id => EX.sel.add(id)); return exPickRender();
-        case 'ex-pick-none': (EX.vis || []).forEach(id => EX.sel.delete(id)); return exPickRender();
+        case 'ex-pick-none': EX.sel.clear(); return exPickRender();
         case 'test-mail': return sendTestMail();
         case 'resend-inv': { const iv = S.invitations.find(x => x.id === d.id); return iv ? sendInviteMail(iv.email, invLangStore(iv.email)) : null; }
         case 'save-name': return saveName(el);
