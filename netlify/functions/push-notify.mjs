@@ -37,7 +37,7 @@ export default async (req, _ctx, deps = {}) => {
   try {
     // kun kolleger i samme virksomhed og aktive
     let cand = [...ids];
-    if (wantMgr) { const mr = await f(`${base}/rest/v1/profiles?company_id=eq.${me.company_id}&role=in.(admin,formand)&active=eq.true&select=id`, { headers: S }); if (mr.ok) cand.push(...(await mr.json()).map(x => x.id).filter(x => UUID.test(String(x)) && x !== user.id)); }
+    if (wantMgr) { const mr = await f(`${base}/rest/v1/profiles?company_id=eq.${me.company_id}&role=eq.admin&active=eq.true&select=id`, { headers: S }); if (mr.ok) cand.push(...(await mr.json()).map(x => x.id).filter(x => UUID.test(String(x)) && x !== user.id)); }
     cand = [...new Set(cand)].slice(0, 40); if (!cand.length) return json({ ok: true, sent: 0 });
     const q = `${base}/rest/v1/profiles?id=in.(${cand.join(',')})&company_id=eq.${me.company_id}&active=eq.true&select=id`;
     const pr = await f(q, { headers: S }); const ok = pr.ok ? (await pr.json()).map(x => x.id) : [];

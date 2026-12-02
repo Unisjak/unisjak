@@ -1,0 +1,3 @@
+-- Rollen "formand" er fjernet: kun admin og medarbejder. (Anvendt via Supabase MCP: remove_formand_role_refs)
+-- profiles med formand -> admin; private.is_manager() = kun admin; fejltekster i extra_guard()/conv_open() rettet.
+-- Enum-værdien 'formand' bliver stående (kan ikke fjernes sikkert), men private.normalize_role() gør, at den aldrig gemmes.

@@ -59,7 +59,7 @@ export default async (req) => {
   const rest = async (path) => { const r = await fetch(base + '/rest/v1/' + path, { headers: H }); if (!r.ok) return null; return r.json(); };
   const prof = (await rest(`profiles?id=eq.${encodeURIComponent(user.id)}&select=role,active,company_id,full_name,is_superadmin`))?.[0];
   const isSuper = !!(prof && prof.active && prof.is_superadmin === true);
-  if (!prof || !prof.active || (!isSuper && !['admin', 'formand'].includes(prof.role))) return json({ error: 'forbidden' }, 403);
+  if (!prof || !prof.active || (!isSuper && !prof.role === 'admin')) return json({ error: 'forbidden' }, 403);
   if (limited(user.id)) return json({ error: 'limit' }, 429);
 
   let b; try { b = await req.json(); } catch { return json({ error: 'json' }, 400); }

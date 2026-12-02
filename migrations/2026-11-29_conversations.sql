@@ -296,7 +296,7 @@ begin
     if not adm and not private.is_project_member(p_project) then raise exception 'Du er ikke medlem af projektet'; end if;
   end if;
   if p_audience = 'projekt' then
-    if p_channel <> 'intern' or p_project is null or not private.is_manager() then raise exception 'Hele projektet kan kun vælges af admin/formand i en intern samtale'; end if;
+    if p_channel <> 'intern' or p_project is null or not private.is_manager() then raise exception 'Hele projektet kan kun vælges af admin i en intern samtale'; end if;
     aud := 'projekt';
   end if;
   if guest and (coalesce(array_length(p_users, 1), 0) > 0 or jsonb_array_length(coalesce(p_emails, '[]'::jsonb)) > 0 or jsonb_array_length(coalesce(p_links, '[]'::jsonb)) > 0) then

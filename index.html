@@ -692,7 +692,7 @@
                             <button onclick="otOpen()" id="ot-btn-pc" class="hidden bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 px-3.5 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-gear mr-1"></i>Indstillinger</button>
                             <button onclick="openAbsence()" class="mgr-only hidden bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 px-3.5 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-umbrella-beach mr-1"></i>Fravær</button>
                             <button onclick="openPayExport()" class="mgr-only hidden brand-orange text-white px-3.5 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-file-invoice-dollar mr-1"></i>Løn-eksport</button>
-                            <button onclick="openExport('timer')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-file-export mr-1"></i>Eksportér (PDF / CSV)</button>
+                            <button onclick="openExport('timer')" class="mgr-only hidden bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-file-export mr-1"></i>Eksportér (PDF / CSV)</button>
                         </div>
                     </div>
                     <div id="pc-payroll"></div>
@@ -872,7 +872,7 @@
                 </div>
 
                 <div class="mgr-only hidden space-y-2"><button type="button" onclick="otOpen()" id="ot-btn-m" class="hidden w-full bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-bold text-sm"><i class="fa-solid fa-gear mr-1.5 text-orange-400"></i>Indstillinger for timer</button><div class="grid grid-cols-2 gap-2"><button onclick="openAbsence()" class="bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-bold text-sm"><i class="fa-solid fa-umbrella-beach mr-1.5 text-orange-400"></i>Fravær</button><button onclick="openPayExport()" class="brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-file-invoice-dollar mr-1.5"></i>Løn-eksport</button></div></div>
-                <button onclick="openExport('timer')" class="w-full bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 py-3.5 rounded-xl font-bold text-sm flex items-center justify-center space-x-2"><i class="fa-solid fa-file-export text-emerald-400"></i><span>Eksportér timer (PDF / CSV)</span></button>
+                <button onclick="openExport('timer')" class="mgr-only hidden w-full bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 py-3.5 rounded-xl font-bold text-sm flex items-center justify-center space-x-2"><i class="fa-solid fa-file-export text-emerald-400"></i><span>Eksportér timer (PDF / CSV)</span></button>
             </div>
 
             <!-- VAGTPLAN -->
@@ -1475,7 +1475,7 @@ try { S.currentProject = localStorage.getItem('unisjak_project') || ''; } catch 
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const myId = () => S.session && S.session.user ? S.session.user.id : null;
-const isManager = () => !!S.profile && (S.profile.role === 'admin' || S.profile.role === 'formand');
+const isManager = () => !!S.profile && S.profile.role === 'admin';
 const isAdmin = () => !!S.profile && S.profile.role === 'admin';
 
 /* ---- branche: 'haandvaerk' (Kvalitetssikring) eller 'butik' (Vagtplan) ---- */
@@ -1600,7 +1600,7 @@ function hFmt(n) { let s = (Math.round(Number(n) * 100) / 100).toFixed(2); if (s
 function hhmm(t) { return t ? String(t).slice(0, 5) : ''; }
 function dkDate(d) { return d.toLocaleDateString('da-DK', { day: '2-digit', month: '2-digit' }); }
 function whenLabel(iso) { const d = new Date(iso); return d.toLocaleDateString('da-DK', { day: 'numeric', month: 'short' }) + ' kl. ' + d.toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' }); }
-function roleLabel(r) { return r === 'admin' || r === 'formand' ? 'Admin' : r === 'gaest' ? 'Gæst' : 'Medarbejder'; }
+function roleLabel(r) { return r === 'admin' ? 'Admin' : r === 'gaest' ? 'Gæst' : 'Medarbejder'; }
 function newUuid() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
 
 const proj = id => S.projects.find(p => p.id === id);
@@ -3318,7 +3318,7 @@ function teamHtml() {
             h += '<p class="text-xs text-gray-500">Ingen sager endnu. Opret den første med "+ Ny sag".</p>';
         } else {
             h += `<select data-chg="panel-project" class="inp">${projs.map(p => `<option value="${esc(p.id)}" ${p.id === pid ? 'selected' : ''}>${esc(projLabel(p))}${p.status === 'aktiv' ? '' : ' (afsluttet)'}</option>`).join('')}</select>`;
-            const svende = S.profiles.filter(p => p.active && p.role !== 'admin' && p.role !== 'formand' && (p.role !== 'gaest' || p.guest_kind === 'tilsyn')).sort((a, b) => a.full_name.localeCompare(b.full_name, 'da'));
+            const svende = S.profiles.filter(p => p.active && p.role !== 'admin' && (p.role !== 'gaest' || p.guest_kind === 'tilsyn')).sort((a, b) => a.full_name.localeCompare(b.full_name, 'da'));
             h += svende.length
                 ? `<p class="text-xs text-gray-400">Tryk for at tildele eller fjerne. Admin ser alle sager.</p><div class="space-y-2">` + svende.map(p => {
                     const on = S.members.some(m => m.project_id === pid && m.user_id === p.id);
@@ -3347,7 +3347,7 @@ const ROLE_BADGE = {
     svend: 'bg-gray-800 text-gray-300 border-gray-700',
     gaest: 'bg-violet-950/60 text-violet-300 border-violet-700/50'
 };
-const roleBadge = (r, kind) => { const k = r === 'formand' ? 'admin' : r; return `<span class="inline-block text-[10px] font-black border rounded-full px-2 py-0.5 ${ROLE_BADGE[k] || ROLE_BADGE.svend}">${r === 'gaest' && kind === 'tilsyn' ? 'Bygherre / Tilsyn' : roleLabel(r)}</span>`; };
+const roleBadge = (r, kind) => { const k = r; return `<span class="inline-block text-[10px] font-black border rounded-full px-2 py-0.5 ${ROLE_BADGE[k] || ROLE_BADGE.svend}">${r === 'gaest' && kind === 'tilsyn' ? 'Bygherre / Tilsyn' : roleLabel(r)}</span>`; };
 function userCounts() {
     const act = S.profiles.filter(p => p.active);
     return { n: act.filter(p => p.role !== 'gaest').length, g: act.filter(p => p.role === 'gaest').length };
@@ -4599,13 +4599,13 @@ async function saChg(chg, el) {
 
 function empModalHtml(id) {
     const p = S.profiles.find(x => x.id === id); if (!p) return '';
-    const admin = isAdmin(), self = p.id === S.profile.id, g = p.role === 'gaest', mgrRole = p.role === 'admin' || p.role === 'formand';
+    const admin = isAdmin(), self = p.id === S.profile.id, g = p.role === 'gaest', mgrRole = p.role === 'admin';
     const row = (lab, inner) => `<div><span class="lbl">${lab}</span>${inner}</div>`;
     let h = `<div class="flex items-center gap-2 flex-wrap">${roleBadge(p.role, p.guest_kind)}${staffBadge(p)}${p.active ? '' : '<span class="text-[11px] font-bold text-gray-400">inaktiv</span>'}</div>`;
     if (admin) h += row('Navn', `<div class="flex gap-2"><input data-f="emp-name" class="inp flex-1" maxlength="120" value="${esc(p.full_name)}"><button type="button" data-act="emp-name-save" data-user="${p.id}" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div>`);
     if (admin && !p.is_draft && !p.is_superadmin) h += row('Login-e-mail', `<div class="flex gap-2"><input data-f="emp-email" type="email" autocomplete="off" class="inp flex-1" maxlength="200" placeholder="Henter…" value="${esc((S.empEmail || {})[p.id] || '')}"><button type="button" data-act="emp-email-save" data-user="${p.id}" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div><p class="text-[10px] text-gray-500 mt-1">Ændres med det samme. Brug den nye e-mail næste gang du logger ind.</p>`);
     if (admin && !p.is_draft) h += row('Telefon og stilling', `<div class="space-y-2"><input data-f="emp-phone" type="tel" inputmode="tel" class="inp" maxlength="30" placeholder="Telefon, fx 12 34 56 78" value="${esc(p.phone || '')}"><div class="flex gap-2"><input data-f="emp-title" class="inp flex-1" maxlength="60" placeholder="Stilling, fx Rørlægger" value="${esc(p.title || '')}"><button type="button" data-act="emp-phone-save" data-user="${p.id}" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div></div>`);
-    if (admin && !self && !g) h += row('Rolle', `<select data-chg="set-role" data-user="${p.id}" class="inp">${['svend', 'admin'].map(r => `<option value="${r}" ${(p.role === r || (r === 'admin' && p.role === 'formand')) ? 'selected' : ''}>${roleLabel(r)}</option>`).join('')}</select>`);
+    if (admin && !self && !g) h += row('Rolle', `<select data-chg="set-role" data-user="${p.id}" class="inp">${['svend', 'admin'].map(r => `<option value="${r}" ${p.role === r ? 'selected' : ''}>${roleLabel(r)}</option>`).join('')}</select>`);
     if (g && p.guest_kind === 'tilsyn') h += `<p class="text-xs text-sky-200 bg-sky-950/30 border border-sky-800/50 rounded-xl p-3"><i class="fa-solid fa-clipboard-check mr-1.5"></i>Bygherre / Tilsyn: ser de punkter, der er tildelt vedkommende, og må oprette fejl og mangler og sikkerhed på de sager, der er tilknyttet under Sager &amp; hold. Alt dokumenteres med navn, tid og GPS. Ingen adgang til timer, løn, materialer eller andre sager.</p>`;
     else if (g) h += `<p class="text-xs text-violet-300 bg-violet-950/30 border border-violet-800/50 rounded-xl p-3">Gæstebruger: ser kun de opgaver, vedkommende er tildelt, og kan dokumentere arbejdet med billeder, kommentar og status. Ingen adgang til resten af systemet.</p>`;
     if (admin && g && !self) h += row('Type', `<select data-chg="set-gkind" data-user="${p.id}" class="inp" aria-label="Type"><option value="entreprenor" ${p.guest_kind !== 'tilsyn' ? 'selected' : ''}>Gæstebruger (entreprenør)</option><option value="tilsyn" ${p.guest_kind === 'tilsyn' ? 'selected' : ''}>Bygherre / Tilsyn</option></select>`);
@@ -5606,7 +5606,7 @@ function updateExtraBadge() {
         mine.slice(0, 2).map(t => { const p = pointOfTask(t); return `<p class="text-[11px] mt-1 ${taskAssignees(t).length ? 'text-gray-300' : 'text-amber-300'} truncate">${esc(pointNo(p))} · ${esc(photoHead(p, t.text))}${taskAssignees(t).length ? '' : ' – mangler modtager'}</p>`; }).join('') + `</button>`;
 }
 
-/* ---- oprettelse (formand/admin) i "Nyt KS-punkt" ---- */
+/* ---- oprettelse (admin) i "Nyt KS-punkt" ---- */
 function extraFormReset(kind) {
     S.extraAssign = new Set();
     const can = kind === 'ks' && S.extraReady && isManager() && !S.matRef;
@@ -8993,7 +8993,7 @@ function sickCandidates(sh) {
     return S.profiles.filter(p => p.active && p.id !== sh.user_id).filter(p => {
         if (shiftOf(p.id, ds) || availLabel(p.id, ds)) return false;
         if (sh.role_id) { if (!S.empRoles.some(x => x.user_id === p.id && x.role_id === sh.role_id)) return false; }
-        else if (p.role === 'admin' || p.role === 'formand') return false;
+        else if (p.role === 'admin') return false;
         if (memb.length && !memb.some(x => x.user_id === p.id)) return false;
         return true;
     }).map(p => ({ p, min: weekMinutesOf(p.id, ds) })).sort((x, y) => x.min - y.min || x.p.full_name.localeCompare(y.p.full_name, 'da'));
@@ -10030,7 +10030,7 @@ async function ugPlaceGo() {
 
 /* ---- handlinger (kun admin ændrer planen; databasen håndhæver det) ---- */
 const UG_REASONS = ['rain', 'wind', 'frost', 'material', 'other'];
-const ugAdminOnly = () => { if (!isAdmin()) { toast(S.profile && S.profile.role === 'formand' ? 'Kør unisjak_pro.sql i Supabase, så din rolle bliver Admin.' : 'Kun admin kan ændre planen.'); return false; } return true; };
+const ugAdminOnly = () => { if (!isAdmin()) { toast('Kun admin kan ændre planen.'); return false; } return true; };
 async function ugRpc(name, args, okText) {
     const r = await sb.rpc(name, args);
     if (r.error) throw r.error;
@@ -10272,7 +10272,7 @@ function renderUgManage() {
                 `<div class="flex gap-2"><button data-act="ug-save-trade" data-id="${t.id}" class="flex-1 brand-orange text-white py-2.5 rounded-xl font-black text-xs">Gem</button><button data-act="ug-del-trade" data-id="${t.id}" class="px-4 bg-gray-800 border border-gray-700 text-red-400 rounded-xl text-xs font-bold">Skjul</button></div></div>`;
         }).join('') + `<div class="bg-gray-900/80 border border-dashed border-gray-700 rounded-xl p-3 space-y-2"><div class="grid grid-cols-2 gap-2">${Object.keys(UG_LANGS).map(l => `<input data-uf="nt-${l}" class="inp" placeholder="Nyt fag – ${UG_LANGS[l]}">`).join('')}</div><button data-act="ug-add-trade" class="w-full bg-gray-800 border border-gray-700 text-orange-300 py-3 rounded-xl font-black text-sm">+ Nyt fag</button></div>`;
     } else if (U.tab === 'crews') {
-        const emps = S.profiles.filter(p => p.active && p.role !== 'admin' && p.role !== 'formand');
+        const emps = S.profiles.filter(p => p.active && p.role !== 'admin');
         h += U.crews.filter(c => c.active !== false).map(c => `<div class="bg-gray-900/80 border border-gray-800 rounded-xl p-3 space-y-2"><div class="flex justify-between items-center"><span class="font-black text-white text-sm">${esc(c.name)}${c.headcount ? ' <span class="text-xs text-gray-400">×' + esc(c.headcount) + '</span>' : ''}</span><button data-act="ug-del-crew" data-id="${c.id}" class="text-red-400 p-1.5"><i class="fa-solid fa-trash"></i></button></div>` +
             `<div class="flex flex-wrap gap-1.5">${emps.map(p => `<button type="button" data-act="ug-crew-member" data-crew="${c.id}" data-user="${p.id}" class="chip ${crewPeople(c.id).indexOf(p.id) >= 0 ? 'chip-on' : ''}">${esc(p.full_name)}</button>`).join('') || '<span class="text-xs text-gray-500">Ingen medarbejdere endnu.</span>'}</div></div>`).join('') +
             `<div class="bg-gray-900/80 border border-dashed border-gray-700 rounded-xl p-3 space-y-2"><div class="grid grid-cols-3 gap-2"><input data-uf="crew-name" class="inp col-span-2" placeholder="Sjak (fx Polsk sjak)"><input data-uf="crew-hc" type="number" min="0" class="inp" placeholder="Mand"></div><button data-act="ug-add-crew" class="w-full bg-gray-800 border border-gray-700 text-orange-300 py-3 rounded-xl font-black text-sm">+ Nyt sjak</button></div>`;
@@ -12240,7 +12240,7 @@ function mapRender() {
     const m = mapCur();
     if (!m || MP.mode === 'new') {
         if (MP.focus) { MP.focus = null; toast('Der er ikke lagt en tegning op på ' + placeW() + ' endnu.', 'info'); }
-        if (!mgr) { root.innerHTML = `<div class="bg-card border border-card rounded-2xl p-5 space-y-1"><p class="font-black text-white">Der er ikke lagt noget kort op endnu</p><p class="text-xs text-gray-400">Kontoret eller formanden kan lægge en tegning op på ${esc(mapProjLabel(pr))}.</p></div>`; return; }
+        if (!mgr) { root.innerHTML = `<div class="bg-card border border-card rounded-2xl p-5 space-y-1"><p class="font-black text-white">Der er ikke lagt noget kort op endnu</p><p class="text-xs text-gray-400">Kontoret kan lægge en tegning op på ${esc(mapProjLabel(pr))}.</p></div>`; return; }
         root.innerHTML = mapUploadHtml(!!m); return;
     }
     const fit = mapFitOf(m), setup = MP.mode === 'setup' && mgr;
@@ -12472,7 +12472,7 @@ function mapCenterMe() {
     MP.map.setView([-q.py, q.px], Math.max(MP.map.getZoom(), 0));
 }
 
-/* ---- opsætning (kontor/formand) ---- */
+/* ---- opsætning (kontor) ---- */
 function mapSetup() {
     const m = mapCur(); if (!m || !mapMgr()) return;
     MP.mode = 'setup'; MP.pend = null; MP.draft = { ctrl: (m.ctrl || []).map(p => ({ ...p })), crs: m.crs || 'EPSG:25832' };
