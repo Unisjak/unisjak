@@ -1032,6 +1032,16 @@
         </div>
     </div>
 
+    <div id="modal-lab-read" class="hidden fixed inset-0 bg-stone-900/90 backdrop-blur-sm z-[65] flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-card w-full max-w-lg rounded-t-2xl sm:rounded-2xl border border-card p-5 space-y-4 max-h-[92vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-gray-800 pb-2">
+                <h3 class="font-bold text-base text-white"><i class="fa-solid fa-wand-magic-sparkles text-orange-400 mr-1.5"></i>Læs laboratorieskema</h3>
+                <button type="button" onclick="labReadClose()" class="text-gray-400 hover:text-white p-1" aria-label="Luk"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <div id="lr-body" class="space-y-3"></div>
+        </div>
+    </div>
+
     <div id="modal-cp-lic" class="hidden fixed inset-0 bg-stone-900/90 backdrop-blur-sm z-[70] flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="bg-card w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-card p-5 space-y-4">
             <h3 class="font-black text-lg text-white"><i class="fa-solid fa-circle-exclamation text-orange-500 mr-2"></i>Det koster ekstra</h3>
@@ -6834,7 +6844,7 @@ function compLabHtml() {
         (row('Krav', d.min != null ? 'min. ' + cpFmt(d.min) + ' % PR' : '') + row('Proctor', d.proctor) + row('Største tørdensitet', d.dmax != null ? cpFmt(d.dmax, 3) + ' Mg/m³' : '') + row('Optimalt vandindhold', d.wopt != null ? cpFmt(d.wopt) + ' %' : '') || '<p class="text-xs text-amber-300 font-bold">Intet krav eller laboratorietal endnu.</p>') +
         `</div>`).join('');
     const fl = cpLabFiles(), schema = `<div class="bg-card border border-card rounded-2xl p-4 space-y-2"><h4 class="font-black text-white text-base"><i class="fa-solid fa-flask mr-1.5 text-orange-400"></i>Laboratorieskema</h4><p class="text-xs text-gray-400">Skemaet fra laboratoriet med alle materialer samlet.</p>` +
-        fl.map(f => `<div class="flex items-center gap-2 bg-gray-900 border border-gray-800 rounded-xl px-3 py-2"><button type="button" data-act="lab-open" data-path="${esc(f.path)}" class="flex-1 min-w-0 text-left text-xs font-bold text-sky-300 truncate"><i class="fa-solid fa-file-lines mr-1.5"></i>${esc(f.name)}</button>${adm ? `<button type="button" data-act="lab-del" data-path="${esc(f.path)}" class="text-red-400 p-1.5" aria-label="Slet"><i class="fa-solid fa-trash"></i></button>` : ''}</div>`).join('') +
+        fl.map(f => `<div class="flex items-center gap-2 bg-gray-900 border border-gray-800 rounded-xl px-3 py-2"><button type="button" data-act="lab-open" data-path="${esc(f.path)}" class="flex-1 min-w-0 text-left text-xs font-bold text-sky-300 truncate"><i class="fa-solid fa-file-lines mr-1.5"></i>${esc(f.name)}</button>${adm ? `<button type="button" data-act="lab-read" data-path="${esc(f.path)}" class="shrink-0 bg-orange-950/60 border border-orange-700/50 text-orange-300 px-2.5 py-1.5 rounded-lg text-[11px] font-black"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Læs og udfyld</button><button type="button" data-act="lab-del" data-path="${esc(f.path)}" class="text-red-400 p-1.5" aria-label="Slet"><i class="fa-solid fa-trash"></i></button>` : ''}</div>`).join('') +
         (!fl.length && !adm ? '<p class="text-[11px] text-gray-500">Intet skema uploadet endnu.</p>' : '') +
         (adm ? `<button type="button" data-act="lab-add" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-upload mr-1.5 text-orange-400"></i>Upload skema (PDF eller billede)</button>` : '') + `</div>`;
     return schema + (adm ? `<button type="button" onclick="cpMatsOpen()" class="w-full brand-orange text-white py-4 rounded-2xl font-black shadow flex items-center justify-center gap-2"><i class="fa-solid fa-pen"></i>Ret materialer, krav og laboratorietal</button>` : '') +
@@ -6850,7 +6860,7 @@ async function labUpload(el) {
         const up = await sb.storage.from('lab-files').upload(path, f, { contentType: f.type });
         if (up.error) throw up.error;
         try { await cpFilesPersist(cpLabFiles().concat([{ path, name: String(f.name || 'Skema').slice(0, 80) }])); } catch (e) { await sb.storage.from('lab-files').remove([path]); throw e; }
-        toast('Skemaet er gemt.', 'ok');
+        toast('Skemaet er gemt.', 'ok'); labRead(path);
     } catch (e) { fail(e); }
 }
 async function labOpen(path) {
@@ -6859,6 +6869,66 @@ async function labOpen(path) {
 async function labDel(path) {
     if (!compactOn()) return;
     try { await cpFilesPersist(cpLabFiles().filter(f => f.path !== path)); await sb.storage.from('lab-files').remove([path]); toast('Skemaet er slettet.', 'ok'); } catch (e) { fail(e); }
+}
+/* ---- UniSjak læser laboratorieskemaet og foreslår materialer + tal; intet bruges, før brugeren har tjekket og godkendt ---- */
+let LR = null;
+const labMatch = name => { const n = String(name || '').toLowerCase(); const defs = cpMatDefs(); return (defs.find(d => n.includes(d.name.toLowerCase()) || d.name.toLowerCase().includes(n)) || {}).name || ''; };
+function labReadClose() { LR = null; show('modal-lab-read', false); }
+async function labRead(path) {
+    if (!compactOn()) return;
+    LR = { rows: [], notes: '', busy: true, err: '', path }; labReadRender(); show('modal-lab-read', true);
+    const me = LR;
+    try {
+        const ses = await sb.auth.getSession(), tok = ses && ses.data && ses.data.session && ses.data.session.access_token;
+        if (!tok) throw new Error('auth');
+        const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 40000); let j;
+        try {
+            const r = await fetch('/.netlify/functions/lab-read', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ path }), signal: ctl.signal });
+            if (!r.ok) throw Object.assign(new Error('http'), { code: r.status });
+            j = await r.json();
+        } finally { clearTimeout(t); }
+        if (LR !== me) return;
+        me.notes = j.notes || '';
+        me.rows = (j.materials || []).map(m => { const hit = labMatch(m.name); return { found: m.name, sample: m.sample || '', target: hit ? 'mat:' + hit : (m.dmax != null || m.wopt != null ? 'new' : ''), newName: m.name, proctor: m.proctor || '', dmax: m.dmax != null ? String(m.dmax).replace('.', ',') : '', wopt: m.wopt != null ? String(m.wopt).replace('.', ',') : '', low: m.low || [] }; });
+    } catch (e) {
+        console.warn('lab-read', e);
+        if (LR === me) me.err = e && e.code === 503 ? 'Skemaaflæsning er ikke sat op endnu. Indtast tallene selv under "Ret materialer".' : e && e.code === 413 ? 'Skemaet er for stort til aflæsning. Indtast tallene selv under "Ret materialer".' : e && e.code === 422 ? 'Kunne ikke finde Proctor-tal i skemaet. Indtast tallene selv under "Ret materialer".' : 'Kunne ikke læse skemaet lige nu. Prøv igen om lidt, eller indtast tallene selv.';
+    } finally { if (LR === me) { me.busy = false; labReadRender(); } }
+}
+function labReadRender() {
+    const el = $('lr-body'); if (!el || !LR) return;
+    if (LR.busy) { el.innerHTML = '<div class="py-10 text-center space-y-3"><i class="fa-solid fa-spinner fa-spin text-3xl text-orange-400"></i><p class="text-sm font-bold text-gray-200">Læser skemaet…</p><p class="text-xs text-gray-400">Det tager et øjeblik.</p></div>'; return; }
+    if (LR.err || !LR.rows.length) { el.innerHTML = `<p class="text-sm text-amber-300 font-bold">${esc(LR.err || 'Der blev ikke fundet materialer i skemaet.')}</p>${LR.notes ? `<p class="text-xs text-gray-400">${esc(LR.notes)}</p>` : ''}<button type="button" onclick="labReadClose()" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-black">Luk</button>`; return; }
+    const defs = cpMatDefs();
+    const inp = (i, k, l, ph) => `<div><label class="lbl">${l}${LR.rows[i].low.includes(k) ? ' <span class="text-amber-300 font-black">tjek</span>' : ''}</label><input class="inp ${LR.rows[i].low.includes(k) ? '!border-amber-500' : ''}" inputmode="decimal" value="${esc(LR.rows[i][k])}" oninput="LR.rows[${i}].${k} = this.value" placeholder="${ph}"></div>`;
+    el.innerHTML = `<p class="text-xs text-gray-300">UniSjak har læst skemaet. <b class="text-amber-300">Tjek tallene mod skemaet</b>, vælg hvilket materiale de hører til, og tryk Udfyld.</p>${LR.notes ? `<p class="text-[11px] text-gray-400">${esc(LR.notes)}</p>` : ''}` +
+        LR.rows.map((r, i) => `<div class="bg-gray-900 border border-gray-800 rounded-xl p-3 space-y-2"><p class="text-xs text-gray-400">I skemaet: <b class="text-white">${esc(r.found)}</b>${r.sample ? ' · ' + esc(r.sample) : ''}</p>` +
+            `<select class="inp" onchange="LR.rows[${i}].target = this.value; labReadRender()"><option value="">Spring over</option>${defs.map(d => `<option value="mat:${esc(d.name)}" ${r.target === 'mat:' + d.name ? 'selected' : ''}>Brug til ${esc(d.name)}</option>`).join('')}<option value="new" ${r.target === 'new' ? 'selected' : ''}>Opret som nyt materiale</option></select>` +
+            (r.target === 'new' ? `<input class="inp" maxlength="40" value="${esc(r.newName)}" oninput="LR.rows[${i}].newName = this.value" placeholder="Navn på nyt materiale">` : '') +
+            `<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Proctor</label><select class="inp" onchange="LR.rows[${i}].proctor = this.value"><option value="">Ikke angivet</option><option ${r.proctor === 'Standard' ? 'selected' : ''}>Standard</option><option ${r.proctor === 'Modificeret' ? 'selected' : ''}>Modificeret</option></select></div><div></div>${inp(i, 'dmax', 'Største tørdensitet (Mg/m³)', 'fx 1,76')}${inp(i, 'wopt', 'Optimalt vandindhold (%)', 'fx 15,3')}</div></div>`).join('') +
+        `<button type="button" data-act="lr-apply" class="w-full brand-orange text-white py-4 rounded-xl font-black shadow-lg">Udfyld</button>`;
+}
+async function labApply(btn) {
+    if (!LR || LR.busy) return;
+    const defs = cpMatDefs().map(defToObj), by = n => defs.find(d => d.name === n);
+    let n = 0;
+    for (const r of LR.rows) {
+        if (!r.target) continue;
+        const dm = String(r.dmax || '').trim() ? cpNum(r.dmax) : null, wo = String(r.wopt || '').trim() ? cpNum(r.wopt) : null;
+        if ((String(r.dmax || '').trim() && (dm == null || dm < 0.5 || dm > 3.5)) || (String(r.wopt || '').trim() && (wo == null || wo < 0 || wo > 60))) return toast('Tallene for "' + r.found + '" ser ikke rigtige ud. Ret dem, eller vælg Spring over.', 'info');
+        let d;
+        if (r.target === 'new') { const nm = String(r.newName || '').trim().slice(0, 40); if (!nm) return toast('Skriv et navn på det nye materiale.', 'info'); d = by(nm); if (!d) { d = { name: nm }; defs.push(d); } }
+        else d = by(r.target.slice(4));
+        if (!d) continue;
+        if (dm != null) d.dmax = Math.round(dm * 1000) / 1000;
+        if (wo != null) d.wopt = Math.round(wo * 10) / 10;
+        if (r.proctor) d.proctor = r.proctor;
+        n++;
+    }
+    if (!n) return toast('Vælg mindst ét materiale at udfylde.', 'info');
+    btn.disabled = true;
+    try { await cpMatsPersist(defs); labReadClose(); toast(n + (n === 1 ? ' materiale er udfyldt.' : ' materialer er udfyldt.') + ' Kravet (% PR) sætter du under "Ret materialer".', 'ok'); }
+    catch (e) { fail(e); } finally { btn.disabled = false; }
 }
 function cpMark() {
     if (!CP) return;
@@ -11165,6 +11235,8 @@ async function handleAct(act, el) {
         case 'lab-add': return $('lab-file-input').click();
         case 'lab-open': return labOpen(d.path);
         case 'lab-del': return labDel(d.path);
+        case 'lab-read': return labRead(d.path);
+        case 'lr-apply': return labApply(el);
         case 'update-gps': return updateGps(d.id, el);
         case 'gps-retry': return acquireGps();
         case 'edit-task': return openTaskEdit(d.id);
