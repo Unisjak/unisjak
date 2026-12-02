@@ -605,6 +605,7 @@
                         <div class="flex justify-between items-start"><span class="text-xs font-bold text-gray-400">Timer denne uge</span><div class="w-8 h-8 rounded-lg bg-blue-950/70 text-blue-400 flex items-center justify-center"><i class="fa-solid fa-clock"></i></div></div>
                         <p class="text-2xl font-black text-white mt-2" id="pc-kpi-hours">0,0 t</p>
                         <span class="text-[11px] font-bold text-amber-400 mt-1 block" id="pc-kpi-week-status">–</span>
+                        <span class="text-[11px] font-bold text-gray-300 mt-0.5 block hidden" id="pc-kpi-ot"></span>
                     </div>
                     <div role="button" tabindex="0" data-act="pc-goto" data-view="ks" data-filter="" class="bg-card border border-card rounded-2xl p-4 cursor-pointer hover:border-orange-500/60 hover:bg-gray-800/40 transition">
                         <div class="flex justify-between items-start"><span class="text-xs font-bold text-gray-400">KS Dokumentation</span><div class="w-8 h-8 rounded-lg bg-orange-950/70 text-orange-400 flex items-center justify-center"><i class="fa-solid fa-camera"></i></div></div>
@@ -866,6 +867,7 @@
                         <p class="font-bold text-white text-xs border-b border-gray-800 pb-1">Dine timer</p>
                         <p class="flex justify-between"><span>Registreringer:</span> <strong class="text-white" id="stat-count">0 stk</strong></p>
                         <p class="flex justify-between"><span>Arbejdsdage:</span> <strong class="text-emerald-400" id="stat-days">0 / 5</strong></p>
+                        <p class="flex justify-between hidden" id="stat-ot-row"><span>Overarbejde:</span> <strong class="text-amber-300 text-right" id="stat-ot">–</strong></p>
                         <p class="flex justify-between"><span>Status:</span> <strong class="text-amber-400" id="stat-status">Åben</strong></p>
                     </div>
                 </div>
@@ -1539,7 +1541,8 @@ function applyIndustry() {
     ['pc-nav-materials', 'pc-view-materials', 'nav-materials', 'tab-materials'].forEach(id => set($(id), mat));
     ['pc-nav-timers', 'pc-view-timers', 'nav-timer', 'tab-timer'].forEach(id => set($(id), tm));
     ['pc-nav-tasks', 'pc-view-tasks', 'nav-tasks', 'tab-tasks'].forEach(id => set($(id), tk));
-    ['nav-home', 'pc-nav-admin'].forEach(id => set($(id), !g)); set($('pc-nav-overview'), !g && isManager());
+    set($('nav-home'), !g); set($('pc-nav-admin'), !g && isAdmin()); set($('pc-nav-overview'), !g && isManager());
+    if (S.pcView === 'admin' && !g && !isAdmin()) switchPcView('cal');
     ['nav-conv', 'pc-nav-conv', 'tab-conv', 'pc-view-conv'].forEach(id => set($(id), myOn('conv')));
     ['nav-cal', 'pc-nav-cal', 'tab-cal', 'pc-view-cal'].forEach(id => set($(id), true));
     ['nav-contacts', 'pc-nav-contacts', 'tab-contacts', 'pc-view-contacts'].forEach(id => set($(id), true));
@@ -2334,6 +2337,7 @@ function renderKpis() {
     if (!users.length) { st.textContent = 'Ingen registreringer'; st.className = 'text-[11px] font-bold text-gray-400 mt-1 block'; }
     else if (ap === users.length) { st.textContent = 'Godkendt & låst til løn'; st.className = 'text-[11px] font-bold text-emerald-400 mt-1 block'; }
     else { const part = users.filter(u => approvedThrough(u, wk) && !approvedFor(u, wk)).length; st.textContent = ap + ' af ' + users.length + ' godkendt' + (part ? ' (+' + part + ' delvist)' : ''); st.className = 'text-[11px] font-bold text-amber-400 mt-1 block'; }
+    { const k = $('pc-kpi-ot'), o = otCalc(entries, wk, sun); if (k) { k.classList.toggle('hidden', !otRules()); k.textContent = otRules() ? (o.ot50 + o.ot100 > 0.004 ? 'Overarbejde: 50 % ' + hFmt(o.ot50) + ' t · 100 % ' + hFmt(o.ot100) + ' t' : 'Intet overarbejde') : ''; } }
     $('pc-kpi-ks').textContent = photosOf('ks').filter(p => !p.compaction).length + ' punkter';
     $('pc-kpi-mat').textContent = photosOf('materiale').length + ' leverancer';
     $('pc-kpi-tasks').textContent = S.tasks.filter(t => t.project_id === S.currentProject && !t.done).length + ' åbne';
@@ -2358,7 +2362,7 @@ function renderPcOverview() {
             const list = byUser[uid];
             const total = list.reduce((s, e) => s + Number(e.hours), 0);
             const al = approvalLabel(uid, wk);
-            const head = `<tr class="bg-gray-900/70"><td colspan="3" class="py-3 px-2 font-black text-orange-400">${esc(userName(uid))}</td>` +
+            const head = `<tr class="bg-gray-900/70"><td colspan="3" class="py-3 px-2 font-black text-orange-400">${esc(userName(uid))}${otRules() ? (o => o.ot50 + o.ot100 > 0.004 ? ` <span class="text-[10px] text-amber-300 font-bold ml-2">Overarbejde: 50 % ${hFmt(o.ot50)} t · 100 % ${hFmt(o.ot100)} t</span>` : '')(otCalc(list, wk, sun)) : ''}</td>` +
                 `<td class="py-3 px-2"><span class="text-[10px] px-2 py-0.5 rounded font-bold ${al.ok ? 'bg-emerald-950 text-emerald-400' : 'bg-amber-950 text-amber-400'}">${al.txt}</span>` +
                 (isManager() ? ` <span class="inline-flex flex-wrap items-center gap-1 ml-2 align-middle">${approvalControls(uid, wk)}</span>` : '') +
                 `</td><td class="py-3 px-2 text-right font-black text-emerald-400">${hFmt(total)} t</td></tr>`;
@@ -2422,6 +2426,7 @@ function renderTimerTab() {
     $('week-total-hours').textContent = hFmt(total);
     $('stat-count').textContent = mine.length + ' stk';
     $('stat-days').textContent = days + ' / 5';
+    { const r = $('stat-ot-row'), o = otCalc(mine, wk, sun); if (r) { r.classList.toggle('hidden', !otRules()); $('stat-ot').innerHTML = o.ot50 + o.ot100 > 0.004 ? '50 % ' + hFmt(o.ot50) + ' t<br>100 % ' + hFmt(o.ot100) + ' t' : 'Ingen'; } }
     $('week-progress-circle').setAttribute('stroke-dasharray', Math.min((total / 37) * 100, 100) + ', 100');
 
     if (isManager()) {
@@ -2555,6 +2560,41 @@ function readAllow(root) {
     allowTypes().forEach(t => { const el = root.querySelector('[data-al="' + t.key + '"]'); if (!el) return; if (t.kind === 'check') { if (el.checked) o[t.key] = true; } else { const n = Math.min(2000, Math.max(0, parseFloat(String(el.value).replace(',', '.')) || 0)); if (n > 0) o[t.key] = n; } });
     return o;
 }
+/* ---- overarbejde: ugens normtid og 50 %/100 % (slås til af admin) ---- */
+const otRules = () => { const o = S.company && S.company.overtime_rules; if (!o || o.on !== true) return null; const n = Number(o.norm), h = Number(o.h50); return { norm: n > 0 && n <= 80 ? n : 37, h50: h >= 0 && h <= 80 ? h : 3 }; };
+function otCalc(rows, from, to) {
+    const R = otRules(), res = { by: {}, h: 0, ot50: 0, ot100: 0 }; if (!R) return res;
+    const wk = {};
+    rows.forEach(r => { const d = parseDate(r.work_date), mon = fmtDate(addDays(d, -((d.getDay() + 6) % 7))), k = r.user_id + '|' + mon; (wk[k] = wk[k] || { u: r.user_id, mon, h: 0 }).h += Number(r.hours) || 0; });
+    Object.values(wk).forEach(w => {
+        let days = 0; for (let i = 0; i < 5; i++) { const ds = fmtDate(addDays(parseDate(w.mon), i)); if (ds >= from && ds <= to) days++; }
+        const ot = Math.max(0, w.h - R.norm * Math.max(days, 1) / 5), o50 = Math.min(ot, R.h50), o100 = ot - o50;
+        const u = res.by[w.u] = res.by[w.u] || { h: 0, ot50: 0, ot100: 0 };
+        u.h += w.h; u.ot50 += o50; u.ot100 += o100; res.h += w.h; res.ot50 += o50; res.ot100 += o100;
+    });
+    return res;
+}
+const otTxt = (o, short) => !otRules() ? '' : (o && (o.ot50 > 0.004 || o.ot100 > 0.004) ? (short ? '' : 'Heraf overarbejde: ') + '50 % ' + hFmt(o.ot50) + ' t · 100 % ' + hFmt(o.ot100) + ' t' : (short ? '' : 'Intet overarbejde'));
+function otCfgHtml() {
+    const o = (S.company && S.company.overtime_rules) || {}, R = otRules();
+    return `<div class="mt-2 bg-gray-900 border border-gray-700 rounded-xl p-2.5 space-y-2" data-otcfg><p class="text-[11px] text-gray-300 font-bold">Overarbejde <span class="text-gray-500 font-normal">– regnes ud pr. uge og vises i timeoversigterne</span></p>` +
+        `<label class="flex items-center justify-between gap-3 bg-gray-950/60 rounded-lg px-3 py-2.5 cursor-pointer"><span class="text-sm font-bold text-white">Regn overarbejde ud</span><input type="checkbox" data-ot-on ${R ? 'checked' : ''} class="w-5 h-5 accent-orange-500"></label>` +
+        `<div class="grid grid-cols-2 gap-2"><label class="text-[11px] text-gray-300">Normtid pr. uge (timer)<input type="number" min="1" max="80" step="0.5" data-ot-norm value="${o.norm || 37}" class="mt-1 w-full bg-gray-950 border border-gray-700 rounded-lg px-2 py-2 text-sm text-white"></label>` +
+        `<label class="text-[11px] text-gray-300">Timer med 50 % pr. uge<input type="number" min="0" max="80" step="0.5" data-ot-h50 value="${o.h50 != null ? o.h50 : 3}" class="mt-1 w-full bg-gray-950 border border-gray-700 rounded-lg px-2 py-2 text-sm text-white"></label></div>` +
+        `<p class="text-[10px] text-gray-500">Timer ud over normtiden giver 50 % op til grænsen og 100 % derefter. Tjek med jeres overenskomst.</p>` +
+        `<button data-act="ot-save" class="w-full bg-emerald-500 text-gray-950 py-2.5 rounded-lg text-xs font-black">Gem overarbejde</button></div>`;
+}
+async function saveOvertime(btn) {
+    const box = btn.closest('[data-otcfg]'), on = box.querySelector('[data-ot-on]').checked;
+    const norm = parseFloat(String(box.querySelector('[data-ot-norm]').value).replace(',', '.')), h50 = parseFloat(String(box.querySelector('[data-ot-h50]').value).replace(',', '.'));
+    if (!(norm > 0 && norm <= 80) || !(h50 >= 0 && h50 <= 80)) return toast('Tjek normtid og timer med 50 %.', 'info');
+    btn.disabled = true;
+    const { data, error } = await sb.from('companies').update({ overtime_rules: { on, norm, h50 } }).eq('id', S.profile.company_id).select().single();
+    btn.disabled = false;
+    if (error) return fail(error);
+    S.company = Object.assign({}, S.company, data); renderAll();
+    toast(on ? 'Overarbejde regnes nu ud.' : 'Overarbejde er slået fra.', 'ok');
+}
 const payCutoff = () => { const c = S.company && Number(S.company.payroll_cutoff); return c >= 1 && c <= 28 ? c : 20; };
 function payPeriod(offset) {
     const c = payCutoff(), t = new Date(), mi = t.getDate() <= c ? t.getMonth() : t.getMonth() + 1;
@@ -2590,14 +2630,15 @@ function renderPayroll() {
         return `<div class="flex flex-col items-center shrink-0" style="width:22px" title="${DAYS_SHORT[(d.getDay() + 6) % 7]} ${dkDate(d)}: ${hFmt(tot)} t"><span class="text-[8px] text-gray-400 h-3 font-bold">${tot ? hFmt(tot) : ''}</span><div class="w-4 flex flex-col-reverse rounded-t overflow-hidden" style="height:${H}px;justify-content:flex-start">${segs}</div><span class="text-[9px] mt-1 ${ds === todayStr ? 'text-orange-400 font-black' : (wk ? 'text-gray-600' : 'text-gray-400')}">${d.getDate()}</span><span class="text-[7px] text-gray-600 h-2">${first ? PAY_MONTHS[d.getMonth()] : ''}</span></div>`;
     }).join('');
     const perUser = users.map(u => { const rs = rows.filter(r => r.user_id === u), h = rs.reduce((a, r) => a + Number(r.hours), 0); return { u, h, d: new Set(rs.map(r => r.work_date)).size }; }).sort((a, b) => b.h - a.h);
-    const legend = mgr && perUser.length ? `<div class="mt-3 space-y-1">` + perUser.map(x => `<div class="flex items-center justify-between text-xs"><span class="flex items-center min-w-0"><span class="w-2.5 h-2.5 rounded-sm mr-2 shrink-0" style="background:hsl(${hue(x.u)} 80% 55%)"></span><span class="text-gray-200 font-bold truncate">${esc(userName(x.u))}</span></span><span class="text-gray-400 shrink-0"><strong class="text-white">${hFmt(x.h)} t</strong> · ${x.d} dage</span></div>`).join('') + `</div>` : '';
+    const ot = otCalc(rows, f, t);
+    const legend = mgr && perUser.length ? `<div class="mt-3 space-y-1">` + perUser.map(x => `<div class="flex items-center justify-between text-xs"><span class="flex items-center min-w-0"><span class="w-2.5 h-2.5 rounded-sm mr-2 shrink-0" style="background:hsl(${hue(x.u)} 80% 55%)"></span><span class="text-gray-200 font-bold truncate">${esc(userName(x.u))}</span></span><span class="text-gray-400 shrink-0"><strong class="text-white">${hFmt(x.h)} t</strong> · ${x.d} dage</span></div>` + (otRules() && ot.by[x.u] && (ot.by[x.u].ot50 > 0.004 || ot.by[x.u].ot100 > 0.004) ? `<div class="text-[10px] text-amber-300 text-right -mt-0.5">${esc(otTxt(ot.by[x.u]))}</div>` : '')).join('') + `</div>` : '';
     const cur = S.payOffset === 0;
-    const edit = isAdmin() ? (S.payEdit ? `<div class="mt-3 flex items-center gap-2 bg-gray-900 border border-gray-700 rounded-xl p-2.5"><span class="text-[11px] text-gray-300">Perioden slutter den</span><input type="number" min="1" max="28" value="${payCutoff()}" data-payday class="w-16 bg-gray-950 border border-gray-700 rounded-lg px-2 py-1.5 text-sm text-white text-center"><span class="text-[11px] text-gray-300">. i måneden</span><button data-act="pay-save" class="ml-auto bg-emerald-500 text-gray-950 px-3 py-1.5 rounded-lg text-xs font-black">Gem</button></div>` + allowCfgHtml() : `<button data-act="pay-edit" class="mt-2 text-[11px] text-gray-500 hover:text-gray-300 underline">Indstillinger: lønperiode og tillæg (diæt, kørsel)</button>`) : '';
+    const edit = isAdmin() ? (S.payEdit ? `<div class="mt-3 flex items-center gap-2 bg-gray-900 border border-gray-700 rounded-xl p-2.5"><span class="text-[11px] text-gray-300">Perioden slutter den</span><input type="number" min="1" max="28" value="${payCutoff()}" data-payday class="w-16 bg-gray-950 border border-gray-700 rounded-lg px-2 py-1.5 text-sm text-white text-center"><span class="text-[11px] text-gray-300">. i måneden</span><button data-act="pay-save" class="ml-auto bg-emerald-500 text-gray-950 px-3 py-1.5 rounded-lg text-xs font-black">Gem</button></div>` + allowCfgHtml() + otCfgHtml() : `<button data-act="pay-edit" class="mt-2 text-[11px] text-gray-500 hover:text-gray-300 underline">Indstillinger: lønperiode, tillæg og overarbejde</button>`) : '';
     const html = `<div data-payroll class="bg-card border border-card rounded-2xl p-4 shadow-lg"><div class="flex items-center justify-between gap-2">` +
         `<button data-act="pay-nav" data-dir="-1" aria-label="Forrige lønperiode" class="w-10 h-10 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-300 active:scale-95"><i class="fa-solid fa-chevron-left"></i></button>` +
         `<div class="text-center"><p class="text-[10px] font-black uppercase text-gray-400">Lønperiode${cur ? ' · gældende' : ''}</p><p class="font-black text-white text-sm">${payLbl(per.start)} – ${payLbl(per.end)} ${per.end.getFullYear()}</p></div>` +
         `<button data-act="pay-nav" data-dir="1" aria-label="Næste lønperiode" class="w-10 h-10 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-300 active:scale-95"><i class="fa-solid fa-chevron-right"></i></button></div>` +
-        `<div class="flex items-end justify-between mt-3"><div><span class="text-3xl font-black text-white">${hFmt(total)}</span><span class="text-sm text-gray-400 font-bold"> timer i alt</span></div>${cur ? '' : '<button data-act="pay-nav" data-dir="0" class="bg-gray-800 border border-gray-700 text-gray-200 px-3 py-1.5 rounded-lg text-[11px] font-bold">Til nu</button>'}</div>` +
+        `<div class="flex items-end justify-between mt-3"><div><span class="text-3xl font-black text-white">${hFmt(total)}</span><span class="text-sm text-gray-400 font-bold"> timer i alt</span>${otRules() ? `<p class="text-[11px] font-bold ${ot.ot50 + ot.ot100 > 0.004 ? 'text-amber-300' : 'text-gray-500'} mt-0.5">${esc(otTxt(mgr ? ot : (ot.by[myId()] || ot)))}</p>` : ''}</div>${cur ? '' : '<button data-act="pay-nav" data-dir="0" class="bg-gray-800 border border-gray-700 text-gray-200 px-3 py-1.5 rounded-lg text-[11px] font-bold">Til nu</button>'}</div>` +
         `<div class="overflow-x-auto mt-2 pb-1"><div class="flex items-end" style="min-width:${days.length * 22}px">${bars}</div></div>${legend}${edit}</div>`;
     targets.forEach(el => { if (el.innerHTML !== html) el.innerHTML = html; });
 }
@@ -7097,9 +7138,10 @@ function switchTab(tab) {
     const c = $('app-content'); if (c) c.scrollTop = 0;
 }
 function switchPcView(view) {
+    if (view === 'admin' && S.profile && !isAdmin()) view = 'cal';   // Hold & Indstillinger er kun for admin
     if (view === 'overview' && S.profile && !isGuest() && !isManager()) {   // medarbejdere får ikke kontor-overblikket
         const nav = v => { const e = $('pc-nav-' + v); return !!e && e.style.display !== 'none' && !e.classList.contains('hidden'); };
-        view = ['timers', 'ks', 'comp', 'tasks', 'materials', 'plan', 'conv', 'cal', 'contacts', 'admin'].find(nav) || 'cal';
+        view = ['timers', 'ks', 'comp', 'tasks', 'materials', 'plan', 'conv', 'cal', 'contacts'].find(nav) || 'cal';
     }
     S.pcView = view;
     const titles = { overview: 'Kontor Overblik', plan: 'Planlægning', shifts: 'Vagtplan', timers: 'Timer & Løngodkendelse', ks: 'Kvalitetssikring', comp: 'Komprimering', map: 'Byggepladskort', materials: 'Materialemodtagelse', tasks: 'Opgaver & Pakkeliste', conv: 'Beskeder', cal: 'Kalender', contacts: 'Kontakt', admin: 'Hold & Indstillinger' };
@@ -11221,6 +11263,7 @@ async function handleAct(act, el) {
         case 'pay-nav': return payNav(Number(d.dir));
         case 'pay-edit': S.payEdit = true; return renderPayroll();
         case 'pay-save': return savePayday(el);
+        case 'ot-save': return saveOvertime(el);
         case 'al-cfg': return toggleAllowType(el);
         case 'shift-today': S.shiftOffset = 0; scheduleRender(); return;
         case 'publish-week': return publishWeek();
