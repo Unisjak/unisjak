@@ -557,6 +557,7 @@
                     <button onclick="switchPcView('plan')" id="pc-nav-plan" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-chart-gantt w-4 text-center"></i><span id="pc-nav-plan-label">Planlægning</span></button>
                     <button onclick="switchPcView('timers')" id="pc-nav-timers" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-clock w-4 text-center"></i><span>Timer &amp; Løngodkendelse</span></button>
                     <button onclick="switchPcView('ks')" id="pc-nav-ks" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-map-location-dot w-4 text-center"></i><span>Kvalitetssikring</span></button>
+                    <button onclick="switchPcView('comp')" id="pc-nav-comp" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-gauge-high w-4 text-center"></i><span>Komprimering</span></button>
                     <button onclick="switchPcView('cal')" id="pc-nav-cal" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-calendar-days w-4 text-center"></i><span>Kalender</span></button>
                     <button onclick="switchPcView('contacts')" id="pc-nav-contacts" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-address-book w-4 text-center"></i><span>Kontakt</span></button>
                     <button onclick="switchPcView('map')" id="pc-nav-map" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-map w-4 text-center"></i><span>Byggepladskort</span></button>
@@ -700,7 +701,7 @@
                 <div id="pc-view-ks" class="hidden space-y-4">
                     <div class="flex justify-between items-center bg-card border border-card p-4 rounded-2xl">
                         <div><h3 class="font-black text-base text-white">Kvalitetssikring (KS) Fotodokumentation</h3><p class="text-xs text-gray-400">Klik på et billede for at se og redigere.</p></div>
-                        <div class="flex flex-wrap gap-2 justify-end"><button id="pc-ks-compact-btn" type="button" onclick="cpOpen()" class="hidden bg-gray-800 border border-gray-700 text-white px-4 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-gauge-high mr-1 text-orange-400"></i>Ny komprimeringsmåling</button><button id="pc-ks-compact-export" type="button" onclick="openExport('compact')" class="hidden bg-gray-800 border border-gray-700 text-white px-4 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-file-pdf mr-1 text-orange-400"></i>Eksportér komprimering</button><button onclick="openExport('ks')" class="brand-orange text-white px-4 py-2 rounded-xl text-xs font-bold shadow"><i class="fa-solid fa-file-export mr-1"></i>Eksportér rapport</button></div>
+                        <div class="flex flex-wrap gap-2 justify-end"><button onclick="openExport('ks')" class="brand-orange text-white px-4 py-2 rounded-xl text-xs font-bold shadow"><i class="fa-solid fa-file-export mr-1"></i>Eksportér rapport</button></div>
                     </div>
                     <div id="pc-ks-extra-bar" class="bg-card border border-card rounded-2xl p-3 hidden"></div>
                     <div id="pc-ks-grid" class="grid grid-cols-3 gap-4"></div>
@@ -722,6 +723,7 @@
                 <div id="pc-view-conv" class="hidden bg-card border border-card rounded-2xl p-6"><div class="cv-root"></div></div>
                 <div id="pc-view-cal" class="hidden bg-card border border-card rounded-2xl p-6"><div class="cal-root"></div></div>
                 <div id="pc-view-contacts" class="hidden max-w-2xl"><div class="contacts-root space-y-3"></div></div>
+                <div id="pc-view-comp" class="hidden max-w-3xl"><div class="comp-root"></div></div>
 
                 <div id="pc-view-tasks" class="hidden bg-card border border-card rounded-2xl p-6 space-y-4">
                     <div class="flex justify-between items-center border-b border-gray-800 pb-4 gap-3">
@@ -821,7 +823,6 @@
                     <span class="text-sm font-bold text-gray-300 pl-2">KS &amp; Dokumentation</span>
                     <div id="ks-head-btns" class="flex space-x-2"><button data-voiceonly onclick="quickVoice('ks')" class="bg-red-600 text-white px-3.5 py-2.5 rounded-lg text-sm font-bold shadow flex items-center space-x-1.5"><i class="fa-solid fa-microphone"></i><span>Indtal</span></button><button onclick="triggerCamera('ks')" class="brand-orange text-white px-4 py-2.5 rounded-lg text-sm font-bold shadow flex items-center space-x-1.5"><i class="fa-solid fa-camera"></i><span>Nyt foto</span></button></div>
                 </div>
-                <button id="ks-compact-btn" type="button" onclick="cpOpen()" class="hidden w-full brand-orange text-white py-5 rounded-2xl text-lg font-black shadow flex items-center justify-center gap-3 active:scale-[.98]"><i class="fa-solid fa-gauge-high"></i>Ny komprimeringsmåling</button>
                 <button id="ks-map-card" type="button" onclick="switchTab('map')" class="w-full bg-card border border-card rounded-2xl px-4 py-4 flex items-center gap-4 text-left active:scale-[.98]">
                     <span class="w-12 h-12 rounded-xl brand-orange text-white flex items-center justify-center text-xl shrink-0"><i class="fa-solid fa-map"></i></span>
                     <span class="flex-1 min-w-0"><span class="block text-base font-black text-white">Se byggepladskort</span><span id="map-point-count" class="block text-sm text-orange-400 font-semibold">0 punkter</span></span>
@@ -829,7 +830,6 @@
                 </button>
                 <div class="flex gap-2">
                     <button id="ks-export-btn" onclick="openExport('ks')" class="flex-1 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 py-3 rounded-xl font-bold text-sm flex items-center justify-center space-x-2"><i class="fa-solid fa-file-export text-orange-400"></i><span>KS-rapport</span></button>
-                    <button id="ks-compact-export" type="button" onclick="openExport('compact')" class="hidden flex-1 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 py-3 rounded-xl font-bold text-sm items-center justify-center space-x-2"><i class="fa-solid fa-file-pdf text-orange-400"></i><span>Komprimering</span></button>
                 </div>
                 <div id="ks-tilsyn-stat"></div>
                 <div id="ks-tilsyn-bar" class="hidden space-y-2"><button type="button" onclick="tilsynNew('Afvigelse')" class="w-full bg-red-600 text-white py-5 rounded-2xl text-lg font-black shadow flex items-center justify-center gap-3 active:scale-[.98]"><i class="fa-solid fa-camera"></i>Ny fejl og mangel</button><button type="button" onclick="tilsynNew('Sikkerhed')" class="w-full bg-amber-500 text-gray-950 py-5 rounded-2xl text-lg font-black shadow flex items-center justify-center gap-3 active:scale-[.98]"><i class="fa-solid fa-triangle-exclamation"></i>Ny sikkerhed</button></div>
@@ -931,6 +931,8 @@
             <div id="tab-conv" class="hidden"><div class="cv-root"></div></div>
             <div id="tab-cal" class="hidden"><div class="cal-root"></div></div>
             <div id="tab-contacts" class="hidden"><div class="contacts-root space-y-3"></div></div>
+            <div id="tab-comp" class="hidden"><div class="comp-root"></div></div>
+            <input id="lab-file-input" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" class="hidden" onchange="labUpload(this)">
 
             <!-- ADMIN / PROFIL -->
             <div id="tab-admin" class="hidden space-y-4">
@@ -943,6 +945,7 @@
             <button onclick="switchTab('home')" id="nav-home" class="flex flex-col items-center active-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-house text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Hjem</span></button>
             <button onclick="switchTab('overview')" id="nav-overview" style="display:none" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-chart-column text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Overblik</span></button>
             <button onclick="switchTab('ks')" id="nav-ks" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-camera text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">KS</span></button>
+            <button onclick="switchTab('comp')" id="nav-comp" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-gauge-high text-xl"></i><span class="text-[11px] font-bold mt-1 truncate">Komprimering</span></button>
             <button onclick="switchTab('map')" id="nav-map" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-map text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Kort</span></button>
             <button onclick="switchTab('timer')" id="nav-timer" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-clock text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Timer</span></button>
             <button onclick="switchTab('cal')" id="nav-cal" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-calendar-days text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Kalender</span></button>
@@ -1246,7 +1249,6 @@
             <label id="ex-w-done" class="hidden flex items-center space-x-3 bg-gray-900 border border-gray-800 rounded-xl p-3"><input type="checkbox" id="ex-done" class="w-6 h-6 accent-emerald-500"><span class="text-sm font-bold text-white">Kun udførte ekstraarbejder</span></label>
             <div id="ex-w-pick" class="hidden space-y-2">
                 <div class="flex items-center justify-between"><label class="lbl !mb-0">Vælg punkter til eksport</label><span id="ex-pick-count" class="text-xs font-black text-orange-300"></span></div>
-                <button id="ex-compact-hint" type="button" onclick="openExport('compact')" class="hidden w-full text-left bg-orange-950/40 border border-orange-700/50 text-orange-200 rounded-xl px-3 py-2.5 text-xs font-bold"><i class="fa-solid fa-gauge-high mr-1.5"></i>Kun komprimering? Tryk her for en rapport kun med målingerne.</button>
                 <input id="ex-pick-q" type="search" oninput="exPickRender()" placeholder="Søg i punkter…" class="inp">
                 <select id="ex-pick-cat" onchange="exPickCat()" class="inp hidden" aria-label="Kategori"></select>
                 <div class="grid grid-cols-2 gap-2"><button type="button" data-act="ex-pick-all" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-xs font-bold">Vælg alle</button><button type="button" data-act="ex-pick-none" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-xs font-bold">Fravælg alle</button></div>
@@ -1531,6 +1533,9 @@ function applyIndustry() {
     ['nav-conv', 'pc-nav-conv', 'tab-conv', 'pc-view-conv'].forEach(id => set($(id), myOn('conv')));
     ['nav-cal', 'pc-nav-cal', 'tab-cal', 'pc-view-cal'].forEach(id => set($(id), true));
     ['nav-contacts', 'pc-nav-contacts', 'tab-contacts', 'pc-view-contacts'].forEach(id => set($(id), true));
+    ['nav-comp', 'pc-nav-comp', 'tab-comp', 'pc-view-comp'].forEach(id => set($(id), compactOn()));
+    if (!compactOn() && S.pcView === 'comp') switchPcView('overview');
+    if (!compactOn() && S.mobTab === 'comp') switchTab('home');
     set(document.querySelector('#tab-home button[onclick*="openTimerModal"]'), tm);
     set(document.querySelector('#tab-home button[onclick*="triggerCamera(\'materiale\')"]'), mat);
     set(document.querySelector('#pc-shell header button[onclick*="triggerCamera(\'materiale\')"]'), mat);
@@ -2226,7 +2231,7 @@ function renderTilsynStat() {
     el.innerHTML = '<div class="grid grid-cols-3 gap-2">' + tiles.map(t => `<div class="bg-card border border-card rounded-xl p-3 text-center"><p class="text-2xl font-black ${t[2]}">${t[1]}</p><p class="text-[10px] font-bold uppercase text-gray-400">${t[0]}</p></div>`).join('') + '</div>';
 }
 function renderAll() {
-    [renderTilsynStat, renderChrome, renderProjectSelectors, renderKpis, renderMobOverview, renderPcOverview, renderPcTimersList, renderTimerTab, renderPayroll, renderPhotos, renderTasks, renderShifts, renderClock, renderQuick, renderTeam, renderPlanUi, renderUgeplan, updateMaps]
+    [renderTilsynStat, renderChrome, renderProjectSelectors, renderKpis, renderMobOverview, renderPcOverview, renderPcTimersList, renderTimerTab, renderPayroll, renderPhotos, renderComp, renderTasks, renderShifts, renderClock, renderQuick, renderTeam, renderPlanUi, renderUgeplan, updateMaps]
         .forEach(f => { try { f(); } catch (e) { console.error(f.name, e); } });
 }
 
@@ -2319,7 +2324,7 @@ function renderKpis() {
     if (!users.length) { st.textContent = 'Ingen registreringer'; st.className = 'text-[11px] font-bold text-gray-400 mt-1 block'; }
     else if (ap === users.length) { st.textContent = 'Godkendt & låst til løn'; st.className = 'text-[11px] font-bold text-emerald-400 mt-1 block'; }
     else { const part = users.filter(u => approvedThrough(u, wk) && !approvedFor(u, wk)).length; st.textContent = ap + ' af ' + users.length + ' godkendt' + (part ? ' (+' + part + ' delvist)' : ''); st.className = 'text-[11px] font-bold text-amber-400 mt-1 block'; }
-    $('pc-kpi-ks').textContent = photosOf('ks').length + ' punkter';
+    $('pc-kpi-ks').textContent = photosOf('ks').filter(p => !p.compaction).length + ' punkter';
     $('pc-kpi-mat').textContent = photosOf('materiale').length + ' leverancer';
     $('pc-kpi-tasks').textContent = S.tasks.filter(t => t.project_id === S.currentProject && !t.done).length + ' åbne';
     updateExtraBadge();
@@ -2452,12 +2457,11 @@ function photoThumb(p, cls, icon, tone) {
 function renderPhotos() {
     if ($('modal-edit-ks') && !$('modal-edit-ks').classList.contains('hidden')) { renderEditGallery(); const ep0 = S.photos.find(x => x.id === S.editPhotoId); renderEditExtra(ep0); renderEditSafety(ep0); renderEditCompact(ep0); }
     const nums = numbering();
-    const ksAll = photosOf('ks'), mat = photosOf('materiale');
+    const ksAll = photosOf('ks').filter(p => !p.compaction), mat = photosOf('materiale');   // komprimering har sin egen menu
     const sf = S.safeFilter;
     const ks = S.ksExtraOnly ? ksAll.filter(p => p.is_extra) : sf ? ksAll.filter(p => sf === 'open' ? ((isCasePt(p) || p.safety_level) && !isClosed(p)) : sf === 'fm' ? (isCasePt(p) && p.category === 'Afvigelse') : sf === 'mine' ? (isCasePt(p) && (p.case_assignees || []).includes(myId()) && !isClosed(p)) : (p.safety_level === sf)) : ksAll;
     const barH = ksBarHtml();
     ['ks-extra-bar', 'pc-ks-extra-bar'].forEach(id => { const el = $(id); if (el) { el.innerHTML = barH; el.classList.toggle('hidden', !barH); } });
-    { const cOn = compactOn(), cAny = cOn && ksAll.some(p => p.compaction); ['ks-compact-btn', 'pc-ks-compact-btn'].forEach(id => show(id, cOn)); ['ks-compact-export', 'pc-ks-compact-export'].forEach(id => { show(id, cOn); const e = $(id); if (e && id === 'ks-compact-export') e.classList.toggle('flex', cOn); }); }
 
     $('ks-list').innerHTML = ks.length ? ks.map(p =>
         `<div data-act="open-photo" data-id="${p.id}" class="bg-card border border-card rounded-xl p-3 flex space-x-3 items-center cursor-pointer hover:border-orange-500/50 transition">${photoThumb(p, 'w-16 h-16 object-cover rounded-lg shrink-0', 'fa-clipboard-check', 'orange')}` +
@@ -6659,9 +6663,9 @@ const cpMatDefs = () => {
         const o = typeof x === 'string' ? { name: x } : (x && typeof x === 'object' ? x : null); if (!o || typeof o.name !== 'string') return;
         const name = o.name.trim().slice(0, 40); if (!name || seen.has(name)) return; seen.add(name);
         const n = v => { const k = Number(v); return v != null && v !== '' && Number.isFinite(k) ? k : null; };
-        out.push({ name, min: n(o.min), dmax: n(o.dmax), wopt: n(o.wopt), proctor: o.proctor === 'Standard' || o.proctor === 'Modificeret' ? o.proctor : '' });
+        out.push({ name, min: n(o.min), dmax: n(o.dmax), wopt: n(o.wopt), proctor: o.proctor === 'Standard' || o.proctor === 'Modificeret' ? o.proctor : '', files: (Array.isArray(o.files) ? o.files : []).filter(f => f && typeof f.path === 'string' && f.path).map(f => ({ path: f.path, name: String(f.name || 'Bilag').slice(0, 80) })) });
     });
-    return out.length ? out : CP_MATS0.map(name => ({ name, min: null, dmax: null, wopt: null, proctor: '' }));
+    return out.length ? out : CP_MATS0.map(name => ({ name, min: null, dmax: null, wopt: null, proctor: '', files: [] }));
 };
 const cpMats = () => cpMatDefs().map(d => d.name);
 const cpMatDef = name => cpMatDefs().find(d => d.name === name) || null;
@@ -6752,7 +6756,7 @@ function cpMatSel() {
         `</div>`;
 }
 let CPM = null;
-function cpMatsOpen() { if (!isAdmin()) return; CPM = { list: cpMatDefs().map(d => ({ name: d.name, min: d.min != null ? cpFmt(d.min, 1) : '', proctor: d.proctor, dmax: d.dmax != null ? String(d.dmax).replace('.', ',') : '', wopt: d.wopt != null ? cpFmt(d.wopt, 1) : '' })), busy: false }; cpMatsRender(); show('modal-cp-mats', true); }
+function cpMatsOpen() { if (!isAdmin()) return; CPM = { list: cpMatDefs().map(d => ({ name: d.name, min: d.min != null ? cpFmt(d.min, 1) : '', proctor: d.proctor, dmax: d.dmax != null ? String(d.dmax).replace('.', ',') : '', wopt: d.wopt != null ? cpFmt(d.wopt, 1) : '', files: d.files || [] })), busy: false }; cpMatsRender(); show('modal-cp-mats', true); }
 function cpMatsRender() {
     const f = (i, k, l, ph, extra) => `<div><label class="lbl">${l}</label><input class="inp" ${extra || 'inputmode="decimal"'} value="${esc(CPM.list[i][k])}" oninput="CPM.list[${i}].${k} = this.value" placeholder="${ph}"></div>`;
     $('cpm-list').innerHTML = CPM.list.map((m, i) => `<div class="bg-gray-900 border border-gray-800 rounded-xl p-3 space-y-2">` +
@@ -6760,7 +6764,7 @@ function cpMatsRender() {
         `<div class="grid grid-cols-2 gap-2">${f(i, 'min', 'Krav, mindste % PR', 'fx 97')}<div><label class="lbl">Proctor fra lab</label><select class="inp" onchange="CPM.list[${i}].proctor = this.value"><option value="">Ikke angivet</option><option ${m.proctor === 'Standard' ? 'selected' : ''}>Standard</option><option ${m.proctor === 'Modificeret' ? 'selected' : ''}>Modificeret</option></select></div>` +
         `${f(i, 'dmax', 'Største tørdensitet (Mg/m³)', 'fx 1,76')}${f(i, 'wopt', 'Optimalt vandindhold (%)', 'fx 15,3')}</div></div>`).join('') || '<p class="text-xs text-gray-400">Ingen endnu. Tryk "Tilføj".</p>';
 }
-function cpMatsAdd() { if (!CPM) return; CPM.list.push({ name: '', min: '', proctor: '', dmax: '', wopt: '' }); cpMatsRender(); const ins = $('cpm-list').querySelectorAll('input.font-black'); if (ins.length) ins[ins.length - 1].focus(); }
+function cpMatsAdd() { if (!CPM) return; CPM.list.push({ name: '', min: '', proctor: '', dmax: '', wopt: '', files: [] }); cpMatsRender(); const ins = $('cpm-list').querySelectorAll('input.font-black'); if (ins.length) ins[ins.length - 1].focus(); }
 function cpMatsDel(i) { if (!CPM) return; CPM.list.splice(i, 1); cpMatsRender(); }
 async function cpMatsSave(btn) {
     if (!CPM || CPM.busy) return;
@@ -6772,6 +6776,7 @@ async function cpMatsSave(btn) {
         const o = { name }, num = (v, k, lo, hi, lbl) => { const t = String(v == null ? '' : v).trim(); if (!t) return true; const n = cpNum(t); if (n == null || n < lo || n > hi) { toast(lbl + ' for ' + name + ' ser ikke rigtig ud.', 'info'); return false; } o[k] = Math.round(n * 1000) / 1000; return true; };
         if (!num(m.min, 'min', 50, 120, 'Kravet') || !num(m.dmax, 'dmax', 0.5, 3.5, 'Tørdensiteten') || !num(m.wopt, 'wopt', 0, 60, 'Vandindholdet')) return;
         if (m.proctor === 'Standard' || m.proctor === 'Modificeret') o.proctor = m.proctor;
+        if (m.files && m.files.length) o.files = m.files;
         list.push(o);
     }
     if (!list.length) return toast('Skriv mindst ét materiale.', 'info');
@@ -6782,9 +6787,76 @@ async function cpMatsSave(btn) {
         S.company = Object.assign({}, S.company, data);
         show('modal-cp-mats', false); CPM = null;
         if (CP) cpRender();
-        renderTeam(); renderPhotos();
+        renderTeam(); renderPhotos(); renderComp();
         toast('Materialer og krav er gemt.', 'ok');
     } catch (e) { fail(missingCol(e) ? { message: 'Materialer kan ikke gemmes endnu – databasen mangler kolonnen.' } : e); } finally { if (CPM) CPM.busy = false; btn.disabled = false; }
+}
+/* ---- Komprimering som egen menu: målinger + laboratorie (krav, tal og bilag) ---- */
+const defToObj = d => { const o = { name: d.name }; ['min', 'dmax', 'wopt'].forEach(k => { if (d[k] != null) o[k] = d[k]; }); if (d.proctor) o.proctor = d.proctor; if (d.files && d.files.length) o.files = d.files; return o; };
+async function cpMatsPersist(list) {
+    const { data, error } = await sb.from('companies').update({ compaction_materials: list }).eq('id', S.profile.company_id).select().single();
+    if (error) throw error;
+    S.company = Object.assign({}, S.company, data);
+    renderComp(); renderTeam();
+}
+function renderComp() {
+    const html = compHtml();
+    document.querySelectorAll('.comp-root').forEach(el => { if (el.innerHTML !== html) el.innerHTML = html; });
+}
+function compHtml() {
+    if (!compactOn()) return '';
+    const tab = S.compTab === 'lab' ? 'lab' : 'm';
+    const seg = `<div class="grid grid-cols-2 gap-2">${[['m', 'Målinger', 'fa-gauge-high'], ['lab', 'Laboratorie', 'fa-flask']].map(([k, l, ic]) => `<button type="button" data-act="comp-tab" data-tab="${k}" class="py-3.5 rounded-xl text-sm font-black border ${tab === k ? 'brand-orange text-white border-transparent' : 'bg-gray-800 border-gray-700 text-gray-200'}"><i class="fa-solid ${ic} mr-1.5"></i>${l}</button>`).join('')}</div>`;
+    return `<div class="space-y-4">${seg}${tab === 'lab' ? compLabHtml() : compListHtml()}</div>`;
+}
+function compListHtml() {
+    const nums = numbering(), all = photosOf('ks').filter(p => p.compaction).slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+    const key = p => p.compaction.material || '__none', f = S.compMat || '';
+    const mats = [...new Set(all.map(key))];
+    const list = f ? all.filter(p => key(p) === f) : all;
+    const cnt = { ok: 0, warn: 0, under: 0 }; list.forEach(p => { const r = cpResult(p.compaction, p.compaction.req_pct); if (r) cnt[r]++; });
+    const btns = `<div class="grid grid-cols-2 gap-2"><button type="button" onclick="cpOpen()" class="brand-orange text-white py-4 rounded-2xl font-black shadow flex items-center justify-center gap-2 active:scale-[.98]"><i class="fa-solid fa-plus"></i>Ny måling</button><button type="button" onclick="openExport('compact')" class="bg-gray-800 border border-gray-700 text-gray-100 py-4 rounded-2xl font-black flex items-center justify-center gap-2 active:scale-[.98]"><i class="fa-solid fa-file-pdf text-orange-400"></i>Eksportér</button></div>`;
+    const chip = (v, l) => `<button type="button" data-act="comp-mat" data-mat="${esc(v)}" class="px-3 py-2 rounded-xl text-xs font-black border ${f === v ? 'brand-orange text-white border-transparent' : 'bg-gray-800 border-gray-700 text-gray-200'}">${esc(l)}</button>`;
+    const chips = mats.length > 1 ? `<div class="flex flex-wrap gap-2">${chip('', 'Alle')}${mats.map(m => chip(m, m === '__none' ? 'Uden materiale' : m)).join('')}</div>` : '';
+    const sum = list.length ? `<div class="flex flex-wrap items-center gap-2 text-xs font-black"><span class="text-gray-300">${list.length} ${list.length === 1 ? 'måling' : 'målinger'}</span>${['ok', 'warn', 'under'].filter(k => cnt[k]).map(k => `<span class="border ${CP_RES[k].cls} px-2 py-1 rounded-lg"><i class="fa-solid ${CP_RES[k].ic} mr-1"></i>${cnt[k]} ${k === 'ok' ? 'grønne' : k === 'warn' ? 'gule' : 'røde'}</span>`).join('')}</div>` : '';
+    const cards = list.length ? `<div class="space-y-2">${list.map(p => { const c = p.compaction; return `<div data-act="open-photo" data-id="${p.id}" class="bg-card border border-card rounded-xl p-3 cursor-pointer hover:border-orange-500/50 transition space-y-1.5"><div class="flex items-center justify-between gap-2"><span class="text-sm font-black text-white">#${nums[p.id]}${c.sample_no ? ' · Prøve ' + esc(c.sample_no) : ''}</span>${compactTag(p)}</div><p class="text-xs text-gray-300">${[c.material, c.station ? 'Station ' + c.station : '', c.level].filter(Boolean).map(esc).join(' · ') || 'Intet materiale valgt'}</p><p class="text-[10px] text-gray-500">${c.req_pct != null ? 'Krav min. ' + cpFmt(c.req_pct) + ' % PR · ' : ''}${whenLabel(p.created_at)} · ${esc(userName(p.user_id))}</p></div>`; }).join('')}</div>`
+        : '<p class="text-sm text-gray-400 py-8 text-center">Ingen komprimeringsmålinger på denne ' + esc(placeW(true)) + ' endnu.</p>';
+    return btns + chips + sum + cards;
+}
+function compLabHtml() {
+    const adm = isAdmin(), defs = cpMatDefs();
+    const row = (l, v) => v ? `<div class="flex justify-between gap-3 text-sm"><span class="text-gray-400">${l}</span><span class="font-black text-white">${esc(v)}</span></div>` : '';
+    const cards = defs.map(d => `<div class="bg-card border border-card rounded-2xl p-4 space-y-2"><h4 class="font-black text-white text-base">${esc(d.name)}</h4>` +
+        (row('Krav', d.min != null ? 'min. ' + cpFmt(d.min) + ' % PR' : '') + row('Proctor', d.proctor) + row('Største tørdensitet', d.dmax != null ? cpFmt(d.dmax, 3) + ' Mg/m³' : '') + row('Optimalt vandindhold', d.wopt != null ? cpFmt(d.wopt) + ' %' : '') || '<p class="text-xs text-amber-300 font-bold">Intet krav eller laboratorietal endnu.</p>') +
+        `<div class="space-y-1.5 pt-1">${d.files.map(fl => `<div class="flex items-center gap-2 bg-gray-900 border border-gray-800 rounded-xl px-3 py-2"><button type="button" data-act="lab-open" data-path="${esc(fl.path)}" class="flex-1 min-w-0 text-left text-xs font-bold text-sky-300 truncate"><i class="fa-solid fa-file-lines mr-1.5"></i>${esc(fl.name)}</button>${adm ? `<button type="button" data-act="lab-del" data-mat="${esc(d.name)}" data-path="${esc(fl.path)}" class="text-red-400 p-1.5" aria-label="Slet bilag"><i class="fa-solid fa-trash"></i></button>` : ''}</div>`).join('')}` +
+        (adm ? `<button type="button" data-act="lab-add" data-mat="${esc(d.name)}" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-upload mr-1.5 text-orange-400"></i>Upload laboratoriebilag (PDF eller billede)</button>` : (d.files.length ? '' : '<p class="text-[11px] text-gray-500">Intet bilag uploadet.</p>')) + `</div></div>`).join('');
+    return (adm ? `<button type="button" onclick="cpMatsOpen()" class="w-full brand-orange text-white py-4 rounded-2xl font-black shadow flex items-center justify-center gap-2"><i class="fa-solid fa-pen"></i>Ret materialer, krav og laboratorietal</button>` : '') +
+        `<p class="text-xs text-gray-400">Krav og laboratoriets tal pr. materiale. Kravet følger med, når man vælger materiale på en måling, og %PR regnes ud fra laboratoriets største tørdensitet.</p>` + cards;
+}
+async function labUpload(el) {
+    const f = el.files && el.files[0], name = S.labFor; el.value = '';
+    if (!f || !name || !isAdmin()) return;
+    if (!/^(application\/pdf|image\/(jpeg|png|webp))$/.test(f.type)) return toast('Vælg en PDF eller et billede (JPG, PNG).', 'info');
+    if (f.size > 15 * 1024 * 1024) return toast('Filen er for stor (højst 15 MB).', 'info');
+    const ext = f.type === 'application/pdf' ? 'pdf' : f.type === 'image/png' ? 'png' : f.type === 'image/webp' ? 'webp' : 'jpg', path = S.profile.company_id + '/' + newUuid() + '.' + ext;
+    try {
+        const up = await sb.storage.from('lab-files').upload(path, f, { contentType: f.type });
+        if (up.error) throw up.error;
+        const list = cpMatDefs().map(d => d.name === name ? Object.assign({}, d, { files: d.files.concat([{ path, name: String(f.name || 'Bilag').slice(0, 80) }]) }) : d).map(defToObj);
+        try { await cpMatsPersist(list); } catch (e) { await sb.storage.from('lab-files').remove([path]); throw e; }
+        toast('Bilaget er gemt.', 'ok');
+    } catch (e) { fail(e); }
+}
+async function labOpen(path) {
+    try { const r = await sb.storage.from('lab-files').createSignedUrl(path, 300); if (r.error || !r.data) throw (r.error || new Error('Kunne ikke åbne bilaget.')); window.open(r.data.signedUrl, '_blank', 'noopener'); } catch (e) { fail(e); }
+}
+async function labDel(name, path) {
+    if (!isAdmin()) return;
+    try {
+        const list = cpMatDefs().map(d => d.name === name ? Object.assign({}, d, { files: d.files.filter(f => f.path !== path) }) : d).map(defToObj);
+        await cpMatsPersist(list); await sb.storage.from('lab-files').remove([path]);
+        toast('Bilaget er slettet.', 'ok');
+    } catch (e) { fail(e); }
 }
 function cpMark() {
     if (!CP) return;
@@ -6847,7 +6919,7 @@ async function cpSave(btn) {
         const { data, error } = await photoWrite(row, pl => sb.from('photo_entries').insert(pl).select().single());
         if (error) { if (paths.length) await sb.storage.from(BUCKET).remove(paths); throw error; }
         mergeRow(S.photos, data);
-        cpCloseModal(); fillAddress(data); resolveUrls(); switchTab('ks'); renderAll();
+        cpCloseModal(); fillAddress(data); resolveUrls(); if (mapPcMode()) switchPcView('comp'); else switchTab('comp'); renderAll();
         const r = cpResult(c, c.req_pct);
         toast('Målingen er gemt' + (r ? ' – ' + CP_RES[r].t.toLowerCase() + '.' : '.'), r === 'ok' || !r ? 'ok' : 'info');
         return;
@@ -6914,8 +6986,8 @@ function renderMobOverview() {
 
 /* ------------------------------ NAVIGATION ------------------------------ */
 /* Bundmenu: maks. 4 store faste knapper + "Mere" (ingen sidelæns rulning, så tryk aldrig tolkes som swipe) */
-const NAV_ORDER = ['home', 'ks', 'map', 'timer', 'cal', 'contacts', 'tasks', 'shifts', 'plan', 'materials', 'overview', 'conv'];
-const NAV_META = { contacts: ['fa-address-book', 'Kontakt'], cal: ['fa-calendar-days', 'Kalender'], conv: ['fa-comments', 'Beskeder'], home: ['fa-house', 'Hjem'], overview: ['fa-chart-column', 'Overblik'], ks: ['fa-camera', 'KS'], map: ['fa-map', 'Kort'], timer: ['fa-clock', 'Timer'], shifts: ['fa-calendar-week', 'Vagter'], plan: ['fa-chart-gantt', 'Planlægning'], materials: ['fa-boxes-stacked', 'Materiale'], tasks: ['fa-list-check', 'Opgaver'] };
+const NAV_ORDER = ['home', 'ks', 'comp', 'map', 'timer', 'cal', 'contacts', 'tasks', 'shifts', 'plan', 'materials', 'overview', 'conv'];
+const NAV_META = { contacts: ['fa-address-book', 'Kontakt'], cal: ['fa-calendar-days', 'Kalender'], conv: ['fa-comments', 'Beskeder'], home: ['fa-house', 'Hjem'], overview: ['fa-chart-column', 'Overblik'], ks: ['fa-camera', 'KS'], comp: ['fa-gauge-high', 'Komprimering'], map: ['fa-map', 'Kort'], timer: ['fa-clock', 'Timer'], shifts: ['fa-calendar-week', 'Vagter'], plan: ['fa-chart-gantt', 'Planlægning'], materials: ['fa-boxes-stacked', 'Materiale'], tasks: ['fa-list-check', 'Opgaver'] };
 function navEnabled() { return NAV_ORDER.filter(t => { const e = $('nav-' + t); return e && e.style.display !== 'none'; }); }
 function navLayout() {
     const en = navEnabled(), over = en.length > 5 ? en.slice(4) : [];
@@ -6938,7 +7010,7 @@ function navMore() {
 }
 function switchTab(tab) {
     S.mobTab = tab;
-    ['home', 'overview', 'ks', 'map', 'timer', 'shifts', 'plan', 'materials', 'tasks', 'conv', 'cal', 'contacts', 'admin'].forEach(t => {
+    ['home', 'overview', 'ks', 'comp', 'map', 'timer', 'shifts', 'plan', 'materials', 'tasks', 'conv', 'cal', 'contacts', 'admin'].forEach(t => {
         const el = $('tab-' + t); if (el) el.classList.toggle('hidden', t !== tab);
         const nav = $('nav-' + t); if (nav) { nav.className = 'flex flex-col items-center flex-1 min-w-0 py-2 justify-center ' + (t === tab ? 'active-tab' : 'inactive-tab'); }
     });
@@ -6948,16 +7020,17 @@ function switchTab(tab) {
     if (tab === 'conv') cvEnter();
     if (tab === 'cal') ccEnter();
     if (tab === 'contacts') loadContacts();
+    if (tab === 'comp') renderComp();
     if (tab === 'plan') { U.week = 0; U.day = null; ugEnsure().then(scheduleRender).catch(() => {}); }
     const c = $('app-content'); if (c) c.scrollTop = 0;
 }
 function switchPcView(view) {
     if (view === 'overview' && S.profile && !isGuest() && !isManager()) {   // medarbejdere får ikke kontor-overblikket
         const nav = v => { const e = $('pc-nav-' + v); return !!e && e.style.display !== 'none' && !e.classList.contains('hidden'); };
-        view = ['timers', 'ks', 'tasks', 'materials', 'plan', 'conv', 'cal', 'contacts', 'admin'].find(nav) || 'cal';
+        view = ['timers', 'ks', 'comp', 'tasks', 'materials', 'plan', 'conv', 'cal', 'contacts', 'admin'].find(nav) || 'cal';
     }
     S.pcView = view;
-    const titles = { overview: 'Kontor Overblik', plan: 'Planlægning', shifts: 'Vagtplan', timers: 'Timer & Løngodkendelse', ks: 'Kvalitetssikring', map: 'Byggepladskort', materials: 'Materialemodtagelse', tasks: 'Opgaver & Pakkeliste', conv: 'Beskeder', cal: 'Kalender', contacts: 'Kontakt', admin: 'Hold & Indstillinger' };
+    const titles = { overview: 'Kontor Overblik', plan: 'Planlægning', shifts: 'Vagtplan', timers: 'Timer & Løngodkendelse', ks: 'Kvalitetssikring', comp: 'Komprimering', map: 'Byggepladskort', materials: 'Materialemodtagelse', tasks: 'Opgaver & Pakkeliste', conv: 'Beskeder', cal: 'Kalender', contacts: 'Kontakt', admin: 'Hold & Indstillinger' };
     Object.keys(titles).forEach(v => {
         const el = $('pc-view-' + v); if (el) el.classList.toggle('hidden', v !== view);
         const nav = $('pc-nav-' + v);
@@ -6969,6 +7042,7 @@ function switchPcView(view) {
     if (view === 'conv') cvEnter();
     if (view === 'cal') ccEnter();
     if (view === 'contacts') loadContacts();
+    if (view === 'comp') renderComp();
     if (view === 'map') { if (MP.sa) mapSaReset(); mapOpen(); } else mapStopLocate();
     if (view === 'plan') { ugEnsure().then(() => isAdmin() ? ensureRange('time', ugMonday(), addDays(ugMonday(), 6)) : null).then(scheduleRender).catch(() => {}); scheduleRender(); }
 }
@@ -10159,11 +10233,10 @@ function openExport(kind) {
     $('ex-msg').value = '';
     exSetFmt('pdf');
     renderVoiceBoxes();
-    show('ex-compact-hint', kind === 'ks' && compactOn() && photosOf('ks').some(p => p.compaction));
     show('modal-export', true);
 }
 const exCaseList = () => S.caseReady ? casePoints() : safetyPoints();
-function exPickList() { if (EX.kind === 'compact') return photosOf('ks').filter(p => p.compaction).reverse(); if (EX.kind === 'safety') { const f = exSafetyRange(); return exCaseList().filter(f).sort((a, b) => (a.safety_no || a.dev_no || 0) - (b.safety_no || b.dev_no || 0)); } return EX.kind === 'extra' ? extraPoints().slice().sort((a, b) => (a.extra_no || 0) - (b.extra_no || 0)) : photosOf(EX.kind === 'materiale' ? 'materiale' : 'ks').slice().reverse(); }
+function exPickList() { if (EX.kind === 'compact') return photosOf('ks').filter(p => p.compaction).reverse(); if (EX.kind === 'ks') return photosOf('ks').filter(p => !p.compaction).slice().reverse(); if (EX.kind === 'safety') { const f = exSafetyRange(); return exCaseList().filter(f).sort((a, b) => (a.safety_no || a.dev_no || 0) - (b.safety_no || b.dev_no || 0)); } return EX.kind === 'extra' ? extraPoints().slice().sort((a, b) => (a.extra_no || 0) - (b.extra_no || 0)) : photosOf(EX.kind === 'materiale' ? 'materiale' : 'ks').slice().reverse(); }
 function exPickCount() {
     const list = exPickList(), n = list.filter(p => EX.sel && EX.sel.has(p.id)).length;
     const el = $('ex-pick-count'); if (el) el.textContent = n + ' af ' + list.length + ' valgt';
@@ -10272,7 +10345,7 @@ async function buildExport(kind, fmt, opt) {
         return { bytes: doc.build(), mime: 'application/pdf', filename: 'UniSjak_' + (onlyExtra ? 'Ekstraarbejde' : 'Timer') + '_Uge' + week + '.pdf', subject };
     }
     if (kind === 'ks') {
-        const pr = curProj(), full = photosOf('ks').slice().reverse();
+        const pr = curProj(), full = photosOf('ks').filter(p => !p.compaction).slice().reverse();
         if (!full.length) return { empty: 'Der er ingen KS-punkter på sagen endnu.' };
         const list = full.filter(p => !EX.sel || EX.sel.has(p.id));
         if (!list.length) return { empty: 'Vælg mindst ét KS-punkt til eksporten.' };
@@ -10361,7 +10434,7 @@ async function buildExport(kind, fmt, opt) {
                 const g = groups[k], vs = g.map(p => cpVal(p.compaction)).filter(v => v != null), req = g.map(p => p.compaction.req_pct).filter(v => v != null)[0];
                 const avg = vs.length ? vs.reduce((a, b) => a + b, 0) / vs.length : null, mn = vs.length ? Math.min(...vs) : null, d = cpMatDef(k);
                 const ok = req != null && avg != null ? (avg >= req && mn >= req - CP_TOL) : null;
-                const ref = d && (d.dmax != null || d.wopt != null) ? [(d.proctor ? d.proctor + ' Proctor' : 'Proctor'), d.dmax != null ? 'ρd,max ' + cpFmt(d.dmax, 3) + ' Mg/m³' : '', d.wopt != null ? 'w,opt ' + cpFmt(d.wopt) + ' %' : ''].filter(Boolean).join(', ') : '';
+                const ref = d && (d.dmax != null || d.wopt != null) ? [(d.proctor ? d.proctor + ' Proctor' : 'Proctor'), d.dmax != null ? 'ρd,max ' + cpFmt(d.dmax, 3) + ' Mg/m³' : '', d.wopt != null ? 'w,opt ' + cpFmt(d.wopt) + ' %' : '', d.files.length ? 'bilag: ' + d.files.map(f => f.name).join(', ') : ''].filter(Boolean).join(', ') : '';
                 return [{ t: k, bold: true }, String(g.length), req != null ? cpFmt(req) : '', cpFmt(avg), cpFmt(mn), ok == null ? '' : { t: ok ? 'Overholder' : 'Overholder ikke', bold: true, color: ok ? [20, 110, 60] : [190, 30, 30] }, ref];
             });
             const cols = [['Materiale', 80], ['Antal', 34, 1], ['Krav %', 44, 1], ['Gns. %', 44, 1], ['Laveste %', 50, 1], ['Vurdering', 70], ['Reference fra laboratorium', 190]], k2 = (doc.W - 2 * doc.margin) / cols.reduce((a, c) => a + c[1], 0);
@@ -11084,6 +11157,11 @@ async function handleAct(act, el) {
         case 'clock-out': return clockOut(d.id);
         case 'clock-edit': return openClockEdit(d.id || null, d.user || null, d.shift || null);
         case 'pt-map': return ptOnDrawing(d.id);
+        case 'comp-tab': S.compTab = d.tab; return renderComp();
+        case 'comp-mat': S.compMat = d.mat || ''; return renderComp();
+        case 'lab-add': S.labFor = d.mat; return $('lab-file-input').click();
+        case 'lab-open': return labOpen(d.path);
+        case 'lab-del': return labDel(d.mat, d.path);
         case 'update-gps': return updateGps(d.id, el);
         case 'gps-retry': return acquireGps();
         case 'edit-task': return openTaskEdit(d.id);
