@@ -2434,10 +2434,10 @@ function renderTimerTab() {
     $('week-days-container').innerHTML = html;
     $('week-total-hours').textContent = hFmt(total);
     $('stat-count').textContent = mine.length + ' stk';
-    $('stat-days').textContent = days + ' / 5';
+    $('stat-days').textContent = days + ' / ' + (otRules() ? otRules().days.length : 5);
     { const r = $('stat-ot-row'), o = otCalc(mine, wk, sun); if (r) { r.classList.toggle('hidden', !otRules()); $('stat-ot').innerHTML = otSum(o) > 0.004 ? otList(o).split(' · ').map(esc).join('<br>') : 'Ingen'; } }
     { const b = $('ot-btn-m'); if (b) b.classList.toggle('hidden', !isAdmin()); const b2 = $('ot-btn-pc'); if (b2) b2.classList.toggle('hidden', !isAdmin()); }
-    { const R = otRules(), wn = R ? (R.basis === 'day' ? R.dayNorm * 5 : R.weekNorm) : 37; $('week-bar').style.width = Math.min(100, total / wn * 100) + '%'; $('week-bar-txt').textContent = hFmt(total) + ' af ' + hFmt(wn) + ' timer' + (total >= wn ? ' – norm nået' : ' – ' + hFmt(wn - total) + ' t til norm'); }
+    { const R = otRules(), wn = R ? (R.basis === 'day' ? R.dayNorm * R.days.length : R.weekNorm) : 37; $('week-bar').style.width = Math.min(100, total / wn * 100) + '%'; $('week-bar-txt').textContent = hFmt(total) + ' af ' + hFmt(wn) + ' timer' + (total >= wn ? ' – norm nået' : ' – ' + hFmt(wn - total) + ' t til norm'); }
 
     if (isManager()) {
         const uids = [...new Set(all.map(e => e.user_id))].sort((a, b) => userName(a).localeCompare(userName(b), 'da'));
@@ -2571,7 +2571,9 @@ function readAllow(root) {
     return o;
 }
 /* ---- overarbejde: regler sættes op af admin (Timer → Indstillinger) ---- */
-const OT_DEF = { on: false, basis: 'day', start: '07:00', end: '16:00', pause: 1, week_norm: 37, tiers: [{ h: 3, pct: 50 }, { h: null, pct: 100 }], weekend: 'tiers' };
+const OT_DEF = { on: false, basis: 'day', start: '07:00', end: '16:00', pause: 1, week_norm: 37, tiers: [{ h: 3, pct: 50 }, { h: null, pct: 100 }], weekend: 'tiers', days: [0, 1, 2, 3, 4] };
+const OT_DAYN = ['Man', 'Tir', 'Ons', 'Tor', 'Fre', 'Lør', 'Søn'];
+const otDays = a => { const d = [...new Set((Array.isArray(a) ? a : OT_DEF.days).map(Number).filter(x => x >= 0 && x <= 6))].sort(); return d.length ? d : OT_DEF.days.slice(); };
 const otMin = t => { const m = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return m ? (+m[1]) * 60 + (+m[2]) : null; };
 function otDayNorm(o) { const a = otMin(o.start), b = otMin(o.end); if (a == null || b == null) return 8; let m = b - a; if (m < 0) m += 1440; return Math.max(0, m / 60 - (Number(o.pause) || 0)); }
 function otRules() {
@@ -2580,7 +2582,7 @@ function otRules() {
     if (!tiers.length) tiers = OT_DEF.tiers.map(t => Object.assign({}, t));
     tiers.forEach((t, i) => { if (i === tiers.length - 1) t.h = null; else if (t.h == null) t.h = 0; });
     const wn = Number(o.week_norm);
-    return { basis: o.basis === 'week' ? 'week' : 'day', dayNorm: otDayNorm(o), weekNorm: wn > 0 && wn <= 80 ? wn : 37, tiers, weekend: ['tiers', '50', '100', 'none'].includes(o.weekend) ? o.weekend : 'tiers' };
+    return { days: otDays(o.days), basis: o.basis === 'week' ? 'week' : 'day', dayNorm: otDayNorm(o), weekNorm: wn > 0 && wn <= 80 ? wn : 37, tiers, weekend: ['tiers', '50', '100', 'none'].includes(o.weekend) ? o.weekend : 'tiers' };
 }
 function otSplit(ot, tiers, into) {
     let left = ot; tiers.forEach(t => { if (left <= 0) return; const take = t.h == null ? left : Math.min(left, t.h); if (take > 0) { into[t.pct] = (into[t.pct] || 0) + take; left -= take; } });
@@ -2590,8 +2592,8 @@ function otCalc(rows, from, to) {
     const grp = {};
     rows.forEach(r => {
         const d = parseDate(r.work_date), dow = (d.getDay() + 6) % 7, mon = fmtDate(addDays(d, -dow));
-        const key = r.user_id + '|' + (R.basis === 'day' || (dow >= 5 && R.weekend !== 'tiers') ? r.work_date : mon);
-        const g = grp[key] = grp[key] || { u: r.user_id, h: 0, dow, mon, wkend: dow >= 5, day: R.basis === 'day' || (dow >= 5 && R.weekend !== 'tiers') };
+        const off = !R.days.includes(dow), key = r.user_id + '|' + (R.basis === 'day' || (off && R.weekend !== 'tiers') ? r.work_date : mon);
+        const g = grp[key] = grp[key] || { u: r.user_id, h: 0, dow, mon, wkend: off };
         g.h += Number(r.hours) || 0;
     });
     Object.values(grp).forEach(g => {
@@ -2603,7 +2605,7 @@ function otCalc(rows, from, to) {
         if (g.wkend && R.weekend === 'none') return;
         let norm;
         if (R.basis === 'day') norm = g.wkend ? 0 : R.dayNorm;
-        else { let days = 0; for (let i = 0; i < 5; i++) { const ds = fmtDate(addDays(parseDate(g.mon), i)); if (ds >= from && ds <= to) days++; } norm = R.weekNorm * Math.max(days, 1) / 5; }
+        else { let days = 0; R.days.forEach(i => { const ds = fmtDate(addDays(parseDate(g.mon), i)); if (ds >= from && ds <= to) days++; }); norm = R.weekNorm * Math.max(days, 1) / R.days.length; }
         const tmp = {}; otSplit(Math.max(0, g.h - norm), R.tiers, tmp); Object.keys(tmp).forEach(k => add(+k, tmp[k]));
     });
     return res;
@@ -2614,7 +2616,7 @@ const otTxt = (o, short) => !otRules() ? '' : (otSum(o) > 0.004 ? (short ? '' : 
 function otOpen() {
     if (!isAdmin()) return;
     const o = Object.assign({}, OT_DEF, (S.company && S.company.overtime_rules) || {});
-    S.otDraft = { payday: payCutoff(), on: o.on === true, basis: o.basis === 'week' ? 'week' : 'day', start: o.start || '07:00', end: o.end || '16:00', pause: o.pause != null ? o.pause : 1, week_norm: o.week_norm || 37, weekend: o.weekend || 'tiers', tiers: (Array.isArray(o.tiers) && o.tiers.length ? o.tiers : OT_DEF.tiers).map(t => ({ h: t.h == null ? null : t.h, pct: t.pct })) };
+    S.otDraft = { days: otDays(o.days), payday: payCutoff(), on: o.on === true, basis: o.basis === 'week' ? 'week' : 'day', start: o.start || '07:00', end: o.end || '16:00', pause: o.pause != null ? o.pause : 1, week_norm: o.week_norm || 37, weekend: o.weekend || 'tiers', tiers: (Array.isArray(o.tiers) && o.tiers.length ? o.tiers : OT_DEF.tiers).map(t => ({ h: t.h == null ? null : t.h, pct: t.pct })) };
     otRender(); show('modal-ot', true);
 }
 function otRead() {
@@ -2629,26 +2631,28 @@ function otRender() {
     el.innerHTML = `<div class="space-y-1.5"><span class="lbl">Lønperioden slutter den</span><div class="flex items-center gap-2"><input type="number" min="1" max="28" data-ot="payday" value="${esc(d.payday)}" class="w-20 ${inp}"><span class="text-sm text-gray-300">. i måneden</span></div></div>` + allowCfgHtml() +
         `<p class="lbl pt-2 border-t border-gray-800">Overarbejde</p>` +
         `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl p-3.5 cursor-pointer"><span class="font-black text-white">Regn overarbejde ud</span><input type="checkbox" data-ot="on" ${d.on ? 'checked' : ''} class="w-6 h-6 accent-orange-500"></label>` +
+        `<div class="space-y-1.5"><span class="lbl">Arbejdsdage i ugen</span><div class="grid grid-cols-7 gap-1">${OT_DAYN.map((n, i) => `<button type="button" data-act="ot-day" data-i="${i}" class="py-3 rounded-lg text-xs font-black border ${d.days.includes(i) ? 'brand-orange text-white border-transparent' : 'bg-gray-900 border-gray-800 text-gray-400'}">${n}</button>`).join('')}</div><p class="text-[11px] text-gray-400">${d.days.length} arbejdsdage pr. uge</p></div>` +
         `<div class="space-y-1.5"><span class="lbl">Overarbejde regnes</span><select data-ot="basis" class="inp" onchange="otRead(); otRender()"><option value="day" ${d.basis === 'day' ? 'selected' : ''}>Pr. dag – timer ud over normal dag</option><option value="week" ${d.basis === 'week' ? 'selected' : ''}>Pr. uge – timer ud over ugens normtid</option></select></div>` +
         (d.basis === 'day'
-            ? `<div class="space-y-1.5"><span class="lbl">Normal arbejdsdag</span><div class="grid grid-cols-3 gap-2"><label class="text-[11px] text-gray-400">Fra<input type="time" data-ot="start" value="${esc(d.start)}" onchange="otRead(); otRender()" class="mt-1 w-full ${inp}"></label><label class="text-[11px] text-gray-400">Til<input type="time" data-ot="end" value="${esc(d.end)}" onchange="otRead(); otRender()" class="mt-1 w-full ${inp}"></label><label class="text-[11px] text-gray-400">Pause (t)<input type="number" step="0.25" min="0" data-ot="pause" value="${esc(d.pause)}" onchange="otRead(); otRender()" class="mt-1 w-full ${inp}"></label></div><p class="text-xs text-emerald-300 font-bold">Normal tid = ${hFmt(dn)} timer pr. dag</p></div><input type="hidden" data-ot="week" value="${esc(d.week_norm)}">`
+            ? `<div class="space-y-1.5"><span class="lbl">Normal arbejdsdag</span><div class="grid grid-cols-3 gap-2"><label class="text-[11px] text-gray-400">Fra<input type="time" data-ot="start" value="${esc(d.start)}" onchange="otRead(); otRender()" class="mt-1 w-full ${inp}"></label><label class="text-[11px] text-gray-400">Til<input type="time" data-ot="end" value="${esc(d.end)}" onchange="otRead(); otRender()" class="mt-1 w-full ${inp}"></label><label class="text-[11px] text-gray-400">Pause (t)<input type="number" step="0.25" min="0" data-ot="pause" value="${esc(d.pause)}" onchange="otRead(); otRender()" class="mt-1 w-full ${inp}"></label></div><p class="text-xs text-emerald-300 font-bold">Normal tid = ${hFmt(dn)} timer pr. dag · ${hFmt(dn * d.days.length)} timer pr. uge</p></div><input type="hidden" data-ot="week" value="${esc(d.week_norm)}">`
             : `<div class="space-y-1.5"><span class="lbl">Normtid pr. uge (timer)</span><input type="number" step="0.5" min="1" max="80" data-ot="week" value="${esc(d.week_norm)}" class="${inp} w-full"></div><input type="hidden" data-ot="start" value="${esc(d.start)}"><input type="hidden" data-ot="end" value="${esc(d.end)}"><input type="hidden" data-ot="pause" value="${esc(d.pause)}">`) +
         `<div class="space-y-1.5"><span class="lbl">Tillæg for overarbejde</span><p class="text-[11px] text-gray-400">Trin for trin ${d.basis === 'day' ? 'pr. dag' : 'pr. uge'}, fx de første 3 timer 50 %, derefter 100 %.</p>` +
         d.tiers.map((t, i) => { const last = i === d.tiers.length - 1; return `<div data-tier class="flex items-center gap-2 bg-gray-900 border border-gray-800 rounded-xl p-2.5"><span class="text-xs text-gray-300 flex-1 min-w-0">${last ? (i === 0 ? 'Alle timer ud over normal tid' : 'Derefter alle timer') : (i === 0 ? 'De første' : 'De næste')}</span>` +
             (last ? '' : `<input type="number" step="0.5" min="0" data-th value="${t.h == null ? '' : esc(t.h)}" class="w-16 ${inp}"><span class="text-xs text-gray-400">timer</span>`) +
             `<span class="text-xs text-gray-400">=</span><input type="number" step="5" min="1" max="300" data-tp value="${esc(t.pct)}" class="w-16 ${inp}"><span class="text-xs text-gray-400">%</span>${d.tiers.length > 1 ? `<button type="button" data-act="ot-tier-del" data-i="${i}" class="text-gray-500 hover:text-red-400 p-1" aria-label="Fjern trin"><i class="fa-solid fa-xmark"></i></button>` : ''}</div>`; }).join('') +
         (d.tiers.length < 4 ? `<button type="button" data-act="ot-tier-add" class="text-xs font-bold text-orange-300 underline">+ Tilføj trin</button>` : '') + `</div>` +
-        `<div class="space-y-1.5"><span class="lbl">Lørdag og søndag</span><select data-ot="weekend" class="inp"><option value="tiers" ${d.weekend === 'tiers' ? 'selected' : ''}>Alle timer er overarbejde (efter trinene ovenfor)</option><option value="50" ${d.weekend === '50' ? 'selected' : ''}>Alle timer med 50 %</option><option value="100" ${d.weekend === '100' ? 'selected' : ''}>Alle timer med 100 %</option><option value="none" ${d.weekend === 'none' ? 'selected' : ''}>Intet overarbejde i weekenden</option></select></div>` +
+        `<div class="space-y-1.5"><span class="lbl">Timer på dage uden for arbejdsdagene</span><select data-ot="weekend" class="inp"><option value="tiers" ${d.weekend === 'tiers' ? 'selected' : ''}>Alle timer er overarbejde (efter trinene ovenfor)</option><option value="50" ${d.weekend === '50' ? 'selected' : ''}>Alle timer med 50 %</option><option value="100" ${d.weekend === '100' ? 'selected' : ''}>Alle timer med 100 %</option><option value="none" ${d.weekend === 'none' ? 'selected' : ''}>Ingen overarbejde de dage</option></select></div>` +
         `<p class="text-[10px] text-gray-500">Tjek reglerne mod jeres overenskomst. Helligdage tælles ikke automatisk.</p>` +
         `<button type="button" data-act="ot-save" class="w-full brand-orange text-white py-4 rounded-xl font-black shadow-lg">Gem</button>`;
 }
 async function saveOvertime(btn) {
     otRead(); const d = S.otDraft;
     if (!(d.payday >= 1 && d.payday <= 28)) return toast('Lønperioden skal slutte mellem den 1. og 28.', 'info');
+    if (d.on && !d.days.length) return toast('Vælg mindst én arbejdsdag.', 'info');
     if (d.on && (!d.tiers.length || d.tiers.some(t => !(t.pct > 0 && t.pct <= 300)))) return toast('Skriv et procenttal for hvert trin.', 'info');
     if (d.on && d.basis === 'day' && otDayNorm(d) <= 0) return toast('Tjek normal arbejdsdag og pause.', 'info');
     if (d.on && d.basis === 'week' && !(d.week_norm > 0 && d.week_norm <= 80)) return toast('Tjek normtiden pr. uge.', 'info');
-    const val = { on: d.on, basis: d.basis, start: d.start, end: d.end, pause: d.pause, week_norm: d.week_norm, weekend: d.weekend, tiers: d.tiers.map((t, i) => ({ h: i === d.tiers.length - 1 ? null : (t.h || 0), pct: t.pct })) };
+    const val = { days: otDays(d.days), on: d.on, basis: d.basis, start: d.start, end: d.end, pause: d.pause, week_norm: d.week_norm, weekend: d.weekend, tiers: d.tiers.map((t, i) => ({ h: i === d.tiers.length - 1 ? null : (t.h || 0), pct: t.pct })) };
     btn.disabled = true;
     const { data, error } = await sb.from('companies').update({ overtime_rules: val, payroll_cutoff: d.payday }).eq('id', S.profile.company_id).select().single();
     btn.disabled = false;
@@ -11334,6 +11338,7 @@ async function handleAct(act, el) {
         case 'pay-save': return savePayday(el);
         case 'ot-save': return saveOvertime(el);
         case 'ot-tier-add': { otRead(); const t = S.otDraft.tiers; t[t.length - 1].h = t[t.length - 1].h == null ? 3 : t[t.length - 1].h; t.push({ h: null, pct: 100 }); return otRender(); }
+        case 'ot-day': { otRead(); const i = +d.i, x = S.otDraft.days; S.otDraft.days = x.includes(i) ? (x.length > 1 ? x.filter(v => v !== i) : x) : x.concat(i).sort(); return otRender(); }
         case 'ot-tier-del': { otRead(); S.otDraft.tiers.splice(+d.i, 1); return otRender(); }
         case 'al-cfg': return toggleAllowType(el);
         case 'shift-today': S.shiftOffset = 0; scheduleRender(); return;
