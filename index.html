@@ -592,7 +592,7 @@
                 </div>
                 <div class="flex items-center space-x-3">
                     <button id="pc-sa-btn" data-act="sa-open" class="hidden bg-violet-950/60 hover:bg-violet-900/60 border border-violet-700/60 text-violet-200 px-3.5 py-2 rounded-xl text-xs font-bold items-center space-x-1.5 transition"><i class="fa-solid fa-crown"></i><span>Superadmin</span></button>
-                    <button onclick="triggerCamera('ks')" class="brand-orange hover:bg-orange-600 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow flex items-center space-x-1.5 transition"><i class="fa-solid fa-plus"></i><span>Ny KS registrering</span></button>
+                    <button id="pc-hdr-newks" onclick="triggerCamera('ks')" class="brand-orange hover:bg-orange-600 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow flex items-center space-x-1.5 transition"><i class="fa-solid fa-plus"></i><span>Ny KS registrering</span></button>
                     <button id="pc-hdr-export" onclick="openExport('timer')" class="bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition"><i class="fa-solid fa-file-export text-emerald-400"></i><span>Eksportér timer</span></button>
                 </div>
             </header>
@@ -703,7 +703,7 @@
                 <div id="pc-view-ks" class="hidden space-y-4">
                     <div class="flex justify-between items-center bg-card border border-card p-4 rounded-2xl">
                         <div><h3 class="font-black text-base text-white">Kvalitetssikring (KS) Fotodokumentation</h3><p class="text-xs text-gray-400">Klik på et billede for at se og redigere.</p></div>
-                        <div class="flex flex-wrap gap-2 justify-end"><button onclick="openExport('ks')" class="brand-orange text-white px-4 py-2 rounded-xl text-xs font-bold shadow"><i class="fa-solid fa-file-export mr-1"></i>Eksportér rapport</button></div>
+                        <div class="flex flex-wrap gap-2 justify-end"><button onclick="triggerCamera('ks')" class="brand-orange text-white px-4 py-2 rounded-xl text-xs font-bold shadow"><i class="fa-solid fa-plus mr-1"></i>Ny KS registrering</button><button onclick="openExport('ks')" class="bg-gray-800 border border-gray-700 text-gray-100 px-4 py-2 rounded-xl text-xs font-bold shadow text-white px-4 py-2 rounded-xl text-xs font-bold shadow"><i class="fa-solid fa-file-export mr-1"></i>Eksportér rapport</button></div>
                     </div>
                     <div id="pc-ks-extra-bar" class="bg-card border border-card rounded-2xl p-3 hidden"></div>
                     <div id="pc-ks-grid" class="grid grid-cols-3 gap-4"></div>
@@ -7212,7 +7212,7 @@ function switchPcView(view) {
         if (nav) nav.className = 'w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent transition ' + (v === view ? 'sidebar-active' : 'text-gray-400 hover:bg-gray-800/60 hover:text-white');
     });
     $('pc-header-title').textContent = titles[view] || 'Kontor Overblik';
-    show('pc-kpis', view === 'overview'); show('pc-hdr-export', view === 'overview' || view === 'timers');
+    show('pc-kpis', view === 'overview'); show('pc-hdr-export', view === 'overview'); show('pc-hdr-newks', view === 'overview');
     if (view === 'overview') { setTimeout(initPcMap, 150); scheduleRender(); }
     if (view === 'conv') cvEnter();
     if (view === 'cal') ccEnter();
