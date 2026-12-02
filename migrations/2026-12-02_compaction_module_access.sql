@@ -2,3 +2,5 @@
 -- Anvendt i databasen: private.can_compact(), public.set_compaction_materials(jsonb), lab-files-politikker via can_compact(),
 -- og photos_update/photos_delete udvidet, så de kan rette/slette komprimeringsmålinger på sager, de er med på.
 -- (Se selve SQL i Supabase-migrationen "compaction_module_users_full_access".)
+-- Laboratorieskemaet er ét samlet bilag pr. virksomhed: companies.compaction_files = [{path, name}],
+-- gemmes via public.set_compaction_files(jsonb) (kun brugere med modulet).
