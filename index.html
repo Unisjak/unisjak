@@ -8570,7 +8570,7 @@ const VOICE_CFG = {
     email:        { label: '', compact: true, hint: '' },
     quick:        { label: 'Sig en kommando', hint: () => hasShifts() ? 'Sig fx: "Jeppe er syg i morgen, find en afløser"' : 'Sig fx: "Dagens timer 7 til 15 på Hovedgade, og opret KS-punkt ved køkkenet"' }
 };
-const VC = { rec: null, box: null, kind: null, text: '', err: null, cancel: false, busy: false };
+const VC = { t0: 0, tick: null, rec: null, box: null, kind: null, text: '', err: null, cancel: false, busy: false };
 const VOICE_BTN_IDLE = 'vbtn w-full bg-red-600 hover:bg-red-500 text-white py-4 rounded-xl font-black text-sm shadow-lg flex items-center justify-center space-x-2 transition active:scale-95';
 function renderVoiceBoxes() {
     const on = voiceOn();
@@ -8579,7 +8579,7 @@ function renderVoiceBoxes() {
         const box = el.dataset.voicebox, cfg = VOICE_CFG[box.split(':')[0]];
         if (!cfg) return;
         if (!on) { if (el.innerHTML) el.innerHTML = ''; return; }
-        if (VC.rec && VC.box === box) return;
+        if ((VC.rec || VC.busy) && VC.box === box) return;
         const hint = typeof cfg.hint === 'function' ? cfg.hint() : cfg.hint;
         if (cfg.compact) { el.innerHTML = `<button type="button" onclick="toggleVoice('${box}')" aria-label="Indtal" class="vbtn bg-red-600 hover:bg-red-500 text-white w-12 h-12 rounded-xl flex items-center justify-center shrink-0 shadow active:scale-95"><i class="fa-solid fa-microphone"></i></button>`; return; }
         el.innerHTML = `<button type="button" onclick="toggleVoice('${box}')" class="${VOICE_BTN_IDLE}"><i class="fa-solid fa-microphone text-lg"></i><span class="vlabel">${esc(cfg.label)}</span></button>` +
@@ -8587,18 +8587,44 @@ function renderVoiceBoxes() {
             (cfg.nohelp ? '' : `<p class="text-[10px] text-gray-600 text-center mt-0.5">– eller udfyld selv herunder –</p>`);
     });
 }
+/* Optagelse: tydeligt rødt panel (OPTAGER + tid) med stor Stop-knap, og en fast bjælke øverst, så man altid kan se og stoppe */
+function recTick() {
+    const sec = VC.t0 ? Math.floor((Date.now() - VC.t0) / 1000) : 0, t = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+    document.querySelectorAll('.vtime').forEach(e => { e.textContent = t; });
+}
+function recBanner(on, box) {
+    let b = document.getElementById('rec-banner');
+    if (!on) { if (b) b.remove(); return; }
+    if (!b) {
+        b = document.createElement('div'); b.id = 'rec-banner';
+        b.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:95;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 8px;background:#dc2626;color:#fff;display:flex;align-items:center;gap:10px;box-shadow:0 4px 14px rgba(0,0,0,.35)';
+        b.innerHTML = '<span style="width:12px;height:12px;border-radius:50%;background:#fff" class="animate-pulse"></span><span style="font-weight:900;letter-spacing:.04em;font-size:14px">OPTAGER</span><span class="vtime" style="font-family:monospace;font-size:14px">0:00</span><button type="button" data-rec-stop style="margin-left:auto;background:#fff;color:#dc2626;font-weight:900;font-size:14px;padding:8px 16px;border-radius:10px;display:flex;align-items:center;gap:6px"><i class="fa-solid fa-stop"></i>Stop</button>';
+        document.body.appendChild(b);
+        b.querySelector('[data-rec-stop]').addEventListener('click', () => { if (VC.rec) { try { VC.rec.stop(); } catch (e) { /* ignore */ } } });
+    }
+}
 function voiceUi(box, state, text) {
     document.querySelectorAll('[data-voicebox="' + box + '"]').forEach(el => {
-        const btn = el.querySelector('.vbtn'), lab = el.querySelector('.vlabel'), st = el.querySelector('.vstat');
-        if (!btn) return;
         const cfg = VOICE_CFG[box.split(':')[0]] || {};
-        btn.disabled = state === 'think';
-        if (cfg.compact) { btn.className = 'vbtn text-white w-12 h-12 rounded-xl flex items-center justify-center shrink-0 shadow ' + (state === 'listen' ? 'bg-emerald-600 animate-pulse' : (state === 'think' ? 'bg-gray-600' : 'bg-red-600 hover:bg-red-500')); return; }
-        btn.className = VOICE_BTN_IDLE.replace('bg-red-600 hover:bg-red-500', state === 'listen' ? 'bg-emerald-600 animate-pulse' : (state === 'think' ? 'bg-gray-600' : 'bg-red-600 hover:bg-red-500'));
-        if (state === 'listen') { lab.textContent = 'Lytter… tryk når du er færdig'; st.textContent = text || 'Tal nu'; }
-        else if (state === 'think') { lab.textContent = 'Udfylder…'; st.textContent = '“' + text + '”'; }
-        else { lab.textContent = cfg.label; st.textContent = typeof cfg.hint === 'function' ? cfg.hint() : cfg.hint; }
+        if (state === 'listen') {
+            const have = el.querySelector('.vrec');
+            if (have) { const st = el.querySelector('.vstat'); if (st && text) st.textContent = text; return; }
+            if (cfg.compact) { el.innerHTML = `<button type="button" onclick="toggleVoice('${box}')" aria-label="Stop optagelse" class="vbtn vrec bg-red-600 text-white h-12 px-3 rounded-xl flex items-center justify-center gap-1.5 shrink-0 shadow font-black text-xs ring-2 ring-red-300 animate-pulse"><i class="fa-solid fa-stop"></i><span class="vtime">0:00</span></button>`; return; }
+            el.innerHTML = `<div class="vrec rounded-xl border-2 border-red-500 bg-red-950/50 p-3.5"><div class="flex items-center gap-2.5"><span class="relative flex h-3.5 w-3.5"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-75"></span><span class="relative inline-flex rounded-full h-3.5 w-3.5 bg-red-500"></span></span><span class="font-black text-red-400 text-sm tracking-wide">OPTAGER</span><span class="ml-auto font-mono text-base font-bold text-white vtime">0:00</span></div>` +
+                `<p class="vstat text-xs text-gray-300 text-center mt-2 leading-snug">${esc(text || 'Tal nu – tryk Stop, når du er færdig')}</p>` +
+                `<button type="button" onclick="toggleVoice('${box}')" class="vbtn w-full mt-2.5 bg-white text-red-600 py-4 rounded-xl font-black text-base shadow-lg flex items-center justify-center gap-2 active:scale-95"><i class="fa-solid fa-stop"></i>Stop</button></div>`;
+            return;
+        }
+        if (state === 'think') {
+            if (cfg.compact) { el.innerHTML = `<button type="button" disabled class="bg-gray-600 text-white w-12 h-12 rounded-xl flex items-center justify-center shrink-0 shadow"><i class="fa-solid fa-spinner fa-spin"></i></button>`; return; }
+            el.innerHTML = `<div class="rounded-xl border-2 border-gray-600 bg-gray-800/60 p-3.5 text-center"><p class="font-black text-white text-sm"><i class="fa-solid fa-spinner fa-spin mr-2"></i>${esc(/^(Starter|Skriver)/.test(text || '') ? text : 'Udfylder…')}</p>${text && !/^(Starter|Skriver)/.test(text) ? `<p class="vstat text-[11px] text-gray-400 mt-1">“${esc(text)}”</p>` : ''}</div>`;
+            return;
+        }
+        el.innerHTML = '';   // klar igen: bygges som en almindelig Indtal-knap
     });
+    if (state === 'listen') { if (!VC.t0) VC.t0 = Date.now(); recBanner(true, box); if (!VC.tick) VC.tick = setInterval(recTick, 500); recTick(); }
+    else { VC.t0 = 0; if (VC.tick) { clearInterval(VC.tick); VC.tick = null; } recBanner(false); }
+    if (state === 'idle') renderVoiceBoxes();
 }
 function voiceKindOf(box) {
     if (box === 'photo') return activeKind === 'ks' ? 'ks' : 'materiale';
