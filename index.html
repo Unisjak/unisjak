@@ -363,6 +363,10 @@
                     </div>
                 </div>
                 <div class="rounded-3xl border border-[#E7E3DA] p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div><p class="text-xs font-black uppercase tracking-wide text-[#566070]">Tillægsmodul</p><p class="text-lg font-black"><i class="fa-solid fa-gauge-high text-[#FF5500] mr-2"></i>Komprimeringskontrol (isotopmåler)</p><p class="text-[#566070]">Måling, krav og dokumentation for jord- og anlægsarbejde, direkte som KS. Du slår det til for de medarbejdere, der skal bruge det.</p></div>
+                    <div class="md:text-right shrink-0"><p class="text-3xl font-black"><span id="lp-comp-p">99</span> kr.</p><p class="text-sm text-[#566070]">pr. måned for hver medarbejder, der har det slået til</p></div>
+                </div>
+                <div class="rounded-3xl border border-[#E7E3DA] p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div><p class="text-lg font-black">Større virksomhed med mange medarbejdere?</p><p class="text-[#566070]">Vi laver en aftale til hele virksomheden med fast pris, mængderabat og hjælp til opsætning af overenskomst, diæter og tillæg.</p></div>
                     <button id="lp-contact-btn" type="button" onclick="lpContactToggle()" class="shrink-0 px-6 py-3.5 rounded-2xl border-2 border-[#12233F] text-[#12233F] font-black hover:bg-[#12233F] hover:text-white transition text-center">Kontakt os</button>
                 </div>
@@ -12341,6 +12345,7 @@ async function loadGlobalSettings() {
     applyGlobalSettings();
 }
 function lpTexts() {
+    const cp = $('lp-comp-p'); if (cp) cp.textContent = String(Math.round(Number(GS.pricing && GS.pricing.c_license) || 99));
     const k = LP.pack || 'standard', pk = LP_PACKS[k], st = LP_PACKS.standard, a = $('lp-price-line'), b = $('lp-from-line');
     if (a) a.textContent = pk.quote ? 'Pris efter aftale. Kontakt os for et tilbud.' : pk.first + ' kr. for den første medarbejder, derefter ' + pk.p + ' kr. pr. medarbejder pr. måned' + (LP_RULE.min > 0 ? ' · mindst ' + LP_RULE.min + ' kr.' : '') + (LP_RULE.from > 0 && LP_RULE.pct > 0 ? ' · ' + LP_RULE.pct + ' % rabat fra ' + LP_RULE.from + ' medarbejdere' : '');
     if (b) b.textContent = 'Fra ' + st.first + ' kr. pr. måned (Timer og KS) – derefter ' + st.p + ' kr. pr. ekstra medarbejder.';
