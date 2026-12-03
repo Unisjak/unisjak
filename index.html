@@ -5188,6 +5188,7 @@ function bgHandoverRender() {
     const open = items.filter(x => !x.dev_closed_at).length;
     o.innerHTML = `<div class="max-w-xl mx-auto p-4 space-y-4 pb-24"><div class="flex items-center gap-2"><p class="flex-1 min-w-0 font-black text-white text-lg truncate">Aflevering · ${esc(projLabel(pr))}</p><button type="button" onclick="bgHandoverClose()" class="shrink-0 bg-gray-800 border border-gray-700 text-gray-200 w-12 h-12 rounded-2xl"><i class="fa-solid fa-xmark"></i></button></div>` +
         `<div class="space-y-2"><p class="text-xs text-gray-400 font-bold px-1">Mangler (${open} åbne af ${items.length})</p>${items.length ? items.map(row).join('') : '<p class="text-sm text-gray-400 px-1">Ingen mangler endnu.</p>'}${ho ? '' : `<button type="button" onclick="bgNewItem()" class="w-full brand-orange text-white py-4 rounded-xl font-black"><i class="fa-solid fa-camera mr-1.5"></i>Ny mangel med foto</button>`}</div>` +
+        `<button type="button" onclick="bgFolderPdf(this)" class="w-full bg-gray-800 border border-gray-700 text-white py-4 rounded-xl font-black"><i class="fa-solid fa-folder-open mr-1.5 text-orange-400"></i>Husets mappe (PDF)</button>` +
         (ho ? `<div class="bg-card border border-card rounded-2xl p-5 space-y-3"><p class="font-black text-white">Afleveret ${dkFull(ho.signed_at.slice(0, 10))} til ${esc(ho.buyer_name)}</p><p class="text-xs text-gray-400">Gennemgang efter 1 år: ${dkFull(ho.remind_at)}</p><button type="button" onclick="bgReceiptPdf()" class="w-full brand-orange text-white py-4 rounded-xl font-black"><i class="fa-solid fa-file-pdf mr-1.5"></i>Hent kvittering (PDF)</button></div>`
         : `<div class="bg-card border border-card rounded-2xl p-5 space-y-3"><p class="font-black text-white">Køber kvitterer</p><input id="bgh-name" maxlength="120" placeholder="Købers navn" class="inp"><input id="bgh-mail" type="email" maxlength="160" placeholder="Købers e-mail (valgfri)" class="inp"><canvas id="bgh-sig" class="w-full rounded-xl bg-white touch-none" style="height:160px"></canvas><div class="flex gap-2"><button type="button" onclick="bgSigClear()" class="bg-gray-800 border border-gray-700 text-gray-200 px-4 py-3.5 rounded-xl font-black text-sm">Ryd</button><button type="button" id="bgh-go" onclick="bgHandoverSign()" class="flex-1 brand-orange text-white py-3.5 rounded-xl font-black">Kvittér og aflever</button></div><p class="text-[11px] text-gray-500">Åbne mangler står på kvitteringen med deres frister. Der sendes ikke noget automatisk.</p></div>`) + `</div>`;
     if (!ho) bgSigInit();
@@ -5214,6 +5215,57 @@ async function bgHandoverSign() {
         const r = await sb.from('handovers').insert({ project_id: BG_H.pid, company_id: S.profile.company_id, buyer_name: name.slice(0, 120), buyer_email: (($('bgh-mail') || {}).value || '').trim().slice(0, 160) || null, signature: b64, remind_at: fmtDate(d) }).select().single();
         if (r.error) throw r.error; BG_H.ho = r.data; bgHandoverRender(); toast('Huset er afleveret.', 'ok'); bgReceiptPdf();
     } catch (e) { fail(e); if (btn) btn.disabled = false; }
+}
+async function bgFolderPdf(btn) {
+    const pid = BG_H.pid, pr = proj(pid); if (!pr || btn.disabled) return;
+    const lab = btn.innerHTML; btn.disabled = true;
+    const step = t => { btn.textContent = t; };
+    try {
+        const comp = reportCompany(), ho = BG_H.ho;
+        const doc = newReport({ company: comp, title: 'Husets mappe', sub: placeCap() + ': ' + projLabel(pr), sub2: (ho ? 'Afleveret ' + dkFull(ho.signed_at.slice(0, 10)) + ' · ' : '') + 'samlet ' + dkFull(fmtDate(new Date())) });
+        const pts = S.photos.filter(x => x.project_id === pid), zones = (S.areas || []).concat(typeof U !== 'undefined' && U.zones ? U.zones : []);
+        const zn = x => { const z = zones.find(q => q.id === x.zone_id); return z ? z.name : ''; };
+        const head = t => { doc.ensure(40); doc.y += 8; doc.text(doc.margin, doc.y, t, { size: 13, bold: true }); doc.y += 20; };
+        /* tegninger */
+        step('Henter tegninger…'); try { await mapLoad(true); } catch (e) { /* ignore */ }
+        const maps = MP.list.filter(m => m.project_id === pid).slice().sort((a, b) => (a.fag || '\uffff').localeCompare(b.fag || '\uffff', 'da') || a.name.localeCompare(b.name, 'da'));
+        head('Tegninger (' + maps.length + ')');
+        if (maps.length) {
+            doc.table([{ title: 'Tegning', w: 220 }, { title: 'Fag', w: 100 }, { title: 'Type', w: 100 }, { title: 'Version', w: 103.28 }], maps.map(m => [m.name, m.fag || '', m.kind || '', m.version || '']));
+            for (let i = 0; i < maps.length; i++) {
+                step('Tegning ' + (i + 1) + ' af ' + maps.length + '…');
+                try { const url = await mapSignedUrl(maps[i]), r = await fetch(url); if (!r.ok) continue; const u8 = await shrinkToJpeg(await r.blob(), 1600, 0.78); if (!u8) continue;
+                    doc.addPage(); doc.text(doc.margin, doc.y, maps[i].name + [maps[i].fag, maps[i].kind, maps[i].version].filter(Boolean).map(t => ' · ' + t).join(''), { size: 10, bold: true }); doc.y += 14;
+                    const w = doc.W - doc.margin * 2, h = doc.bottom - doc.y; doc.image(u8, doc.margin, doc.y, w, h); doc.y = doc.bottom;
+                } catch (e) { console.error(e); }
+            }
+        } else doc.paragraph('Ingen tegninger er lagt op.', { size: 10 });
+        /* billeder under opførelse */
+        const ks = pts.filter(x => x.kind === 'ks' && photoPaths(x).length).sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+        doc.addPage(); head('Billeder under opførelse (' + ks.length + ')');
+        for (let i = 0; i < ks.length; i++) {
+            const x = ks[i]; step('Billede ' + (i + 1) + ' af ' + ks.length + '…');
+            const u8 = await photoBytes(x, 900, 0.72); if (!u8) continue;
+            doc.ensure(215); doc.text(doc.margin, doc.y, [dkWhen(x.created_at), zn(x), x.category].filter(Boolean).join(' · '), { size: 9, bold: true }); doc.y += 12;
+            if (x.note) doc.paragraph(String(x.note).slice(0, 240), { size: 9 });
+            doc.ensure(190); doc.image(u8, doc.margin, doc.y, 260, 190); doc.y += 198;
+        }
+        if (!ks.length) doc.paragraph('Ingen billeder endnu.', { size: 10 });
+        /* materialer */
+        const mats = pts.filter(x => x.kind === 'materiale').sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+        head('Materialer (' + mats.length + ')');
+        if (mats.length) doc.table([{ title: 'Dato', w: 70 }, { title: 'Materiale', w: 190 }, { title: 'Mængde', w: 80 }, { title: 'Placering', w: 183.28 }], mats.map(x => [dkFull(x.created_at.slice(0, 10)), x.title || (x.note || '').slice(0, 60), x.quantity || '', x.location || '']));
+        else doc.paragraph('Ingen materialer registreret.', { size: 10 });
+        /* mangler */
+        const items = bgItems(pid);
+        head('Mangler ved aflevering (' + items.length + ')');
+        if (items.length) doc.table([{ title: 'Nr', w: 44 }, { title: 'Mangel', w: 200 }, { title: 'Ansvarlig', w: 90 }, { title: 'Frist', w: 62 }, { title: 'Status', w: 74 }], items.map(x => [devNo(x), (x.note || 'Mangel').slice(0, 160), (x.case_assignees || []).map(userName).filter(Boolean).join(', '), x.due_date ? dkFull(x.due_date) : '', x.dev_closed_at ? { t: 'Udbedret', color: [4, 120, 87] } : { t: 'Åben', color: [180, 83, 9], bold: true }]));
+        else doc.paragraph('Ingen mangler noteret.', { size: 10 });
+        if (ho) { doc.y += 10; doc.paragraph('Afleveret til ' + ho.buyer_name + ' ' + dkFull(ho.signed_at.slice(0, 10)) + '. Gennemgang efter 1 år: ' + dkFull(ho.remind_at) + '.', { size: 10, bold: true }); }
+        step('Gør PDF klar…');
+        saveBytes(doc.build(), 'application/pdf', 'UniSjak_Husets_mappe_' + safeName(pr.case_number || pr.name) + '.pdf');
+        toast('Husets mappe er hentet.', 'ok');
+    } catch (e) { fail(e); } finally { btn.disabled = false; btn.innerHTML = lab; }
 }
 async function bgReceiptPdf() {
     const ho = BG_H.ho, pr = proj(BG_H.pid); if (!ho || !pr) return;
