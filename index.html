@@ -3372,6 +3372,11 @@ function teamHtml() {
 }
 
 /* ---- Deling af sag (underentreprenører) ---- */
+const extCoName = p => { const x = (S.sharedList || []).find(y => y.role === 'owner' && y.other_company_id === p.company_id); return x ? x.owner_name : ''; };
+function assignPeople(all) {
+    const ext = (S.extProfiles || []).filter(p => p.active && (S.sharedParts || []).some(x => x.user_id === p.id && (all || x.project_id === S.currentProject)));
+    return [...S.profiles.filter(p => p.active), ...ext].sort((a, b) => a.full_name.localeCompare(b.full_name, 'da'));
+}
 const shareMyPeople = () => S.profiles.filter(p => p.active && p.role !== 'gaest').sort((a, b) => a.full_name.localeCompare(b.full_name, 'da'));
 function shareOwnerHtml(sp) {
     const cos = (S.sharedCos || []).filter(c => c.project_id === sp.id && c.status === 'active');
@@ -6005,9 +6010,9 @@ function safeFormReset() { S.caseAssign = new Set(); S.safeLv = ''; S.safeTask =
 S.caseReady = false; S.ksUpdates = []; S.caseDraft = ''; S.caseAssign = new Set();
 const caseWho = u => (isGuest() && u !== myId()) ? 'Kontoret' : userName(u);
 function caseChipsHtml(set, act) {
-    const people = S.profiles.filter(p => p.active).sort((a, b) => a.full_name.localeCompare(b.full_name, 'da'));
+    const people = assignPeople();
     return `<button type="button" data-act="${act}" data-user="all" class="chip ${set.size === 0 ? 'chip-on' : ''}">Vælges senere</button>` +
-        people.map(p => `<button type="button" data-act="${act}" data-user="${esc(p.id)}" class="chip ${set.has(p.id) ? 'chip-on' : ''}">${esc(firstName(p.full_name))}${p.role === 'gaest' ? ' (gæst)' : ''}</button>`).join('');
+        people.map(p => `<button type="button" data-act="${act}" data-user="${esc(p.id)}" class="chip ${set.has(p.id) ? 'chip-on' : ''}">${esc(firstName(p.full_name))}${p.company_id !== S.profile.company_id && extCoName(p) ? ' · ' + esc(extCoName(p)) : ''}${p.role === 'gaest' ? ' (gæst)' : ''}</button>`).join('');
 }
 const caseAssignBlock = () => S.caseReady && !isTilsyn() ? `<div class="space-y-2"><span class="lbl">Ansvarlig (valgfri)</span><div class="flex flex-wrap gap-2">${caseChipsHtml(S.caseAssign, 'case-assign')}</div></div>` : '';
 async function caseAssignEdit(uid) {
@@ -6429,15 +6434,15 @@ function assigneeLabel(t) {
     return ids.length ? ids.map(u => firstName(userName(u))).join(', ') : (pointOfTask(t) ? 'Ingen modtager valgt endnu' : 'Alle / Sjak');
 }
 function assignChipsHtml(set, act, extra, allLabel) {
-    const people = S.profiles.filter(p => p.active).sort((a, b) => a.full_name.localeCompare(b.full_name, 'da'));
+    const people = assignPeople();
     const allOn = people.length > 0 && people.every(p => set.has(p.id));
     return `<button type="button" data-act="${act}" ${extra} data-user="all" class="chip ${set.size === 0 ? 'chip-on' : ''}">${esc(allLabel || 'Alle')}</button>` +
         (allLabel ? `<button type="button" data-act="${act}" ${extra} data-user="__all" class="chip ${allOn ? 'chip-on' : ''}">Alle</button>` : '') +
-        people.map(p => `<button type="button" data-act="${act}" ${extra} data-user="${esc(p.id)}" class="chip ${set.has(p.id) ? 'chip-on' : ''}">${esc(firstName(p.full_name))}</button>`).join('');
+        people.map(p => `<button type="button" data-act="${act}" ${extra} data-user="${esc(p.id)}" class="chip ${set.has(p.id) ? 'chip-on' : ''}">${esc(firstName(p.full_name))}${p.company_id !== S.profile.company_id && extCoName(p) ? ' · ' + esc(extCoName(p)) : ''}</button>`).join('');
 }
 function toggleAssign(set, uid) {
     if (uid === 'all') return set.clear();
-    if (uid === '__all') { const ids = S.profiles.filter(p => p.active).map(p => p.id); if (ids.length && ids.every(i => set.has(i))) set.clear(); else ids.forEach(i => set.add(i)); return; }
+    if (uid === '__all') { const ids = assignPeople().map(p => p.id); if (ids.length && ids.every(i => set.has(i))) set.clear(); else ids.forEach(i => set.add(i)); return; }
     if (set.has(uid)) set.delete(uid); else set.add(uid);
 }
 let tasksDirty = false;
@@ -6469,7 +6474,7 @@ function taskExtraHtml(t) {
     return h;
 }
 function renderTasks() {
-    const active = new Set(S.profiles.filter(p => p.active).map(p => p.id));
+    const active = new Set(assignPeople(true).map(p => p.id));
     ['pc', 'mobile'].forEach(src => {
         [...S.taskAssign[src]].forEach(u => { if (!active.has(u)) S.taskAssign[src].delete(u); });
         const box = $(src + '-task-assignees'); if (box) box.innerHTML = assignChipsHtml(S.taskAssign[src], 'task-assign', 'data-src="' + src + '"');

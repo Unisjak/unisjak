@@ -28,6 +28,10 @@ const CSS = '.flex{display:flex}.hidden{display:none}@media(min-width:768px){.md
     shareJoinOpen(); document.getElementById('share-code-in').value = 'bad'; await shareJoinCheck(); r.badStays = /Skriv koden/.test(document.getElementById('share-body').innerText);
     document.getElementById('share-code-in').value = 'good'; await shareJoinCheck(); r.preview = /Havnen/.test(document.getElementById('share-body').innerText) && document.querySelectorAll('.share-pick').length > 0;
     document.querySelector('.share-pick').checked = true; await shareJoinDo(); r.accepted = window.__acc && window.__acc.p_code === 'GOOD' && window.__acc.p_users.length === 1 && calls.includes('list_shared_projects');
+    S.currentProject = 'sh1'; S.extProfiles = [{ id: 'x1', full_name: 'Jes Sub', company_id: 'SUB', active: true, role: 'svend' }]; S.sharedParts = [{ project_id: 'sh1', company_id: 'SUB', user_id: 'x1' }];
+    S.sharedList = [{ project_id: 'sh1', role: 'owner', other_company_id: 'SUB', owner_name: 'Daniel Madsen' }];
+    r.pickCase = /Jes · Daniel Madsen/.test(caseChipsHtml(new Set(), 'x')); r.pickTask = /Jes · Daniel Madsen/.test(assignChipsHtml(new Set(), 'x', '', ''));
+    S.currentProject = mine; r.pickOther = !/Jes/.test(caseChipsHtml(new Set(), 'x'));
     const pr = S.profile; S.profile = Object.assign({}, pr, { role: 'gaest', guest_kind: 'entreprenor' }); r.entrKs = hasKs() === (industry() === 'haandvaerk' && myOn('ks')); S.profile = pr;
     return r; });
   console.log(JSON.stringify(out, null, 1)); console.log('fejl', errs.join('|') || 'ingen'); await b.close(); })();

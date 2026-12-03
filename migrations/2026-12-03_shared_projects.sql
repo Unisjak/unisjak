@@ -9,3 +9,4 @@
 -- time_entries.project_id er gjort enkle (ikke længere sammensat med company_id).
 -- Også anvendt: shared_projects_list_fn_v2 (other_company_id), entreprenor_guest_ks
 -- (private.is_entr_guest + policies photos_entr_insert/select/delete: entreprenør-gæst må oprette egne KS på sager med tildelt opgave).
+-- Også anvendt: shared_projects_assignees (private.assignable; check_task_assignees og case_guard tillader deltagere fra underentreprenør på sagen).
