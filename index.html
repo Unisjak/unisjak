@@ -5150,9 +5150,98 @@ async function savePass(el) {
 const BG_FASER = ['Jord og fundament', 'Råhus', 'Tag og facade', 'Installationer', 'Indvendigt', 'Aflevering'];
 function bgHousesHtml() {
     if (planOf() !== 'bygherre' || !isManager()) return '';
+    bgEnsure();
     const open = {}; S.photos.filter(p => p.kind === 'ks' && ((p.safety_level && !p.safety_closed_at) || (!p.safety_level && p.category === 'Afvigelse' && !p.dev_closed_at))).forEach(p => { open[p.project_id] = (open[p.project_id] || 0) + 1; });
     const list = (S.projects || []).slice().sort((a, b) => String(a.case_number || a.name).localeCompare(String(b.case_number || b.name), 'da', { numeric: true }));
-    return `<div class="bg-card border border-card rounded-3xl p-5 space-y-3"><p class="text-xs text-gray-400 font-bold">Huse (${list.length})</p>` + (list.length ? list.map(pr => { const n = open[pr.id] || 0; return `<button type="button" onclick="bgOpenHouse('${esc(pr.id)}')" class="w-full bg-gray-900/60 border border-gray-800 rounded-2xl px-4 py-4 text-left flex items-center gap-3"><span class="flex-1 min-w-0 font-black text-white truncate">${esc(projLabel(pr))}</span>${n ? `<span class="bg-amber-500 text-gray-950 px-2.5 py-1 rounded-xl text-xs font-black">${n} åbne</span>` : '<span class="text-xs text-emerald-400 font-black">Ingen åbne</span>'}</button>`; }).join('') : '<p class="text-sm text-gray-400">Ingen huse endnu.</p>') + `<button type="button" onclick="openNewCaseModal()" class="w-full brand-orange text-white py-4 rounded-xl font-black">+ Nyt hus</button></div>`;
+    return `<div class="bg-card border border-card rounded-3xl p-5 space-y-3"><p class="text-xs text-gray-400 font-bold">Huse (${list.length})</p>` + (list.length ? list.map(pr => { const n = open[pr.id] || 0; const ho = BG.ho[pr.id], om = BG.open[pr.id] || 0, due = ho && ho.remind_at <= fmtDate(new Date());
+        return `<div class="flex items-stretch gap-2"><button type="button" onclick="bgOpenHouse('${esc(pr.id)}')" class="flex-1 min-w-0 bg-gray-900/60 border border-gray-800 rounded-2xl px-4 py-4 text-left flex items-center gap-3"><span class="flex-1 min-w-0 font-black text-white truncate">${esc(projLabel(pr))}</span>${n ? `<span class="bg-amber-500 text-gray-950 px-2.5 py-1 rounded-xl text-xs font-black">${n} åbne</span>` : '<span class="text-xs text-emerald-400 font-black">Ingen åbne</span>'}</button><button type="button" onclick="bgHandover('${esc(pr.id)}')" class="shrink-0 px-3 rounded-2xl text-xs font-black ${due ? 'bg-amber-500 text-gray-950' : ho ? 'bg-emerald-900 text-emerald-100' : 'bg-gray-800 border border-gray-700 text-gray-200'}">${due ? '1-års<br>gennemgang' : ho ? 'Afleveret' : 'Aflevering' + (om ? '<br>' + om + ' mangler' : '')}</button></div>`; }).join('') : '<p class="text-sm text-gray-400">Ingen huse endnu.</p>') + `<button type="button" onclick="openNewCaseModal()" class="w-full brand-orange text-white py-4 rounded-xl font-black">+ Nyt hus</button></div>`;
+}
+const BG = { ho: {}, open: {}, at: 0, busy: false };
+async function bgEnsure() {
+    if (BG.busy || Date.now() - BG.at < 30000 || planOf() !== 'bygherre' || !isManager()) return;
+    BG.busy = true;
+    try {
+        const [a, b] = await Promise.all([sb.from('handovers').select('project_id,buyer_name,signed_at,remind_at'), sb.from('handover_items').select('project_id').is('done_at', null)]);
+        if (a.error || b.error) throw a.error || b.error;
+        BG.ho = {}; (a.data || []).forEach(h => { BG.ho[h.project_id] = h; }); BG.open = {}; (b.data || []).forEach(x => { BG.open[x.project_id] = (BG.open[x.project_id] || 0) + 1; });
+        BG.at = Date.now(); scheduleRender();
+    } catch (e) { console.error(e); BG.at = Date.now(); } finally { BG.busy = false; }
+}
+const BG_H = { pid: null, items: [], ho: null, sig: null };
+async function bgHandover(pid) {
+    BG_H.pid = pid; BG_H.items = []; BG_H.ho = null; BG_H.sig = null;
+    let o = $('bg-handover'); if (!o) { o = document.createElement('div'); o.id = 'bg-handover'; o.className = 'fixed inset-0 z-[95] bg-stone-950 overflow-y-auto'; document.body.appendChild(o); }
+    o.innerHTML = '<div class="p-6 text-gray-400 text-sm">Henter…</div>';
+    const [a, b] = await Promise.all([sb.from('handover_items').select('*').eq('project_id', pid).order('created_at'), sb.from('handovers').select('*').eq('project_id', pid).maybeSingle()]);
+    if (a.error || b.error) { o.remove(); return fail(a.error || b.error); }
+    BG_H.items = a.data || []; BG_H.ho = b.data || null; bgHandoverRender();
+}
+function bgHandoverClose() { const o = $('bg-handover'); if (o) o.remove(); BG.at = 0; bgEnsure(); }
+function bgHandoverRender() {
+    const o = $('bg-handover'); if (!o) return;
+    const pr = proj(BG_H.pid), ho = BG_H.ho, today = fmtDate(new Date()), items = BG_H.items;
+    const row = x => { const late = !x.done_at && x.due_date && x.due_date < today; return `<div class="flex items-stretch gap-2"><button type="button" onclick="bgItemToggle('${esc(x.id)}')" aria-label="Afslut" class="shrink-0 w-14 rounded-2xl border ${x.done_at ? 'bg-emerald-600 border-emerald-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400'} text-xl"><i class="fa-solid fa-check"></i></button><div class="flex-1 min-w-0 bg-card border border-card rounded-2xl px-4 py-3"><p class="font-bold ${x.done_at ? 'text-gray-500 line-through' : 'text-white'}">${esc(x.text)}</p><p class="text-[11px] ${late ? 'text-red-400 font-black' : 'text-gray-400'}">${[x.fag, x.due_date ? 'Frist ' + dkFull(x.due_date) : ''].filter(Boolean).map(esc).join(' · ')}</p></div><button type="button" onclick="bgItemDel('${esc(x.id)}')" aria-label="Slet" class="shrink-0 w-12 rounded-2xl bg-gray-800 border border-gray-700 text-gray-400"><i class="fa-solid fa-trash"></i></button></div>`; };
+    const fags = MAP_FAG.map(f => `<option>${esc(f)}</option>`).join('');
+    const open = items.filter(x => !x.done_at).length;
+    o.innerHTML = `<div class="max-w-xl mx-auto p-4 space-y-4 pb-24"><div class="flex items-center gap-2"><p class="flex-1 min-w-0 font-black text-white text-lg truncate">Aflevering · ${esc(projLabel(pr))}</p><button type="button" onclick="bgHandoverClose()" class="shrink-0 bg-gray-800 border border-gray-700 text-gray-200 w-12 h-12 rounded-2xl"><i class="fa-solid fa-xmark"></i></button></div>` +
+        `<div class="space-y-2"><p class="text-xs text-gray-400 font-bold px-1">Mangler (${open} åbne af ${items.length})</p>${items.length ? items.map(row).join('') : '<p class="text-sm text-gray-400 px-1">Ingen mangler endnu.</p>'}</div>` +
+        (ho ? '' : `<div class="bg-card border border-card rounded-2xl p-4 space-y-3"><input id="bgi-text" maxlength="300" placeholder="Ny mangel, fx Fuge i bad mangler" class="inp"><div class="grid grid-cols-2 gap-2"><select id="bgi-fag" class="inp"><option value="">Fag</option>${fags}</select><input id="bgi-due" type="date" class="inp"></div><button type="button" onclick="bgItemAdd()" class="w-full brand-orange text-white py-3.5 rounded-xl font-black">Tilføj mangel</button></div>`) +
+        (ho ? `<div class="bg-card border border-card rounded-2xl p-5 space-y-3"><p class="font-black text-white">Afleveret ${dkFull(ho.signed_at.slice(0, 10))} til ${esc(ho.buyer_name)}</p><p class="text-xs text-gray-400">Gennemgang efter 1 år: ${dkFull(ho.remind_at)}</p><button type="button" onclick="bgReceiptPdf()" class="w-full brand-orange text-white py-4 rounded-xl font-black"><i class="fa-solid fa-file-pdf mr-1.5"></i>Hent kvittering (PDF)</button></div>`
+        : `<div class="bg-card border border-card rounded-2xl p-5 space-y-3"><p class="font-black text-white">Køber kvitterer</p><input id="bgh-name" maxlength="120" placeholder="Købers navn" class="inp"><input id="bgh-mail" type="email" maxlength="160" placeholder="Købers e-mail (valgfri)" class="inp"><canvas id="bgh-sig" class="w-full rounded-xl bg-white touch-none" style="height:160px"></canvas><div class="flex gap-2"><button type="button" onclick="bgSigClear()" class="bg-gray-800 border border-gray-700 text-gray-200 px-4 py-3.5 rounded-xl font-black text-sm">Ryd</button><button type="button" id="bgh-go" onclick="bgHandoverSign()" class="flex-1 brand-orange text-white py-3.5 rounded-xl font-black">Kvittér og aflever</button></div><p class="text-[11px] text-gray-500">Åbne mangler står på kvitteringen med deres frister. Der sendes ikke noget automatisk.</p></div>`) + `</div>`;
+    if (!ho) bgSigInit();
+}
+function bgSigInit() {
+    const c = $('bgh-sig'); if (!c) return; const r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    c.width = Math.round((r.width || 320) * dpr); c.height = Math.round(160 * dpr);
+    const g = c.getContext('2d'); g.scale(dpr, dpr); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.lineWidth = 2.5; g.lineCap = 'round'; g.strokeStyle = '#111';
+    BG_H.sig = false; let down = false;
+    const pt = e => { const b = c.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+    c.onpointerdown = e => { down = true; try { c.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ } const [x, y] = pt(e); g.beginPath(); g.moveTo(x, y); g.lineTo(x + 0.1, y + 0.1); g.stroke(); BG_H.sig = true; };
+    c.onpointermove = e => { if (!down) return; const [x, y] = pt(e); g.lineTo(x, y); g.stroke(); };
+    c.onpointerup = c.onpointercancel = () => { down = false; };
+}
+function bgSigClear() { bgSigInit(); }
+async function bgItemAdd() {
+    const t = (($('bgi-text') || {}).value || '').trim(); if (!t) return toast('Skriv, hvad der mangler.');
+    const r = await sb.from('handover_items').insert({ company_id: S.profile.company_id, project_id: BG_H.pid, text: t.slice(0, 300), fag: $('bgi-fag').value || null, due_date: $('bgi-due').value || null }).select().single();
+    if (r.error) return fail(r.error); BG_H.items.push(r.data); bgHandoverRender();
+}
+async function bgItemToggle(id) {
+    const x = BG_H.items.find(i => i.id === id); if (!x || BG_H.ho) return;
+    const r = await sb.from('handover_items').update({ done_at: x.done_at ? null : new Date().toISOString() }).eq('id', id).select().single();
+    if (r.error) return fail(r.error); Object.assign(x, r.data); bgHandoverRender();
+}
+async function bgItemDel(id) {
+    if (BG_H.ho) return toast('Huset er afleveret.', 'info');
+    const r = await sb.from('handover_items').delete().eq('id', id); if (r.error) return fail(r.error);
+    BG_H.items = BG_H.items.filter(i => i.id !== id); bgHandoverRender();
+}
+async function bgHandoverSign() {
+    const name = (($('bgh-name') || {}).value || '').trim(); if (!name) return toast('Skriv købers navn.');
+    if (!BG_H.sig) return toast('Køber skal skrive under.');
+    const btn = $('bgh-go'); if (btn) btn.disabled = true;
+    try {
+        const blob = await new Promise(r => $('bgh-sig').toBlob(r, 'image/jpeg', 0.8));
+        const b64 = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob); });
+        const d = new Date(); d.setFullYear(d.getFullYear() + 1);
+        const r = await sb.from('handovers').insert({ project_id: BG_H.pid, company_id: S.profile.company_id, buyer_name: name.slice(0, 120), buyer_email: (($('bgh-mail') || {}).value || '').trim().slice(0, 160) || null, signature: b64, remind_at: fmtDate(d) }).select().single();
+        if (r.error) throw r.error; BG_H.ho = r.data; bgHandoverRender(); toast('Huset er afleveret.', 'ok'); bgReceiptPdf();
+    } catch (e) { fail(e); if (btn) btn.disabled = false; }
+}
+async function bgReceiptPdf() {
+    const ho = BG_H.ho, pr = proj(BG_H.pid); if (!ho || !pr) return;
+    const comp = reportCompany(), today = fmtDate(new Date());
+    const doc = newReport({ company: comp, title: 'Afleveringskvittering', sub: placeCap() + ': ' + projLabel(pr), sub2: 'Afleveret ' + dkFull(ho.signed_at.slice(0, 10)) });
+    doc.paragraph('Køber ' + ho.buyer_name + ' har modtaget huset og kvitterer for gennemgangen. Mangler nedenfor udbedres inden de angivne frister.', { size: 10 });
+    doc.y += 8;
+    const items = BG_H.items.slice().sort((a, b) => (a.done_at ? 1 : 0) - (b.done_at ? 1 : 0) || String(a.due_date || '9').localeCompare(String(b.due_date || '9')));
+    if (items.length) doc.table([{ title: 'Mangel', w: 250 }, { title: 'Fag', w: 100 }, { title: 'Frist', w: 70 }, { title: 'Status', w: 90 }], items.map(x => [x.text, x.fag || '', x.due_date ? dkFull(x.due_date) : '', x.done_at ? { t: 'Udbedret', color: [4, 120, 87] } : { t: x.due_date && x.due_date < ho.signed_at.slice(0, 10) ? 'Åben, over frist' : 'Åben', color: [180, 83, 9], bold: true }]));
+    else doc.paragraph('Ingen mangler noteret ved afleveringen.', { size: 10 });
+    doc.y += 14; doc.ensure(150);
+    doc.text(doc.margin, doc.y, 'Gennemgang efter 1 år: ' + dkFull(ho.remind_at), { size: 10, bold: true }); doc.y += 20;
+    doc.text(doc.margin, doc.y, 'Købers underskrift – ' + ho.buyer_name, { size: 10 }); doc.y += 6;
+    try { const u8 = Uint8Array.from(atob(String(ho.signature || '').split(',')[1] || ''), c => c.charCodeAt(0)); if (u8.length) doc.image(u8, doc.margin, doc.y, 220, 80); } catch (e) { /* ignore */ }
+    saveBytes(doc.build(), 'application/pdf', 'UniSjak_Afleveringskvittering_' + safeName(pr.case_number || pr.name) + '.pdf');
 }
 function bgOpenHouse(id) { changeProject(id); try { if (mapPcMode()) switchPcView('ks'); else switchTab('home'); } catch (e) { /* ignore */ } }
 function openNewCaseModal() { refreshGps(); show('modal-case', true); }
