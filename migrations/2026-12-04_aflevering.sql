@@ -23,3 +23,8 @@ create policy ho_select on public.handovers for select to authenticated using (c
 create policy ho_write on public.handovers for all to authenticated using (company_id = (select private.my_company_id()) and (select private.is_manager())) with check (company_id = (select private.my_company_id()) and (select private.is_manager()) and exists (select 1 from public.projects p where p.id = project_id and p.company_id = handovers.company_id));
 revoke all on public.handover_items, public.handovers from anon;
 grant select, insert, update, delete on public.handover_items, public.handovers to authenticated;
+
+-- Ændret: mangler er KS-punkter (afvigelser) markeret til aflevering. Den separate liste er droppet.
+alter table public.photo_entries add column if not exists handover boolean not null default false, add column if not exists due_date date;
+create index if not exists photo_entries_handover on public.photo_entries(project_id) where handover;
+drop table if exists public.handover_items;

@@ -991,6 +991,7 @@
             <div class="space-y-3">
                 <div id="pf-w-title"><label class="lbl" id="pf-title-lbl">Materiale</label><input type="text" id="pf-title" maxlength="120" class="inp" placeholder="Materiale"></div>
                 <div id="pf-w-cat"><label class="lbl">Kategori</label><select id="pf-cat" class="inp"></select></div>
+                <div id="pf-w-ho" class="hidden"><label class="lbl">Frist for udbedring (aflevering)</label><input id="pf-ho-due" type="date" class="inp"></div>
                 <div class="grid grid-cols-2 gap-3">
                     <div id="pf-w-qty"><label class="lbl">Antal</label><input type="text" id="pf-qty" maxlength="60" class="inp" placeholder="fx 12 plader"></div>
                     <div id="pf-w-loc"><label class="lbl">Oplagt hvor</label><input type="text" id="pf-loc" maxlength="120" class="inp" placeholder="fx Lager, hal 2"></div>
@@ -5153,39 +5154,40 @@ function bgHousesHtml() {
     bgEnsure();
     const open = {}; S.photos.filter(p => p.kind === 'ks' && ((p.safety_level && !p.safety_closed_at) || (!p.safety_level && p.category === 'Afvigelse' && !p.dev_closed_at))).forEach(p => { open[p.project_id] = (open[p.project_id] || 0) + 1; });
     const list = (S.projects || []).slice().sort((a, b) => String(a.case_number || a.name).localeCompare(String(b.case_number || b.name), 'da', { numeric: true }));
-    return `<div class="bg-card border border-card rounded-3xl p-5 space-y-3"><p class="text-xs text-gray-400 font-bold">Huse (${list.length})</p>` + (list.length ? list.map(pr => { const n = open[pr.id] || 0; const ho = BG.ho[pr.id], om = BG.open[pr.id] || 0, due = ho && ho.remind_at <= fmtDate(new Date());
+    return `<div class="bg-card border border-card rounded-3xl p-5 space-y-3"><p class="text-xs text-gray-400 font-bold">Huse (${list.length})</p>` + (list.length ? list.map(pr => { const n = open[pr.id] || 0; const ho = BG.ho[pr.id], om = bgItems(pr.id).filter(x => !x.dev_closed_at).length, due = ho && ho.remind_at <= fmtDate(new Date());
         return `<div class="flex items-stretch gap-2"><button type="button" onclick="bgOpenHouse('${esc(pr.id)}')" class="flex-1 min-w-0 bg-gray-900/60 border border-gray-800 rounded-2xl px-4 py-4 text-left flex items-center gap-3"><span class="flex-1 min-w-0 font-black text-white truncate">${esc(projLabel(pr))}</span>${n ? `<span class="bg-amber-500 text-gray-950 px-2.5 py-1 rounded-xl text-xs font-black">${n} åbne</span>` : '<span class="text-xs text-emerald-400 font-black">Ingen åbne</span>'}</button><button type="button" onclick="bgHandover('${esc(pr.id)}')" class="shrink-0 px-3 rounded-2xl text-xs font-black ${due ? 'bg-amber-500 text-gray-950' : ho ? 'bg-emerald-900 text-emerald-100' : 'bg-gray-800 border border-gray-700 text-gray-200'}">${due ? '1-års<br>gennemgang' : ho ? 'Afleveret' : 'Aflevering' + (om ? '<br>' + om + ' mangler' : '')}</button></div>`; }).join('') : '<p class="text-sm text-gray-400">Ingen huse endnu.</p>') + `<button type="button" onclick="openNewCaseModal()" class="w-full brand-orange text-white py-4 rounded-xl font-black">+ Nyt hus</button></div>`;
 }
-const BG = { ho: {}, open: {}, at: 0, busy: false };
+const BG = { ho: {}, at: 0, busy: false };
 async function bgEnsure() {
     if (BG.busy || Date.now() - BG.at < 30000 || planOf() !== 'bygherre' || !isManager()) return;
     BG.busy = true;
     try {
-        const [a, b] = await Promise.all([sb.from('handovers').select('project_id,buyer_name,signed_at,remind_at'), sb.from('handover_items').select('project_id').is('done_at', null)]);
-        if (a.error || b.error) throw a.error || b.error;
-        BG.ho = {}; (a.data || []).forEach(h => { BG.ho[h.project_id] = h; }); BG.open = {}; (b.data || []).forEach(x => { BG.open[x.project_id] = (BG.open[x.project_id] || 0) + 1; });
+        const a = await sb.from('handovers').select('project_id,buyer_name,signed_at,remind_at');
+        if (a.error) throw a.error;
+        BG.ho = {}; (a.data || []).forEach(h => { BG.ho[h.project_id] = h; });
         BG.at = Date.now(); scheduleRender();
     } catch (e) { console.error(e); BG.at = Date.now(); } finally { BG.busy = false; }
 }
-const BG_H = { pid: null, items: [], ho: null, sig: null };
+const bgItems = pid => S.photos.filter(p => p.project_id === pid && p.handover).sort((a, b) => (a.dev_closed_at ? 1 : 0) - (b.dev_closed_at ? 1 : 0) || String(a.due_date || '9').localeCompare(String(b.due_date || '9')) || (a.dev_no || 0) - (b.dev_no || 0));
+const BG_H = { pid: null, ho: null, sig: null };
 async function bgHandover(pid) {
-    BG_H.pid = pid; BG_H.items = []; BG_H.ho = null; BG_H.sig = null;
+    BG_H.pid = pid; BG_H.ho = null; BG_H.sig = null;
     let o = $('bg-handover'); if (!o) { o = document.createElement('div'); o.id = 'bg-handover'; o.className = 'fixed inset-0 z-[95] bg-stone-950 overflow-y-auto'; document.body.appendChild(o); }
-    o.innerHTML = '<div class="p-6 text-gray-400 text-sm">Henter…</div>';
-    const [a, b] = await Promise.all([sb.from('handover_items').select('*').eq('project_id', pid).order('created_at'), sb.from('handovers').select('*').eq('project_id', pid).maybeSingle()]);
-    if (a.error || b.error) { o.remove(); return fail(a.error || b.error); }
-    BG_H.items = a.data || []; BG_H.ho = b.data || null; bgHandoverRender();
+    const b = await sb.from('handovers').select('*').eq('project_id', pid).maybeSingle();
+    if (b.error) { o.remove(); return fail(b.error); }
+    BG_H.ho = b.data || null; bgHandoverRender();
 }
+function bgNewItem() { if (S.currentProject !== BG_H.pid) changeProject(BG_H.pid); const o = $('bg-handover'); if (o) o.remove(); triggerCamera('ks', true); }
+function bgOpenItem(id) { const o = $('bg-handover'); if (o) o.remove(); try { openPhoto(id); } catch (e) { console.error(e); } }
 function bgHandoverClose() { const o = $('bg-handover'); if (o) o.remove(); BG.at = 0; bgEnsure(); }
 function bgHandoverRender() {
     const o = $('bg-handover'); if (!o) return;
-    const pr = proj(BG_H.pid), ho = BG_H.ho, today = fmtDate(new Date()), items = BG_H.items;
-    const row = x => { const late = !x.done_at && x.due_date && x.due_date < today; return `<div class="flex items-stretch gap-2"><button type="button" onclick="bgItemToggle('${esc(x.id)}')" aria-label="Afslut" class="shrink-0 w-14 rounded-2xl border ${x.done_at ? 'bg-emerald-600 border-emerald-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400'} text-xl"><i class="fa-solid fa-check"></i></button><div class="flex-1 min-w-0 bg-card border border-card rounded-2xl px-4 py-3"><p class="font-bold ${x.done_at ? 'text-gray-500 line-through' : 'text-white'}">${esc(x.text)}</p><p class="text-[11px] ${late ? 'text-red-400 font-black' : 'text-gray-400'}">${[x.fag, x.due_date ? 'Frist ' + dkFull(x.due_date) : ''].filter(Boolean).map(esc).join(' · ')}</p></div><button type="button" onclick="bgItemDel('${esc(x.id)}')" aria-label="Slet" class="shrink-0 w-12 rounded-2xl bg-gray-800 border border-gray-700 text-gray-400"><i class="fa-solid fa-trash"></i></button></div>`; };
-    const fags = MAP_FAG.map(f => `<option>${esc(f)}</option>`).join('');
-    const open = items.filter(x => !x.done_at).length;
+    const pr = proj(BG_H.pid), ho = BG_H.ho, today = fmtDate(new Date()), items = bgItems(BG_H.pid);
+    const row = x => { const late = !x.dev_closed_at && x.due_date && x.due_date < today, who = (x.case_assignees || []).map(userName).filter(Boolean).join(', ');
+        return `<button type="button" onclick="bgOpenItem('${esc(x.id)}')" class="w-full text-left flex items-stretch gap-3 bg-card border border-card rounded-2xl px-4 py-3"><span class="shrink-0 self-center w-10 h-10 rounded-xl flex items-center justify-center ${x.dev_closed_at ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-gray-950'}"><i class="fa-solid ${x.dev_closed_at ? 'fa-check' : 'fa-exclamation'}"></i></span><span class="flex-1 min-w-0"><span class="block font-black text-white truncate">${esc(devNo(x))} · ${esc((x.note || 'Mangel').slice(0, 80))}</span><span class="block text-[11px] ${late ? 'text-red-400 font-black' : 'text-gray-400'}">${[who, x.due_date ? 'Frist ' + dkFull(x.due_date) : 'Ingen frist', x.dev_closed_at ? 'Udbedret' : ''].filter(Boolean).map(esc).join(' · ')}</span></span></button>`; };
+    const open = items.filter(x => !x.dev_closed_at).length;
     o.innerHTML = `<div class="max-w-xl mx-auto p-4 space-y-4 pb-24"><div class="flex items-center gap-2"><p class="flex-1 min-w-0 font-black text-white text-lg truncate">Aflevering · ${esc(projLabel(pr))}</p><button type="button" onclick="bgHandoverClose()" class="shrink-0 bg-gray-800 border border-gray-700 text-gray-200 w-12 h-12 rounded-2xl"><i class="fa-solid fa-xmark"></i></button></div>` +
-        `<div class="space-y-2"><p class="text-xs text-gray-400 font-bold px-1">Mangler (${open} åbne af ${items.length})</p>${items.length ? items.map(row).join('') : '<p class="text-sm text-gray-400 px-1">Ingen mangler endnu.</p>'}</div>` +
-        (ho ? '' : `<div class="bg-card border border-card rounded-2xl p-4 space-y-3"><input id="bgi-text" maxlength="300" placeholder="Ny mangel, fx Fuge i bad mangler" class="inp"><div class="grid grid-cols-2 gap-2"><select id="bgi-fag" class="inp"><option value="">Fag</option>${fags}</select><input id="bgi-due" type="date" class="inp"></div><button type="button" onclick="bgItemAdd()" class="w-full brand-orange text-white py-3.5 rounded-xl font-black">Tilføj mangel</button></div>`) +
+        `<div class="space-y-2"><p class="text-xs text-gray-400 font-bold px-1">Mangler (${open} åbne af ${items.length})</p>${items.length ? items.map(row).join('') : '<p class="text-sm text-gray-400 px-1">Ingen mangler endnu.</p>'}${ho ? '' : `<button type="button" onclick="bgNewItem()" class="w-full brand-orange text-white py-4 rounded-xl font-black"><i class="fa-solid fa-camera mr-1.5"></i>Ny mangel med foto</button>`}</div>` +
         (ho ? `<div class="bg-card border border-card rounded-2xl p-5 space-y-3"><p class="font-black text-white">Afleveret ${dkFull(ho.signed_at.slice(0, 10))} til ${esc(ho.buyer_name)}</p><p class="text-xs text-gray-400">Gennemgang efter 1 år: ${dkFull(ho.remind_at)}</p><button type="button" onclick="bgReceiptPdf()" class="w-full brand-orange text-white py-4 rounded-xl font-black"><i class="fa-solid fa-file-pdf mr-1.5"></i>Hent kvittering (PDF)</button></div>`
         : `<div class="bg-card border border-card rounded-2xl p-5 space-y-3"><p class="font-black text-white">Køber kvitterer</p><input id="bgh-name" maxlength="120" placeholder="Købers navn" class="inp"><input id="bgh-mail" type="email" maxlength="160" placeholder="Købers e-mail (valgfri)" class="inp"><canvas id="bgh-sig" class="w-full rounded-xl bg-white touch-none" style="height:160px"></canvas><div class="flex gap-2"><button type="button" onclick="bgSigClear()" class="bg-gray-800 border border-gray-700 text-gray-200 px-4 py-3.5 rounded-xl font-black text-sm">Ryd</button><button type="button" id="bgh-go" onclick="bgHandoverSign()" class="flex-1 brand-orange text-white py-3.5 rounded-xl font-black">Kvittér og aflever</button></div><p class="text-[11px] text-gray-500">Åbne mangler står på kvitteringen med deres frister. Der sendes ikke noget automatisk.</p></div>`) + `</div>`;
     if (!ho) bgSigInit();
@@ -5201,21 +5203,6 @@ function bgSigInit() {
     c.onpointerup = c.onpointercancel = () => { down = false; };
 }
 function bgSigClear() { bgSigInit(); }
-async function bgItemAdd() {
-    const t = (($('bgi-text') || {}).value || '').trim(); if (!t) return toast('Skriv, hvad der mangler.');
-    const r = await sb.from('handover_items').insert({ company_id: S.profile.company_id, project_id: BG_H.pid, text: t.slice(0, 300), fag: $('bgi-fag').value || null, due_date: $('bgi-due').value || null }).select().single();
-    if (r.error) return fail(r.error); BG_H.items.push(r.data); bgHandoverRender();
-}
-async function bgItemToggle(id) {
-    const x = BG_H.items.find(i => i.id === id); if (!x || BG_H.ho) return;
-    const r = await sb.from('handover_items').update({ done_at: x.done_at ? null : new Date().toISOString() }).eq('id', id).select().single();
-    if (r.error) return fail(r.error); Object.assign(x, r.data); bgHandoverRender();
-}
-async function bgItemDel(id) {
-    if (BG_H.ho) return toast('Huset er afleveret.', 'info');
-    const r = await sb.from('handover_items').delete().eq('id', id); if (r.error) return fail(r.error);
-    BG_H.items = BG_H.items.filter(i => i.id !== id); bgHandoverRender();
-}
 async function bgHandoverSign() {
     const name = (($('bgh-name') || {}).value || '').trim(); if (!name) return toast('Skriv købers navn.');
     if (!BG_H.sig) return toast('Køber skal skrive under.');
@@ -5234,8 +5221,8 @@ async function bgReceiptPdf() {
     const doc = newReport({ company: comp, title: 'Afleveringskvittering', sub: placeCap() + ': ' + projLabel(pr), sub2: 'Afleveret ' + dkFull(ho.signed_at.slice(0, 10)) });
     doc.paragraph('Køber ' + ho.buyer_name + ' har modtaget huset og kvitterer for gennemgangen. Mangler nedenfor udbedres inden de angivne frister.', { size: 10 });
     doc.y += 8;
-    const items = BG_H.items.slice().sort((a, b) => (a.done_at ? 1 : 0) - (b.done_at ? 1 : 0) || String(a.due_date || '9').localeCompare(String(b.due_date || '9')));
-    if (items.length) doc.table([{ title: 'Mangel', w: 250 }, { title: 'Fag', w: 100 }, { title: 'Frist', w: 70 }, { title: 'Status', w: 90 }], items.map(x => [x.text, x.fag || '', x.due_date ? dkFull(x.due_date) : '', x.done_at ? { t: 'Udbedret', color: [4, 120, 87] } : { t: x.due_date && x.due_date < ho.signed_at.slice(0, 10) ? 'Åben, over frist' : 'Åben', color: [180, 83, 9], bold: true }]));
+    const items = bgItems(BG_H.pid);
+    if (items.length) doc.table([{ title: 'Nr', w: 44 }, { title: 'Mangel', w: 200 }, { title: 'Ansvarlig', w: 90 }, { title: 'Frist', w: 62 }, { title: 'Status', w: 74 }], items.map(x => [devNo(x), (x.note || 'Mangel').slice(0, 160), (x.case_assignees || []).map(userName).filter(Boolean).join(', '), x.due_date ? dkFull(x.due_date) : '', x.dev_closed_at ? { t: 'Udbedret', color: [4, 120, 87] } : { t: 'Åben', color: [180, 83, 9], bold: true }]));
     else doc.paragraph('Ingen mangler noteret ved afleveringen.', { size: 10 });
     doc.y += 14; doc.ensure(150);
     doc.text(doc.margin, doc.y, 'Gennemgang efter 1 år: ' + dkFull(ho.remind_at), { size: 10, bold: true }); doc.y += 20;
@@ -5267,7 +5254,7 @@ async function saveNewCase(btn) {
     } catch (e) { fail(e.code === '23505' ? { message: 'Sagsnummeret findes allerede.' } : e); }
     btn.disabled = false;
 }
-function closeModal(id) { show(id, false); cancelVoice(); if (id === 'modal-photo-note' && CV.wantNew && !CV.saving) { CV.wantNew = false; const o = $('cv-form'); if (o && CV.form) { o.classList.remove('hidden'); cvFormRender(); } } }
+function closeModal(id) { const hoBack = id === 'modal-photo-note' && S.hoNew && !CV.saving ? S.currentProject : null; if (id === 'modal-photo-note') S.hoNew = false; show(id, false); cancelVoice(); if (hoBack) bgHandover(hoBack); if (id === 'modal-photo-note' && CV.wantNew && !CV.saving) { CV.wantNew = false; const o = $('cv-form'); if (o && CV.form) { o.classList.remove('hidden'); cvFormRender(); } } }
 
 /* ------------------------------ TIMER ------------------------------ */
 function openTimerModal(voice) { openTimerModalForDate(new Date()); if (voice === true && !$('timer-start').disabled) startVoice('timer'); }
@@ -5646,7 +5633,8 @@ async function loadPhotoCols() {
     try { const r = await sb.from('photo_entries').select('image_paths').limit(1); S.multiPhoto = !r.error; } catch (e) { S.multiPhoto = false; }
 }
 function clearShots() { tempShots.forEach(s => { try { URL.revokeObjectURL(s.url); } catch (e) { /* ignore */ } }); tempShots = []; }
-function triggerCamera(kind) {
+function triggerCamera(kind, ho) {
+    S.hoNew = !!ho;
     if (!S.currentProject) return toast(isManager() ? 'Opret først en ' + placeW() + '.' : 'Du er ikke tildelt nogen ' + placeW(true) + ' endnu.');
     activeKind = kind; PH.target = 'new'; S.matRef = null;
     U.photoZone = U.pendingZone || null; U.pendingZone = null;
@@ -5716,6 +5704,7 @@ function openPhotoModal(kind) {
         ['pf-title', 'pf-qty', 'pf-loc', 'photo-note-text'].forEach(id => { $(id).value = ''; });
         fillCatOptions(); $('pf-cat').value = isTilsyn() ? (S.tilsynCat || 'Afvigelse') : '';
         setPhotoMode('pf', kind);
+        show('pf-w-ho', !!S.hoNew && kind === 'ks'); $('pf-ho-due').value = ''; if (S.hoNew && kind === 'ks') $('pf-cat').value = 'Afvigelse';
         extraFormReset(kind); safeFormReset();
         renderVoiceBoxes();
         renderGpsStatus();
@@ -5726,7 +5715,7 @@ function openPhotoModal(kind) {
 /* Uden foto: indtal/skriv direkte (fx modtagne materialer) */
 function quickVoice(kind) {
     if (!S.currentProject) return toast(isManager() ? 'Opret først en ' + placeW() + '.' : 'Du er ikke tildelt nogen ' + placeW(true) + ' endnu.');
-    acquireGps();
+    S.hoNew = false; acquireGps();
     clearShots(); PH.target = 'new'; S.matRef = null;
     $('modal-photo-note').classList.add('hidden');
     openPhotoModal(kind);
@@ -5764,6 +5753,7 @@ async function savePhotoEntry(btn) {
         if (wantSafety) { row.safety_level = S.safeLv; }
         if (S.caseReady && (wantSafety || wantDev)) row.case_assignees = isTilsyn() ? [myId()] : [...S.caseAssign];
         if (wantExtra) { row.is_extra = true; row.extra_assignees = [...S.extraAssign]; }
+        const hoRet = S.hoNew && wantDev ? pid : null; if (hoRet) { row.handover = true; row.due_date = $('pf-ho-due').value || null; }
         if (activeKind === 'materiale' && S.matRef && S.extraReady) row.extra_ref = S.matRef;
         if (U.ready && U.photoZone && activeKind === 'ks') row.zone_id = U.photoZone;
         const { data, error } = await photoWrite(row, pl => sb.from('photo_entries').insert(pl).select().single());
@@ -5773,6 +5763,7 @@ async function savePhotoEntry(btn) {
         try { const pj = proj(data.project_id), where = pj ? pj.name : ''; if (data.safety_level) pushAssign(data.case_assignees, 'Sikkerhed: ' + SAFE[data.safety_level].n, (data.note || 'Ny sikkerhedsopgave') + (where ? ' – ' + where : ''), 'ks'); else if (data.dev_no || wantDev) pushAssign(data.case_assignees, 'Ny fejl og mangel', (data.note || 'Fejl og mangel') + (where ? ' – ' + where : ''), 'ks'); if (isTilsyn() && (data.safety_level || data.dev_no || wantDev)) pushAssign([], (data.safety_level ? 'Sikkerhed fra ' : 'Fejl og mangel fra ') + (S.profile.full_name || 'tilsyn'), (data.note || data.title || 'Ny sag') + (where ? ' – ' + where : ''), 'ks', true); if (data.is_extra) pushAssign(data.extra_assignees, 'Nyt ekstraarbejde', (data.note || 'Ekstraarbejde') + (where ? ' – ' + where : ''), 'tasks'); } catch (e) { /* stille */ }
         clearShots();
         CV.saving = true; closeModal('modal-photo-note'); CV.saving = false;
+        if (hoRet) { S.hoNew = false; renderAll(); toast('Manglen er gemt som ' + devNo(data) + '.', 'ok'); bgHandover(hoRet); btn.textContent = label; btn.disabled = false; return; }
         if (CV.wantNew) { cvNewPointDone(data); btn.textContent = label; btn.disabled = false; return; }
         if (data.is_extra) { await pullExtraTask(data); toast('Ekstraarbejde ' + exNo(data) + ' er oprettet – opgaven ligger under Opgaver' + (S.extraAssign.size ? '.' : ' (modtager kan vælges senere).'), 'ok'); }
         if (wantDev && S.caseReady) toast((data.dev_no ? devNo(data) : 'Fejl og mangler') + ' er gemt – skriv og afslut direkte i punktet.', 'ok');
