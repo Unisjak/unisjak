@@ -1,0 +1,41 @@
+const { chromium } = require('/opt/node22/lib/node_modules/playwright');
+const fs = require('fs');
+const smoke = fs.readFileSync(__dirname + '/smoke.js', 'utf8');
+const FAKE = smoke.match(/const FAKE_SUPABASE = `([\s\S]*?)`;\n\n\(async/)[1];
+const CSS = '.flex{display:flex}.hidden{display:none}@media(min-width:768px){.md\\:flex{display:flex}.md\\:hidden{display:none}.md\\:block{display:block}}';
+(async () => {
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const page = await (await b.newContext({ viewport: { width: 1366, height: 800 } })).newPage();
+  const errs = []; page.on('pageerror', e => errs.push(e.message));
+  await page.route('**/*', r => { const u = r.request().url(); if (u.startsWith('file://')) return r.continue(); if (u.includes('supabase-js')) return r.fulfill({ contentType: 'application/javascript', body: FAKE });
+    if (u.endsWith('.js') || u.includes('tailwindcss')) return r.fulfill({ contentType: 'application/javascript', body: 'window.L=undefined;' }); return r.fulfill({ status: 200, contentType: 'text/css', body: '' }); });
+  await page.goto('file:///home/claude/unisjak/index.html'); await page.addStyleTag({ content: CSS }); await page.waitForTimeout(200);
+  await page.evaluate(() => lpGo('login')); await page.fill('#login-email', 'm@t.dk'); await page.fill('#login-password', 'testtest1'); await page.click('#btn-login'); await page.waitForTimeout(800);
+  const out = await page.evaluate(async () => {
+    const r = {}; S.profile.role = 'svend'; document.body.classList.add('force-mobile');
+    const txt = id => (document.getElementById(id) || {}).innerText || '';
+    const sleep = ms => new Promise(x => setTimeout(x, ms));
+    S.profile.lang = 'da'; renderAll(); await sleep(150);
+    r.daNav = /Timer/.test(document.body.innerText);
+    S.profile.lang = 'uk'; renderAll(); await sleep(500);
+    r.ukTab = /Тиждень|Години/.test(document.body.innerText) && /Завдання/.test(document.body.innerText);
+    r.ukPlaceholder = !!document.querySelector('[placeholder="Напишіть повідомлення…"],[placeholder^="Напишіть"],[placeholder^="Необов"]');
+    const t = document.createElement('div'); t.textContent = 'Gemt.'; document.body.appendChild(t); await sleep(120); r.ukDyn = t.textContent === 'Збережено.'; t.remove();
+    const d = document.createElement('div'); d.textContent = 'Uge 49'; document.body.appendChild(d); await sleep(120); r.ukNum = d.textContent === 'Тиждень 49'; d.remove();
+    const dt = document.createElement('div'); dt.textContent = '21. nov – 20. dec 2026'; document.body.appendChild(dt); await sleep(120); r.ukDate = dt.textContent; dt.remove();
+    const pr = document.createElement('div'); pr.textContent = 'Stemplet ind kl. 07:00'; document.body.appendChild(pr); await sleep(120); r.ukPre = pr.textContent; pr.remove();
+    const un = document.createElement('div'); un.textContent = 'Noget helt ukendt'; document.body.appendChild(un); await sleep(120); r.unknownStays = un.textContent === 'Noget helt ukendt'; un.remove();
+    r.confirmT = (() => { const o = window.__c; return uiT('Slet dette billede?'); })();
+    S.profile.lang = 'ro'; renderAll(); await sleep(500);
+    const w = document.createElement('div'); w.textContent = 'Gem registrering'; document.body.appendChild(w); await sleep(120); r.ro = w.textContent; w.remove();
+    r.roNav = /Acasă/.test(document.body.innerText); r.roSample = document.body.innerText.slice(0, 400).replace(/\n+/g, ' | ');
+    S.profile.lang = 'lt'; renderAll(); await sleep(500);
+    const w2 = document.createElement('div'); w2.textContent = 'Gem registrering'; document.body.appendChild(w2); await sleep(120); r.lt = w2.textContent; w2.remove();
+    r.ltNav = /Pradžia/.test(document.body.innerText);
+    r.htmlLang = document.documentElement.lang;
+    S.profile.lang = 'da'; renderAll(); await sleep(500);
+    r.restored = !/Pradžia|Acasă|Головна/.test(document.body.innerText) && /Hjem/.test(document.body.innerText);
+    r.htmlLangDa = document.documentElement.lang === 'da'; r.daSample = document.body.innerText.slice(0, 300).replace(/\n+/g, ' | ');
+    // dækning: hvor mange af medarbejderens danske tekster mangler i ordbogen?
+    return r; });
+  console.log(JSON.stringify(out, null, 1)); console.log('fejl', errs.join('|') || 'ingen'); await b.close(); })();

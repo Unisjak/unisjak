@@ -1262,7 +1262,7 @@
             <p id="ex-project-line" class="hidden text-xs text-gray-300 font-bold"></p>
             <div id="ex-w-week"><label class="lbl">Uge</label><select id="ex-week" class="inp"></select></div>
             <div id="ex-w-scope"><label class="lbl">Omfang</label><select id="ex-scope" class="inp"></select></div>
-            <div id="ex-w-lang" class="hidden"><label class="lbl">Sprog på udskriften</label><select id="ex-lang" class="inp"><option value="da">Dansk</option><option value="en">English</option><option value="cs">Čeština</option><option value="pl">Polski</option></select></div>
+            <div id="ex-w-lang" class="hidden"><label class="lbl">Sprog på udskriften</label><select id="ex-lang" class="inp"><option value="da">Dansk</option><option value="en">English</option><option value="cs">Čeština</option><option value="pl">Polski</option><option value="ro">Română</option><option value="lt">Lietuvių</option></select></div>
             <div><label class="lbl">Format</label>
                 <div class="grid grid-cols-2 gap-2">
                     <button type="button" id="ex-fmt-pdf" onclick="exSetFmt('pdf')"><span class="font-black text-sm block"><i class="fa-solid fa-file-pdf mr-1"></i>PDF-rapport</span><span class="text-[11px] opacity-80">Logo, sag og oversigt</span></button>
@@ -2287,6 +2287,7 @@ function renderTilsynStat() {
     el.innerHTML = '<div class="grid grid-cols-3 gap-2">' + tiles.map(t => `<div class="bg-card border border-card rounded-xl p-3 text-center"><p class="text-2xl font-black ${t[2]}">${t[1]}</p><p class="text-[10px] font-bold uppercase text-gray-400">${t[0]}</p></div>`).join('') + '</div>';
 }
 function renderAll() {
+    try { uiSync(); } catch (e) { /* ignore */ }
     [renderTilsynStat, renderChrome, renderProjectSelectors, renderKpis, renderMobOverview, renderPcOverview, renderPcTimersList, renderTimerTab, renderPayroll, renderPhotos, renderComp, renderTasks, renderShifts, renderClock, renderQuick, renderTeam, renderPlanUi, renderUgeplan, updateMaps]
         .forEach(f => { try { f(); } catch (e) { console.error(f.name, e); } });
 }
@@ -9714,19 +9715,101 @@ async function applyPlanVoice(d) {
 function planPendingNote() { return S.planPending.length ? ' (' + S.planPending.length + ' nye friønsker)' : ''; }
 
 /* ------------------------------ UGEPLAN (HÅNDVÆRK & BYGGERI) ------------------------------ */
-const UG_LANGS = { da: 'Dansk', en: 'English', cs: 'Čeština', pl: 'Polski' };
+const UG_LANGS = { da: 'Dansk', en: 'English', cs: 'Čeština', pl: 'Polski', ro: 'Română', lt: 'Lietuvių', uk: 'Українська' };
 const UG_TABLES = ['plan_zones', 'plan_trades', 'plan_crews', 'plan_crew_members', 'plan_resources', 'plan_cells', 'plan_cell_resources'];
 const I18N = {
     da: { plan: 'Planlægning', today: 'I dag', nothing: 'Intet planlagt i dag', stopped: 'Stoppet', moved: 'Flyttet', crew: 'Sjak', machines: 'Maskiner', reg: 'Registrér {a}–{b} her', regd: 'Registreret ✓', photo: 'Tag KS-foto her', coming: 'Kommende dage', week: 'Uge', lang: 'Sprog', noplan: 'Der er ikke lagt en plan endnu', note: 'Note', people: 'mand', locked: 'Dagen er låst', r_rain: 'Regn', r_wind: 'Vind', r_frost: 'Frost', r_material: 'Mangler materiale', r_other: 'Andet', dow: ['Man', 'Tir', 'Ons', 'Tor', 'Fre', 'Lør', 'Søn'] },
     en: { plan: 'Planning', today: 'Today', nothing: 'Nothing planned today', stopped: 'Stopped', moved: 'Moved', crew: 'Crew', machines: 'Machines', reg: 'Log {a}–{b} here', regd: 'Logged ✓', photo: 'Take QC photo here', coming: 'Coming days', week: 'Week', lang: 'Language', noplan: 'No plan has been made yet', note: 'Note', people: 'people', locked: 'The day is locked', r_rain: 'Rain', r_wind: 'Wind', r_frost: 'Frost', r_material: 'Missing material', r_other: 'Other', dow: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] },
     cs: { plan: 'Plánování', today: 'Dnes', nothing: 'Dnes není nic naplánováno', stopped: 'Zastaveno', moved: 'Přesunuto', crew: 'Parta', machines: 'Stroje', reg: 'Zapsat {a}–{b} zde', regd: 'Zapsáno ✓', photo: 'Vyfotit kontrolu zde', coming: 'Nadcházející dny', week: 'Týden', lang: 'Jazyk', noplan: 'Plán zatím nebyl vytvořen', note: 'Poznámka', people: 'osob', locked: 'Den je uzamčen', r_rain: 'Déšť', r_wind: 'Vítr', r_frost: 'Mráz', r_material: 'Chybí materiál', r_other: 'Jiné', dow: ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'] },
-    pl: { plan: 'Planowanie', today: 'Dziś', nothing: 'Na dziś nic nie zaplanowano', stopped: 'Wstrzymano', moved: 'Przesunięto', crew: 'Brygada', machines: 'Maszyny', reg: 'Zapisz {a}–{b} tutaj', regd: 'Zapisano ✓', photo: 'Zrób zdjęcie kontroli tutaj', coming: 'Nadchodzące dni', week: 'Tydzień', lang: 'Język', noplan: 'Plan nie został jeszcze utworzony', note: 'Notatka', people: 'osób', locked: 'Dzień jest zablokowany', r_rain: 'Deszcz', r_wind: 'Wiatr', r_frost: 'Mróz', r_material: 'Brak materiału', r_other: 'Inne', dow: ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'] }
+    pl: { plan: 'Planowanie', today: 'Dziś', nothing: 'Na dziś nic nie zaplanowano', stopped: 'Wstrzymano', moved: 'Przesunięto', crew: 'Brygada', machines: 'Maszyny', reg: 'Zapisz {a}–{b} tutaj', regd: 'Zapisano ✓', photo: 'Zrób zdjęcie kontroli tutaj', coming: 'Nadchodzące dni', week: 'Tydzień', lang: 'Język', noplan: 'Plan nie został jeszcze utworzony', note: 'Notatka', people: 'osób', locked: 'Dzień jest zablokowany', r_rain: 'Deszcz', r_wind: 'Wiatr', r_frost: 'Mróz', r_material: 'Brak materiału', r_other: 'Inne', dow: ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'] },
+    ro: { plan: 'Planificare', today: 'Azi', nothing: 'Nimic planificat azi', stopped: 'Oprit', moved: 'Mutat', crew: 'Echipă', machines: 'Utilaje', reg: 'Înregistrează {a}–{b} aici', regd: 'Înregistrat ✓', photo: 'Fă poza de control aici', coming: 'Zilele următoare', week: 'Săpt.', lang: 'Limbă', noplan: 'Încă nu a fost făcut un plan', note: 'Notă', people: 'persoane', locked: 'Ziua este blocată', r_rain: 'Ploaie', r_wind: 'Vânt', r_frost: 'Îngheț', r_material: 'Lipsă material', r_other: 'Altele', dow: ['Lun', 'Mar', 'Mie', 'Joi', 'Vin', 'Sâm', 'Dum'] },
+    lt: { plan: 'Planavimas', today: 'Šiandien', nothing: 'Šiandien nieko nenumatyta', stopped: 'Sustabdyta', moved: 'Perkelta', crew: 'Brigada', machines: 'Technika', reg: 'Užregistruoti {a}–{b} čia', regd: 'Užregistruota ✓', photo: 'Nufotografuoti kontrolę čia', coming: 'Artimiausios dienos', week: 'Sav.', lang: 'Kalba', noplan: 'Planas dar nesudarytas', note: 'Pastaba', people: 'asm.', locked: 'Diena užrakinta', r_rain: 'Lietus', r_wind: 'Vėjas', r_frost: 'Šalna', r_material: 'Trūksta medžiagų', r_other: 'Kita', dow: ['Pr', 'An', 'Tr', 'Kt', 'Pn', 'Št', 'Sk'] },
+    uk: { plan: 'Планування', today: 'Сьогодні', nothing: 'На сьогодні нічого не заплановано', stopped: 'Зупинено', moved: 'Перенесено', crew: 'Бригада', machines: 'Техніка', reg: 'Записати {a}–{b} тут', regd: 'Записано ✓', photo: 'Зробити фото контролю тут', coming: 'Найближчі дні', week: 'Тиж.', lang: 'Мова', noplan: 'План ще не складено', note: 'Примітка', people: 'осіб', locked: 'День заблоковано', r_rain: 'Дощ', r_wind: 'Вітер', r_frost: 'Мороз', r_material: 'Бракує матеріалу', r_other: 'Інше', dow: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'] }
 };
 function myLang() {
     let l = S.profile && S.profile.lang;
     if (!l) { try { l = localStorage.getItem('unisjak_lang'); } catch (e) { /* ignore */ } }
     return UG_LANGS[l] ? l : 'da';
 }
+/* ---- oversættelse af skærmene til rumænsk, litauisk og ukrainsk: dansk tekst slås op i i18n-ui.js og byttes i DOM'en. Det, der ikke står i ordbogen, forbliver dansk. ---- */
+const UI = { lang: 'da', idx: -1, exact: new Map(), pre: [], suf: [], words: null, obs: null, orig: new WeakMap(), attrOrig: new WeakMap(), loading: null, timer: 0, queue: new Set() };
+const UI_LANGS = ['ro', 'lt', 'uk'], UI_ATTRS = ['placeholder', 'aria-label', 'title'];
+const uiNum = t => { const nums = []; const k = t.replace(/\d+(?:[.,]\d+)?/g, m => { nums.push(m); return '{n}'; }); return { k, nums }; };
+const uiFill = (t, nums) => { let i = 0; return t.replace(/\{n\}/g, () => nums[i++] != null ? nums[i - 1] : ''); };
+function uiBuild(d, lang) {
+    const ix = d.langs.indexOf(lang) + 1; UI.exact = new Map(); UI.pre = []; UI.suf = [];
+    d.rows.forEach(r => {
+        const da = r[0], to = r[ix]; if (!to) return;
+        if (/[ (]$/.test(da)) UI.pre.push([da, to]);
+        else if (/^[ .]/.test(da)) UI.suf.push([da, to]);
+        else UI.exact.set(da, to);
+    });
+    UI.words = d.words && d.words[lang] || null;
+}
+function uiWords(t) {
+    const w = UI.words; if (!w) return t;
+    const cap = (a, b) => a.charAt(0) !== a.charAt(0).toLowerCase() ? b.charAt(0).toUpperCase() + b.slice(1) : b;
+    t = t.replace(/(?<![A-Za-zæøåÆØÅ])(mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag|januar|februar|marts|april|maj|juni|juli|august|september|oktober|november|december)(?![A-Za-zæøåÆØÅ])/gi, m => w[m.toLowerCase()] ? cap(m, w[m.toLowerCase()]) : m);
+    t = t.replace(/(?<![A-Za-zæøåÆØÅ])(man|tir|ons|tor|fre|lør|søn)\.?(?= \d)/gi, (m, a) => w[a.toLowerCase()] ? cap(a, w[a.toLowerCase()]) + (m.endsWith('.') ? '.' : '') : m);
+    t = t.replace(/(\d\.? )(jan|feb|mar|apr|maj|jun|jul|aug|sep|okt|nov|dec)(?![A-Za-zæøåÆØÅ])/gi, (m, p, a) => w[a.toLowerCase()] ? p + w[a.toLowerCase()] : m);
+    return t;
+}
+function uiT(text) {
+    if (UI.idx < 0 || !text) return text;
+    const lead = text.match(/^\s*/)[0], trail = text.match(/\s*$/)[0], core = text.trim(); if (!core) return text;
+    const flat = core.replace(/\s+/g, ' ');
+    let hit = UI.exact.get(flat);
+    if (hit == null) { const n = uiNum(flat); if (n.nums.length) { const h = UI.exact.get(n.k); if (h != null) hit = uiFill(h, n.nums); } }
+    if (hit == null) for (const [da, to] of UI.pre) if (flat.startsWith(da)) { hit = to + uiWords(flat.slice(da.length)); break; }
+    if (hit == null) for (const [da, to] of UI.suf) if (flat.endsWith(da)) { hit = uiWords(flat.slice(0, flat.length - da.length)) + to; break; }
+    if (hit == null) { const w = uiWords(flat); if (w !== flat) hit = w; }
+    return hit == null ? text : lead + hit + trail;
+}
+const uiSkip = el => !el || !el.closest || !!el.closest('[data-notr],script,style,textarea,code,pre,[contenteditable="true"]');
+function uiNode(n) {
+    if (n.nodeType === 3) {
+        if (uiSkip(n.parentNode)) return;
+        const cur = n.nodeValue, was = UI.orig.get(n);
+        if (was && was.tr === cur) return;                      // vores egen oversættelse – lad den være
+        const t = uiT(cur); if (t !== cur) { UI.orig.set(n, { da: cur, tr: t }); n.nodeValue = t; }
+        return;
+    }
+    if (n.nodeType !== 1 || (n.closest && n.closest('[data-notr],script,style'))) return;
+    UI_ATTRS.forEach(a => { if (n.hasAttribute(a)) { const cur = n.getAttribute(a), rec = (UI.attrOrig.get(n) || {})[a]; if (rec && rec.tr === cur) return; const t = uiT(cur); if (t !== cur) { const o = UI.attrOrig.get(n) || {}; o[a] = { da: cur, tr: t }; UI.attrOrig.set(n, o); n.setAttribute(a, t); } } });
+    for (let c = n.firstChild; c; c = c.nextSibling) uiNode(c);
+}
+function uiRestore(n) {
+    if (n.nodeType === 3) { const r = UI.orig.get(n); if (r && r.tr === n.nodeValue) n.nodeValue = r.da; UI.orig.delete(n); return; }
+    if (n.nodeType !== 1) return;
+    const o = UI.attrOrig.get(n); if (o) { Object.keys(o).forEach(a => { if (n.getAttribute(a) === o[a].tr) n.setAttribute(a, o[a].da); }); UI.attrOrig.delete(n); }
+    for (let c = n.firstChild; c; c = c.nextSibling) uiRestore(c);
+}
+function uiFlush() { UI.timer = 0; const q = [...UI.queue]; UI.queue.clear(); q.forEach(n => { try { uiNode(n); } catch (e) { /* ignore */ } }); }
+function uiLoadDict() {
+    if (window.UI_I18N) return Promise.resolve(window.UI_I18N);
+    if (!UI.loading) UI.loading = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'i18n-ui.js'; s.onload = () => res(window.UI_I18N); s.onerror = () => { UI.loading = null; rej(new Error('i18n')); }; document.head.appendChild(s); });
+    return UI.loading;
+}
+async function uiSync() {
+    const want = UI_LANGS.includes(myLang()) ? myLang() : 'da';
+    if (want === UI.lang) return;
+    UI.lang = want;
+    if (UI.obs) { UI.obs.disconnect(); UI.obs = null; }
+    uiRestore(document.body);   // tilbage til dansk, før et nyt sprog lægges på
+    if (want === 'da') { UI.idx = -1; document.documentElement.lang = 'da'; return; }
+    try {
+        const d = await uiLoadDict(); if (UI.lang !== want) return;
+        uiBuild(d, want); UI.idx = d.langs.indexOf(want); document.documentElement.lang = want;
+        uiNode(document.body);
+        UI.obs = new MutationObserver(ms => {
+            ms.forEach(m => { if (m.type === 'childList') m.addedNodes.forEach(n => UI.queue.add(n)); else UI.queue.add(m.target); });
+            if (!UI.timer) UI.timer = requestAnimationFrame(uiFlush);
+        });
+        UI.obs.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: UI_ATTRS });
+    } catch (e) { UI.lang = 'da'; UI.idx = -1; }
+}
+['confirm', 'alert', 'prompt'].forEach(k => { const o = window[k].bind(window); window[k] = (m, ...r) => o(UI.idx >= 0 ? uiT(String(m == null ? '' : m)) : m, ...r); });
+
 function tr(key, lang) { const d = I18N[lang || myLang()] || I18N.da; return d[key] != null ? d[key] : I18N.da[key]; }
 function trFill(key, vars, lang) { return String(tr(key, lang)).replace(/\{(\w+)\}/g, (m, k) => vars[k] != null ? vars[k] : ''); }
 function reasonText(r, lang) { if (!r) return ''; return /^r:/.test(r) ? tr('r_' + r.slice(2), lang) : r; }
@@ -10656,7 +10739,7 @@ function openExport(kind) {
     } else { EX.sel = null; show('ex-w-pick', false); }
     $('ex-title').textContent = EX_TITLES[kind] || 'Eksportér';
     const wk = kind === 'timer' || kind === 'shifts' || kind === 'plan' || kind === 'planrapport';
-    show('ex-w-week', wk); show('ex-w-scope', kind === 'timer'); show('ex-w-lang', kind === 'plan'); if (kind === 'plan') $('ex-lang').value = myLang(); show('ex-w-photos', kind === 'ks' || kind === 'extra' || kind === 'safety' || kind === 'compact'); $('ex-photos').checked = kind !== 'compact'; $('ex-photos-lbl').textContent = kind === 'compact' ? 'Medtag billeder af måleren (valgfrit)' : 'Medtag fotos i rapporten'; show('ex-w-done', kind === 'extra'); show('ex-w-range', kind === 'safety'); show('ex-w-open', kind === 'safety'); if ($('ex-done')) $('ex-done').checked = false;
+    show('ex-w-week', wk); show('ex-w-scope', kind === 'timer'); show('ex-w-lang', kind === 'plan'); if (kind === 'plan') $('ex-lang').value = ['da', 'en', 'cs', 'pl', 'ro', 'lt'].includes(myLang()) ? myLang() : 'en'; show('ex-w-photos', kind === 'ks' || kind === 'extra' || kind === 'safety' || kind === 'compact'); $('ex-photos').checked = kind !== 'compact'; $('ex-photos-lbl').textContent = kind === 'compact' ? 'Medtag billeder af måleren (valgfrit)' : 'Medtag fotos i rapporten'; show('ex-w-done', kind === 'extra'); show('ex-w-range', kind === 'safety'); show('ex-w-open', kind === 'safety'); if ($('ex-done')) $('ex-done').checked = false;
     if (wk) {
         const base = kind === 'timer' ? activeMonday() : (kind === 'plan' || kind === 'planrapport') ? ugMonday() : shiftMonday(), cur = mondayOf(new Date());
         let h = '';
@@ -10972,7 +11055,7 @@ async function buildExport(kind, fmt, opt) {
         if (!U.ready || !pid) return { empty: 'Planlægningen er ikke klar endnu.' };
         const mon = parseDate($('ex-week').value), wk = fmtDate(mon), sun = fmtDate(addDays(mon, 6)), week = isoWeek(mon).week;
         const lang = kind === 'plan' && $('ex-lang') ? $('ex-lang').value : 'da';
-        const A = s => (lang === 'cs' || lang === 'pl') ? String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'L') : String(s == null ? '' : s);
+        const A = s => (lang === 'cs' || lang === 'pl' || lang === 'ro' || lang === 'lt') ? String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'L') : String(s == null ? '' : s);
         const saveWeek = U.week; U.week = Math.round((mon - mondayOf(new Date())) / 604800000);
         try { await ugEnsure(); if (isAdmin()) await ensureRange('time', mon, addDays(mon, 6)); } finally { U.week = saveWeek; }
         const zones = U.zones.filter(z => z.project_id === pid && z.active !== false).sort((a, b) => (a.sort - b.sort));
