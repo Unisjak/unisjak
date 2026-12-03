@@ -4936,8 +4936,9 @@ async function setFeature(id, k, on, approved) {
     const p = S.profiles.find(x => x.id === id); if (!p) return;
     if (k === 'compact' && on && !approved && !uAllows(p, 'compact') && cpLicPrice() > 0 && !cpInTrial()) return cpLicAsk(id);
     const f = {}; FEATS.forEach(([x]) => { f[x] = uAllows(p, x); }); f[k] = !!on;
-    const upd = { features: f }; if (k === 'plan') upd.perm_plan = !!on; if (k === 'map') upd.perm_map = !!on;
-    const r = await sb.from('profiles').update(upd).eq('id', id).select().single();
+    let r = await sb.rpc('set_user_features', { p_user: id, p_features: f });
+    if (!r.error && (k === 'plan' || k === 'map')) r = await sb.from('profiles').update(k === 'plan' ? { perm_plan: !!on } : { perm_map: !!on }).eq('id', id);
+    if (!r.error) r = await sb.from('profiles').select('*').eq('id', id).single();
     if (r.error) { fail(r.error); return renderEmpModal(true); }
     mergeRow(S.profiles, r.data); toast((on ? 'Giver adgang til ' : 'Fjerner adgang til ') + (FEATS.find(x => x[0] === k) || [])[1] + '.', 'ok'); renderEmpModal(true);
 }

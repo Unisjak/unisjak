@@ -1,0 +1,4 @@
+-- Anvendt via MCP: set_user_features, cap_profile_features_voice_compact
+-- Fejl: trg_cap_profile_features fjernede 'voice' og 'compact' fra profiles.features, så komprimering ikke kunne slås til pr. medarbejder.
+-- Rettet: voice og compact tilladt (compact kun hvis virksomheden har modulet; time slået fra i pakken forsikring).
+-- public.set_user_features(p_user, p_features): admin sætter funktioner for en bruger i egen virksomhed (kolonnen features har ingen direkte UPDATE-ret).
