@@ -6,3 +6,10 @@
 -- Guards (case/dev/safety/extra_guard m.fl.) og RPC'er (case_assign, ks_update_share, create_project_invite ...) accepterer manages().
 -- pl_create_employee(navn, sprog, sager[]), pl_may_handle(profil) til invitation/sletning af kladder.
 -- Løn, løneksport, overarbejdsregler, uge-godkendelse, brugerroller og firmaindstillinger er fortsat kun admin.
+
+-- Tillæg (anvendt via MCP): projektleder_approvals_and_totals
+--   project_approvals + proj_day_locked, pl_approve_week(p_user,p_week,p_through), pl_reopen_week(p_user,p_week,p_from), pl_time_totals(p_from,p_to)
+--   Projektleder godkender/låser kun timer på egne sager; overarbejde beregnes af daglige totaler på tværs af sager.
+-- Løn-rolle (anvendt via MCP): loen_enum (alter type app_role add value 'loen') + loen_core
+--   private.is_loen(); select-policies *_loen_* på time_entries, profiles, projects, week_approvals (+insert/update),
+--   absences, payroll_exports, payroll_corrections; payroll_export_mark tillader admin eller løn. Ingen adgang til KS/billeder/opgaver.

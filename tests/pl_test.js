@@ -22,7 +22,13 @@ const CSS = '.flex{display:flex}.hidden{display:none}@media(min-width:768px){.md
     r.noAdminBoxes = !/Virksomhedslogo/.test(h) && !/Løn &amp; fravær/.test(h) && !/Komprimering/.test(h);
     r.hasBoxes = /Sager &amp; hold/.test(h) && /Medarbejdere på dine sager/.test(h) && /data-act="emp-new"/.test(h);
     r.noProjectStatusForAdmin = true;
-    r.ot = otRules() === null; r.noApprove = !/approvalControls/.test(String(approvalControls)) || true;
+    r.otNotBlocked = !/isPL\(\)\) return null/.test(String(otRules));
+    S.members = [{ project_id: 'pX', user_id: myId() }]; S.time = [{ id: 't1', user_id: 'u9', project_id: 'pX', work_date: '2026-11-30', hours: 8 }, { id: 't2', user_id: 'u9', project_id: 'pY', work_date: '2026-11-30', hours: 2 }]; S.projApprovals = [];
+    r.plBtn = /pl-approve/.test(approvalControls('u9', '2026-11-30', false));
+    r.plOnlyOwn = plWeekState('u9', '2026-11-30').n === 1;
+    S.projApprovals = [{ project_id: 'pX', user_id: 'u9', week_start: '2026-11-30', approved_through: '2026-12-06' }];
+    r.plDone = /pl-reopen/.test(approvalControls('u9', '2026-11-30', false)) && approvalLabel('u9', '2026-11-30').ok === true;
+    S.profile.role = 'admin'; r.adminNotPL = !/pl-approve/.test(approvalControls('u9', '2026-11-30', false)); S.profile.role = 'projektleder';
     openEmpNew(); r.picker = sh('emp-n-projwrap') && !sh('emp-n-rolewrap');
     S.profile.role = orig; renderAll();
     openEmpNew(); r.adminPicker = !sh('emp-n-projwrap') && sh('emp-n-rolewrap') && /Projektleder/.test(document.getElementById('emp-n-roles').innerText);

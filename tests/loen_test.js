@@ -1,0 +1,33 @@
+const { chromium } = require('/opt/node22/lib/node_modules/playwright');
+const fs = require('fs');
+const smoke = fs.readFileSync(__dirname + '/smoke.js', 'utf8');
+const FAKE = smoke.match(/const FAKE_SUPABASE = `([\s\S]*?)`;\n\n\(async/)[1];
+const CSS = '.flex{display:flex}.hidden{display:none}@media(min-width:768px){.md\\:flex{display:flex}.md\\:hidden{display:none}.md\\:block{display:block}}';
+(async () => {
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const page = await (await b.newContext({ viewport: { width: 1366, height: 800 } })).newPage();
+  const errs = []; page.on('pageerror', e => errs.push(e.message));
+  await page.route('**/*', r => { const u = r.request().url(); if (u.startsWith('file://')) return r.continue(); if (u.includes('supabase-js')) return r.fulfill({ contentType: 'application/javascript', body: FAKE });
+    if (u.endsWith('.js') || u.includes('tailwindcss')) return r.fulfill({ contentType: 'application/javascript', body: 'window.L=undefined;' }); return r.fulfill({ status: 200, contentType: 'text/css', body: '' }); });
+  await page.goto('file:///home/claude/unisjak/index.html'); await page.addStyleTag({ content: CSS }); await page.waitForTimeout(200);
+  await page.evaluate(() => lpGo('login')); await page.fill('#login-email', 'm@t.dk'); await page.fill('#login-password', 'testtest1'); await page.click('#btn-login'); await page.waitForTimeout(800);
+  const out = await page.evaluate(async () => {
+    const r = {}; const sh = id => { const e = document.getElementById(id); return !!e && getComputedStyle(e).display !== 'none'; };
+    S.profile.role = 'loen'; renderAll();
+    r.flags = isLoen() && !isManager() && !isAdmin() && isTimeMgr();
+    r.label = roleLabel('loen') === 'Løn';
+    r.onlyTime = uAllows(S.profile, 'time') && !uAllows(S.profile, 'ks') && !uAllows(S.profile, 'tasks') && !uAllows(S.profile, 'plan') && !uAllows(S.profile, 'materials');
+    r.noKs = !hasKs() && !hasMat();
+    r.nav = { admin: sh('pc-nav-admin'), timers: sh('pc-nav-timers'), ks: sh('pc-nav-ks'), tasks: sh('pc-nav-tasks'), cal: sh('pc-nav-cal'), contacts: sh('pc-nav-contacts'), map: sh('pc-nav-map'), plan: sh('pc-nav-plan'), conv: sh('pc-nav-conv') };
+    switchPcView('admin'); r.adminView = S.pcView === 'admin';
+    S.payReady = true; const h = teamHtml();
+    r.team = /Løn &amp; fravær/.test(h) && /data-act="open-payexp"/.test(h) && !/open-absence/.test(h) && !/Sager &amp; hold/.test(h) && !/data-act="emp-new"/.test(h) && !/Virksomhedslogo/.test(h);
+    S.time = [{ id: 't1', user_id: 'u9', project_id: 'pX', work_date: '2026-11-30', hours: 8 }]; S.approvals = [];
+    r.approveBtn = /approve-week/.test(approvalControls('u9', '2026-11-30', false));
+    S.approvals = [{ user_id: 'u9', week_start: '2026-11-30', approved_through: '2026-12-06' }];
+    r.noReopen = !/reopen-from/.test(approvalControls('u9', '2026-11-30', false));
+    S.profile.role = 'admin'; renderAll();
+    r.adminHasReopen = /reopen-from/.test(approvalControls('u9', '2026-11-30', false));
+    r.bodyClassOff = !document.body.classList.contains('role-loen');
+    return r; });
+  console.log(JSON.stringify(out, null, 1)); console.log('fejl', errs.join('|') || 'ingen'); await b.close(); })();

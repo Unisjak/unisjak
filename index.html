@@ -71,6 +71,9 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <style>
+        body.role-loen #pc-kpis > div:not(:first-child), body.role-loen #pc-hdr-newks, body.role-loen #pc-overview-ks-list, body.role-loen #pc-map-card, body.role-loen #pc-view-overview > .col-span-5, body.role-loen #ug-ov { display: none !important; }
+        body.role-loen #pc-view-overview > .col-span-7 { grid-column: span 12 / span 12; }
+        body.role-loen #pc-kpis { grid-template-columns: 1fr; }
         body { background-color: #F7F5F1; color: #12233F; font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
         .bg-card { background-color: #FFFFFF; box-shadow: 0 1px 2px rgba(18,35,63,.06); }
         @keyframes lpin { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
@@ -1493,6 +1496,8 @@ const myId = () => S.session && S.session.user ? S.session.user.id : null;
 const isPL = () => !!S.profile && S.profile.role === 'projektleder';   // Projektleder: admin på de sager vedkommende er tilknyttet
 const isManager = () => !!S.profile && (S.profile.role === 'admin' || S.profile.role === 'projektleder');
 const isAdmin = () => !!S.profile && S.profile.role === 'admin';
+const isLoen = () => !!S.profile && S.profile.role === 'loen';   // Løn/bogholder: kun timer og medarbejdere – løneksport og ugegodkendelse
+const isTimeMgr = () => isManager() || isLoen();   // må se alles timer
 
 /* ---- branche: 'haandvaerk' (Kvalitetssikring) eller 'butik' (Vagtplan) ---- */
 /* Butik/vagtplan er udfaset: alle virksomheder er håndværk. Butik-koden nedenfor er slukket via hasShifts() = false. */
@@ -1510,6 +1515,7 @@ const FEATS = [['time', 'Timer', 'fa-clock'], ['ks', 'Kvalitetssikring (KS)', 'f
 function uAllows(p, k) {
     if (!p) return true;
     if (p.role === 'admin') return true;
+    if (p.role === 'loen') return k === 'time';
     const f = p.features && typeof p.features === 'object' ? p.features : {};
     if (k === 'compact') return f.compact === true;      // komprimering: kun admin som standard, alle andre tilvælges af admin
     if (k in f) return f[k] === true;
@@ -1555,11 +1561,13 @@ function applyIndustry() {
     ['pc-nav-materials', 'pc-view-materials', 'nav-materials', 'tab-materials'].forEach(id => set($(id), mat));
     ['pc-nav-timers', 'pc-view-timers', 'nav-timer', 'tab-timer'].forEach(id => set($(id), tm));
     ['pc-nav-tasks', 'pc-view-tasks', 'nav-tasks', 'tab-tasks'].forEach(id => set($(id), tk));
-    set($('nav-home'), !g); set($('pc-nav-admin'), !g && (isAdmin() || isPL())); set($('pc-nav-overview'), !g && isManager());
-    if (S.pcView === 'admin' && !g && !isAdmin() && !isPL()) switchPcView('cal');
+    set($('nav-home'), !g); set($('pc-nav-admin'), !g && (isAdmin() || isPL() || isLoen())); set($('pc-nav-overview'), !g && isTimeMgr());
+    document.body.classList.toggle('role-loen', isLoen());
+    if (S.pcView === 'admin' && !g && !isAdmin() && !isPL() && !isLoen()) switchPcView('cal');
     ['nav-conv', 'pc-nav-conv', 'tab-conv', 'pc-view-conv'].forEach(id => set($(id), myOn('conv')));
-    ['nav-cal', 'pc-nav-cal', 'tab-cal', 'pc-view-cal'].forEach(id => set($(id), true));
-    ['nav-contacts', 'pc-nav-contacts', 'tab-contacts', 'pc-view-contacts'].forEach(id => set($(id), true));
+    ['nav-cal', 'pc-nav-cal', 'tab-cal', 'pc-view-cal'].forEach(id => set($(id), !isLoen()));
+    ['nav-contacts', 'pc-nav-contacts', 'tab-contacts', 'pc-view-contacts'].forEach(id => set($(id), !isLoen()));
+    if (isLoen()) { if (S.pcView === 'cal' || S.pcView === 'contacts') switchPcView('overview'); if (S.mobTab === 'cal' || S.mobTab === 'contacts' || S.mobTab === 'home') switchTab('timer'); }
     ['nav-comp', 'pc-nav-comp', 'tab-comp', 'pc-view-comp'].forEach(id => set($(id), compactOn()));
     if (!compactOn() && S.pcView === 'comp') switchPcView('overview');
     if (!compactOn() && S.mobTab === 'comp') switchTab('home');
@@ -1617,7 +1625,7 @@ function hFmt(n) { let s = (Math.round(Number(n) * 100) / 100).toFixed(2); if (s
 function hhmm(t) { return t ? String(t).slice(0, 5) : ''; }
 function dkDate(d) { return d.toLocaleDateString('da-DK', { day: '2-digit', month: '2-digit' }); }
 function whenLabel(iso) { const d = new Date(iso); return d.toLocaleDateString('da-DK', { day: 'numeric', month: 'short' }) + ' kl. ' + d.toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' }); }
-function roleLabel(r) { return r === 'admin' ? 'Admin' : r === 'projektleder' ? 'Projektleder' : r === 'gaest' ? 'Gæst' : 'Medarbejder'; }
+function roleLabel(r) { return r === 'admin' ? 'Admin' : r === 'projektleder' ? 'Projektleder' : r === 'loen' ? 'Løn' : r === 'gaest' ? 'Gæst' : 'Medarbejder'; }
 function newUuid() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
 
 const proj = id => S.projects.find(p => p.id === id);
@@ -2026,6 +2034,7 @@ async function loadCore() {
     S.members = r[2].data || [];
     { const allP = r[3].data || []; S.profiles = allP.filter(x => !x.company_id || x.company_id === cid); S.extProfiles = allP.filter(x => x.company_id && x.company_id !== cid); }
     S.approvals = r[4].data || [];
+    try { const pa = await sb.from('project_approvals').select('*'); S.projApprovals = pa.error ? [] : (pa.data || []); } catch (e) { S.projApprovals = []; }
     S.photos = (r[5].data || []).map(x => isTilsyn() ? tilsynMask(x) : x);
     S.tasks = r[6].data || [];
     S.invitations = isManager() ? (r[7].data || []) : [];
@@ -2074,6 +2083,10 @@ async function ensureRange(kind, from, to) {
         const { data, error } = await sb.from(table).select('*').gte(col, a).lte(col, b).limit(5000);
         if (error) throw error;
         (data || []).forEach(row => mergeRow(S[kind], row));
+        if (kind === 'time' && isPL()) {   // projektleder: daglige totaltimer (alle sager) for medarbejdere på egne sager – til korrekt overarbejde
+            const tr = await sb.rpc('pl_time_totals', { p_from: a, p_to: b });
+            if (!tr.error) { S.plTotals = S.plTotals || {}; (tr.data || []).forEach(x => { S.plTotals[x.user_id + '|' + x.work_date] = Number(x.hours) || 0; }); }
+        }
     }
     S.range[kind] = r ? { from: f < r.from ? f : r.from, to: t > r.to ? t : r.to } : { from: f, to: t };
 }
@@ -2289,12 +2302,41 @@ function approvedFor(uid, wk) { const t = approvedThrough(uid, wk); return !!t &
 function isDayLocked(uid, ds) { const t = approvedThrough(uid, weekOfDate(ds)); return !!t && ds <= t; }
 const dayLockedForMe = ds => isDayLocked(myId(), ds) && !isAdmin();
 function approvalLabel(uid, wk) {
+    if (isPL()) { const st = plWeekState(uid, wk); if (st.n && !st.open) return { txt: 'Godkendt på dine sager', ok: true }; if (st.n && st.open < st.n) return { txt: 'Delvist godkendt', ok: false }; }
     const t = approvedThrough(uid, wk);
     if (!t) return { txt: 'Afventer', ok: false };
     return t >= sundayOf(wk) ? { txt: 'Godkendt & låst', ok: true } : { txt: 'Godkendt til og med ' + dayName(t), ok: true, part: true };
 }
+const plManages = pid => S.members.some(m => m.project_id === pid && m.user_id === myId());
+function plWeekState(uid, wk) {
+    const sun = sundayOf(wk), rows = (S.time || []).filter(e => e.user_id === uid && e.work_date >= wk && e.work_date <= sun && plManages(e.project_id));
+    const cov = e => (S.projApprovals || []).some(a => a.project_id === e.project_id && a.user_id === uid && a.week_start === wk && e.work_date <= a.approved_through);
+    return { n: rows.length, open: rows.filter(e => !cov(e)).length };
+}
+function plApprovalControls(uid, wk, big) {
+    const st = plWeekState(uid, wk); if (!st.n) return '';
+    const btn = big ? 'px-4 py-3 rounded-xl text-sm font-black' : 'text-[10px] px-2.5 py-1 rounded-lg font-bold';
+    if (st.open) return `<button data-act="pl-approve" data-user="${uid}" data-week="${wk}" class="${btn} bg-emerald-600 text-white"><i class="fa-solid fa-check mr-1"></i>Godkend timer på dine sager</button>`;
+    return `<span class="${btn} bg-emerald-950 text-emerald-300">✓ Godkendt på dine sager</span><button data-act="pl-reopen" data-user="${uid}" data-week="${wk}" class="${btn} bg-gray-800 border border-gray-600 text-gray-200">Åbn igen</button>`;
+}
+async function plApprove(uid, wk) {
+    const r = await sb.rpc('pl_approve_week', { p_user: uid, p_week: wk, p_through: sundayOf(wk) });
+    if (r.error) return fail(r.error);
+    await loadApprovals(); renderAll(); toast('Timerne på dine sager er godkendt og låst.', 'ok');
+}
+async function plReopen(uid, wk) {
+    const r = await sb.rpc('pl_reopen_week', { p_user: uid, p_week: wk, p_from: wk });
+    if (r.error) return fail(r.error);
+    await loadApprovals(); renderAll(); toast('Åbnet igen.', 'ok');
+}
+async function loadApprovals() {
+    const [a, p] = await Promise.all([sb.from('week_approvals').select('*'), sb.from('project_approvals').select('*')]);
+    if (!a.error) S.approvals = a.data || [];
+    S.projApprovals = p.error ? [] : (p.data || []);
+}
 function approvalControls(uid, wk, big) {
-    if (!isManager()) return '';
+    if (!isTimeMgr()) return '';
+    if (isPL()) return plApprovalControls(uid, wk, big);
     const thr = approvedThrough(uid, wk), mon = parseDate(wk), sun = sundayOf(wk);
     const btn = big ? 'px-4 py-3 rounded-xl text-sm font-black' : 'text-[10px] px-2.5 py-1 rounded-lg font-bold';
     const sel = (big ? 'text-sm py-3 px-3 rounded-xl' : 'text-[10px] py-1 px-2 rounded-lg') + ' bg-gray-800 border border-gray-600 text-gray-100 font-bold';
@@ -2322,7 +2364,8 @@ function renderChrome() {
     $('user-badge').textContent = name.charAt(0).toUpperCase();
     $('pc-role-label').textContent = roleLabel(S.profile.role);
     $('user-role-label').textContent = roleLabel(S.profile.role);
-    document.querySelectorAll('.mgr-only').forEach(el => el.classList.toggle('hidden', !isManager()));
+    document.querySelectorAll('.mgr-only').forEach(el => el.classList.toggle('hidden', !isTimeMgr()));
+    if (isLoen()) document.querySelectorAll('[onclick="openAbsence()"]').forEach(el => el.classList.add('hidden'));
     document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', !isAdmin() || !hasShifts()));
     const p = curProj();
     $('pc-header-subtitle').textContent = 'Live fra marken' + (p ? ' • ' + projLabel(p) : '');
@@ -2391,7 +2434,7 @@ function renderPcOverview() {
             const al = approvalLabel(uid, wk);
             const head = `<tr class="bg-gray-900/70"><td colspan="3" class="py-3 px-2 font-black text-orange-400">${esc(userName(uid))}${otRules() ? (o => otSum(o) > 0.004 ? ` <span class="text-[10px] text-amber-300 font-bold ml-2">${esc(otTxt(o))}</span>` : '')(otCalc(list, wk, sun).by[uid] || { pc: {} }) : ''}</td>` +
                 `<td class="py-3 px-2"><span class="text-[10px] px-2 py-0.5 rounded font-bold ${al.ok ? 'bg-emerald-950 text-emerald-400' : 'bg-amber-950 text-amber-400'}">${al.txt}</span>` +
-                (isAdmin() ? ` <span class="inline-flex flex-wrap items-center gap-1 ml-2 align-middle">${approvalControls(uid, wk)}</span>` : '') +
+                ((isAdmin() || isPL() || isLoen()) ? ` <span class="inline-flex flex-wrap items-center gap-1 ml-2 align-middle">${approvalControls(uid, wk)}</span>` : '') +
                 `</td><td class="py-3 px-2 text-right font-black text-emerald-400">${hFmt(total)} t</td></tr>`;
             const rows = list.map(e => {
                 const d = parseDate(e.work_date), p = proj(e.project_id);
@@ -2406,7 +2449,7 @@ function renderPcOverview() {
     const pending = uids.filter(u => !approvedFor(u, wk)).length;
     const btn = $('pc-btn-approve-all');
     if (btn) {
-        btn.classList.toggle('hidden', !isAdmin() || pending === 0);
+        btn.classList.toggle('hidden', !(isAdmin() || isLoen()) || pending === 0);
         $('pc-approve-all-text').textContent = 'Godkend alle (' + pending + ')';
     }
 }
@@ -2462,7 +2505,7 @@ function renderTimerTab() {
     renderWeekStats(mine, wk, sun, total, days);
     { const b = $('ot-btn-m'); if (b) b.classList.toggle('hidden', !isAdmin()); const b2 = $('ot-btn-pc'); if (b2) b2.classList.toggle('hidden', !isAdmin()); }
 
-    if (isManager()) {
+    if (isTimeMgr()) {
         const uids = [...new Set(all.map(e => e.user_id))].sort((a, b) => userName(a).localeCompare(userName(b), 'da'));
         $('m-approvals').innerHTML = uids.length ? uids.map(u => {
             const al = approvalLabel(u, wk), ctl = approvalControls(u, wk, true);
@@ -2600,7 +2643,6 @@ const otDays = a => { const d = [...new Set((Array.isArray(a) ? a : OT_DEF.days)
 const otMin = t => { const m = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return m ? (+m[1]) * 60 + (+m[2]) : null; };
 function otDayNorm(o) { const a = otMin(o.start), b = otMin(o.end); if (a == null || b == null) return 8; let m = b - a; if (m < 0) m += 1440; return Math.max(0, m / 60 - (Number(o.pause) || 0)); }
 function otRules() {
-    if (isPL()) return null;   // projektleder ser kun timer på egne sager – overarbejde kan ikke regnes korrekt
     const o = S.company && S.company.overtime_rules; if (!o || o.on !== true) return null;
     let tiers = (Array.isArray(o.tiers) ? o.tiers : []).filter(t => t && Number(t.pct) > 0 && Number(t.pct) <= 300).slice(0, 4).map(t => ({ h: t.h == null || t.h === '' ? null : Math.max(0, Number(t.h)), pct: Number(t.pct) }));
     if (!tiers.length) tiers = OT_DEF.tiers.map(t => Object.assign({}, t));
@@ -2613,6 +2655,10 @@ function otSplit(ot, tiers, into) {
 }
 function otCalc(rows, from, to) {
     const R = otRules(), res = { by: {}, h: 0, pc: {} }; if (!R) return res;
+    if (isPL() && S.plTotals) {   // brug totaltimer pr. dag (alle sager) i stedet for kun egne sagers timer
+        const us = new Set(rows.map(r => r.user_id));
+        rows = Object.keys(S.plTotals).map(k => { const [u, d] = k.split('|'); return { user_id: u, work_date: d, hours: S.plTotals[k] }; }).filter(r => us.has(r.user_id) && r.work_date >= from && r.work_date <= to);
+    }
     const grp = {};
     rows.forEach(r => {
         const d = parseDate(r.work_date), dow = (d.getDay() + 6) % 7, mon = fmtDate(addDays(d, -dow));
@@ -2702,7 +2748,7 @@ function renderPayroll() {
     const targets = ['pc-payroll', 'm-payroll'].map($).filter(Boolean);
     if (!targets.length) return;
     const per = payPeriod(S.payOffset), f = fmtDate(per.start), t = fmtDate(per.end), todayStr = fmtDate(new Date());
-    const mgr = isManager();
+    const mgr = isTimeMgr();
     const rows = S.time.filter(r => r.work_date >= f && r.work_date <= t && (mgr || r.user_id === myId()));
     const days = []; for (let d = new Date(per.start); fmtDate(d) <= t; d = addDays(d, 1)) days.push(new Date(d));
     const users = [...new Set(rows.map(r => r.user_id))].sort((a, b) => userName(a).localeCompare(userName(b), 'da'));
@@ -3322,7 +3368,7 @@ const logoBoxHtml = (b64, chg, delAct, hint) =>
     (b64 ? `<button type="button" data-act="${delAct}" class="bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black text-sm">Fjern logo</button>` : '') + `</div>`;
 
 function teamHtml() {
-    const mgr = isManager(), admin = isAdmin(), me = S.profile;
+    const mgr = isManager() || isLoen(), admin = isAdmin(), loen = isLoen(), me = S.profile;
     const box = 'bg-card border border-card rounded-2xl p-4 md:p-6 space-y-3';
     let h = pushBoxHtml(box);
     if (admin) h += `<div class="${box} md:col-span-2"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-image text-orange-500 mr-2"></i>Virksomhedslogo</h3>` +
@@ -3334,13 +3380,14 @@ function teamHtml() {
                 (S.planReady ? `<div class="flex flex-wrap gap-1.5">${S.roles.map(r => `<span class="chip chip-on">${esc(r.name)} ${esc(hhmm(r.start_time))}–${esc(hhmm(r.end_time))} ×${r.needed}</span>`).join('') || '<span class="text-xs text-gray-500">Ingen roller endnu.</span>'}</div>` : '<p class="text-xs text-amber-300 font-bold">Kør unisjak_vagtplan.sql i Supabase for at aktivere roller og friønsker.</p>') +
                 `<button data-act="open-roles" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm">Opret og tilpas roller</button></div>`;
         }
-        if (admin) h += `<div class="${box}"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-file-invoice-dollar text-orange-500 mr-2"></i>Løn &amp; fravær</h3>` +
-            (S.payReady ? `<p class="text-xs text-gray-400">Registrér syg, ferie m.m. og hent godkendte timer som data til lønsystemet. Medarbejdernummer skrives på hver medarbejder nedenfor.</p><div class="grid grid-cols-1 gap-2"><button data-act="open-absence" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-bold text-sm"><i class="fa-solid fa-umbrella-beach mr-1.5 text-orange-400"></i>Registrér fravær</button><button data-act="open-payexp" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-file-arrow-down mr-1.5"></i>Løn-eksport</button></div>` : '<p class="text-xs text-amber-300 font-bold">Kør den nyeste unisjak_pro.sql i Supabase for at aktivere løn og fravær.</p>') + `</div>`;
+        if (admin || loen) h += `<div class="${box}"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-file-invoice-dollar text-orange-500 mr-2"></i>Løn &amp; fravær</h3>` +
+            (S.payReady ? `<p class="text-xs text-gray-400">Registrér syg, ferie m.m. og hent godkendte timer som data til lønsystemet. Medarbejdernummer skrives på hver medarbejder nedenfor.</p><div class="grid grid-cols-1 gap-2">${loen ? '' : `<button data-act="open-absence" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-bold text-sm"><i class="fa-solid fa-umbrella-beach mr-1.5 text-orange-400"></i>Registrér fravær</button>`}<button data-act="open-payexp" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-file-arrow-down mr-1.5"></i>Løn-eksport</button></div>` : '<p class="text-xs text-amber-300 font-bold">Kør den nyeste unisjak_pro.sql i Supabase for at aktivere løn og fravær.</p>') + `</div>`;
         if (admin && compactCo()) h += `<div class="${box}"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-gauge-high text-orange-500 mr-2"></i>Komprimering</h3>` +
             `<p class="text-xs text-gray-400">Materialer og deres krav (mindste % PR). Kravet følger automatisk med, når man vælger materiale.</p><div class="flex flex-wrap gap-1.5">${cpMatDefs().map(d => `<span class="chip chip-on">${esc(d.name)}${d.min != null ? ' · ' + cpFmt(d.min) + ' %' : ''}</span>`).join('')}</div>` +
             `<button type="button" onclick="cpMatsOpen()" class="w-full bg-gray-800 border border-gray-700 text-white py-3 rounded-xl font-black text-sm">Ret materialer og krav</button></div>`;
         h += empBoxHtml(box);
 
+        if (!loen) {
         const projs = S.projects;
         const pid = (S.panelProject && proj(S.panelProject)) ? S.panelProject : (S.currentProject || (projs[0] && projs[0].id) || '');
         const sp = proj(pid);
@@ -3360,6 +3407,7 @@ function teamHtml() {
         }
         if (admin) h += `<button data-act="share-join-open" class="w-full bg-gray-800 border border-gray-700 text-sky-300 py-3 rounded-xl text-sm font-bold"><i class="fa-solid fa-link mr-1.5"></i>Deltag i en sag med kode</button>`;
         h += `</div>`;
+        }
     }
     h += `<div class="${box}"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-user-shield text-orange-500 mr-2"></i>Din profil</h3>` +
         `<div><label class="lbl">Dit navn</label><div class="flex gap-2"><input data-f="my-name" class="inp flex-1" value="${esc(me.full_name)}"><button data-act="save-name" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div></div>` +
@@ -3447,6 +3495,7 @@ async function shareRemove(pid, cid, leave) {
 const ROLE_BADGE = {
     admin: 'bg-orange-950/70 text-orange-300 border-orange-700/50',
     projektleder: 'bg-sky-950/60 text-sky-300 border-sky-700/50',
+    loen: 'bg-emerald-950/60 text-emerald-300 border-emerald-700/50',
     svend: 'bg-gray-800 text-gray-300 border-gray-700',
     gaest: 'bg-violet-950/60 text-violet-300 border-violet-700/50'
 };
@@ -4718,7 +4767,7 @@ function empModalHtml(id) {
     if (admin) h += row('Navn', `<div class="flex gap-2"><input data-f="emp-name" class="inp flex-1" maxlength="120" value="${esc(p.full_name)}"><button type="button" data-act="emp-name-save" data-user="${p.id}" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div>`);
     if (admin && !p.is_draft && !p.is_superadmin) h += row('Login-e-mail', `<div class="flex gap-2"><input data-f="emp-email" type="email" autocomplete="off" class="inp flex-1" maxlength="200" placeholder="Henter…" value="${esc((S.empEmail || {})[p.id] || '')}"><button type="button" data-act="emp-email-save" data-user="${p.id}" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div><p class="text-[10px] text-gray-500 mt-1">Ændres med det samme. Brug den nye e-mail næste gang du logger ind.</p>`);
     if (admin && !p.is_draft) h += row('Telefon og stilling', `<div class="space-y-2"><input data-f="emp-phone" type="tel" inputmode="tel" class="inp" maxlength="30" placeholder="Telefon, fx 12 34 56 78" value="${esc(p.phone || '')}"><div class="flex gap-2"><input data-f="emp-title" class="inp flex-1" maxlength="60" placeholder="Stilling, fx Rørlægger" value="${esc(p.title || '')}"><button type="button" data-act="emp-phone-save" data-user="${p.id}" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div></div>`);
-    if (admin && !self && !g) h += row('Rolle', `<select data-chg="set-role" data-user="${p.id}" class="inp">${['svend', 'projektleder', 'admin'].map(r => `<option value="${r}" ${p.role === r ? 'selected' : ''}>${roleLabel(r)}</option>`).join('')}</select>`);
+    if (admin && !self && !g) h += row('Rolle', `<select data-chg="set-role" data-user="${p.id}" class="inp">${['svend', 'projektleder', 'loen', 'admin'].map(r => `<option value="${r}" ${p.role === r ? 'selected' : ''}>${roleLabel(r)}</option>`).join('')}</select>`);
     if (g && p.guest_kind === 'tilsyn') h += `<p class="text-xs text-sky-200 bg-sky-950/30 border border-sky-800/50 rounded-xl p-3"><i class="fa-solid fa-clipboard-check mr-1.5"></i>Bygherre / Tilsyn: ser de punkter, der er tildelt vedkommende, og må oprette fejl og mangler og sikkerhed på de sager, der er tilknyttet under Sager &amp; hold. Alt dokumenteres med navn, tid og GPS. Ingen adgang til timer, løn, materialer eller andre sager.</p>`;
     else if (g) h += `<p class="text-xs text-violet-300 bg-violet-950/30 border border-violet-800/50 rounded-xl p-3">Gæstebruger: ser kun de opgaver, vedkommende er tildelt, og kan dokumentere arbejdet med billeder, kommentar og status. Ingen adgang til resten af systemet.</p>`;
     if (admin && g && !self) h += row('Type', `<select data-chg="set-gkind" data-user="${p.id}" class="inp" aria-label="Type"><option value="entreprenor" ${p.guest_kind !== 'tilsyn' ? 'selected' : ''}>Gæstebruger (entreprenør)</option><option value="tilsyn" ${p.guest_kind === 'tilsyn' ? 'selected' : ''}>Bygherre / Tilsyn</option></select>`);
@@ -5201,7 +5250,7 @@ async function changeWeek(dir) {
 async function setApprovedThrough(userId, wk, through) {
     // through = dato (til og med) eller null = åbn hele ugen igen (kun admin)
     const row = approvalRow(userId, wk), sun = sundayOf(wk);
-    if (!isAdmin()) return toast('Kun admin kan godkende timer.');
+    if (!isAdmin() && !isLoen()) return toast('Kun admin eller løn kan godkende timer.');
     if (!through) {
         if (!isAdmin()) return toast('Kun admin kan åbne godkendte dage igen.');
         if (!row) return;
@@ -7317,8 +7366,8 @@ function switchTab(tab) {
     const c = $('app-content'); if (c) c.scrollTop = 0;
 }
 function switchPcView(view) {
-    if (view === 'admin' && S.profile && !isAdmin() && !isPL()) view = 'cal';   // Hold & Indstillinger: admin (alt) og projektleder (egne sager)
-    if (view === 'overview' && S.profile && !isGuest() && !isManager()) {   // medarbejdere får ikke kontor-overblikket
+    if (view === 'admin' && S.profile && !isAdmin() && !isPL() && !isLoen()) view = 'cal';   // Hold & Indstillinger: admin (alt) og projektleder (egne sager)
+    if (view === 'overview' && S.profile && !isGuest() && !isTimeMgr()) {   // medarbejdere får ikke kontor-overblikket
         const nav = v => { const e = $('pc-nav-' + v); return !!e && e.style.display !== 'none' && !e.classList.contains('hidden'); };
         view = ['timers', 'ks', 'comp', 'tasks', 'materials', 'plan', 'conv', 'cal', 'contacts'].find(nav) || 'cal';
     }
@@ -10995,7 +11044,7 @@ const hasEmpNo = () => S.profiles.some(p => 'employee_no' in p);
 const empNo = uid => { const p = S.profiles.find(x => x.id === uid); return (p && p.employee_no) || ''; };
 async function loadPay() {
     S.payReady = false; S.absences = []; S.payExports = []; S.payCorr = [];
-    if (!isAdmin()) {
+    if (!isAdmin() && !isLoen()) {
         try { const r = await sb.from('absences').select('*').eq('user_id', myId()).gte('work_date', fmtDate(addDays(new Date(), -120))).limit(500); if (!r.error) S.absences = r.data || []; } catch (e) { /* valgfrit */ }
         return;
     }
@@ -11463,6 +11512,8 @@ async function handleAct(act, el) {
         case 'swap-approve': return swapSimple('decide_swap', d.id, { approve: true, text: 'Vagtbytte godkendt – vagten er flyttet.' });
         case 'swap-reject': return swapSimple('decide_swap', d.id, { approve: false, text: 'Vagtbytte afvist.' });
         case 'approve-week': return setApprovedThrough(d.user, d.week, sundayOf(d.week));
+        case 'pl-approve': return plApprove(d.user, d.week);
+        case 'pl-reopen': return plReopen(d.user, d.week);
         case 'approve-all': return approveAll();
         case 'delete-task': return deleteTask(d.id);
         case 'pay-nav': return payNav(Number(d.dir));
