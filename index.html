@@ -1315,7 +1315,8 @@
                 <button onclick="closeModal('modal-emp-new')" class="text-gray-400 hover:text-white p-1" aria-label="Luk"><i class="fa-solid fa-xmark text-xl"></i></button>
             </div>
             <div><label class="lbl">Navn</label><input id="emp-n-name" class="inp" maxlength="120" placeholder="F.eks. Jan Kowalski" autocomplete="off"></div>
-            <div><span class="lbl">Rolle</span><div id="emp-n-roles" class="grid grid-cols-3 gap-2"></div></div>
+            <div id="emp-n-rolewrap"><span class="lbl">Rolle</span><div id="emp-n-roles" class="grid grid-cols-3 gap-2"></div></div>
+            <div id="emp-n-projwrap" class="hidden"><span class="lbl">Sager (vælg mindst én)</span><div id="emp-n-projs" class="space-y-2"></div></div>
             <p id="emp-n-guesthint" class="hidden text-xs text-violet-300 bg-violet-950/30 border border-violet-800/50 rounded-xl p-3">Gæstebrugere er til eksterne samarbejdspartnere. De ser kun opgaver, de er tildelt, og kan dokumentere arbejdet med billeder, kommentar og status.</p>
             <div><label class="lbl">E-mail (valgfri – invitationen sendes med det samme)</label><input id="emp-n-email" type="email" class="inp" autocomplete="off" placeholder="navn@firma.dk"></div>
             <div><label class="lbl">Sprog</label><select id="emp-n-lang" class="inp"></select></div>
@@ -1489,7 +1490,8 @@ try { S.currentProject = localStorage.getItem('unisjak_project') || ''; } catch 
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const myId = () => S.session && S.session.user ? S.session.user.id : null;
-const isManager = () => !!S.profile && S.profile.role === 'admin';
+const isPL = () => !!S.profile && S.profile.role === 'projektleder';   // Projektleder: admin på de sager vedkommende er tilknyttet
+const isManager = () => !!S.profile && (S.profile.role === 'admin' || S.profile.role === 'projektleder');
 const isAdmin = () => !!S.profile && S.profile.role === 'admin';
 
 /* ---- branche: 'haandvaerk' (Kvalitetssikring) eller 'butik' (Vagtplan) ---- */
@@ -1553,8 +1555,8 @@ function applyIndustry() {
     ['pc-nav-materials', 'pc-view-materials', 'nav-materials', 'tab-materials'].forEach(id => set($(id), mat));
     ['pc-nav-timers', 'pc-view-timers', 'nav-timer', 'tab-timer'].forEach(id => set($(id), tm));
     ['pc-nav-tasks', 'pc-view-tasks', 'nav-tasks', 'tab-tasks'].forEach(id => set($(id), tk));
-    set($('nav-home'), !g); set($('pc-nav-admin'), !g && isAdmin()); set($('pc-nav-overview'), !g && isManager());
-    if (S.pcView === 'admin' && !g && !isAdmin()) switchPcView('cal');
+    set($('nav-home'), !g); set($('pc-nav-admin'), !g && (isAdmin() || isPL())); set($('pc-nav-overview'), !g && isManager());
+    if (S.pcView === 'admin' && !g && !isAdmin() && !isPL()) switchPcView('cal');
     ['nav-conv', 'pc-nav-conv', 'tab-conv', 'pc-view-conv'].forEach(id => set($(id), myOn('conv')));
     ['nav-cal', 'pc-nav-cal', 'tab-cal', 'pc-view-cal'].forEach(id => set($(id), true));
     ['nav-contacts', 'pc-nav-contacts', 'tab-contacts', 'pc-view-contacts'].forEach(id => set($(id), true));
@@ -1615,7 +1617,7 @@ function hFmt(n) { let s = (Math.round(Number(n) * 100) / 100).toFixed(2); if (s
 function hhmm(t) { return t ? String(t).slice(0, 5) : ''; }
 function dkDate(d) { return d.toLocaleDateString('da-DK', { day: '2-digit', month: '2-digit' }); }
 function whenLabel(iso) { const d = new Date(iso); return d.toLocaleDateString('da-DK', { day: 'numeric', month: 'short' }) + ' kl. ' + d.toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' }); }
-function roleLabel(r) { return r === 'admin' ? 'Admin' : r === 'gaest' ? 'Gæst' : 'Medarbejder'; }
+function roleLabel(r) { return r === 'admin' ? 'Admin' : r === 'projektleder' ? 'Projektleder' : r === 'gaest' ? 'Gæst' : 'Medarbejder'; }
 function newUuid() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
 
 const proj = id => S.projects.find(p => p.id === id);
@@ -2389,7 +2391,7 @@ function renderPcOverview() {
             const al = approvalLabel(uid, wk);
             const head = `<tr class="bg-gray-900/70"><td colspan="3" class="py-3 px-2 font-black text-orange-400">${esc(userName(uid))}${otRules() ? (o => otSum(o) > 0.004 ? ` <span class="text-[10px] text-amber-300 font-bold ml-2">${esc(otTxt(o))}</span>` : '')(otCalc(list, wk, sun).by[uid] || { pc: {} }) : ''}</td>` +
                 `<td class="py-3 px-2"><span class="text-[10px] px-2 py-0.5 rounded font-bold ${al.ok ? 'bg-emerald-950 text-emerald-400' : 'bg-amber-950 text-amber-400'}">${al.txt}</span>` +
-                (isManager() ? ` <span class="inline-flex flex-wrap items-center gap-1 ml-2 align-middle">${approvalControls(uid, wk)}</span>` : '') +
+                (isAdmin() ? ` <span class="inline-flex flex-wrap items-center gap-1 ml-2 align-middle">${approvalControls(uid, wk)}</span>` : '') +
                 `</td><td class="py-3 px-2 text-right font-black text-emerald-400">${hFmt(total)} t</td></tr>`;
             const rows = list.map(e => {
                 const d = parseDate(e.work_date), p = proj(e.project_id);
@@ -2404,7 +2406,7 @@ function renderPcOverview() {
     const pending = uids.filter(u => !approvedFor(u, wk)).length;
     const btn = $('pc-btn-approve-all');
     if (btn) {
-        btn.classList.toggle('hidden', !isManager() || pending === 0);
+        btn.classList.toggle('hidden', !isAdmin() || pending === 0);
         $('pc-approve-all-text').textContent = 'Godkend alle (' + pending + ')';
     }
 }
@@ -2598,6 +2600,7 @@ const otDays = a => { const d = [...new Set((Array.isArray(a) ? a : OT_DEF.days)
 const otMin = t => { const m = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return m ? (+m[1]) * 60 + (+m[2]) : null; };
 function otDayNorm(o) { const a = otMin(o.start), b = otMin(o.end); if (a == null || b == null) return 8; let m = b - a; if (m < 0) m += 1440; return Math.max(0, m / 60 - (Number(o.pause) || 0)); }
 function otRules() {
+    if (isPL()) return null;   // projektleder ser kun timer på egne sager – overarbejde kan ikke regnes korrekt
     const o = S.company && S.company.overtime_rules; if (!o || o.on !== true) return null;
     let tiers = (Array.isArray(o.tiers) ? o.tiers : []).filter(t => t && Number(t.pct) > 0 && Number(t.pct) <= 300).slice(0, 4).map(t => ({ h: t.h == null || t.h === '' ? null : Math.max(0, Number(t.h)), pct: Number(t.pct) }));
     if (!tiers.length) tiers = OT_DEF.tiers.map(t => Object.assign({}, t));
@@ -3443,6 +3446,7 @@ async function shareRemove(pid, cid, leave) {
 /* ---- medarbejderoversigt: én knap, søg, ren liste, indstillinger ved klik ---- */
 const ROLE_BADGE = {
     admin: 'bg-orange-950/70 text-orange-300 border-orange-700/50',
+    projektleder: 'bg-sky-950/60 text-sky-300 border-sky-700/50',
     svend: 'bg-gray-800 text-gray-300 border-gray-700',
     gaest: 'bg-violet-950/60 text-violet-300 border-violet-700/50'
 };
@@ -3459,12 +3463,12 @@ function limitMsg(role) {
     return u.n >= c.max_interne_brugere ? 'Grænsen på ' + c.max_interne_brugere + ' brugere er nået. Kontakt UniSjak for at opgradere.' : '';
 }
 function empBoxHtml(box) {
-    const admin = isAdmin(), me = S.profile, c = S.company;
-    const people = [...S.profiles].sort((a, b) => (Number(b.active) - Number(a.active)) || a.full_name.localeCompare(b.full_name, 'da'));
+    const admin = isAdmin(), pl = !admin && isPL(), me = S.profile, c = S.company;
+    const people = (pl ? S.profiles.filter(p => p.id === me.id || S.members.some(m => m.user_id === p.id)) : [...S.profiles]).sort((a, b) => (Number(b.active) - Number(a.active)) || a.full_name.localeCompare(b.full_name, 'da'));
     const u = userCounts();
     const lim = c && 'max_interne_brugere' in c ? `<p class="text-[11px] text-gray-500">${u.n} af ${c.max_interne_brugere} brugere · ${u.g} af ${c.max_gaestebrugere} gæster</p>` : '';
-    let h = `<div class="${box} md:col-span-2"><div class="flex items-center justify-between gap-2"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-users text-orange-500 mr-2"></i>Medarbejdere</h3>` +
-        (admin ? `<button type="button" data-act="emp-new" class="brand-orange text-white px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid fa-user-plus mr-1.5"></i>Opret medarbejder</button>` : '') + `</div>` + lim +
+    let h = `<div class="${box} md:col-span-2"><div class="flex items-center justify-between gap-2"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-users text-orange-500 mr-2"></i>${pl ? 'Medarbejdere på dine sager' : 'Medarbejdere'}</h3>` +
+        ((admin || pl) ? `<button type="button" data-act="emp-new" class="brand-orange text-white px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid fa-user-plus mr-1.5"></i>Opret medarbejder</button>` : '') + `</div>` + lim +
         `<input data-f="emp-search" type="search" autocomplete="off" oninput="empFilter(this)" placeholder="Søg medarbejder…" aria-label="Søg medarbejder" class="inp"><div class="space-y-1.5" data-emp-list>` +
         people.map(p => `<button type="button" data-act="emp-open" data-user="${p.id}" data-name="${esc(p.full_name.toLowerCase())}" class="emp-row w-full flex items-center justify-between gap-2 bg-gray-900/80 border border-gray-800 rounded-xl px-3.5 py-3 text-left active:scale-[.99] transition ${p.active ? '' : 'opacity-50'}"><span class="font-bold text-white text-sm min-w-0 truncate">${esc(p.full_name)}${p.id === me.id ? ' <span class="text-gray-500 font-semibold">(dig)</span>' : ''}</span><span class="shrink-0 flex items-center gap-1.5">${staffBadge(p)}${p.active ? '' : '<span class="text-[10px] text-gray-500">inaktiv</span>'}${roleBadge(p.role, p.guest_kind)}<i class="fa-solid fa-chevron-right text-gray-600 text-[10px]"></i></span></button>`).join('') +
         `</div><p data-emp-none class="hidden text-xs text-gray-500 text-center py-2">Ingen medarbejdere matcher.</p>`;
@@ -3494,12 +3498,16 @@ function empFilter(el, root) {
 }
 S.empNewRole = 'svend'; S.empOpen = null;
 function empRoleBtns() {
-    const opts = [['svend', 'Medarbejder', 'Din egen medarbejder: timer, KS og opgaver'], ['admin', 'Admin', 'Styrer hele virksomheden'], ['tilsyn', 'Bygherre / Tilsyn', 'Følger sagen og godkender – ser kun det, du deler'], ['gaest', 'Gæst (fagmand)', 'Ekstern, der kun ser opgaver, han er tildelt']];
+    const opts = [['svend', 'Medarbejder', 'Din egen medarbejder: timer, KS og opgaver'], ['admin', 'Admin', 'Styrer hele virksomheden'], ['projektleder', 'Projektleder', 'Styrer sine egne sager'], ['tilsyn', 'Bygherre / Tilsyn', 'Følger sagen og godkender – ser kun det, du deler'], ['gaest', 'Gæst (fagmand)', 'Ekstern, der kun ser opgaver, han er tildelt']];
     return opts.map(([r, t, sub]) => `<button type="button" data-act="emp-n-role" data-r="${r}" class="rounded-xl border-2 px-2 py-3 text-center transition ${S.empNewRole === r ? 'border-orange-500 bg-orange-950/40 text-white' : 'border-gray-700 bg-gray-900 text-gray-300'}"><span class="block text-sm font-black">${t}</span><span class="block text-[10px] ${S.empNewRole === r ? 'text-orange-200' : 'text-gray-500'} mt-0.5 leading-tight">${sub}</span></button>`).join('');
 }
+const plSager = () => S.projects.filter(p => p.status === 'aktiv' && p.company_id === S.profile.company_id);
 function openEmpNew() {
-    if (!isAdmin()) return toast('Kun admin kan oprette medarbejdere.');
+    if (!isAdmin() && !isPL()) return toast('Kun admin eller projektleder kan oprette medarbejdere.');
     S.empNewRole = 'svend';
+    const pl = !isAdmin();
+    show('emp-n-rolewrap', !pl); show('emp-n-projwrap', pl);
+    if (pl) $('emp-n-projs').innerHTML = plSager().map(p => `<label class="flex items-center gap-3 rounded-xl p-3.5 border border-gray-800 bg-gray-900/80"><input type="checkbox" class="emp-n-pick w-5 h-5" value="${esc(p.id)}" ${p.id === S.currentProject ? 'checked' : ''}><span class="font-bold text-white text-sm">${esc(projLabel(p))}</span></label>`).join('') || '<p class="text-xs text-gray-500">Du er ikke tilknyttet nogen sager endnu.</p>';
     $('emp-n-name').value = ''; $('emp-n-email').value = ''; $('emp-n-lang').value = 'da';
     $('emp-n-lang').innerHTML = Object.keys(UG_LANGS).map(l => `<option value="${l}">${UG_LANGS[l]}</option>`).join('');
     $('emp-n-roles').innerHTML = empRoleBtns(); $('emp-n-limit').textContent = ''; show('emp-n-guesthint', false);
@@ -3521,7 +3529,13 @@ async function empCreate() {
     if (!draftsReady()) return toast('Kør den nyeste unisjak_pro.sql i Supabase først.');
     const btn = $('emp-n-save'); btn.disabled = true;
     try {
-        const r = await sb.rpc('create_draft_employee', { p_name: name, p_role: role === 'tilsyn' ? 'gaest' : role, p_lang: lang });
+        let r;
+        if (!isAdmin()) {
+            const ids = [...document.querySelectorAll('.emp-n-pick:checked')].map(x => x.value);
+            if (!ids.length) return toast('Vælg mindst én sag.');
+            r = await sb.rpc('pl_create_employee', { p_name: name, p_lang: lang, p_projects: ids });
+            if (!r.error) { const mm = await sb.from('project_members').select('project_id,user_id,company_id'); if (!mm.error) S.members = mm.data || []; }
+        } else r = await sb.rpc('create_draft_employee', { p_name: name, p_role: role === 'tilsyn' ? 'gaest' : role, p_lang: lang });
         if (r.error) return fail(r.error);
         if (role === 'tilsyn') { const k = await sb.from('profiles').update({ guest_kind: 'tilsyn' }).eq('id', r.data); if (k.error) { await sb.rpc('delete_draft_employee', { p_profile: r.data }); return fail(k.error); } }
         const prof = await sb.from('profiles').select('*').eq('id', r.data).maybeSingle();
@@ -4704,7 +4718,7 @@ function empModalHtml(id) {
     if (admin) h += row('Navn', `<div class="flex gap-2"><input data-f="emp-name" class="inp flex-1" maxlength="120" value="${esc(p.full_name)}"><button type="button" data-act="emp-name-save" data-user="${p.id}" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div>`);
     if (admin && !p.is_draft && !p.is_superadmin) h += row('Login-e-mail', `<div class="flex gap-2"><input data-f="emp-email" type="email" autocomplete="off" class="inp flex-1" maxlength="200" placeholder="Henter…" value="${esc((S.empEmail || {})[p.id] || '')}"><button type="button" data-act="emp-email-save" data-user="${p.id}" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div><p class="text-[10px] text-gray-500 mt-1">Ændres med det samme. Brug den nye e-mail næste gang du logger ind.</p>`);
     if (admin && !p.is_draft) h += row('Telefon og stilling', `<div class="space-y-2"><input data-f="emp-phone" type="tel" inputmode="tel" class="inp" maxlength="30" placeholder="Telefon, fx 12 34 56 78" value="${esc(p.phone || '')}"><div class="flex gap-2"><input data-f="emp-title" class="inp flex-1" maxlength="60" placeholder="Stilling, fx Rørlægger" value="${esc(p.title || '')}"><button type="button" data-act="emp-phone-save" data-user="${p.id}" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div></div>`);
-    if (admin && !self && !g) h += row('Rolle', `<select data-chg="set-role" data-user="${p.id}" class="inp">${['svend', 'admin'].map(r => `<option value="${r}" ${p.role === r ? 'selected' : ''}>${roleLabel(r)}</option>`).join('')}</select>`);
+    if (admin && !self && !g) h += row('Rolle', `<select data-chg="set-role" data-user="${p.id}" class="inp">${['svend', 'projektleder', 'admin'].map(r => `<option value="${r}" ${p.role === r ? 'selected' : ''}>${roleLabel(r)}</option>`).join('')}</select>`);
     if (g && p.guest_kind === 'tilsyn') h += `<p class="text-xs text-sky-200 bg-sky-950/30 border border-sky-800/50 rounded-xl p-3"><i class="fa-solid fa-clipboard-check mr-1.5"></i>Bygherre / Tilsyn: ser de punkter, der er tildelt vedkommende, og må oprette fejl og mangler og sikkerhed på de sager, der er tilknyttet under Sager &amp; hold. Alt dokumenteres med navn, tid og GPS. Ingen adgang til timer, løn, materialer eller andre sager.</p>`;
     else if (g) h += `<p class="text-xs text-violet-300 bg-violet-950/30 border border-violet-800/50 rounded-xl p-3">Gæstebruger: ser kun de opgaver, vedkommende er tildelt, og kan dokumentere arbejdet med billeder, kommentar og status. Ingen adgang til resten af systemet.</p>`;
     if (admin && g && !self) h += row('Type', `<select data-chg="set-gkind" data-user="${p.id}" class="inp" aria-label="Type"><option value="entreprenor" ${p.guest_kind !== 'tilsyn' ? 'selected' : ''}>Gæstebruger (entreprenør)</option><option value="tilsyn" ${p.guest_kind === 'tilsyn' ? 'selected' : ''}>Bygherre / Tilsyn</option></select>`);
@@ -5187,7 +5201,7 @@ async function changeWeek(dir) {
 async function setApprovedThrough(userId, wk, through) {
     // through = dato (til og med) eller null = åbn hele ugen igen (kun admin)
     const row = approvalRow(userId, wk), sun = sundayOf(wk);
-    if (!isManager()) return toast('Kun leder kan godkende timer.');
+    if (!isAdmin()) return toast('Kun admin kan godkende timer.');
     if (!through) {
         if (!isAdmin()) return toast('Kun admin kan åbne godkendte dage igen.');
         if (!row) return;
@@ -7303,7 +7317,7 @@ function switchTab(tab) {
     const c = $('app-content'); if (c) c.scrollTop = 0;
 }
 function switchPcView(view) {
-    if (view === 'admin' && S.profile && !isAdmin()) view = 'cal';   // Hold & Indstillinger er kun for admin
+    if (view === 'admin' && S.profile && !isAdmin() && !isPL()) view = 'cal';   // Hold & Indstillinger: admin (alt) og projektleder (egne sager)
     if (view === 'overview' && S.profile && !isGuest() && !isManager()) {   // medarbejdere får ikke kontor-overblikket
         const nav = v => { const e = $('pc-nav-' + v); return !!e && e.style.display !== 'none' && !e.classList.contains('hidden'); };
         view = ['timers', 'ks', 'comp', 'tasks', 'materials', 'plan', 'conv', 'cal', 'contacts'].find(nav) || 'cal';

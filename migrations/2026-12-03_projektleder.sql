@@ -1,0 +1,8 @@
+-- Rollen Projektleder: admin-rettigheder på de sager vedkommende er tilknyttet (project_members).
+-- Anvendt via MCP: projektleder_enum, projektleder_core, projektleder_invite_email, projektleder_shared_rpcs.
+-- private.is_pl(), private.manages(project) = admin ELLER projektleder tilknyttet sagen.
+-- Additive policies (*_pl_*) på projects, project_members, photo_entries, ks_updates, tasks, task_items, task_updates,
+-- site_maps, time_entries (kun på egne sager), storage (project-photos, site-maps), profiles/week_approvals (select).
+-- Guards (case/dev/safety/extra_guard m.fl.) og RPC'er (case_assign, ks_update_share, create_project_invite ...) accepterer manages().
+-- pl_create_employee(navn, sprog, sager[]), pl_may_handle(profil) til invitation/sletning af kladder.
+-- Løn, løneksport, overarbejdsregler, uge-godkendelse, brugerroller og firmaindstillinger er fortsat kun admin.
