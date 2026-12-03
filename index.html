@@ -1048,6 +1048,7 @@
             </div>
             <p class="text-xs text-gray-400">Krav og laboratoriets Proctor-tal pr. materiale. Kravet bruges automatisk, når man vælger materialet. Målinger inden for 3 procentpoint under kravet vises gule, længere under rødt. Laboratorietallene vises i PDF-rapporten.</p>
             <div id="cpm-list" class="space-y-2"></div>
+            <div><label class="lbl" for="cpm-vd">Tilføj fra Vejdirektoratets paradigme</label><select id="cpm-vd" class="inp" onchange="cpMatsVd(this)"></select><p class="text-[11px] text-gray-500 mt-1">Kravet er middelværdien i paradigmet for ubundne materialer. Paradigmet skal tilpasses jeres aftalegrundlag, så kontrollér kravet, før I gemmer.</p></div>
             <button type="button" onclick="cpMatsAdd()" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-plus mr-1.5 text-orange-400"></i>Tilføj</button>
             <button type="button" onclick="cpMatsSave(this)" class="w-full brand-orange text-white py-4 rounded-xl font-black shadow-lg">Gem</button>
         </div>
@@ -7122,7 +7123,21 @@ function cpMatSel() {
         `</div>`;
 }
 let CPM = null;
-function cpMatsOpen() { if (!compactOn()) return; CPM = { list: cpMatDefs().map(d => ({ name: d.name, min: d.min != null ? cpFmt(d.min, 1) : '', proctor: d.proctor, dmax: d.dmax != null ? String(d.dmax).replace('.', ',') : '', wopt: d.wopt != null ? cpFmt(d.wopt, 1) : '' })), busy: false }; cpMatsRender(); show('modal-cp-mats', true); }
+/* Krav fra Vejdirektoratets paradigme, Prøvningsfrekvensskema for ubundne materialer (middelværdi, % af Proctor). Skal tilpasses det konkrete aftalegrundlag. */
+const CP_VD = [
+    ['SG2 Stabilt grus (bærelag)', 92], ['KAS/KAB Knust asfalt og beton', 92], ['KBT Knust beton og tegl', 92], ['BL2 Bundsikring af sand', 92],
+    ['Planum, kohæsionsjord', 96], ['Planum, friktionsjord', 95],
+    ['Ler, over 2 m under planum', 92], ['Ler, op til 2 m under planum', 96], ['Sand/grus, over 2 m under planum', 92], ['Sand/grus, op til 2 m under planum', 95],
+    ['Friktionsmat. omkring konstruktioner', 98]
+];
+function cpMatsVdInit() { const e = $('cpm-vd'); if (e) e.innerHTML = '<option value="">Vælg materiale…</option>' + CP_VD.map((x, i) => `<option value="${i}">${esc(x[0])} – ${x[1]} %</option>`).join(''); }
+function cpMatsVd(sel) {
+    const x = CP_VD[parseInt(sel.value, 10)]; sel.value = ''; if (!x || !CPM) return;
+    const ex = CPM.list.find(m => String(m.name).trim() === x[0]);
+    if (ex) { ex.min = String(x[1]); toast('Kravet for "' + x[0] + '" er sat til ' + x[1] + ' %.', 'info'); } else CPM.list.push({ name: x[0], min: String(x[1]), proctor: '', dmax: '', wopt: '' });
+    cpMatsRender();
+}
+function cpMatsOpen() { if (!compactOn()) return; CPM = { list: cpMatDefs().map(d => ({ name: d.name, min: d.min != null ? cpFmt(d.min, 1) : '', proctor: d.proctor, dmax: d.dmax != null ? String(d.dmax).replace('.', ',') : '', wopt: d.wopt != null ? cpFmt(d.wopt, 1) : '' })), busy: false }; cpMatsRender(); cpMatsVdInit(); show('modal-cp-mats', true); }
 function cpMatsRender() {
     const f = (i, k, l, ph, extra) => `<div><label class="lbl">${l}</label><input class="inp" ${extra || 'inputmode="decimal"'} value="${esc(CPM.list[i][k])}" oninput="CPM.list[${i}].${k} = this.value" placeholder="${ph}"></div>`;
     $('cpm-list').innerHTML = CPM.list.map((m, i) => `<div class="bg-gray-900 border border-gray-800 rounded-xl p-3 space-y-2">` +
