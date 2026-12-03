@@ -3,3 +3,5 @@
 -- companies.modules: plan ('standard'|'komplet'|'forsikring'), discount_pct (pr. kunde), agreed_price (kr./md., erstatter prisliste)
 -- sa_overview() beregner mrr med mindstepris, kunde-rabat og aftalt pris; forsikring uden aftalt pris = 0.
 -- private.guard_company_price(): ikke-superadmin kan ikke ændre discount_pct/agreed_price.
+-- Pakken 'forsikring' omdøbt til 'bygherre' (companies.modules.plan, trigger cap_profile_features, sa_overview).
+-- plan_seed_trades(): virksomheder med plan 'bygherre' får 15 fag til husbyggeri (jord, kloak, beton, murer, tømrer, tag, vinduer, VVS, El, ventilation, isolering, gulv, maler, køkken/bad, have); fag kan altid tilføjes, rettes og skjules.
