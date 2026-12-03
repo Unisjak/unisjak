@@ -12472,7 +12472,7 @@ async function saSetSave(k) {
    Tegning/luftfoto pr. sag, justeret med kontrolpunkter. KS-punkter lægges på tegningen ud fra de GPS-koordinater, de allerede har.
    Din egen position vises kun lokalt på din telefon og sendes aldrig – ingen sporing af medarbejdere. */
 const MB = 'site-maps';
-const MP = { list: [], loadedFor: null, cur: null, mode: 'view', pend: null, draft: null, map: null, layer: null, ctrlLayer: null, meLayer: null, me: null, meState: 'idle', watch: null, urls: {}, busy: false, missing: false, sig: '', pickMap: null, firstFix: true, sa: null };
+const MP = { list: [], loadedFor: null, cur: null, mode: 'view', pend: null, draft: null, map: null, layer: null, ctrlLayer: null, meLayer: null, me: null, meState: 'idle', watch: null, urls: {}, busy: false, missing: false, sig: '', pickMap: null, firstFix: true, sa: null, view: 'map', q: '', f: '', edit: null };
 const mapPcMode = () => { const e = $('pc-shell'); return !!e && getComputedStyle(e).display !== 'none'; };
 const mapRoot = () => MP.sa ? $('sa-map-root') : $(mapPcMode() ? 'pc-map-root' : 'map-root');
 const mapActive = () => MP.sa ? (!!$('sa-screen') && !$('sa-screen').classList.contains('hidden') && S.sa.view === 'map') : (!!S.started && (mapPcMode() ? S.pcView === 'map' : S.mobTab === 'map'));
@@ -12630,6 +12630,7 @@ function mapRender() {
     if (!pr) { root.innerHTML = `<div class="bg-card border border-card rounded-2xl p-5 text-sm text-gray-400">Vælg først en ${esc(placeW())}.</div>`; return; }
     if (MP.missing) { root.innerHTML = '<div class="bg-card border border-card rounded-2xl p-5 text-sm text-amber-300 font-bold">Kortfunktionen er ikke slået til i databasen endnu.</div>'; return; }
     const m = mapCur();
+    if (m && MP.mode !== 'new' && MP.view === 'list') { root.innerHTML = mapListHtml(mgr); return; }
     if (!m || MP.mode === 'new') {
         if (MP.focus) { MP.focus = null; toast('Der er ikke lagt en tegning op på ' + placeW() + ' endnu.', 'info'); }
         if (!mgr) { root.innerHTML = `<div class="bg-card border border-card rounded-2xl p-5 space-y-1"><p class="font-black text-white">Der er ikke lagt noget kort op endnu</p><p class="text-xs text-gray-400">Kontoret kan lægge en tegning op på ${esc(mapProjLabel(pr))}.</p></div>`; return; }
@@ -12641,7 +12642,7 @@ function mapRender() {
         : `<p class="font-black text-white truncate flex-1 min-w-0">${esc(m.name)}</p>`;
     const mgrBtns = mgr ? (setup ? '' : `<button type="button" onclick="mapSetup()" class="shrink-0 bg-gray-800 border border-gray-700 text-gray-200 px-3 py-2.5 rounded-xl text-xs font-black"><i class="fa-solid fa-sliders mr-1"></i>${fit ? 'Juster' : 'Opsæt'}</button><button type="button" onclick="mapNew()" class="shrink-0 bg-gray-800 border border-gray-700 text-gray-200 px-3 py-2.5 rounded-xl text-xs font-black" aria-label="Nyt kort"><i class="fa-solid fa-plus"></i></button>`) : '';
     const hCanvas = MP.sa ? '60vh' : (mapPcMode() ? 'calc(100vh - 300px)' : 'calc(100dvh - 330px)');
-    root.innerHTML = `<div class="space-y-3"><div class="flex items-center gap-2">${sel}${mgrBtns}</div>` +
+    root.innerHTML = `<div class="space-y-3"><div class="flex items-center gap-2"><button type="button" onclick="mapView('list')" class="shrink-0 bg-gray-800 border border-gray-700 text-gray-200 px-3 py-2.5 rounded-xl text-xs font-black"><i class="fa-solid fa-folder-open mr-1"></i>Tegninger${MP.list.length > 1 ? ' (' + MP.list.length + ')' : ''}</button>${sel}${mgrBtns}</div>` +
         `<div class="relative"><div id="map-canvas" class="w-full rounded-2xl border border-gray-800 overflow-hidden bg-gray-900 z-0" style="height:${hCanvas};min-height:320px"></div><div id="map-me-txt" class="absolute left-2 bottom-2 right-2 z-[500] pointer-events-none"></div></div>` +
         (setup ? `<div id="map-sheet" class="space-y-3"></div>` :
             (MP.sa ? '' : `<div class="grid grid-cols-2 gap-2"><button type="button" onclick="mapCenterMe()" class="bg-gray-800 border border-gray-700 text-gray-200 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-location-crosshairs mr-1.5"></i>Min position</button><button type="button" onclick="triggerCamera('ks')" class="brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-camera mr-1.5"></i>Ny KS her</button></div>`) +
@@ -12649,14 +12650,53 @@ function mapRender() {
             (fit ? '' : `<div class="bg-amber-950/40 border border-amber-700/50 text-amber-200 rounded-xl p-3 text-xs font-bold">${mgr ? 'Kortet er ikke justeret endnu. Tryk på Opsæt for at placere tegningen på kortet.' : 'Kortet er ikke justeret endnu, så KS-punkter og din position kan ikke vises. Bed kontoret opsætte det.'}</div>`)) + `</div>`;
     mapDraw(m, fit, setup);
 }
+const MAP_KINDS = ['Situationsplan', 'Facade', 'Plantegning', 'Snit', 'Konstruktion', 'Detalje', 'VVS', 'El', 'Ventilation', 'Andet'];
+const MAP_FAG = ['Jord og fundament', 'Kloak og dræn', 'Beton og støb', 'Murer', 'Tømrer', 'Tag og tagrender', 'Vinduer og døre', 'VVS', 'El', 'Ventilation', 'Isolering og gips', 'Gulv', 'Maler', 'Køkken og bad', 'Have og belægning'];
+function mapMetaFields(m, pre) {
+    const k = pre || 'map-';
+    const fags = [...new Set(MAP_FAG.concat(MP.list.map(x => x.fag).filter(Boolean)))];
+    return `<datalist id="${k}fag-dl">${fags.map(f => `<option value="${esc(f)}">`).join('')}</datalist><datalist id="${k}kind-dl">${MAP_KINDS.map(f => `<option value="${esc(f)}">`).join('')}</datalist>` +
+        `<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Fag</label><input id="${k}fag" list="${k}fag-dl" maxlength="40" value="${esc(m.fag || '')}" placeholder="Fx Murer" class="${mapInp}"></div><div><label class="lbl">Type</label><input id="${k}kind" list="${k}kind-dl" maxlength="30" value="${esc(m.kind || '')}" placeholder="Fx Facade" class="${mapInp}"></div></div>` +
+        `<div><label class="lbl">Version / dato</label><input id="${k}ver" maxlength="30" value="${esc(m.version || '')}" placeholder="Fx Rev. B, 03-12-2026" class="${mapInp}"></div>`;
+}
+const mapMetaVals = k => ({ fag: (($(k + 'fag') || {}).value || '').trim().slice(0, 40) || null, kind: (($(k + 'kind') || {}).value || '').trim().slice(0, 30) || null, version: (($(k + 'ver') || {}).value || '').trim().slice(0, 30) || null });
+function mapView(v) { MP.view = v; MP.mode = 'view'; MP.edit = null; mapRender(); }
+function mapListHtml(mgr) {
+    const fags = [...new Set(MP.list.map(x => x.fag).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'da'));
+    const chip = (v, t) => `<button type="button" onclick="mapListF(${v == null ? "''" : "'" + esc(v).replace(/'/g, '&#39;') + "'"})" class="px-3 py-2 rounded-xl text-xs font-black whitespace-nowrap ${MP.f === (v || '') ? 'brand-orange text-white' : 'bg-gray-800 border border-gray-700 text-gray-200'}">${esc(t)}</button>`;
+    return `<div class="space-y-3"><div class="flex items-center gap-2"><button type="button" onclick="mapView('map')" class="shrink-0 bg-gray-800 border border-gray-700 text-gray-200 px-3 py-2.5 rounded-xl text-xs font-black"><i class="fa-solid fa-map mr-1"></i>Kort</button><p class="font-black text-white flex-1 min-w-0 truncate">Tegninger (${MP.list.length})</p>${mgr ? `<button type="button" onclick="mapNew()" class="shrink-0 brand-orange text-white px-3 py-2.5 rounded-xl text-xs font-black"><i class="fa-solid fa-plus mr-1"></i>Tegning</button>` : ''}</div>` +
+        `<input id="map-q" type="search" oninput="mapListQ(this.value)" value="${esc(MP.q)}" placeholder="Søg tegning, fag eller type" class="${mapInp}">` +
+        (fags.length ? `<div class="flex gap-2 overflow-x-auto pb-1">${chip(null, 'Alle')}${fags.map(f => chip(f, f)).join('')}</div>` : '') +
+        `<div id="map-list-items" class="space-y-2">${mapListItems(mgr)}</div></div>`;
+}
+function mapListItems(mgr) {
+    const q = MP.q.trim().toLowerCase();
+    const rows = MP.list.filter(x => (!MP.f || x.fag === MP.f) && (!q || [x.name, x.fag, x.kind, x.version].join(' ').toLowerCase().includes(q)))
+        .sort((a, b) => (a.fag || '￿').localeCompare(b.fag || '￿', 'da') || a.name.localeCompare(b.name, 'da'));
+    if (!rows.length) return '<p class="text-sm text-gray-400 text-center py-6">Ingen tegninger matcher.</p>';
+    return rows.map(x => {
+        if (MP.edit === x.id) return `<div class="bg-card border border-card rounded-2xl p-4 space-y-3"><div><label class="lbl">Navn</label><input id="me-name" maxlength="80" value="${esc(x.name)}" class="${mapInp}"></div>${mapMetaFields(x, 'me-')}<div class="flex gap-2"><button type="button" onclick="mapEditSave('${esc(x.id)}')" class="flex-1 brand-orange text-white py-3 rounded-xl font-black text-sm">Gem</button><button type="button" onclick="mapEditOpen(null)" class="bg-gray-800 border border-gray-700 text-gray-200 px-4 py-3 rounded-xl font-black text-sm">Annuller</button></div></div>`;
+        const tags = [x.fag, x.kind, x.version].filter(Boolean).map(t => `<span class="px-2 py-0.5 rounded-lg bg-gray-800 border border-gray-700 text-[11px] font-bold text-gray-300">${esc(t)}</span>`).join('');
+        return `<div class="flex items-stretch gap-2"><button type="button" onclick="mapPick('${esc(x.id)}')" class="flex-1 min-w-0 text-left bg-card border border-card rounded-2xl p-4 space-y-1.5"><p class="font-black text-white truncate">${esc(x.name)}</p>${tags ? `<div class="flex flex-wrap gap-1.5">${tags}</div>` : ''}<p class="text-[11px] text-gray-500">${esc(dkWhen ? dkWhen(x.created_at) : '')}</p></button>${mgr ? `<button type="button" aria-label="Ret" onclick="mapEditOpen('${esc(x.id)}')" class="shrink-0 w-12 bg-gray-800 border border-gray-700 text-gray-200 rounded-2xl"><i class="fa-solid fa-pen"></i></button>` : ''}</div>`;
+    }).join('');
+}
+function mapListQ(v) { MP.q = v; const e = $('map-list-items'); if (e) e.innerHTML = mapListItems(mapMgr()); }
+function mapListF(v) { MP.f = v || ''; mapRender(); }
+function mapEditOpen(id) { MP.edit = id; mapRender(); }
+async function mapEditSave(id) {
+    const nm = (($('me-name') || {}).value || '').trim().slice(0, 80); if (!nm) return toast('Skriv et navn.');
+    const r = await sb.from('site_maps').update({ name: nm, ...mapMetaVals('me-') }).eq('id', id).select().single();
+    if (r.error) { console.error(r.error); return toast('Kunne ikke gemme.'); }
+    const i = MP.list.findIndex(x => x.id === id); if (i >= 0) MP.list[i] = r.data; MP.edit = null; mapRender();
+}
 function mapUploadHtml(hasMaps) {
     return `<div class="bg-card border border-card rounded-2xl p-5 space-y-3"><div><p class="font-black text-white text-base">${hasMaps ? 'Nyt kort' : 'Opret byggepladskort'}</p><p class="text-xs text-gray-400 mt-0.5">Upload en plantegning (PDF) eller et luftfoto/billede. Bagefter placerer du den på kortet, så din position og KS-punkterne passer.</p></div>` +
         `<div><label class="lbl">Navn</label><input id="map-name" maxlength="80" placeholder="Fx Situationsplan, Etage 1" class="${mapInp}"></div>` +
-        `<div><label class="lbl">Fil</label><input id="map-file" type="file" accept="image/*,application/pdf,.dwg" class="${mapInp}"></div>` +
+        `${mapMetaFields({})}<div><label class="lbl">Fil</label><input id="map-file" type="file" accept="image/*,application/pdf,.dwg" class="${mapInp}"></div>` +
         `<div><label class="lbl">Sider i PDF</label><input id="map-page" type="text" inputmode="text" value="1" placeholder="Fx 1, 2-4 eller alle" class="${mapInp}"><p class="text-[11px] text-gray-500 mt-1">Hver side bliver et kort. Store tegninger gøres klar, så de åbner hurtigt og kan zoomes helt ind.</p></div>` +
         `<div class="flex gap-2"><button id="map-up-btn" type="button" onclick="mapUpload()" class="flex-1 brand-orange text-white py-3.5 rounded-xl font-black text-sm">Upload</button>${hasMaps ? `<button type="button" onclick="mapCancelNew()" class="bg-gray-800 border border-gray-700 text-gray-200 px-4 py-3.5 rounded-xl font-black text-sm">Annuller</button>` : ''}</div></div>`;
 }
-function mapPick(id) { MP.cur = id; MP.mode = 'view'; MP.pend = null; MP.draft = null; mapRender(); }
+function mapPick(id) { MP.cur = id; MP.mode = 'view'; MP.view = 'map'; MP.pend = null; MP.draft = null; mapRender(); }
 function mapNew() { MP.mode = 'new'; mapRender(); }
 function mapCancelNew() { MP.mode = 'view'; mapRender(); }
 
@@ -13269,6 +13309,7 @@ async function mapUpload() {
         for (let i = 0; i < pages.length; i++) {
             const nm = pages.length > 1 ? (name + ' · side ' + pages[i]).slice(0, 80) : name, pre = pages.length > 1 ? 'Side ' + (i + 1) + ' af ' + pages.length + ' · ' : '';
             const row = await mapUploadOne(file, isPdf, doc, pages[i], nm, (n, t) => { if (btn) btn.textContent = pre + 'Gør tegningen klar… ' + Math.round(n * 100 / t) + ' %'; }, vec);
+            const mv = mapMetaVals('map-'); if (mv.fag || mv.kind || mv.version) { const ur = await sb.from('site_maps').update(mv).eq('id', row.id).select().single(); if (!ur.error && ur.data) Object.assign(row, ur.data); }
             made.push(row); MP.list.push(row);
         }
         MP.cur = made[0].id; MP.mode = 'view';
