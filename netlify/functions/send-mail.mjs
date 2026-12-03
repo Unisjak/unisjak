@@ -4,7 +4,7 @@
 //   RESEND_API_KEY                      (afsender er fast: UniSjak <noreply@unisjak.dk>, svar går til hej@unisjak.dk)
 //   SUPABASE_URL, SUPABASE_ANON_KEY     (samme værdier som i appen – bruges til at kontrollere, hvem der kalder)
 //   SITE_URL                            (valgfri, standard https://unisjak.dk)
-// Kun indloggede, aktive admins/projektledere (og superadmin til nye kunders første admin) kan sende. Invitationer kan kun sendes til en e-mail, der har en åben invitation i firmaet.
+// Kun indloggede, aktive admins/projektchefer/projektledere (og superadmin til nye kunders første admin) kan sende. Invitationer kan kun sendes til en e-mail, der har en åben invitation i firmaet.
 
 import { FROM_SYSTEM, REPLY_MAIN } from './_lib/crm-auth.mjs';
 
@@ -59,7 +59,7 @@ export default async (req) => {
   const rest = async (path) => { const r = await fetch(base + '/rest/v1/' + path, { headers: H }); if (!r.ok) return null; return r.json(); };
   const prof = (await rest(`profiles?id=eq.${encodeURIComponent(user.id)}&select=role,active,company_id,full_name,is_superadmin`))?.[0];
   const isSuper = !!(prof && prof.active && prof.is_superadmin === true);
-  if (!prof || !prof.active || (!isSuper && prof.role !== 'admin' && prof.role !== 'projektleder')) return json({ error: 'forbidden' }, 403);
+  if (!prof || !prof.active || (!isSuper && prof.role !== 'admin' && prof.role !== 'projektchef' && prof.role !== 'projektleder')) return json({ error: 'forbidden' }, 403);
   if (limited(user.id)) return json({ error: 'limit' }, 429);
 
   let b; try { b = await req.json(); } catch { return json({ error: 'json' }, 400); }

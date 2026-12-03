@@ -1493,8 +1493,10 @@ try { S.currentProject = localStorage.getItem('unisjak_project') || ''; } catch 
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const myId = () => S.session && S.session.user ? S.session.user.id : null;
-const isPL = () => !!S.profile && S.profile.role === 'projektleder';   // Projektleder: admin på de sager vedkommende er tilknyttet
-const isManager = () => !!S.profile && (S.profile.role === 'admin' || S.profile.role === 'projektleder');
+const isPL = () => !!S.profile && S.profile.role === 'projektchef';   // Projektchef: admin på de sager vedkommende er tilknyttet (alle områder)
+const isLead = () => !!S.profile && S.profile.role === 'projektleder';   // Projektleder: admin på sine ansvarsområder (fag/zone) på en sag
+const isSub = () => isPL() || isLead();   // under admin: godkender og styrer kun det, vedkommende har ansvar for
+const isManager = () => !!S.profile && (S.profile.role === 'admin' || S.profile.role === 'projektchef' || S.profile.role === 'projektleder');
 const isAdmin = () => !!S.profile && S.profile.role === 'admin';
 const isLoen = () => !!S.profile && S.profile.role === 'loen';   // Løn/bogholder: kun timer og medarbejdere – løneksport og ugegodkendelse
 const isTimeMgr = () => isManager() || isLoen();   // må se alles timer
@@ -1561,9 +1563,9 @@ function applyIndustry() {
     ['pc-nav-materials', 'pc-view-materials', 'nav-materials', 'tab-materials'].forEach(id => set($(id), mat));
     ['pc-nav-timers', 'pc-view-timers', 'nav-timer', 'tab-timer'].forEach(id => set($(id), tm));
     ['pc-nav-tasks', 'pc-view-tasks', 'nav-tasks', 'tab-tasks'].forEach(id => set($(id), tk));
-    set($('nav-home'), !g); set($('pc-nav-admin'), !g && (isAdmin() || isPL() || isLoen())); set($('pc-nav-overview'), !g && isTimeMgr());
+    set($('nav-home'), !g); set($('pc-nav-admin'), !g && (isAdmin() || isSub() || isLoen())); set($('pc-nav-overview'), !g && isTimeMgr());
     document.body.classList.toggle('role-loen', isLoen());
-    if (S.pcView === 'admin' && !g && !isAdmin() && !isPL() && !isLoen()) switchPcView('cal');
+    if (S.pcView === 'admin' && !g && !isAdmin() && !isSub() && !isLoen()) switchPcView('cal');
     ['nav-conv', 'pc-nav-conv', 'tab-conv', 'pc-view-conv'].forEach(id => set($(id), myOn('conv')));
     ['nav-cal', 'pc-nav-cal', 'tab-cal', 'pc-view-cal'].forEach(id => set($(id), !isLoen()));
     ['nav-contacts', 'pc-nav-contacts', 'tab-contacts', 'pc-view-contacts'].forEach(id => set($(id), !isLoen()));
@@ -1625,7 +1627,7 @@ function hFmt(n) { let s = (Math.round(Number(n) * 100) / 100).toFixed(2); if (s
 function hhmm(t) { return t ? String(t).slice(0, 5) : ''; }
 function dkDate(d) { return d.toLocaleDateString('da-DK', { day: '2-digit', month: '2-digit' }); }
 function whenLabel(iso) { const d = new Date(iso); return d.toLocaleDateString('da-DK', { day: 'numeric', month: 'short' }) + ' kl. ' + d.toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' }); }
-function roleLabel(r) { return r === 'admin' ? 'Admin' : r === 'projektleder' ? 'Projektleder' : r === 'loen' ? 'Løn' : r === 'gaest' ? 'Gæst' : 'Medarbejder'; }
+function roleLabel(r) { return r === 'admin' ? 'Admin' : r === 'projektchef' ? 'Projektchef' : r === 'projektleder' ? 'Projektleder' : r === 'loen' ? 'Løn' : r === 'gaest' ? 'Gæst' : 'Medarbejder'; }
 function newUuid() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
 
 const proj = id => S.projects.find(p => p.id === id);
@@ -2035,6 +2037,7 @@ async function loadCore() {
     { const allP = r[3].data || []; S.profiles = allP.filter(x => !x.company_id || x.company_id === cid); S.extProfiles = allP.filter(x => x.company_id && x.company_id !== cid); }
     S.approvals = r[4].data || [];
     try { const pa = await sb.from('project_approvals').select('*'); S.projApprovals = pa.error ? [] : (pa.data || []); } catch (e) { S.projApprovals = []; }
+    await loadAreas();
     S.photos = (r[5].data || []).map(x => isTilsyn() ? tilsynMask(x) : x);
     S.tasks = r[6].data || [];
     S.invitations = isManager() ? (r[7].data || []) : [];
@@ -2083,7 +2086,7 @@ async function ensureRange(kind, from, to) {
         const { data, error } = await sb.from(table).select('*').gte(col, a).lte(col, b).limit(5000);
         if (error) throw error;
         (data || []).forEach(row => mergeRow(S[kind], row));
-        if (kind === 'time' && isPL()) {   // projektleder: daglige totaltimer (alle sager) for medarbejdere på egne sager – til korrekt overarbejde
+        if (kind === 'time' && isSub()) {   // projektchef/projektleder: daglige totaltimer (alle sager) for medarbejdere på egne sager – til korrekt overarbejde
             const tr = await sb.rpc('pl_time_totals', { p_from: a, p_to: b });
             if (!tr.error) { S.plTotals = S.plTotals || {}; (tr.data || []).forEach(x => { S.plTotals[x.user_id + '|' + x.work_date] = Number(x.hours) || 0; }); }
         }
@@ -2302,14 +2305,19 @@ function approvedFor(uid, wk) { const t = approvedThrough(uid, wk); return !!t &
 function isDayLocked(uid, ds) { const t = approvedThrough(uid, weekOfDate(ds)); return !!t && ds <= t; }
 const dayLockedForMe = ds => isDayLocked(myId(), ds) && !isAdmin();
 function approvalLabel(uid, wk) {
-    if (isPL()) { const st = plWeekState(uid, wk); if (st.n && !st.open) return { txt: 'Godkendt på dine sager', ok: true }; if (st.n && st.open < st.n) return { txt: 'Delvist godkendt', ok: false }; }
+    if (isSub()) { const st = plWeekState(uid, wk); if (st.n && !st.open) return { txt: 'Godkendt på dine sager', ok: true }; if (st.n && st.open < st.n) return { txt: 'Delvist godkendt', ok: false }; }
     const t = approvedThrough(uid, wk);
     if (!t) return { txt: 'Afventer', ok: false };
     return t >= sundayOf(wk) ? { txt: 'Godkendt & låst', ok: true } : { txt: 'Godkendt til og med ' + dayName(t), ok: true, part: true };
 }
 const plManages = pid => S.members.some(m => m.project_id === pid && m.user_id === myId());
+const plCovers = e => {   // gælder timen for noget, jeg må godkende? (chef: sagen · leder: medarbejdere i mine områder)
+    if (!isLead()) return plManages(e.project_id);
+    const mine = (S.zp || []).filter(z => z.is_lead && z.user_id === myId() && z.project_id === e.project_id).map(z => z.zone_id);
+    return (S.zp || []).some(z => !z.is_lead && z.user_id === e.user_id && mine.includes(z.zone_id));
+};
 function plWeekState(uid, wk) {
-    const sun = sundayOf(wk), rows = (S.time || []).filter(e => e.user_id === uid && e.work_date >= wk && e.work_date <= sun && plManages(e.project_id));
+    const sun = sundayOf(wk), rows = (S.time || []).filter(e => e.user_id === uid && e.work_date >= wk && e.work_date <= sun && plCovers(e));
     const cov = e => (S.projApprovals || []).some(a => a.project_id === e.project_id && a.user_id === uid && a.week_start === wk && e.work_date <= a.approved_through);
     return { n: rows.length, open: rows.filter(e => !cov(e)).length };
 }
@@ -2334,9 +2342,65 @@ async function loadApprovals() {
     if (!a.error) S.approvals = a.data || [];
     S.projApprovals = p.error ? [] : (p.data || []);
 }
+async function loadAreas() {
+    S.areas = []; S.zp = [];
+    if (!isManager()) return;
+    try {
+        const [a, z] = await Promise.all([sb.from('plan_zones').select('*').order('sort', { ascending: true }).order('created_at', { ascending: true }), sb.from('zone_people').select('*')]);
+        if (!a.error) S.areas = a.data || [];
+        if (!z.error) S.zp = z.data || [];
+    } catch (e) { /* valgfrit */ }
+}
+const myLeadZones = () => isLead() ? (S.zp || []).filter(z => z.is_lead && z.user_id === myId()).map(z => z.zone_id) : [];
+const areaName = id => { const z = (S.areas || []).find(x => x.id === id); return z ? z.name : ''; };
+function areasHtml(pid) {
+    const edit = isAdmin() || isPL();
+    const zs = (S.areas || []).filter(z => z.project_id === pid && z.active !== false && (edit || myLeadZones().includes(z.id))).sort((a, b) => (a.sort - b.sort) || String(a.created_at).localeCompare(String(b.created_at)));
+    const leaders = S.profiles.filter(p => p.active && p.role === 'projektleder').sort((a, b) => a.full_name.localeCompare(b.full_name, 'da'));
+    const staff = S.profiles.filter(p => p.active && p.role === 'svend' && (edit ? S.members.some(m => m.project_id === pid && m.user_id === p.id) : true)).sort((a, b) => a.full_name.localeCompare(b.full_name, 'da'));
+    let h = `<div class="space-y-2 pt-1"><p class="text-[10px] uppercase font-bold text-gray-400">Ansvarsområder (fag/zone)</p>`;
+    if (!zs.length) h += `<p class="text-xs text-gray-500">${edit ? 'Ingen områder endnu. Opret fx "Jord og anlæg", "Asfalt" eller "Beton".' : 'Du er ikke tildelt et område endnu.'}</p>`;
+    zs.forEach(z => {
+        const ppl = (S.zp || []).filter(x => x.zone_id === z.id), lds = ppl.filter(x => x.is_lead);
+        h += `<div class="rounded-xl border border-gray-800 bg-gray-900/80 p-3 space-y-2" data-area="${esc(z.id)}"><div class="flex items-center justify-between gap-2"><span class="font-black text-white text-sm">${esc(z.name)}</span>` +
+            (edit ? `<button type="button" data-act="zone-del" data-zone="${esc(z.id)}" class="text-gray-500 hover:text-red-400 p-1" aria-label="Slet område"><i class="fa-solid fa-trash text-xs"></i></button>` : '') + `</div>`;
+        h += `<div class="flex flex-wrap items-center gap-1.5"><span class="text-[10px] uppercase font-bold text-teal-300">Leder</span>` +
+            (lds.map(l => { const p = S.profiles.find(x => x.id === l.user_id); return `<span class="chip chip-on">${esc(p ? p.full_name : '–')}${edit ? ` <button type="button" data-act="zone-person" data-zone="${esc(z.id)}" data-user="${l.user_id}" data-lead="1" data-on="0" class="ml-1" aria-label="Fjern leder">×</button>` : ''}</span>`; }).join('') || '<span class="text-xs text-gray-500">ingen</span>') +
+            (edit ? `<select data-chg="zone-lead-add" data-zone="${esc(z.id)}" class="inp !py-1 !text-xs w-auto" aria-label="Tilføj leder"><option value="">+ Tilføj leder</option>${leaders.filter(p => !lds.some(l => l.user_id === p.id)).map(p => `<option value="${p.id}">${esc(p.full_name)}</option>`).join('')}</select>` : '') + `</div>`;
+        h += `<div class="space-y-1.5"><span class="text-[10px] uppercase font-bold text-gray-400">Folk i området</span><div class="flex flex-wrap gap-1.5">` +
+            (staff.map(p => { const on = ppl.some(x => x.user_id === p.id && !x.is_lead); return `<button type="button" data-act="zone-person" data-zone="${esc(z.id)}" data-user="${p.id}" data-lead="0" data-on="${on ? 0 : 1}" class="chip ${on ? 'chip-on' : ''}">${esc(p.full_name)}</button>`; }).join('') || '<span class="text-xs text-gray-500">Ingen medarbejdere endnu.</span>') + `</div></div></div>`;
+    });
+    if (edit) h += `<div class="flex gap-2"><input data-f="zone-name" data-project="${esc(pid)}" class="inp flex-1" maxlength="80" placeholder="Nyt område, fx Asfalt"><button type="button" data-act="zone-add" data-project="${esc(pid)}" class="brand-orange text-white px-4 rounded-xl font-black text-sm">Opret</button></div>`;
+    return h + `</div>`;
+}
+async function zoneAdd(pid) {
+    const inp = document.querySelector('[data-f="zone-name"][data-project="' + pid + '"]'), name = String((inp || {}).value || '').trim().slice(0, 80);
+    if (name.length < 2) return toast('Skriv et navn på området (mindst 2 tegn).');
+    const sort = Math.max(0, ...(S.areas || []).filter(z => z.project_id === pid).map(z => Number(z.sort) || 0)) + 1;
+    const r = await sb.from('plan_zones').insert({ company_id: S.profile.company_id, project_id: pid, name, sort }).select().single();
+    if (r.error) return fail(r.error);
+    S.areas.push(r.data); try { if (typeof U !== 'undefined' && U.zones) mergeRow(U.zones, r.data); } catch (e) { /* ignore */ }
+    renderTeam();
+}
+async function zoneDel(id) {
+    const z = (S.areas || []).find(x => x.id === id); if (!z) return;
+    if (!confirm('Slet området "' + z.name + '"? Opgaver og KS-punkter, der hører til, mister deres område, og projektlederen mister adgangen til dem.')) return;
+    const r = await sb.from('plan_zones').delete().eq('id', id);
+    if (r.error) return fail(r.error);
+    S.areas = S.areas.filter(x => x.id !== id); S.zp = S.zp.filter(x => x.zone_id !== id);
+    try { if (typeof U !== 'undefined' && U.zones) U.zones = U.zones.filter(x => x.id !== id); } catch (e) { /* ignore */ }
+    renderTeam();
+}
+async function zonePerson(zone, user, lead, on) {
+    const r = await sb.rpc('zone_assign', { p_zone: zone, p_user: user, p_lead: !!lead, p_on: !!on });
+    if (r.error) return fail(r.error);
+    const z = await sb.from('zone_people').select('*'); if (!z.error) S.zp = z.data || [];
+    if (isAdmin() || isPL()) { const mm = await sb.from('project_members').select('project_id,user_id,company_id'); if (!mm.error) S.members = mm.data || []; }
+    renderTeam(); scheduleRender();
+}
 function approvalControls(uid, wk, big) {
     if (!isTimeMgr()) return '';
-    if (isPL()) return plApprovalControls(uid, wk, big);
+    if (isSub()) return plApprovalControls(uid, wk, big);
     const thr = approvedThrough(uid, wk), mon = parseDate(wk), sun = sundayOf(wk);
     const btn = big ? 'px-4 py-3 rounded-xl text-sm font-black' : 'text-[10px] px-2.5 py-1 rounded-lg font-bold';
     const sel = (big ? 'text-sm py-3 px-3 rounded-xl' : 'text-[10px] py-1 px-2 rounded-lg') + ' bg-gray-800 border border-gray-600 text-gray-100 font-bold';
@@ -2434,7 +2498,7 @@ function renderPcOverview() {
             const al = approvalLabel(uid, wk);
             const head = `<tr class="bg-gray-900/70"><td colspan="3" class="py-3 px-2 font-black text-orange-400">${esc(userName(uid))}${otRules() ? (o => otSum(o) > 0.004 ? ` <span class="text-[10px] text-amber-300 font-bold ml-2">${esc(otTxt(o))}</span>` : '')(otCalc(list, wk, sun).by[uid] || { pc: {} }) : ''}</td>` +
                 `<td class="py-3 px-2"><span class="text-[10px] px-2 py-0.5 rounded font-bold ${al.ok ? 'bg-emerald-950 text-emerald-400' : 'bg-amber-950 text-amber-400'}">${al.txt}</span>` +
-                ((isAdmin() || isPL() || isLoen()) ? ` <span class="inline-flex flex-wrap items-center gap-1 ml-2 align-middle">${approvalControls(uid, wk)}</span>` : '') +
+                ((isAdmin() || isSub() || isLoen()) ? ` <span class="inline-flex flex-wrap items-center gap-1 ml-2 align-middle">${approvalControls(uid, wk)}</span>` : '') +
                 `</td><td class="py-3 px-2 text-right font-black text-emerald-400">${hFmt(total)} t</td></tr>`;
             const rows = list.map(e => {
                 const d = parseDate(e.work_date), p = proj(e.project_id);
@@ -2655,7 +2719,7 @@ function otSplit(ot, tiers, into) {
 }
 function otCalc(rows, from, to) {
     const R = otRules(), res = { by: {}, h: 0, pc: {} }; if (!R) return res;
-    if (isPL() && S.plTotals) {   // brug totaltimer pr. dag (alle sager) i stedet for kun egne sagers timer
+    if (isSub() && S.plTotals) {   // brug totaltimer pr. dag (alle sager) i stedet for kun egne sagers timer
         const us = new Set(rows.map(r => r.user_id));
         rows = Object.keys(S.plTotals).map(k => { const [u, d] = k.split('|'); return { user_id: u, work_date: d, hours: S.plTotals[k] }; }).filter(r => us.has(r.user_id) && r.work_date >= from && r.work_date <= to);
     }
@@ -3368,7 +3432,7 @@ const logoBoxHtml = (b64, chg, delAct, hint) =>
     (b64 ? `<button type="button" data-act="${delAct}" class="bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black text-sm">Fjern logo</button>` : '') + `</div>`;
 
 function teamHtml() {
-    const mgr = isManager() || isLoen(), admin = isAdmin(), loen = isLoen(), me = S.profile;
+    const mgr = isManager() || isLoen(), admin = isAdmin(), loen = isLoen(), lead = isLead(), me = S.profile;
     const box = 'bg-card border border-card rounded-2xl p-4 md:p-6 space-y-3';
     let h = pushBoxHtml(box);
     if (admin) h += `<div class="${box} md:col-span-2"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-image text-orange-500 mr-2"></i>Virksomhedslogo</h3>` +
@@ -3387,7 +3451,11 @@ function teamHtml() {
             `<button type="button" onclick="cpMatsOpen()" class="w-full bg-gray-800 border border-gray-700 text-white py-3 rounded-xl font-black text-sm">Ret materialer og krav</button></div>`;
         h += empBoxHtml(box);
 
-        if (!loen) {
+        if (lead) {
+            h += `<div class="${box} md:col-span-2"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-diagram-project text-orange-500 mr-2"></i>Dine ansvarsområder</h3>` +
+                [...new Set(myLeadZones().map(id => ((S.areas || []).find(x => x.id === id) || {}).project_id).filter(Boolean))].map(pid => `<p class="text-xs text-gray-400">${esc(projLabel(proj(pid) || {}))}</p>` + areasHtml(pid)).join('') + `</div>`;
+        }
+        if (!loen && !lead) {
         const projs = S.projects;
         const pid = (S.panelProject && proj(S.panelProject)) ? S.panelProject : (S.currentProject || (projs[0] && projs[0].id) || '');
         const sp = proj(pid);
@@ -3403,6 +3471,7 @@ function teamHtml() {
                     return `<button data-act="toggle-member" data-project="${esc(pid)}" data-user="${p.id}" class="w-full flex justify-between items-center rounded-xl p-4 border text-left active:scale-98 transition ${on ? 'bg-emerald-950/40 border-emerald-500/50' : 'bg-gray-900/80 border-gray-800'}"><span class="font-bold text-white text-sm">${esc(p.full_name)}</span><span class="text-xs font-black ${on ? 'text-emerald-400' : 'text-gray-500'}">${on ? '✓ Tildelt' : 'Ikke tildelt'}</span></button>`;
                 }).join('') + `</div>`
                 : '<p class="text-xs text-gray-500">Ingen medarbejdere endnu – inviter en ovenfor.</p>';
+            if (!isSharedProj(sp) && (admin || isPL())) h += areasHtml(pid);
             if (!isSharedProj(sp)) h += shareOwnerHtml(sp) + `<button data-act="project-status" data-project="${esc(pid)}" class="w-full bg-gray-800 border border-gray-700 text-gray-200 py-3 rounded-xl text-sm font-bold">${sp.status === 'aktiv' ? 'Afslut sag' : 'Genåbn sag'}</button>`;
         }
         if (admin) h += `<button data-act="share-join-open" class="w-full bg-gray-800 border border-gray-700 text-sky-300 py-3 rounded-xl text-sm font-bold"><i class="fa-solid fa-link mr-1.5"></i>Deltag i en sag med kode</button>`;
@@ -3494,7 +3563,8 @@ async function shareRemove(pid, cid, leave) {
 /* ---- medarbejderoversigt: én knap, søg, ren liste, indstillinger ved klik ---- */
 const ROLE_BADGE = {
     admin: 'bg-orange-950/70 text-orange-300 border-orange-700/50',
-    projektleder: 'bg-sky-950/60 text-sky-300 border-sky-700/50',
+    projektchef: 'bg-sky-950/60 text-sky-300 border-sky-700/50',
+    projektleder: 'bg-teal-950/60 text-teal-300 border-teal-700/50',
     loen: 'bg-emerald-950/60 text-emerald-300 border-emerald-700/50',
     svend: 'bg-gray-800 text-gray-300 border-gray-700',
     gaest: 'bg-violet-950/60 text-violet-300 border-violet-700/50'
@@ -3512,12 +3582,12 @@ function limitMsg(role) {
     return u.n >= c.max_interne_brugere ? 'Grænsen på ' + c.max_interne_brugere + ' brugere er nået. Kontakt UniSjak for at opgradere.' : '';
 }
 function empBoxHtml(box) {
-    const admin = isAdmin(), pl = !admin && isPL(), me = S.profile, c = S.company;
-    const people = (pl ? S.profiles.filter(p => p.id === me.id || S.members.some(m => m.user_id === p.id)) : [...S.profiles]).sort((a, b) => (Number(b.active) - Number(a.active)) || a.full_name.localeCompare(b.full_name, 'da'));
+    const admin = isAdmin(), pl = !admin && isPL(), ld = !admin && isLead(), me = S.profile, c = S.company;
+    const people = (pl ? S.profiles.filter(p => p.id === me.id || S.members.some(m => m.user_id === p.id) || (S.zp || []).some(z => z.user_id === p.id)) : [...S.profiles]).sort((a, b) => (Number(b.active) - Number(a.active)) || a.full_name.localeCompare(b.full_name, 'da'));
     const u = userCounts();
     const lim = c && 'max_interne_brugere' in c ? `<p class="text-[11px] text-gray-500">${u.n} af ${c.max_interne_brugere} brugere · ${u.g} af ${c.max_gaestebrugere} gæster</p>` : '';
-    let h = `<div class="${box} md:col-span-2"><div class="flex items-center justify-between gap-2"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-users text-orange-500 mr-2"></i>${pl ? 'Medarbejdere på dine sager' : 'Medarbejdere'}</h3>` +
-        ((admin || pl) ? `<button type="button" data-act="emp-new" class="brand-orange text-white px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid fa-user-plus mr-1.5"></i>Opret medarbejder</button>` : '') + `</div>` + lim +
+    let h = `<div class="${box} md:col-span-2"><div class="flex items-center justify-between gap-2"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-users text-orange-500 mr-2"></i>${pl ? 'Medarbejdere på dine sager' : ld ? 'Medarbejdere i dine områder' : 'Medarbejdere'}</h3>` +
+        ((admin || pl || ld) ? `<button type="button" data-act="emp-new" class="brand-orange text-white px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid fa-user-plus mr-1.5"></i>Opret medarbejder</button>` : '') + `</div>` + lim +
         `<input data-f="emp-search" type="search" autocomplete="off" oninput="empFilter(this)" placeholder="Søg medarbejder…" aria-label="Søg medarbejder" class="inp"><div class="space-y-1.5" data-emp-list>` +
         people.map(p => `<button type="button" data-act="emp-open" data-user="${p.id}" data-name="${esc(p.full_name.toLowerCase())}" class="emp-row w-full flex items-center justify-between gap-2 bg-gray-900/80 border border-gray-800 rounded-xl px-3.5 py-3 text-left active:scale-[.99] transition ${p.active ? '' : 'opacity-50'}"><span class="font-bold text-white text-sm min-w-0 truncate">${esc(p.full_name)}${p.id === me.id ? ' <span class="text-gray-500 font-semibold">(dig)</span>' : ''}</span><span class="shrink-0 flex items-center gap-1.5">${staffBadge(p)}${p.active ? '' : '<span class="text-[10px] text-gray-500">inaktiv</span>'}${roleBadge(p.role, p.guest_kind)}<i class="fa-solid fa-chevron-right text-gray-600 text-[10px]"></i></span></button>`).join('') +
         `</div><p data-emp-none class="hidden text-xs text-gray-500 text-center py-2">Ingen medarbejdere matcher.</p>`;
@@ -3547,16 +3617,17 @@ function empFilter(el, root) {
 }
 S.empNewRole = 'svend'; S.empOpen = null;
 function empRoleBtns() {
-    const opts = [['svend', 'Medarbejder', 'Din egen medarbejder: timer, KS og opgaver'], ['admin', 'Admin', 'Styrer hele virksomheden'], ['projektleder', 'Projektleder', 'Styrer sine egne sager'], ['tilsyn', 'Bygherre / Tilsyn', 'Følger sagen og godkender – ser kun det, du deler'], ['gaest', 'Gæst (fagmand)', 'Ekstern, der kun ser opgaver, han er tildelt']];
+    const opts = [['svend', 'Medarbejder', 'Din egen medarbejder: timer, KS og opgaver'], ['admin', 'Admin', 'Styrer hele virksomheden'], ['projektchef', 'Projektchef', 'Styrer sine egne sager og alle deres områder'], ['projektleder', 'Projektleder', 'Styrer sine ansvarsområder (fag/zone) på en sag'], ['tilsyn', 'Bygherre / Tilsyn', 'Følger sagen og godkender – ser kun det, du deler'], ['gaest', 'Gæst (fagmand)', 'Ekstern, der kun ser opgaver, han er tildelt']];
     return opts.map(([r, t, sub]) => `<button type="button" data-act="emp-n-role" data-r="${r}" class="rounded-xl border-2 px-2 py-3 text-center transition ${S.empNewRole === r ? 'border-orange-500 bg-orange-950/40 text-white' : 'border-gray-700 bg-gray-900 text-gray-300'}"><span class="block text-sm font-black">${t}</span><span class="block text-[10px] ${S.empNewRole === r ? 'text-orange-200' : 'text-gray-500'} mt-0.5 leading-tight">${sub}</span></button>`).join('');
 }
 const plSager = () => S.projects.filter(p => p.status === 'aktiv' && p.company_id === S.profile.company_id);
 function openEmpNew() {
-    if (!isAdmin() && !isPL()) return toast('Kun admin eller projektleder kan oprette medarbejdere.');
+    if (!isAdmin() && !isSub()) return toast('Kun admin, projektchef eller projektleder kan oprette medarbejdere.');
     S.empNewRole = 'svend';
     const pl = !isAdmin();
     show('emp-n-rolewrap', !pl); show('emp-n-projwrap', pl);
-    if (pl) $('emp-n-projs').innerHTML = plSager().map(p => `<label class="flex items-center gap-3 rounded-xl p-3.5 border border-gray-800 bg-gray-900/80"><input type="checkbox" class="emp-n-pick w-5 h-5" value="${esc(p.id)}" ${p.id === S.currentProject ? 'checked' : ''}><span class="font-bold text-white text-sm">${esc(projLabel(p))}</span></label>`).join('') || '<p class="text-xs text-gray-500">Du er ikke tilknyttet nogen sager endnu.</p>';
+    if (isLead()) $('emp-n-projs').innerHTML = myLeadZones().map(id => { const z = (S.areas || []).find(x => x.id === id); return z ? `<label class="flex items-center gap-3 rounded-xl p-3.5 border border-gray-800 bg-gray-900/80"><input type="checkbox" class="emp-n-pickz w-5 h-5" value="${esc(z.id)}" checked><span class="font-bold text-white text-sm">${esc(z.name)} <span class="text-gray-500 font-semibold">${esc(projLabel(proj(z.project_id) || {}))}</span></span></label>` : ''; }).join('') || '<p class="text-xs text-gray-500">Du er ikke tildelt et område endnu.</p>';
+    else if (pl) $('emp-n-projs').innerHTML = plSager().map(p => `<label class="flex items-center gap-3 rounded-xl p-3.5 border border-gray-800 bg-gray-900/80"><input type="checkbox" class="emp-n-pick w-5 h-5" value="${esc(p.id)}" ${p.id === S.currentProject ? 'checked' : ''}><span class="font-bold text-white text-sm">${esc(projLabel(p))}</span></label>`).join('') || '<p class="text-xs text-gray-500">Du er ikke tilknyttet nogen sager endnu.</p>';
     $('emp-n-name').value = ''; $('emp-n-email').value = ''; $('emp-n-lang').value = 'da';
     $('emp-n-lang').innerHTML = Object.keys(UG_LANGS).map(l => `<option value="${l}">${UG_LANGS[l]}</option>`).join('');
     $('emp-n-roles').innerHTML = empRoleBtns(); $('emp-n-limit').textContent = ''; show('emp-n-guesthint', false);
@@ -3579,7 +3650,12 @@ async function empCreate() {
     const btn = $('emp-n-save'); btn.disabled = true;
     try {
         let r;
-        if (!isAdmin()) {
+        if (isLead()) {
+            const zs = [...document.querySelectorAll('.emp-n-pickz:checked')].map(x => x.value);
+            if (!zs.length) return toast('Vælg mindst ét område.');
+            r = await sb.rpc('lead_create_employee', { p_name: name, p_lang: lang, p_zones: zs });
+            if (!r.error) { const zz = await sb.from('zone_people').select('*'); if (!zz.error) S.zp = zz.data || []; }
+        } else if (!isAdmin()) {
             const ids = [...document.querySelectorAll('.emp-n-pick:checked')].map(x => x.value);
             if (!ids.length) return toast('Vælg mindst én sag.');
             r = await sb.rpc('pl_create_employee', { p_name: name, p_lang: lang, p_projects: ids });
@@ -4767,7 +4843,7 @@ function empModalHtml(id) {
     if (admin) h += row('Navn', `<div class="flex gap-2"><input data-f="emp-name" class="inp flex-1" maxlength="120" value="${esc(p.full_name)}"><button type="button" data-act="emp-name-save" data-user="${p.id}" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div>`);
     if (admin && !p.is_draft && !p.is_superadmin) h += row('Login-e-mail', `<div class="flex gap-2"><input data-f="emp-email" type="email" autocomplete="off" class="inp flex-1" maxlength="200" placeholder="Henter…" value="${esc((S.empEmail || {})[p.id] || '')}"><button type="button" data-act="emp-email-save" data-user="${p.id}" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div><p class="text-[10px] text-gray-500 mt-1">Ændres med det samme. Brug den nye e-mail næste gang du logger ind.</p>`);
     if (admin && !p.is_draft) h += row('Telefon og stilling', `<div class="space-y-2"><input data-f="emp-phone" type="tel" inputmode="tel" class="inp" maxlength="30" placeholder="Telefon, fx 12 34 56 78" value="${esc(p.phone || '')}"><div class="flex gap-2"><input data-f="emp-title" class="inp flex-1" maxlength="60" placeholder="Stilling, fx Rørlægger" value="${esc(p.title || '')}"><button type="button" data-act="emp-phone-save" data-user="${p.id}" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div></div>`);
-    if (admin && !self && !g) h += row('Rolle', `<select data-chg="set-role" data-user="${p.id}" class="inp">${['svend', 'projektleder', 'loen', 'admin'].map(r => `<option value="${r}" ${p.role === r ? 'selected' : ''}>${roleLabel(r)}</option>`).join('')}</select>`);
+    if (admin && !self && !g) h += row('Rolle', `<select data-chg="set-role" data-user="${p.id}" class="inp">${['svend', 'projektleder', 'projektchef', 'loen', 'admin'].map(r => `<option value="${r}" ${p.role === r ? 'selected' : ''}>${roleLabel(r)}</option>`).join('')}</select>`);
     if (g && p.guest_kind === 'tilsyn') h += `<p class="text-xs text-sky-200 bg-sky-950/30 border border-sky-800/50 rounded-xl p-3"><i class="fa-solid fa-clipboard-check mr-1.5"></i>Bygherre / Tilsyn: ser de punkter, der er tildelt vedkommende, og må oprette fejl og mangler og sikkerhed på de sager, der er tilknyttet under Sager &amp; hold. Alt dokumenteres med navn, tid og GPS. Ingen adgang til timer, løn, materialer eller andre sager.</p>`;
     else if (g) h += `<p class="text-xs text-violet-300 bg-violet-950/30 border border-violet-800/50 rounded-xl p-3">Gæstebruger: ser kun de opgaver, vedkommende er tildelt, og kan dokumentere arbejdet med billeder, kommentar og status. Ingen adgang til resten af systemet.</p>`;
     if (admin && g && !self) h += row('Type', `<select data-chg="set-gkind" data-user="${p.id}" class="inp" aria-label="Type"><option value="entreprenor" ${p.guest_kind !== 'tilsyn' ? 'selected' : ''}>Gæstebruger (entreprenør)</option><option value="tilsyn" ${p.guest_kind === 'tilsyn' ? 'selected' : ''}>Bygherre / Tilsyn</option></select>`);
@@ -7366,7 +7442,7 @@ function switchTab(tab) {
     const c = $('app-content'); if (c) c.scrollTop = 0;
 }
 function switchPcView(view) {
-    if (view === 'admin' && S.profile && !isAdmin() && !isPL() && !isLoen()) view = 'cal';   // Hold & Indstillinger: admin (alt) og projektleder (egne sager)
+    if (view === 'admin' && S.profile && !isAdmin() && !isSub() && !isLoen()) view = 'cal';   // Hold & Indstillinger: admin (alt), projektchef (egne sager) og projektleder (egne områder)
     if (view === 'overview' && S.profile && !isGuest() && !isTimeMgr()) {   // medarbejdere får ikke kontor-overblikket
         const nav = v => { const e = $('pc-nav-' + v); return !!e && e.style.display !== 'none' && !e.classList.contains('hidden'); };
         view = ['timers', 'ks', 'comp', 'tasks', 'materials', 'plan', 'conv', 'cal', 'contacts'].find(nav) || 'cal';
@@ -11559,6 +11635,9 @@ async function handleAct(act, el) {
         case 'edit-shift': return isManager() ? openShiftModal(d.user, d.date) : undefined;
         case 'copy-shifts': return copyLastWeek();
         case 'toggle-member': return toggleMember(d.project, d.user);
+        case 'zone-add': return zoneAdd(d.project);
+        case 'zone-del': return zoneDel(d.zone);
+        case 'zone-person': return zonePerson(d.zone, d.user, d.lead === '1', d.on === '1');
         case 'share-invite': return shareInvite(d.project, el);
         case 'share-join-open': return shareJoinOpen();
         case 'share-join-check': return shareJoinCheck();
@@ -11622,6 +11701,7 @@ async function handleChg(act, el) {
         case 'toggle-task': return toggleTask(el.dataset.id, el.checked);
         case 'toggle-item': return toggleItem(el.dataset.id, el.checked);
         case 'set-role': return setRole(el.dataset.user, el.value);
+        case 'zone-lead-add': return el.value ? zonePerson(el.dataset.zone, el.value, true, true) : undefined;
         case 'set-gkind': return setGuestKind(el.dataset.user, el.value);
         case 'approve-through': if (el.value) return setApprovedThrough(el.dataset.user, el.dataset.week, el.value); return;
         case 'reopen-from': if (el.value) return reopenFrom(el.dataset.user, el.dataset.week, el.value); return;
