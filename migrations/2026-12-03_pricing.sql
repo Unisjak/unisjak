@@ -1,0 +1,5 @@
+-- Nye priser 2026-12-03 (anvendt via MCP: sa_overview_prices_discount, company_price_fields_guard)
+-- app_settings.pricing: s_first=89, s_extra=89, k_first=129, k_extra=129, min=199, disc_from=0, disc_pct=0
+-- companies.modules: plan ('standard'|'komplet'|'forsikring'), discount_pct (pr. kunde), agreed_price (kr./md., erstatter prisliste)
+-- sa_overview() beregner mrr med mindstepris, kunde-rabat og aftalt pris; forsikring uden aftalt pris = 0.
+-- private.guard_company_price(): ikke-superadmin kan ikke ændre discount_pct/agreed_price.
