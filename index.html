@@ -1013,6 +1013,15 @@
         </div>
     </div>
 
+    <div id="modal-share" class="hidden fixed inset-0 bg-stone-900/90 backdrop-blur-sm z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-card w-full max-w-lg rounded-t-2xl sm:rounded-2xl border border-card p-5 space-y-4 max-h-[92vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-gray-800 pb-2">
+                <h3 class="font-bold text-base text-white"><i class="fa-solid fa-handshake text-orange-400 mr-1.5"></i>Deling af sag</h3>
+                <button type="button" onclick="show('modal-share', false)" class="text-gray-400 hover:text-white p-1" aria-label="Luk"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <div id="share-body" class="space-y-3"></div>
+        </div>
+    </div>
     <div id="modal-ot" class="hidden fixed inset-0 bg-stone-900/90 backdrop-blur-sm z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="bg-card w-full max-w-lg rounded-t-2xl sm:rounded-2xl border border-card p-5 space-y-4 max-h-[92vh] overflow-y-auto">
             <div class="flex justify-between items-center border-b border-gray-800 pb-2">
@@ -1489,6 +1498,7 @@ const normIndustry = () => 'haandvaerk';
 const industry = () => normIndustry(S.company && S.company.industry);
 /* ---- adgang: gæst, planlægnings-ret, moduler og egne navne (labels) pr. virksomhed ---- */
 const isGuest = () => !!S.profile && S.profile.role === 'gaest';
+const isEntr = () => isGuest() && S.profile.guest_kind === 'entreprenor';   // Entreprenør-gæst: må oprette egne KS-punkter på sager, hvor vedkommende har en opgave
 const isTilsyn = () => isGuest() && S.profile.guest_kind === 'tilsyn';   // Bygherre / Tilsyn: gæst, der også må oprette fejl og mangler + sikkerhed
 const PLAN_KOMPLET = ['conv', 'plan', 'map', 'materials', 'tasks'];
 const planOf = () => (S.company && S.company.modules && S.company.modules.plan === 'standard') ? 'standard' : 'komplet';
@@ -1511,7 +1521,7 @@ const voiceOn = () => modOn('voice') && uAllows(S.profile, 'voice');
 const canPlan = () => !!S.profile && !isGuest() && (isAdmin() || uAllows(S.profile, 'plan'));
 const LBL = () => (S.company && S.company.labels && typeof S.company.labels === 'object') ? S.company.labels : {};
 const lbl = (k, d) => { const v = LBL()[k]; return typeof v === 'string' && v.trim() ? v.trim().slice(0, 40) : d; };
-const hasKs = () => industry() === 'haandvaerk' && myOn('ks') && (!isGuest() || isTilsyn() || (S.caseReady && S.photos.some(isCasePt)));
+const hasKs = () => industry() === 'haandvaerk' && myOn('ks') && (!isGuest() || isTilsyn() || isEntr() || (S.caseReady && S.photos.some(isCasePt)));
 const hasMap = () => hasKs() && (!isGuest() || isTilsyn()) && myOn('map');
 const hasMat = () => hasKs() && myOn('materials') && !isGuest();
 const hasShifts = () => false;
@@ -1609,12 +1619,15 @@ function roleLabel(r) { return r === 'admin' ? 'Admin' : r === 'gaest' ? 'Gæst'
 function newUuid() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
 
 const proj = id => S.projects.find(p => p.id === id);
+const isSharedProj = p => !!(p && S.profile && S.profile.company_id && p.company_id !== S.profile.company_id);
+const ownCo = pid => { const p = proj(pid); return (p && p.company_id) || (S.profile && S.profile.company_id); };
+const sharedInfo = pid => (S.sharedList || []).find(x => x.project_id === pid && x.role === 'sub');
 const curProj = () => proj(S.currentProject);
-const projLabel = p => p ? ((p.case_number ? p.case_number + ' – ' : '') + p.name) : 'Ingen ' + placeW();
+const projLabel = p => p ? ((p.case_number ? p.case_number + ' – ' : '') + p.name + (isSharedProj(p) && sharedInfo(p.id) ? ' · ' + sharedInfo(p.id).owner_name : '')) : 'Ingen ' + placeW();
 const projShort = p => p ? (p.case_number || p.name) : '';
 const activeProjects = () => S.projects.filter(p => p.status === 'aktiv');
 function userName(id) {
-    const p = S.profiles.find(x => x.id === id);
+    const p = S.profiles.find(x => x.id === id) || (S.extProfiles || []).find(x => x.id === id);
     if (p) return p.full_name;
     if (S.profile && id === S.profile.id) return S.profile.full_name;
     return 'Kollega';
@@ -1977,6 +1990,15 @@ function onAuthEvent(event, session) {
 }
 
 /* --------------------------- DATA-INDLÆSNING --------------------------- */
+async function loadShared() {
+    S.sharedList = []; S.sharedCos = []; S.sharedParts = [];
+    try {
+        const r = await Promise.all([sb.rpc('list_shared_projects'), sb.from('project_companies').select('*'), sb.from('project_participants').select('*')]);
+        if (!r[0].error) S.sharedList = r[0].data || [];
+        if (!r[1].error) S.sharedCos = r[1].data || [];
+        if (!r[2].error) S.sharedParts = r[2].data || [];
+    } catch (e) { /* sagsdeling ikke tilgængelig endnu */ }
+}
 async function loadCore() {
     const cid = S.profile.company_id;
     const q = [
@@ -2000,11 +2022,12 @@ async function loadCore() {
     S.company = r[0].data;
     S.projects = r[1].data || [];
     S.members = r[2].data || [];
-    S.profiles = r[3].data || [];
+    { const allP = r[3].data || []; S.profiles = allP.filter(x => !x.company_id || x.company_id === cid); S.extProfiles = allP.filter(x => x.company_id && x.company_id !== cid); }
     S.approvals = r[4].data || [];
     S.photos = (r[5].data || []).map(x => isTilsyn() ? tilsynMask(x) : x);
     S.tasks = r[6].data || [];
     S.invitations = isManager() ? (r[7].data || []) : [];
+    await loadShared();
     await loadPlan();
     await loadUg();
     await loadTaskItems();
@@ -3324,14 +3347,15 @@ function teamHtml() {
         } else {
             h += `<select data-chg="panel-project" class="inp">${projs.map(p => `<option value="${esc(p.id)}" ${p.id === pid ? 'selected' : ''}>${esc(projLabel(p))}${p.status === 'aktiv' ? '' : ' (afsluttet)'}</option>`).join('')}</select>`;
             const svende = S.profiles.filter(p => p.active && p.role !== 'admin' && (p.role !== 'gaest' || p.guest_kind === 'tilsyn')).sort((a, b) => a.full_name.localeCompare(b.full_name, 'da'));
-            h += svende.length
+            if (isSharedProj(sp)) h += shareSubHtml(sp); else h += svende.length
                 ? `<p class="text-xs text-gray-400">Tryk for at tildele eller fjerne. Admin ser alle sager.</p><div class="space-y-2">` + svende.map(p => {
                     const on = S.members.some(m => m.project_id === pid && m.user_id === p.id);
                     return `<button data-act="toggle-member" data-project="${esc(pid)}" data-user="${p.id}" class="w-full flex justify-between items-center rounded-xl p-4 border text-left active:scale-98 transition ${on ? 'bg-emerald-950/40 border-emerald-500/50' : 'bg-gray-900/80 border-gray-800'}"><span class="font-bold text-white text-sm">${esc(p.full_name)}</span><span class="text-xs font-black ${on ? 'text-emerald-400' : 'text-gray-500'}">${on ? '✓ Tildelt' : 'Ikke tildelt'}</span></button>`;
                 }).join('') + `</div>`
                 : '<p class="text-xs text-gray-500">Ingen medarbejdere endnu – inviter en ovenfor.</p>';
-            h += `<button data-act="project-status" data-project="${esc(pid)}" class="w-full bg-gray-800 border border-gray-700 text-gray-200 py-3 rounded-xl text-sm font-bold">${sp.status === 'aktiv' ? 'Afslut sag' : 'Genåbn sag'}</button>`;
+            if (!isSharedProj(sp)) h += shareOwnerHtml(sp) + `<button data-act="project-status" data-project="${esc(pid)}" class="w-full bg-gray-800 border border-gray-700 text-gray-200 py-3 rounded-xl text-sm font-bold">${sp.status === 'aktiv' ? 'Afslut sag' : 'Genåbn sag'}</button>`;
         }
+        if (admin) h += `<button data-act="share-join-open" class="w-full bg-gray-800 border border-gray-700 text-sky-300 py-3 rounded-xl text-sm font-bold"><i class="fa-solid fa-link mr-1.5"></i>Deltag i en sag med kode</button>`;
         h += `</div>`;
     }
     h += `<div class="${box}"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-user-shield text-orange-500 mr-2"></i>Din profil</h3>` +
@@ -3345,6 +3369,71 @@ function teamHtml() {
         (hasShifts() ? `<button data-act="open-person" data-user="me" class="w-full bg-gray-800 border border-gray-700 text-sky-300 py-3.5 rounded-xl font-bold text-sm"><i class="fa-solid fa-calendar-xmark mr-1.5"></i>Mine friønsker</button>` : '') +
         `<button data-act="logout" class="w-full bg-red-950/60 border border-red-800 text-red-400 py-3.5 rounded-xl font-bold text-sm">Log ud</button></div>`;
     return h;
+}
+
+/* ---- Deling af sag (underentreprenører) ---- */
+const shareMyPeople = () => S.profiles.filter(p => p.active && p.role !== 'gaest').sort((a, b) => a.full_name.localeCompare(b.full_name, 'da'));
+function shareOwnerHtml(sp) {
+    const cos = (S.sharedCos || []).filter(c => c.project_id === sp.id && c.status === 'active');
+    let h = `<div class="border-t border-gray-800 pt-3 space-y-2"><p class="text-xs font-black text-gray-300 uppercase tracking-wide">Underentreprenører på sagen</p>`;
+    if (!cos.length) h += `<p class="text-xs text-gray-500">Ingen endnu. Alt på sagen (KS, billeder, opgaver) tilhører jer. Underentreprenørens timer ser I ikke.</p>`;
+    cos.forEach(c => {
+        const nm = ((S.sharedList || []).find(x => x.project_id === sp.id && x.role === 'owner' && x.other_company_id === c.company_id) || {}).owner_name || 'Virksomhed';
+        const ppl = (S.sharedParts || []).filter(x => x.project_id === sp.id && x.company_id === c.company_id).map(x => userName(x.user_id));
+        h += `<div class="rounded-xl border border-gray-800 bg-gray-900/70 p-3 flex items-start justify-between gap-3"><div class="min-w-0"><p class="font-bold text-white text-sm">${esc(nm)}</p><p class="text-xs text-gray-400">${ppl.length ? esc(ppl.join(', ')) : 'Ingen medarbejdere valgt endnu'}</p></div><button data-act="share-remove" data-project="${esc(sp.id)}" data-company="${esc(c.company_id)}" class="shrink-0 text-xs font-black text-red-400 border border-red-900 rounded-lg px-3 py-2">Fjern</button></div>`;
+    });
+    if (sp.status === 'aktiv') h += `<button data-act="share-invite" data-project="${esc(sp.id)}" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-handshake mr-1.5"></i>Inviter underentreprenør</button>`;
+    return h + `</div>`;
+}
+function shareSubHtml(sp) {
+    const inf = sharedInfo(sp.id) || {};
+    const mine = new Set((S.sharedParts || []).filter(x => x.project_id === sp.id && x.company_id === S.profile.company_id).map(x => x.user_id));
+    let h = `<div class="rounded-xl border border-sky-900/60 bg-sky-950/30 p-3 text-xs text-sky-200">Delt sag fra <b>${esc(inf.owner_name || 'hovedentreprenør')}</b>. KS, billeder og opgaver tilhører dem. Jeres timer er kun jeres egne.</div>` +
+        `<p class="text-xs font-black text-gray-300 uppercase tracking-wide">Hvem fra jer er med på sagen</p><div class="space-y-2">`;
+    h += shareMyPeople().map(p => { const on = mine.has(p.id); return `<button data-act="share-toggle" data-project="${esc(sp.id)}" data-user="${p.id}" class="w-full flex justify-between items-center rounded-xl p-4 border text-left ${on ? 'bg-emerald-950/40 border-emerald-500/50' : 'bg-gray-900/80 border-gray-800'}"><span class="font-bold text-white text-sm">${esc(p.full_name)}</span><span class="text-xs font-black ${on ? 'text-emerald-400' : 'text-gray-500'}">${on ? '✓ Med' : 'Ikke med'}</span></button>`; }).join('');
+    return h + `</div><button data-act="share-leave" data-project="${esc(sp.id)}" class="w-full bg-gray-800 border border-gray-700 text-red-300 py-3 rounded-xl text-sm font-bold">Forlad sagen</button>`;
+}
+const shareBody = h => { $('share-body').innerHTML = h; show('modal-share', true); };
+async function shareInvite(pid, el) {
+    const r = await sb.rpc('create_project_invite', { p_project: pid });
+    if (r.error) return toast('Kunne ikke lave kode: ' + r.error.message, 'err');
+    shareBody(`<p class="text-sm text-gray-300">Giv denne kode til underentreprenøren. Den skal skrive den under <b>Indstillinger › Deltag i en sag med kode</b>.</p>` +
+        `<div class="rounded-2xl border border-orange-500/50 bg-gray-900 py-6 text-center"><div class="text-3xl font-black tracking-[.25em] text-orange-400 select-all" id="share-code">${esc(r.data)}</div></div>` +
+        `<p class="text-xs text-gray-500">Gælder i 7 dage og kan bruges én gang. Underentreprenøren får først adgang, når de selv accepterer og vælger deres medarbejdere.</p>` +
+        `<button type="button" onclick="navigator.clipboard&&navigator.clipboard.writeText('${esc(r.data)}').then(()=>toast('Kopieret.','ok'))" class="w-full bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black text-sm">Kopiér kode</button>`);
+}
+function shareJoinOpen() {
+    shareBody(`<p class="text-sm text-gray-300">Skriv koden, du har fået fra hovedentreprenøren.</p><input id="share-code-in" class="inp text-center text-xl tracking-widest uppercase" maxlength="16" autocomplete="off" placeholder="KODE">` +
+        `<button data-act="share-join-check" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm">Fortsæt</button>`);
+}
+async function shareJoinCheck() {
+    const code = ($('share-code-in').value || '').trim().toUpperCase(); if (!code) return;
+    const r = await sb.rpc('preview_project_invite', { p_code: code });
+    if (r.error || !r.data || !r.data.length) return toast('Koden er ugyldig eller udløbet.', 'err');
+    const inv = r.data[0]; S.shareCode = code;
+    shareBody(`<div class="rounded-xl border border-sky-900/60 bg-sky-950/30 p-3 text-sm text-sky-100"><b>${esc(inv.project_name)}</b><br><span class="text-xs">ejes af ${esc(inv.owner_name)}</span></div>` +
+        `<p class="text-xs text-gray-400">Vælg de medarbejdere, der skal arbejde på sagen. Alt de opretter (KS, billeder, opgaver) tilhører ${esc(inv.owner_name)}. Jeres timer er kun jeres.</p><div class="space-y-2">` +
+        shareMyPeople().map(p => `<label class="flex items-center gap-3 rounded-xl p-4 border border-gray-800 bg-gray-900/80"><input type="checkbox" class="share-pick w-5 h-5" value="${p.id}"><span class="font-bold text-white text-sm">${esc(p.full_name)}</span></label>`).join('') + `</div>` +
+        `<button data-act="share-join-do" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm">Deltag i sagen</button>`);
+}
+async function shareJoinDo() {
+    const ids = [...document.querySelectorAll('.share-pick:checked')].map(x => x.value);
+    const r = await sb.rpc('accept_project_invite', { p_code: S.shareCode, p_users: ids });
+    if (r.error) return toast(r.error.message, 'err');
+    show('modal-share', false); S.shareCode = null; await loadCore(); renderAll(); toast('Du er med på sagen.', 'ok');
+}
+async function shareToggle(pid, uid) {
+    const cur = (S.sharedParts || []).filter(x => x.project_id === pid && x.company_id === S.profile.company_id).map(x => x.user_id);
+    const next = cur.includes(uid) ? cur.filter(x => x !== uid) : [...cur, uid];
+    const r = await sb.rpc('set_project_participants', { p_project: pid, p_users: next });
+    if (r.error) return toast(r.error.message, 'err');
+    await loadShared(); renderTeam();
+}
+async function shareRemove(pid, cid, leave) {
+    if (!confirm(leave ? 'Forlad sagen? Jeres medarbejdere mister adgangen. Det I har oprettet bliver hos hovedentreprenøren.' : 'Fjern underentreprenøren fra sagen? De mister adgangen med det samme. Det de har oprettet bliver på sagen.')) return;
+    const r = await sb.rpc('remove_project_company', { p_project: pid, p_company: cid });
+    if (r.error) return toast(r.error.message, 'err');
+    await loadCore(); renderAll(); toast(leave ? 'Du har forladt sagen.' : 'Underentreprenøren er fjernet.', 'ok');
 }
 /* ---- medarbejderoversigt: én knap, søg, ren liste, indstillinger ved klik ---- */
 const ROLE_BADGE = {
@@ -5396,7 +5485,7 @@ async function savePhotoEntry(btn) {
     if (S.gpsState === 'denied' || S.gpsState === 'fail') toast('Gemmer uden GPS-position.', 'info');
     btn.disabled = true;
     const label = btn.textContent;
-    const pid = S.currentProject, cid = S.profile.company_id, paths = [];
+    const pid = S.currentProject, cid = ownCo(S.currentProject), paths = [];
     try {
         for (let i = 0; i < tempShots.length; i++) {
             if (tempShots.length > 1) btn.textContent = 'Gemmer billede ' + (i + 1) + ' af ' + tempShots.length + '…';
@@ -6424,7 +6513,7 @@ async function insertTask(text, ids, subs) {
     ids = (ids || []).filter(Boolean); subs = (subs || []).map(s => String(s).trim()).filter(Boolean);
     let folded = false;
     if (subs.length && !S.itemsReady) { text = (text + ' (' + subs.join(', ') + ')').slice(0, 500); subs = []; folded = true; }
-    const row = { company_id: S.profile.company_id, project_id: S.currentProject, text: text.slice(0, 500), assigned_to: ids[0] || null, created_by: myId() };
+    const row = { company_id: ownCo(S.currentProject), project_id: S.currentProject, text: text.slice(0, 500), assigned_to: ids[0] || null, created_by: myId() };
     if (!S.noAssignees) row.assignees = ids;
     let res = await sb.from('tasks').insert(row).select().single();
     if (res.error && missingCol(res.error)) { S.noAssignees = true; delete row.assignees; res = await sb.from('tasks').insert(row).select().single(); }
@@ -6432,7 +6521,7 @@ async function insertTask(text, ids, subs) {
     mergeRow(S.tasks, res.data);
     pushAssign(ids, 'Ny opgave til dig', text, 'tasks');
     if (subs.length) {
-        const rows = subs.map((s, i) => ({ company_id: S.profile.company_id, task_id: res.data.id, text: s.slice(0, 300), sort: i, created_by: myId() }));
+        const rows = subs.map((s, i) => ({ company_id: res.data.company_id, task_id: res.data.id, text: s.slice(0, 300), sort: i, created_by: myId() }));
         const r2 = await sb.from('task_items').insert(rows).select();
         if (r2.error) fail(r2.error); else (r2.data || []).forEach(r => mergeRow(S.taskItems, r));
     }
@@ -6458,7 +6547,7 @@ async function addItems(taskId, subs) {
     subs = subs.map(s => String(s).trim()).filter(Boolean);
     if (!subs.length || !S.itemsReady) return !subs.length;
     const base = taskItemsOf(taskId).length;
-    const rows = subs.map((s, i) => ({ company_id: S.profile.company_id, task_id: taskId, text: s.slice(0, 300), sort: base + i, created_by: myId() }));
+    const rows = subs.map((s, i) => ({ company_id: (S.tasks.find(x => x.id === taskId) || {}).company_id || S.profile.company_id, task_id: taskId, text: s.slice(0, 300), sort: base + i, created_by: myId() }));
     const { data, error } = await sb.from('task_items').insert(rows).select();
     if (error) { fail(error); return false; }
     (data || []).forEach(r => mergeRow(S.taskItems, r));
@@ -7086,7 +7175,7 @@ async function cpSave(btn) {
             if (error) throw error;
             mergeRow(S.photos, data); cpCloseModal(); renderAll(); toast('Ændringerne er gemt.', 'ok'); return;
         }
-        const pid = S.currentProject, cid = S.profile.company_id, paths = [];
+        const pid = S.currentProject, cid = ownCo(S.currentProject), paths = [];
         for (let i = 0; i < CP.shots.length; i++) {
             if (CP.shots.length > 1) btn.textContent = 'Gemmer billede ' + (i + 1) + ' af ' + CP.shots.length + '…';
             const path = cid + '/' + pid + '/' + newUuid() + '.jpg';
@@ -9143,7 +9232,7 @@ async function saveQuickMulti(btn) {
         if (ks) {
             if (S.gpsPromise) await S.gpsPromise;
             const gps = (S.gps && Date.now() - S.gps.ts < 15 * 60000) ? S.gps : null;
-            const row = { company_id: S.profile.company_id, project_id: pid, user_id: myId(), kind: 'ks', image_path: null, category: $('qm-ks-cat').value || null, note: ksNote, ...(qLv ? { safety_level: qLv } : {}),
+            const row = { company_id: ownCo(pid), project_id: pid, user_id: myId(), kind: 'ks', image_path: null, category: $('qm-ks-cat').value || null, note: ksNote, ...(qLv ? { safety_level: qLv } : {}),
                 lat: gps ? gps.lat : null, lng: gps ? gps.lng : null, gps_accuracy: gps ? Math.round(gps.accuracy * 10) / 10 : null, gps_at: gps ? new Date(gps.ts).toISOString() : null };
             const k = await photoWrite(row, pl => sb.from('photo_entries').insert(pl).select().single());
             if (k.error) { ksOk = false; toast('Timerne er gemt, men KS-punktet kunne ikke gemmes: ' + errText(k.error)); }
@@ -11400,6 +11489,13 @@ async function handleAct(act, el) {
         case 'edit-shift': return isManager() ? openShiftModal(d.user, d.date) : undefined;
         case 'copy-shifts': return copyLastWeek();
         case 'toggle-member': return toggleMember(d.project, d.user);
+        case 'share-invite': return shareInvite(d.project, el);
+        case 'share-join-open': return shareJoinOpen();
+        case 'share-join-check': return shareJoinCheck();
+        case 'share-join-do': return shareJoinDo();
+        case 'share-toggle': return shareToggle(d.project, d.user);
+        case 'share-remove': return shareRemove(d.project, d.company, false);
+        case 'share-leave': return shareRemove(d.project, S.profile.company_id, true);
         case 'project-status': return setProjectStatus(d.project);
         case 'new-project': return openNewCaseModal();
         case 'toggle-active': return setActive(d.user, d.val === '1');

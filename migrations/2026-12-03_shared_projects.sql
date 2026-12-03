@@ -1,0 +1,11 @@
+-- Sagsdeling (underentreprenører). Anvendt via MCP: shared_projects_core, shared_projects_rpcs,
+-- shared_projects_invite_code_fix, shared_projects_relax_fks.
+-- Tabeller: project_companies, project_participants, project_invites.
+-- Funktioner: private.project_owner/shared_member/shared_manager/force_owner_company;
+-- RPC: create_project_invite, preview_project_invite, accept_project_invite,
+--      set_project_participants, remove_project_company, list_shared_projects.
+-- Additive policies (*_shared_*) + trigger aa_force_owner (company_id -> sagens ejer).
+-- FK'er på bruger (photo_entries.user_id, tasks.created_by, task_updates/ks_updates.user_id) og
+-- time_entries.project_id er gjort enkle (ikke længere sammensat med company_id).
+-- Også anvendt: shared_projects_list_fn_v2 (other_company_id), entreprenor_guest_ks
+-- (private.is_entr_guest + policies photos_entr_insert/select/delete: entreprenør-gæst må oprette egne KS på sager med tildelt opgave).
