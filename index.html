@@ -570,6 +570,7 @@
                     <button onclick="switchPcView('plan')" id="pc-nav-plan" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-chart-gantt w-4 text-center"></i><span id="pc-nav-plan-label">Planlægning</span></button>
                     <button onclick="switchPcView('timers')" id="pc-nav-timers" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-clock w-4 text-center"></i><span>Timer &amp; Løngodkendelse</span></button>
                     <button onclick="switchPcView('ks')" id="pc-nav-ks" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-map-location-dot w-4 text-center"></i><span>Kvalitetssikring</span></button>
+                    <button onclick="switchPcView('skov')" id="pc-nav-skov" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-tree w-4 text-center"></i><span>Skov</span></button>
                     <button onclick="switchPcView('comp')" id="pc-nav-comp" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-gauge-high w-4 text-center"></i><span>Komprimering</span></button>
                     <button onclick="switchPcView('cal')" id="pc-nav-cal" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-calendar-days w-4 text-center"></i><span>Kalender</span></button>
                     <button onclick="switchPcView('contacts')" id="pc-nav-contacts" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-address-book w-4 text-center"></i><span>Kontakt</span></button>
@@ -738,6 +739,7 @@
                 <div id="pc-view-conv" class="hidden bg-card border border-card rounded-2xl p-6"><div class="cv-root"></div></div>
                 <div id="pc-view-cal" class="hidden bg-card border border-card rounded-2xl p-6"><div class="cal-root"></div></div>
                 <div id="pc-view-contacts" class="hidden max-w-2xl"><div class="contacts-root space-y-3"></div></div>
+                <div id="pc-view-skov" class="hidden max-w-3xl"><div class="skov-root"></div></div>
                 <div id="pc-view-comp" class="hidden max-w-3xl"><div class="comp-root"></div></div>
 
                 <div id="pc-view-tasks" class="hidden bg-card border border-card rounded-2xl p-6 space-y-4">
@@ -933,7 +935,9 @@
             <div id="tab-conv" class="hidden"><div class="cv-root"></div></div>
             <div id="tab-cal" class="hidden"><div class="cal-root"></div></div>
             <div id="tab-contacts" class="hidden"><div class="contacts-root space-y-3"></div></div>
+            <div id="tab-skov" class="hidden"><div class="skov-root"></div></div>
             <div id="tab-comp" class="hidden"><div class="comp-root"></div></div>
+            <input id="skov-file" type="file" accept=".geojson,.json,.zip,application/json,application/zip" class="hidden" onchange="skUpload(this)">
             <input id="lab-file-input" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" class="hidden" onchange="labUpload(this)">
 
             <!-- ADMIN / PROFIL -->
@@ -947,6 +951,7 @@
             <button onclick="switchTab('home')" id="nav-home" class="flex flex-col items-center active-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-house text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Hjem</span></button>
             <button onclick="switchTab('overview')" id="nav-overview" style="display:none" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-chart-column text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Overblik</span></button>
             <button onclick="switchTab('ks')" id="nav-ks" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-camera text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">KS</span></button>
+            <button onclick="switchTab('skov')" id="nav-skov" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-tree text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Skov</span></button>
             <button onclick="switchTab('comp')" id="nav-comp" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-gauge-high text-xl"></i><span class="text-[11px] font-bold mt-1 truncate">Komprimering</span></button>
             <button onclick="switchTab('map')" id="nav-map" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-map text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Kort</span></button>
             <button onclick="switchTab('timer')" id="nav-timer" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-clock text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Timer</span></button>
@@ -1518,8 +1523,9 @@ const isEntr = () => isGuest() && S.profile.guest_kind === 'entreprenor';   // E
 const isTilsyn = () => isGuest() && S.profile.guest_kind === 'tilsyn';   // Bygherre / Tilsyn: gæst, der også må oprette fejl og mangler + sikkerhed
 const PLAN_KOMPLET = ['conv', 'plan', 'map', 'materials', 'tasks'];
 const PLAN_FORS_OFF = ['time'];   // Bygherre: ingen timer og løn
-const planOf = () => { const p = S.company && S.company.modules && S.company.modules.plan; return p === 'standard' ? 'standard' : p === 'bygherre' ? 'bygherre' : 'komplet'; };
-const modOn = k => !(S.company && S.company.modules && typeof S.company.modules === 'object' && S.company.modules[k] === false) && !(planOf() === 'standard' && PLAN_KOMPLET.includes(k)) && !(planOf() === 'bygherre' && PLAN_FORS_OFF.includes(k));
+const PLAN_SKOV_OFF = ['time', 'plan', 'map', 'materials', 'tasks'];   // Skov: afdeling, kort og kontrol – ingen timer, planlægning, materialer eller byggepladskort
+const planOf = () => { const p = S.company && S.company.modules && S.company.modules.plan; return p === 'standard' ? 'standard' : p === 'bygherre' ? 'bygherre' : p === 'skov' ? 'skov' : 'komplet'; };
+const modOn = k => !(S.company && S.company.modules && typeof S.company.modules === 'object' && S.company.modules[k] === false) && !(planOf() === 'standard' && PLAN_KOMPLET.includes(k)) && !(planOf() === 'bygherre' && PLAN_FORS_OFF.includes(k)) && !(planOf() === 'skov' && PLAN_SKOV_OFF.includes(k));
 const FEATS = [['time', 'Timer', 'fa-clock'], ['ks', 'Kvalitetssikring (KS)', 'fa-camera'], ['map', 'Byggepladskort', 'fa-map'], ['materials', 'Materialemodtagelse', 'fa-truck-ramp-box'], ['tasks', 'Opgaver og pakkelister', 'fa-list-check'], ['plan', 'Planlægning', 'fa-chart-gantt'], ['conv', 'Beskeder', 'fa-comments'], ['voice', 'Indtaling (stemme)', 'fa-microphone'], ['compact', 'Komprimeringskontrol', 'fa-gauge-high']];
 /* Funktion pr. medarbejder: tildelt af admin (profiles.features) – og aldrig ud over virksomhedens pakke (modOn). Uden valg gælder gamle standarder. */
 function uAllows(p, k) {
@@ -1553,7 +1559,7 @@ async function setCompanyIndustry(cid, val) {
     if (r.error) console.error(r.error);
 }
 const placeW = pl => {
-    const sg = lbl('sag', ''), d = hasShifts() ? (pl ? 'afdelinger' : 'afdeling') : planOf() === 'bygherre' ? (pl ? 'huse' : 'hus') : (pl ? 'sager' : 'sag');
+    const sg = lbl('sag', ''), d = hasShifts() || skovCo() ? (pl ? 'afdelinger' : 'afdeling') : planOf() === 'bygherre' ? (pl ? 'huse' : 'hus') : (pl ? 'sager' : 'sag');
     const w = pl ? lbl('sager', sg ? sg + (/e$/i.test(sg) ? 'r' : 'er') : d) : lbl('sag', d);
     return w.charAt(0).toLowerCase() + w.slice(1);
 };
@@ -1578,6 +1584,9 @@ function applyIndustry() {
     ['nav-cal', 'pc-nav-cal', 'tab-cal', 'pc-view-cal'].forEach(id => set($(id), !isLoen()));
     ['nav-contacts', 'pc-nav-contacts', 'tab-contacts', 'pc-view-contacts'].forEach(id => set($(id), !isLoen()));
     if (isLoen()) { if (S.pcView === 'cal' || S.pcView === 'contacts') switchPcView('overview'); if (S.mobTab === 'cal' || S.mobTab === 'contacts' || S.mobTab === 'home') switchTab('timer'); }
+    ['nav-skov', 'pc-nav-skov', 'tab-skov', 'pc-view-skov'].forEach(id => set($(id), skovOn()));
+    if (!skovOn() && S.pcView === 'skov') switchPcView('overview');
+    if (!skovOn() && S.mobTab === 'skov') switchTab('home');
     ['nav-comp', 'pc-nav-comp', 'tab-comp', 'pc-view-comp'].forEach(id => set($(id), compactOn()));
     if (!compactOn() && S.pcView === 'comp') switchPcView('overview');
     if (!compactOn() && S.mobTab === 'comp') switchTab('home');
@@ -2554,7 +2563,7 @@ function renderTilsynStat() {
 }
 function renderAll() {
     try { uiSync(); } catch (e) { /* ignore */ }
-    [renderTilsynStat, renderChrome, renderProjectSelectors, renderKpis, renderMobOverview, renderPcOverview, renderPcTimersList, renderTimerTab, renderPayroll, renderPhotos, renderComp, renderTasks, renderShifts, renderClock, renderQuick, renderTeam, renderPlanUi, renderUgeplan, updateMaps]
+    [renderTilsynStat, renderChrome, renderProjectSelectors, renderKpis, renderMobOverview, renderPcOverview, renderPcTimersList, renderTimerTab, renderPayroll, renderPhotos, renderComp, renderSkov, renderTasks, renderShifts, renderClock, renderQuick, renderTeam, renderPlanUi, renderUgeplan, updateMaps]
         .forEach(f => { try { f(); } catch (e) { console.error(f.name, e); } });
 }
 
@@ -4559,7 +4568,7 @@ function saCustHtml() {
         `<div><label class="lbl">Navn</label><input data-sa-f="name" class="inp" maxlength="120" value="${esc(c.name)}"></div>` +
         `<div class="grid grid-cols-3 gap-2"><div><label class="lbl">Brugere (nu ${c.n_interne})</label><input data-sa-f="max_int" type="number" min="0" class="inp" value="${c.max_interne}"></div><div><label class="lbl">Gæster (nu ${c.n_gaest})</label><input data-sa-f="max_guest" type="number" min="0" class="inp" value="${c.max_gaest}"></div><div><label class="lbl">Prøve til</label><input data-sa-f="trial" type="date" class="inp" value="${esc(String(c.trial_ends_at || '').slice(0, 10))}"></div></div>` +
         `<span class="lbl">Tillæg på timeregistrering</span><div class="space-y-1.5">${saAllowHtml(c.id)}</div><p class="text-[10px] text-gray-500">Slås til og fra med det samme. Medarbejderne ser en kontakt pr. dag.</p>` +
-        `<span class="lbl">Pakke</span><select data-sa-f="plan" class="inp"><option value="komplet" ${['standard', 'bygherre'].includes((c.modules || {}).plan) ? '' : 'selected'}>Udvidet (alt)</option><option value="bygherre" ${(c.modules || {}).plan === 'bygherre' ? 'selected' : ''}>Bygherre (uden timer og løn)</option><option value="standard" ${(c.modules || {}).plan === 'standard' ? 'selected' : ''}>Standard (Timer og KS)</option></select><p class="text-[10px] text-gray-500">Standard slår Beskeder, Planlægning, Byggepladskort, Opgaver og Materialer fra – uanset modulerne nedenfor. Forsikring slår Timer fra.</p>` +
+        `<span class="lbl">Pakke</span><select data-sa-f="plan" class="inp"><option value="komplet" ${['standard', 'bygherre', 'skov'].includes((c.modules || {}).plan) ? '' : 'selected'}>Udvidet (alt)</option><option value="skov" ${(c.modules || {}).plan === 'skov' ? 'selected' : ''}>Skov (afdeling, kort og kontrol)</option><option value="bygherre" ${(c.modules || {}).plan === 'bygherre' ? 'selected' : ''}>Bygherre (uden timer og løn)</option><option value="standard" ${(c.modules || {}).plan === 'standard' ? 'selected' : ''}>Standard (Timer og KS)</option></select><p class="text-[10px] text-gray-500">Standard slår Beskeder, Planlægning, Byggepladskort, Opgaver og Materialer fra – uanset modulerne nedenfor. Forsikring slår Timer fra.</p>` +
         `<span class="lbl">Pris til denne kunde</span><div class="grid grid-cols-2 gap-3"><div><label class="lbl">Rabat (%)</label><input data-sa-f="discount" type="number" min="0" max="90" class="inp" value="${esc((c.modules || {}).discount_pct || '')}" placeholder="0"></div><div><label class="lbl">Aftalt pris (kr./md.)</label><input data-sa-f="agreed" type="number" min="0" max="1000000" class="inp" value="${esc((c.modules || {}).agreed_price || '')}" placeholder="Efter prisliste"></div></div><p class="text-[10px] text-gray-500">Rabatten gælder kun denne kunde. En aftalt pris erstatter prislisten, fx til Bygherre. Begge indgår i oversigtens månedlige beløb.</p>` +
         `<span class="lbl">Moduler</span><div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${saModsHtml(c.modules)}</div><span class="lbl">Egne navne (tomt = standard)</span><div class="grid grid-cols-2 gap-2">${saLabsHtml(c.labels)}</div>` +
         `<div class="border-t border-gray-800 pt-3 space-y-2"><span class="lbl">Logo (på kundens PDF\'er)</span>` + logoBoxHtml(S.sa.logo && S.sa.logo.cid === c.id ? S.sa.logo.b64 : null, 'sa-logo-file', 'sa-logo-del', 'Kunden kan selv skifte det under Indstillinger. PNG eller JPG.') + `</div>` +
@@ -4600,7 +4609,7 @@ function saMapHtml() {
 function saVals() {
     const B = $('sa-main'), f = n => { const e = B.querySelector('[data-sa-f="' + n + '"]'); return e ? e.value.trim() : ''; };
     const modules = {}; B.querySelectorAll('[data-sa-mod]').forEach(e => { if (e.dataset.saMod === 'compact') { if (e.checked) modules.compact = true; } else if (!e.checked) modules[e.dataset.saMod] = false; });
-    modules.plan = ['standard', 'bygherre'].includes(f('plan')) ? f('plan') : 'komplet';
+    modules.plan = ['standard', 'bygherre', 'skov'].includes(f('plan')) ? f('plan') : 'komplet';
     const dp = Math.round(Number(f('discount'))), ap = Math.round(Number(f('agreed')));
     if (dp > 0 && dp <= 90) modules.discount_pct = dp;
     if (ap > 0 && ap <= 1000000) modules.agreed_price = ap;
@@ -5130,7 +5139,7 @@ function empModalHtml(id) {
     if (admin && !g && industry() === 'haandvaerk') {
         const avail = FEATS.filter(([k]) => k === 'compact' ? compactCo() : modOn(k));
         h += p.role === 'admin' ? `<p class="text-xs text-gray-400 bg-gray-900 border border-gray-800 rounded-xl p-3"><i class="fa-solid fa-key text-orange-500 mr-1.5"></i>Admin har adgang til alle funktioner i pakken.</p>`
-            : (('features' in p && avail.length) ? `<div><span class="lbl">Funktioner (${({ standard: 'Standard', bygherre: 'Bygherre' })[planOf()] || 'Udvidet'})</span><div class="space-y-1.5">${avail.map(([k, t, ic]) => `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl p-3.5 cursor-pointer"><span class="font-black text-sm text-white"><i class="fa-solid ${ic} text-orange-500 mr-1.5"></i>${t}</span><input type="checkbox" data-chg="emp-feat" data-k="${k}" data-user="${p.id}" ${uAllows(p, k) ? 'checked' : ''} class="w-6 h-6 accent-orange-500"></label>`).join('')}</div>${planOf() === 'standard' ? '<p class="text-[11px] text-gray-500 mt-1">Beskeder, Planlægning, Byggepladskort, Opgaver og Materialer er ikke med i Standard. Skift til Komplet for at give adgang.</p>' : ''}</div>` : '');
+            : (('features' in p && avail.length) ? `<div><span class="lbl">Funktioner (${({ standard: 'Standard', bygherre: 'Bygherre', skov: 'Skov' })[planOf()] || 'Udvidet'})</span><div class="space-y-1.5">${avail.map(([k, t, ic]) => `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl p-3.5 cursor-pointer"><span class="font-black text-sm text-white"><i class="fa-solid ${ic} text-orange-500 mr-1.5"></i>${t}</span><input type="checkbox" data-chg="emp-feat" data-k="${k}" data-user="${p.id}" ${uAllows(p, k) ? 'checked' : ''} class="w-6 h-6 accent-orange-500"></label>`).join('')}</div>${planOf() === 'standard' ? '<p class="text-[11px] text-gray-500 mt-1">Beskeder, Planlægning, Byggepladskort, Opgaver og Materialer er ikke med i Standard. Skift til Komplet for at give adgang.</p>' : ''}</div>` : '');
     }
     if (admin && 'lang' in p) h += row('Sprog', `<select data-chg="staff-lang" data-user="${p.id}" class="inp" aria-label="Sprog">${Object.keys(UG_LANGS).map(l => `<option value="${l}" ${(p.lang || 'da') === l ? 'selected' : ''}>${UG_LANGS[l]}</option>`).join('')}</select>`);
     if (admin && !g && 'employee_no' in p) h += row('Medarbejdernummer (til løn)', `<input data-chg="set-eno" data-user="${p.id}" class="inp" maxlength="30" value="${esc(p.employee_no || '')}" placeholder="Valgfrit">`);
@@ -6025,7 +6034,7 @@ function openPhotoModal(kind) {
         fillCatOptions(); $('pf-cat').value = isTilsyn() ? (S.tilsynCat || 'Afvigelse') : '';
         setPhotoMode('pf', kind);
         show('pf-w-ho', !!S.hoNew && kind === 'ks'); $('pf-ho-due').value = ''; if (S.hoNew && kind === 'ks') $('pf-cat').value = 'Afvigelse';
-        extraFormReset(kind); safeFormReset();
+        extraFormReset(kind); safeFormReset(); skPreApply();
         renderVoiceBoxes();
         renderGpsStatus();
         show('modal-photo-note', true);
@@ -7855,10 +7864,330 @@ function renderMobOverview() {
 
 /* ---- pc-overblik: KS i fokus (åbne punkter, fordeling, pr. sag) ---- */
 
+/* ------------------------------ SKOV (Naturstyrelsen) ------------------------------
+   Egen pakke (companies.modules.plan = 'skov'). En afdeling er en sag.
+   Kortlag (GeoJSON / shapefil) ligger i skov_layers, kontrolskemaer i skov_checks, og skader m.m. er almindelige KS-punkter (Afvigelse). */
+const skovCo = () => planOf() === 'skov';
+const skovOn = () => !!S.profile && !isGuest() && skovCo() && myOn('ks');
+const SK = { info: {}, layers: [], checks: [], at: 0, busy: false, tab: 'afd', map: null, grp: null, me: null, meMk: null, watch: null, sig: '', kind: 'pas_paa', err: '' };
+const SK_KINDS = { pas_paa: ['Pas På-områder', '#dc2626'], spor: ['Spor', '#f59e0b'], hugst: ['Hugstområde', '#16a34a'], andet: ['Andet', '#2563eb'] };
+const SK_PTS = ['Skade på blivende træ', 'Køreskade / dybt spor', 'Kvas mangler på spor', 'For høje stød', 'Skade i Pas På-område', 'Andet'];
+/* UDKAST til kontrolpunkter (maskinskovning, tynding). Rettes sammen med Naturstyrelsen – grænserne skal bekræftes. */
+const SK_ITEMS = [
+    { k: 'blivende', t: 'Skader på blivende træer', u: '%', max: 2 },
+    { k: 'spordybde', t: 'Spordybde', u: 'cm', max: 10 },
+    { k: 'sporbredde', t: 'Sporbredde', u: 'm' },
+    { k: 'sporafstand', t: 'Afstand mellem spor', u: 'm' },
+    { k: 'kvas', t: 'Kvas på sporene' },
+    { k: 'stoed', t: 'Stødhøjde' },
+    { k: 'paspaa', t: 'Pas På-områder skånet' }
+];
+const SK_RES = { godkendt: ['Godkendt', 'text-emerald-300 border-emerald-700/60 bg-emerald-950/40'], bemaerkning: ['Bemærkninger', 'text-amber-300 border-amber-700/60 bg-amber-950/40'], afvigelse: ['Afvigelse', 'text-red-300 border-red-700/60 bg-red-950/40'] };
+const SK_RATE = { ok: ['I orden', 'godkendt'], bem: ['Bemærkning', 'bemaerkning'], afv: ['Afvigelse', 'afvigelse'] };
+const skCacheKey = () => 'unisjak-skov-' + (S.profile ? S.profile.company_id : '');
+async function skovEnsure(force) {
+    if (!skovOn() || SK.busy || (!force && Date.now() - SK.at < 30000)) return;
+    SK.busy = true;
+    try {
+        const [a, b, c] = await Promise.all([sb.from('skov_info').select('*'), sb.from('skov_layers').select('*').order('created_at'), sb.from('skov_checks').select('*').order('created_at', { ascending: false })]);
+        const er = a.error || b.error || c.error; if (er) throw er;
+        SK.info = {}; (a.data || []).forEach(r => { SK.info[r.project_id] = r; });
+        SK.layers = b.data || []; SK.checks = c.data || []; SK.at = Date.now(); SK.err = '';
+        try { localStorage.setItem(skCacheKey(), JSON.stringify({ info: SK.info, layers: SK.layers, checks: SK.checks })); } catch (e) { /* fuld */ }
+    } catch (e) {
+        SK.at = Date.now() - 20000;
+        let ok = false; try { const j = JSON.parse(localStorage.getItem(skCacheKey()) || 'null'); if (j) { SK.info = j.info || {}; SK.layers = j.layers || []; SK.checks = j.checks || []; ok = true; } } catch (x) { /* ingen */ }
+        if (!isNetErr(e)) { console.error(e); SK.err = /relation|does not exist|schema cache/i.test(errText(e)) ? 'Skov er ikke slået til i databasen endnu.' : errText(e); }
+        else if (!ok) SK.err = 'Ingen forbindelse og intet gemt kort endnu.';
+    } finally { SK.busy = false; SK.sig = ''; renderSkov(); }
+}
+const skProj = () => S.currentProject;
+const skLayers = () => SK.layers.filter(l => l.project_id === skProj());
+const skChecks = () => SK.checks.filter(c => c.project_id === skProj());
+const skPoints = () => S.photos.filter(p => p.project_id === skProj() && p.kind === 'ks' && p.category === 'Afvigelse');
+const skRoot = () => [...document.querySelectorAll('.skov-root')].find(e => e.offsetParent !== null) || null;
+/* ---- geometri ---- */
+function skRings(g) {
+    if (!g) return [];
+    if (g.type === 'Polygon') return [g.coordinates];
+    if (g.type === 'MultiPolygon') return g.coordinates;
+    if (g.type === 'GeometryCollection') return (g.geometries || []).flatMap(skRings);
+    return [];
+}
+function skInRing(x, y, ring) { let ins = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) ins = !ins; } return ins; }
+function skInPoly(x, y, poly) { if (!poly.length || !skInRing(x, y, poly[0])) return false; for (let i = 1; i < poly.length; i++) if (skInRing(x, y, poly[i])) return false; return true; }
+function skDistRing(lat, lng, ring) {   // meter til nærmeste kant
+    const k = Math.cos(lat * Math.PI / 180), m = 111320; let best = Infinity;
+    for (let i = 0; i < ring.length - 1; i++) {
+        const ax = (ring[i][0] - lng) * k * m, ay = (ring[i][1] - lat) * m, bx = (ring[i + 1][0] - lng) * k * m, by = (ring[i + 1][1] - lat) * m, dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+        const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0, px = ax + t * dx, py = ay + t * dy; best = Math.min(best, Math.hypot(px, py));
+    }
+    return best;
+}
+function skFeatures(l) { const g = l.geojson; return !g ? [] : g.type === 'FeatureCollection' ? (g.features || []) : g.type === 'Feature' ? [g] : [{ type: 'Feature', properties: {}, geometry: g }]; }
+function skPasPaa(lat, lng) {   // { inside: navn|null, near: {name, d}|null }
+    let inside = null, near = null;
+    skLayers().filter(l => l.kind === 'pas_paa').forEach(l => skFeatures(l).forEach(f => skRings(f.geometry).forEach(poly => {
+        const nm = (f.properties && (f.properties.navn || f.properties.name || f.properties.NAVN)) || l.name;
+        if (skInPoly(lng, lat, poly)) inside = inside || nm;
+        else { const d = skDistRing(lat, lng, poly[0]); if (d < 25 && (!near || d < near.d)) near = { name: nm, d }; }
+    })));
+    return { inside, near };
+}
+/* ---- visning ---- */
+function renderSkov() {
+    const roots = [...document.querySelectorAll('.skov-root')];
+    if (!skovOn()) { roots.forEach(e => { e.innerHTML = ''; }); return; }
+    const root = skRoot(); if (!root) return;
+    roots.forEach(e => { if (e !== root) e.innerHTML = ''; });
+    const pid = skProj(), pr = pid ? proj(pid) : null;
+    const sig = [SK.tab, pid, SK.err, SK.at && 1, SK.layers.length, SK.checks.length, (SK.info[pid] || {}).updated_at, skPoints().map(p => p.id + (p.dev_closed_at ? 'c' : '')).join(',')].join('|');
+    if (sig === SK.sig && root.innerHTML) return;
+    SK.sig = sig; skMapStop();
+    if (!SK.at && !SK.busy) { skovEnsure(true); }
+    const tabs = [['afd', 'Afdeling', 'fa-tree'], ['map', 'Kort', 'fa-map-location-dot'], ['kon', 'Kontrol', 'fa-clipboard-check']];
+    const seg = `<div class="grid grid-cols-3 gap-2">${tabs.map(([k, l, ic]) => `<button type="button" data-act="skov-tab" data-tab="${k}" class="py-3.5 rounded-xl text-sm font-black border ${SK.tab === k ? 'brand-orange text-white border-transparent' : 'bg-gray-800 border-gray-700 text-gray-200'}"><i class="fa-solid ${ic} mr-1.5"></i>${l}</button>`).join('')}</div>`;
+    let body;
+    if (SK.err) body = `<div class="bg-card border border-card rounded-2xl p-5 text-sm text-amber-300 font-bold">${esc(SK.err)}</div>`;
+    else if (!pr) body = `<div class="bg-card border border-card rounded-2xl p-5 text-sm text-gray-400">Vælg først en ${esc(placeW())}.</div>`;
+    else body = SK.tab === 'map' ? skMapHtml() : SK.tab === 'kon' ? skKonHtml() : skAfdHtml(pr);
+    root.innerHTML = `<div class="space-y-4">${seg}${body}</div>`;
+    if (SK.tab === 'map' && pr && !SK.err) setTimeout(skMapInit, 30);
+}
+function skDays(a, b) { return a && b ? Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 86400000) : null; }
+function skAfdHtml(pr) {
+    const inf = SK.info[pr.id] || {}, pts = skPoints(), open = pts.filter(p => !p.dev_closed_at), ch = skChecks(), mgr = isManager();
+    const row = (l, v) => v ? `<div class="flex justify-between gap-3 text-sm"><span class="text-gray-400">${l}</span><span class="font-black text-white text-right">${esc(v)}</span></div>` : '';
+    const d = skDays(inf.anmeldt_at, inf.ankomst_at);
+    const warn = d != null && d < 5 ? `<p class="text-xs font-bold text-amber-300"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Meldt ${d < 0 ? 'efter ankomst' : d + (d === 1 ? ' dag' : ' dage') + ' før ankomst'} – mindre end 5 dage.</p>` : '';
+    const last = ch[0];
+    const tile = (n, l, c) => `<div class="bg-card border border-card rounded-xl p-3 text-center"><p class="text-2xl font-black ${c}">${n}</p><p class="text-[10px] font-bold uppercase text-gray-400">${l}</p></div>`;
+    const card = `<div class="bg-card border border-card rounded-2xl p-4 space-y-2"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-[11px] font-black uppercase text-orange-400">Afdeling</p><h3 class="font-black text-white text-lg leading-tight">${esc(projLabel(pr))}</h3></div>${mgr ? `<button type="button" data-act="skov-info" class="shrink-0 bg-gray-800 border border-gray-700 text-gray-200 px-3 py-2.5 rounded-xl text-xs font-black"><i class="fa-solid fa-pen mr-1"></i>Ret</button>` : ''}</div>` +
+        (row('Skov', inf.skov) + row('Areal', inf.areal_ha != null ? String(inf.areal_ha).replace('.', ',') + ' ha' : '') + row('Hugstform', inf.hugstform) + row('Arbejdet meldt', inf.anmeldt_at ? dkFull(inf.anmeldt_at) : '') + row('Ankomst', inf.ankomst_at ? dkFull(inf.ankomst_at) : '') || '<p class="text-xs text-gray-400">Ingen oplysninger endnu.' + (mgr ? ' Tryk på Ret.' : '') + '</p>') + warn + (inf.note ? `<p class="text-xs text-gray-300 whitespace-pre-line">${esc(inf.note)}</p>` : '') + `</div>`;
+    const tiles = `<div class="grid grid-cols-3 gap-2">${tile(open.length, 'Åbne punkter', open.length ? 'text-amber-300' : 'text-emerald-300')}${tile(pts.length - open.length, 'Lukkede', 'text-emerald-300')}${tile(ch.length, 'Kontroller', 'text-sky-300')}</div>`;
+    const lastCard = last ? `<div class="bg-card border border-card rounded-xl p-3 flex items-center justify-between gap-2"><div class="min-w-0"><p class="text-[11px] font-bold text-gray-400">Seneste ${last.kind === 'kontrol' ? 'kontrol' : 'egenopfølgning'} · ${dkWhen(last.created_at)}</p></div><span class="shrink-0 border ${SK_RES[last.result][1]} px-2 py-1 rounded-lg text-xs font-black">${SK_RES[last.result][0]}</span></div>` : '';
+    const chips = `<div><p class="lbl">Nyt punkt med billede og position</p><div class="grid grid-cols-2 gap-2">${SK_PTS.map(t => `<button type="button" data-act="skov-pt" data-t="${esc(t)}" class="bg-gray-800 border border-gray-700 text-gray-100 py-3.5 px-2 rounded-xl text-xs font-black active:scale-[.98]"><i class="fa-solid fa-camera mr-1.5 text-orange-400"></i>${esc(t)}</button>`).join('')}</div></div>`;
+    const acts = `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="skov-chk" data-kind="egen" class="brand-orange text-white py-4 rounded-2xl font-black shadow active:scale-[.98]"><i class="fa-solid fa-clipboard-check mr-1.5"></i>Egenopfølgning</button><button type="button" data-act="skov-chk" data-kind="kontrol" class="bg-gray-800 border border-gray-700 text-gray-100 py-4 rounded-2xl font-black active:scale-[.98]"><i class="fa-solid fa-magnifying-glass mr-1.5"></i>Kontrol</button></div>`;
+    const pdf = `<button type="button" data-act="skov-pdf" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-file-pdf mr-1.5 text-orange-400"></i>Hent rapport (PDF)</button>`;
+    return card + tiles + lastCard + acts + chips + pdf;
+}
+function skKonHtml() {
+    const ch = skChecks();
+    const list = ch.length ? ch.map(c => { const n = Object.values(c.data || {}).filter(v => v && v.r === 'afv').length; return `<div data-act="skov-view" data-id="${c.id}" class="bg-card border border-card rounded-xl p-3 cursor-pointer space-y-1"><div class="flex items-center justify-between gap-2"><span class="font-black text-white text-sm">${c.kind === 'kontrol' ? 'Kontrol' : 'Egenopfølgning'}</span><span class="border ${SK_RES[c.result][1]} px-2 py-1 rounded-lg text-xs font-black">${SK_RES[c.result][0]}</span></div><p class="text-[11px] text-gray-400">${dkWhen(c.created_at)} · ${esc(userName(c.created_by))}${n ? ' · ' + n + (n === 1 ? ' afvigelse' : ' afvigelser') : ''}</p></div>`; }).join('')
+        : '<p class="text-sm text-gray-400 py-8 text-center">Ingen kontroller endnu på denne afdeling.</p>';
+    return `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="skov-chk" data-kind="egen" class="brand-orange text-white py-4 rounded-2xl font-black shadow"><i class="fa-solid fa-clipboard-check mr-1.5"></i>Egenopfølgning</button><button type="button" data-act="skov-chk" data-kind="kontrol" class="bg-gray-800 border border-gray-700 text-gray-100 py-4 rounded-2xl font-black"><i class="fa-solid fa-magnifying-glass mr-1.5"></i>Kontrol</button></div><div class="space-y-2">${list}</div>`;
+}
+/* ---- kort ---- */
+function skMapHtml() {
+    const ls = skLayers(), mgr = isManager();
+    const leg = ls.length ? `<div class="flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-bold text-gray-300">${ls.map(l => `<span class="inline-flex items-center gap-1"><i class="inline-block w-3 h-3 rounded-sm" style="background:${SK_KINDS[l.kind][1]}"></i>${esc(l.name)}${mgr ? `<button type="button" data-act="skov-lay-del" data-id="${l.id}" class="text-gray-500 ml-0.5" title="Fjern lag"><i class="fa-solid fa-xmark"></i></button>` : ''}</span>`).join('')}</div>` : '<p class="text-xs text-gray-400">' + (mgr ? 'Der er ikke lagt noget kort på denne afdeling endnu. Upload Pas På-områder, spor og hugstområde nedenfor.' : 'Der er ikke lagt noget kort op endnu.') + '</p>';
+    const up = mgr ? `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><p class="lbl !mb-0">Upload kort (GeoJSON eller shapefil som .zip)</p><div class="flex gap-2"><select id="skov-kind" class="inp min-w-0 flex-1" onchange="SK.kind=this.value">${Object.keys(SK_KINDS).map(k => `<option value="${k}" ${SK.kind === k ? 'selected' : ''}>${SK_KINDS[k][0]}</option>`).join('')}</select><button type="button" data-act="skov-up" class="shrink-0 brand-orange text-white px-4 rounded-xl font-black text-sm"><i class="fa-solid fa-upload mr-1.5"></i>Vælg fil</button></div></div>` : '';
+    return `<div id="skov-warn" class="hidden"></div><div class="relative"><div id="skov-map" class="w-full rounded-2xl border border-gray-800 overflow-hidden bg-gray-900 z-0" style="height:calc(100dvh - 400px);min-height:320px"></div><div id="skov-me" class="absolute left-2 bottom-2 right-2 z-[500] pointer-events-none"></div></div><div class="grid grid-cols-2 gap-2"><button type="button" data-act="skov-center" class="bg-gray-800 border border-gray-700 text-gray-200 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-location-crosshairs mr-1.5"></i>Min position</button><button type="button" data-act="skov-fit" class="bg-gray-800 border border-gray-700 text-gray-200 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-expand mr-1.5"></i>Hele afdelingen</button></div>${leg}${up}`;
+}
+function skMapStop() {
+    if (SK.watch != null) { try { navigator.geolocation.clearWatch(SK.watch); } catch (e) { /* ignore */ } SK.watch = null; }
+    if (SK.map) { try { SK.map.remove(); } catch (e) { /* ignore */ } }
+    SK.map = null; SK.grp = null; SK.meMk = null;
+}
+function skMapInit() {
+    const el = $('skov-map'); if (!el || typeof L === 'undefined') return;
+    const m = SK.map = L.map(el, { zoomControl: false }), grp = SK.grp = L.featureGroup().addTo(m);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
+    L.control.zoom({ position: 'topright' }).addTo(m);
+    const lg = L.featureGroup();
+    skLayers().forEach(l => {
+        const col = SK_KINDS[l.kind][1], gj = L.geoJSON(l.geojson, {
+            style: () => l.kind === 'spor' ? { color: col, weight: 3, opacity: .95 } : { color: col, weight: 2, fillColor: col, fillOpacity: l.kind === 'pas_paa' ? .35 : .08 },
+            pointToLayer: (f, ll) => L.circleMarker(ll, { radius: 6, color: '#fff', weight: 2, fillColor: col, fillOpacity: 1 }),
+            onEachFeature: (f, lay) => {
+                const p = f.properties || {}, ks = Object.keys(p).filter(k => p[k] != null && String(p[k]) !== '').slice(0, 6);
+                lay.bindPopup('<b>' + esc(p.navn || p.name || p.NAVN || l.name) + '</b><br><span style="color:#666">' + esc(SK_KINDS[l.kind][0]) + '</span>' + (ks.length ? '<br>' + ks.map(k => esc(k) + ': ' + esc(p[k])).join('<br>') : ''));
+            }
+        }).addTo(lg);
+    });
+    lg.addTo(grp);
+    const pts = skPoints().filter(p => p.lat != null && p.lng != null), nums = numbering();
+    pts.forEach(p => {
+        const ic = L.divIcon({ className: 'custom-div-icon', iconSize: [26, 26], iconAnchor: [13, 13], html: `<div style="background:${p.dev_closed_at ? '#16a34a' : '#FF5500'};color:#fff;font-weight:bold;border:2px solid #fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:10px;box-shadow:0 2px 5px rgba(0,0,0,.5)">${esc(nums[p.id] || '')}</div>` });
+        L.marker([p.lat, p.lng], { icon: ic }).addTo(m).bindPopup('<b>' + esc(p.title || 'Punkt') + '</b><br>' + esc((p.note || '').slice(0, 140)) + '<br><a href="' + mapsUrl(p.lat, p.lng) + '" target="_blank" rel="noopener noreferrer">Åbn i Google Maps</a>');
+    });
+    SK.bounds = lg.getLayers().length ? lg.getBounds() : (pts.length ? L.latLngBounds(pts.map(p => [p.lat, p.lng])) : null);
+    if (SK.bounds && SK.bounds.isValid()) m.fitBounds(SK.bounds.pad(.15)); else { const c = mapCenter(); m.setView([c.lat, c.lng], 15); }
+    skLocate();
+}
+function skLocate() {
+    const t = $('skov-me'); const msg = (h, c) => { if (t) t.innerHTML = h ? `<div class="inline-block max-w-full bg-white/95 border border-gray-700 rounded-xl px-3 py-1.5 text-[11px] font-black ${c || 'text-gray-200'} shadow">${h}</div>` : ''; };
+    if (!navigator.geolocation) return msg('Kunne ikke finde din position.', 'text-amber-300');
+    msg('<i class="fa-solid fa-spinner fa-spin mr-1"></i>Finder din position…');
+    try {
+        SK.watch = navigator.geolocation.watchPosition(pos => { SK.me = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy }; skMe(); },
+            err => msg(err && err.code === 1 ? 'Din telefon må ikke bruge placering. Slå det til i indstillinger.' : 'Kunne ikke finde din position.', 'text-amber-300'), { enableHighAccuracy: true, maximumAge: 3000, timeout: 30000 });
+    } catch (e) { msg('Kunne ikke finde din position.', 'text-amber-300'); }
+}
+let skLastWarn = '';
+function skMe() { skMeAt(SK.me); }
+function skMeAt(me) {
+    if (!SK.map || !me) return;
+    const ll = [me.lat, me.lng];
+    if (!SK.meMk) SK.meMk = L.layerGroup().addTo(SK.map);
+    SK.meMk.clearLayers();
+    L.circle(ll, { radius: Math.max(me.acc || 5, 3), color: '#2563eb', weight: 1, fillColor: '#2563eb', fillOpacity: .12 }).addTo(SK.meMk);
+    L.circleMarker(ll, { radius: 8, color: '#fff', weight: 3, fillColor: '#2563eb', fillOpacity: 1 }).addTo(SK.meMk);
+    const t = $('skov-me'); if (t) t.innerHTML = `<div class="inline-block bg-white/95 border border-gray-700 rounded-xl px-3 py-1.5 text-[11px] font-black text-gray-200 shadow">GPS ±${Math.round(me.acc || 0)} m</div>`;
+    const r = skPasPaa(me.lat, me.lng), w = $('skov-warn'); if (!w) return;
+    const key = r.inside ? 'in:' + r.inside : r.near ? 'near:' + r.near.name : '';
+    if (r.inside) w.innerHTML = `<div class="bg-red-600 text-white rounded-2xl p-4 flex items-center gap-3"><i class="fa-solid fa-triangle-exclamation text-2xl"></i><div><p class="font-black text-base">PAS PÅ – du er i et beskyttet område</p><p class="text-sm font-bold opacity-95">${esc(r.inside)}</p></div></div>`;
+    else if (r.near) w.innerHTML = `<div class="bg-amber-500 text-black rounded-2xl p-4 flex items-center gap-3"><i class="fa-solid fa-triangle-exclamation text-2xl"></i><div><p class="font-black text-base">Tæt på Pas På-område</p><p class="text-sm font-bold">${esc(r.near.name)} · ca. ${Math.round(r.near.d)} m</p></div></div>`;
+    w.classList.toggle('hidden', !key);
+    if (key && key !== skLastWarn) { try { if (navigator.vibrate) navigator.vibrate(r.inside ? [300, 120, 300] : 150); } catch (e) { /* ignore */ } }
+    skLastWarn = key;
+}
+/* ---- upload af kortlag ---- */
+let skShpP = null;
+function skLoadShp() {
+    if (window.shp) return Promise.resolve();
+    if (!skShpP) skShpP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://unpkg.com/shpjs@4.0.4/dist/shp.min.js'; s.onload = res; s.onerror = () => { skShpP = null; rej(new Error('Kunne ikke hente læseren til shapefiler. Prøv igen med net.')); }; document.head.appendChild(s); });
+    return skShpP;
+}
+function skFirstCoord(c) { while (Array.isArray(c) && Array.isArray(c[0])) c = c[0]; return c; }
+function skCheckGeo(gj) {
+    const fs = skFeatures({ geojson: gj }).filter(f => f && f.geometry); if (!fs.length) throw new Error('Filen indeholder ingen figurer.');
+    for (const f of fs.slice(0, 20)) { const c = skFirstCoord(f.geometry.coordinates || (f.geometry.geometries && f.geometry.geometries[0] && f.geometry.geometries[0].coordinates)); if (!c || !(c[0] >= 7 && c[0] <= 16 && c[1] >= 54 && c[1] <= 58)) throw new Error('Koordinaterne ser ikke ud til at være i WGS84 (længde/bredde) for Danmark. Gem som GeoJSON i EPSG:4326, eller send shapefil med .prj-fil.'); }
+    return { type: 'FeatureCollection', features: fs };
+}
+async function skUpload(el) {
+    const f = el.files && el.files[0]; el.value = ''; if (!f || !isManager() || !skProj()) return;
+    if (f.size > 8 * 1024 * 1024) return toast('Filen er for stor (højst 8 MB).', 'info');
+    try {
+        let gj;
+        if (/\.zip$/i.test(f.name)) { toast('Læser shapefil…', 'info'); await skLoadShp(); const r = await window.shp(await f.arrayBuffer()); gj = { type: 'FeatureCollection', features: [].concat(r).flatMap(x => x.features || []) }; }
+        else if (/\.(geo)?json$/i.test(f.name)) gj = JSON.parse(await f.text());
+        else return toast('Vælg en .geojson eller en .zip med shapefil. GeoPackage kommer senere.', 'info');
+        gj = skCheckGeo(gj);
+        if (JSON.stringify(gj).length > 3500000) return toast('Kortet er for detaljeret (over 3 MB). Forenkl det i GIS først.', 'info');
+        const kind = SK.kind, name = f.name.replace(/\.[^.]+$/, '').slice(0, 100);
+        const r = await sb.from('skov_layers').insert({ company_id: S.profile.company_id, project_id: skProj(), name, kind, geojson: gj }).select().single();
+        if (r.error) throw r.error;
+        SK.layers.push(r.data); SK.sig = ''; renderSkov(); toast(gj.features.length + ' figurer lagt på kortet som ' + SK_KINDS[kind][0].toLowerCase() + '.', 'ok');
+    } catch (e) { if (e && e.message && !e.code && !e.status) toast(e.message, 'info'); else fail(e); }
+}
+async function skLayDel(id) {
+    const l = SK.layers.find(x => x.id === id); if (!l || !isManager()) return;
+    if (!window.confirm('Fjern "' + l.name + '" fra kortet?')) return;
+    const r = await sb.from('skov_layers').delete().eq('id', id); if (r.error) return fail(r.error);
+    SK.layers = SK.layers.filter(x => x.id !== id); SK.sig = ''; renderSkov();
+}
+/* ---- afdelingsoplysninger ---- */
+function skModal(html) {
+    let o = $('skov-modal'); if (!o) { o = document.createElement('div'); o.id = 'skov-modal'; o.className = 'fixed inset-0 z-[95] bg-stone-950 overflow-y-auto'; document.body.appendChild(o); }
+    o.innerHTML = `<div class="max-w-xl mx-auto p-4 pb-24 space-y-4">${html}</div>`; o.classList.remove('hidden'); o.scrollTop = 0;
+}
+const skClose = () => { const o = $('skov-modal'); if (o) o.remove(); };
+function skInfoOpen() {
+    const pr = proj(skProj()); if (!pr || !isManager()) return; const i = SK.info[pr.id] || {};
+    const f = (id, l, v, t, ph) => `<div><label class="lbl">${l}</label><input id="${id}" type="${t || 'text'}" value="${esc(v == null ? '' : v)}" placeholder="${esc(ph || '')}" class="inp"></div>`;
+    skModal(`<div class="flex items-center justify-between"><h3 class="font-black text-white text-lg">Afdeling</h3><button type="button" onclick="skClose()" class="text-gray-400 p-2"><i class="fa-solid fa-xmark text-xl"></i></button></div>` +
+        f('ski-skov', 'Skov', i.skov, 'text', 'Fx Rold Skov') + f('ski-ha', 'Areal (ha)', i.areal_ha, 'text', '12,5') + f('ski-form', 'Hugstform', i.hugstform, 'text', 'Fx Tynding, løvtræ') + f('ski-anm', 'Arbejdet meldt', i.anmeldt_at, 'date') + f('ski-ank', 'Ankomst på afdelingen', i.ankomst_at, 'date') +
+        `<div><label class="lbl">Note</label><textarea id="ski-note" rows="3" class="inp">${esc(i.note || '')}</textarea></div><button type="button" onclick="skInfoSave(this)" class="w-full brand-orange text-white py-4 rounded-2xl font-black shadow">Gem</button>`);
+}
+async function skInfoSave(btn) {
+    const pr = proj(skProj()); if (!pr) return; btn.disabled = true;
+    const v = id => $(id).value.trim(), ha = v('ski-ha').replace(',', '.');
+    const row = { project_id: pr.id, company_id: pr.company_id || S.profile.company_id, skov: v('ski-skov') || null, areal_ha: ha && Number.isFinite(Number(ha)) ? Number(ha) : null, hugstform: v('ski-form') || null, anmeldt_at: v('ski-anm') || null, ankomst_at: v('ski-ank') || null, note: v('ski-note') || null, updated_at: new Date().toISOString() };
+    const r = await sb.from('skov_info').upsert(row).select().single(); btn.disabled = false;
+    if (r.error) return fail(r.error);
+    SK.info[pr.id] = r.data; skClose(); SK.sig = ''; renderSkov(); toast('Gemt.', 'ok');
+}
+/* ---- nyt punkt (almindeligt KS-punkt, Afvigelse) ---- */
+function skPoint(t) { S.skovPre = { t, at: Date.now() }; triggerCamera('ks'); }
+function skPreApply() {
+    const p = S.skovPre; S.skovPre = null;
+    if (!p || Date.now() - p.at > 180000 || !skovOn()) return;
+    $('pf-cat').value = 'Afvigelse'; $('pf-title').value = p.t;
+    try { $('pf-cat').dispatchEvent(new Event('change')); } catch (e) { /* ignore */ }
+}
+/* ---- kontrolskema ---- */
+let SKC = null;
+function skAuto(it, v) { return v == null || it.max == null ? null : v > it.max ? 'afv' : 'ok'; }
+function skChkOpen(kind) {
+    if (!skProj()) return toast('Vælg først en ' + placeW() + '.');
+    SKC = { kind: kind === 'kontrol' ? 'kontrol' : 'egen', d: {}, note: '' }; skChkRender();
+}
+function skChkRender() {
+    const pr = proj(skProj()), C = SKC; if (!pr || !C) return;
+    const items = SK_ITEMS.map(it => {
+        const x = C.d[it.k] || {}, rate = (r) => `<button type="button" data-act="skov-rate" data-k="${it.k}" data-r="${r}" class="py-3 rounded-xl text-xs font-black border ${x.r === r ? (r === 'ok' ? 'bg-emerald-600 border-emerald-500 text-white' : r === 'bem' ? 'bg-amber-500 border-amber-400 text-black' : 'bg-red-600 border-red-500 text-white') : 'bg-gray-800 border-gray-700 text-gray-200'}">${SK_RATE[r][0]}</button>`;
+        return `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><div class="flex items-center justify-between gap-2"><p class="font-black text-white text-sm">${esc(it.t)}</p>${it.max != null ? `<span class="text-[10px] font-bold text-gray-400">grænse ${it.max} ${it.u}</span>` : ''}</div>` +
+            (it.u ? `<div class="flex items-center gap-2"><input type="text" inputmode="decimal" data-skv="${it.k}" value="${x.v == null ? '' : String(x.v).replace('.', ',')}" placeholder="Måling (${it.u})" class="inp min-w-0 flex-1"><span class="text-xs font-bold text-gray-400">${it.u}</span></div>` : '') +
+            `<div class="grid grid-cols-3 gap-2">${rate('ok')}${rate('bem')}${rate('afv')}</div></div>`;
+    }).join('');
+    skModal(`<div class="flex items-center justify-between"><div><p class="text-[11px] font-black uppercase text-orange-400">${C.kind === 'kontrol' ? 'Kontrol (stikprøve)' : 'Egenopfølgning'}</p><h3 class="font-black text-white text-lg leading-tight">${esc(projLabel(pr))}</h3></div><button type="button" onclick="skClose()" class="text-gray-400 p-2"><i class="fa-solid fa-xmark text-xl"></i></button></div>` +
+        `<p class="text-[11px] text-gray-400">Udkast til kontrolpunkter. Punkter og grænser rettes sammen med Naturstyrelsen.</p>${items}<div><label class="lbl">Bemærkning</label><textarea id="skc-note" rows="3" class="inp">${esc(C.note)}</textarea></div><div id="skc-res"></div><button type="button" data-act="skov-chk-save" class="w-full brand-orange text-white py-4 rounded-2xl font-black shadow">Gem</button>`);
+    skChkRes();
+    const o = $('skov-modal');
+    o.querySelectorAll('[data-skv]').forEach(inp => inp.oninput = () => {
+        const it = SK_ITEMS.find(i => i.k === inp.dataset.skv), v = cpNum(inp.value), x = C.d[it.k] = C.d[it.k] || {}; x.v = v;
+        const a = skAuto(it, v); if (a && (x.r == null || x.auto)) { x.r = a; x.auto = true; skChkSync(); }
+    });
+    const n = $('skc-note'); if (n) n.oninput = () => { C.note = n.value; };
+}
+function skChkSync() { const o = $('skov-modal'), top = o ? o.scrollTop : 0; const note = $('skc-note'); if (note) SKC.note = note.value; const vals = {}; document.querySelectorAll('[data-skv]').forEach(i => { vals[i.dataset.skv] = i.value; }); skChkRender(); document.querySelectorAll('[data-skv]').forEach(i => { if (vals[i.dataset.skv] != null) i.value = vals[i.dataset.skv]; }); const a = document.activeElement; if ($('skov-modal')) $('skov-modal').scrollTop = top; void a; }
+function skChkResult(d) { const rs = SK_ITEMS.map(i => (d[i.k] || {}).r); if (rs.includes('afv')) return 'afvigelse'; if (rs.includes('bem')) return 'bemaerkning'; return 'godkendt'; }
+function skChkRes() { const el = $('skc-res'); if (!el || !SKC) return; const done = SK_ITEMS.every(i => (SKC.d[i.k] || {}).r), r = skChkResult(SKC.d); el.innerHTML = done ? `<div class="border ${SK_RES[r][1]} rounded-2xl p-4 text-center"><p class="text-[11px] font-bold uppercase text-gray-400">Samlet resultat</p><p class="text-xl font-black">${SK_RES[r][0]}</p></div>` : `<p class="text-xs text-gray-400 text-center">Vælg for hvert punkt – så vises det samlede resultat.</p>`; }
+async function skChkSave(btn) {
+    const C = SKC; if (!C) return; const note = $('skc-note'); if (note) C.note = note.value;
+    if (!SK_ITEMS.every(i => (C.d[i.k] || {}).r)) return toast('Vælg I orden, Bemærkning eller Afvigelse for alle punkter.', 'info');
+    btn.disabled = true;
+    const data = {}; SK_ITEMS.forEach(i => { const x = C.d[i.k]; data[i.k] = { r: x.r, v: x.v == null ? null : x.v }; });
+    const row = { id: newUuid(), company_id: S.profile.company_id, project_id: skProj(), kind: C.kind, data, result: skChkResult(data), note: C.note.trim() || null };
+    try {
+        if (!navigator.onLine) throw new Error('offline');
+        const r = await sb.from('skov_checks').insert(row).select().single(); if (r.error) throw r.error;
+        SK.checks.unshift(r.data); skClose(); SK.sig = ''; renderSkov(); toast('Gemt: ' + SK_RES[row.result][0] + '.', 'ok'); SKC = null;
+    } catch (e) { btn.disabled = false; if (isNetErr(e) || (e && e.message === 'offline')) toast('Ingen forbindelse. Prøv igen, når du har net.', 'info'); else fail(e); }
+}
+function skView(id) {
+    const c = SK.checks.find(x => x.id === id); if (!c) return; const pr = proj(c.project_id);
+    skModal(`<div class="flex items-center justify-between"><div><p class="text-[11px] font-black uppercase text-orange-400">${c.kind === 'kontrol' ? 'Kontrol (stikprøve)' : 'Egenopfølgning'}</p><h3 class="font-black text-white text-lg leading-tight">${esc(pr ? projLabel(pr) : '')}</h3><p class="text-[11px] text-gray-400">${dkWhen(c.created_at)} · ${esc(userName(c.created_by))}</p></div><button type="button" onclick="skClose()" class="text-gray-400 p-2"><i class="fa-solid fa-xmark text-xl"></i></button></div>` +
+        `<div class="border ${SK_RES[c.result][1]} rounded-2xl p-4 text-center"><p class="text-xl font-black">${SK_RES[c.result][0]}</p></div>` +
+        SK_ITEMS.map(it => { const x = (c.data || {})[it.k] || {}; return `<div class="bg-card border border-card rounded-xl p-3 flex items-center justify-between gap-2"><span class="text-sm font-black text-white">${esc(it.t)}</span><span class="text-xs font-black text-right ${x.r === 'afv' ? 'text-red-300' : x.r === 'bem' ? 'text-amber-300' : 'text-emerald-300'}">${x.v != null ? String(x.v).replace('.', ',') + ' ' + it.u + ' · ' : ''}${esc((SK_RATE[x.r] || ['–'])[0])}</span></div>`; }).join('') +
+        (c.note ? `<p class="text-sm text-gray-300 whitespace-pre-line">${esc(c.note)}</p>` : ''));
+}
+/* ---- rapport ---- */
+async function skPdf(btn) {
+    const pr = proj(skProj()); if (!pr || btn.disabled) return;
+    const lab = btn.innerHTML; btn.disabled = true;
+    try {
+        const inf = SK.info[pr.id] || {}, doc = newReport({ company: reportCompany(), title: 'Afdelingsrapport', sub: placeCap() + ': ' + projLabel(pr), sub2: 'Pr. ' + dkFull(fmtDate(new Date())) });
+        const head = t => { doc.ensure(40); doc.y += 8; doc.text(doc.margin, doc.y, t, { size: 13, bold: true }); doc.y += 20; };
+        head('Afdeling');
+        doc.table([{ title: 'Oplysning', w: 150 }, { title: 'Værdi', w: 373.28 }], [['Skov', inf.skov || ''], ['Areal', inf.areal_ha != null ? String(inf.areal_ha).replace('.', ',') + ' ha' : ''], ['Hugstform', inf.hugstform || ''], ['Arbejdet meldt', inf.anmeldt_at ? dkFull(inf.anmeldt_at) : ''], ['Ankomst', inf.ankomst_at ? dkFull(inf.ankomst_at) : ''], ['Kortlag', skLayers().map(l => l.name + ' (' + SK_KINDS[l.kind][0] + ')').join(', ')]].filter(r => r[1]));
+        const ch = skChecks().slice().reverse();
+        head('Kontroller (' + ch.length + ')');
+        if (ch.length) {
+            doc.table([{ title: 'Dato', w: 90 }, { title: 'Type', w: 100 }, { title: 'Udført af', w: 110 }, { title: 'Resultat', w: 90 }, { title: 'Afvigelser', w: 133.28 }], ch.map(c => [dkWhen(c.created_at), c.kind === 'kontrol' ? 'Kontrol' : 'Egenopfølgning', userName(c.created_by), SK_RES[c.result][0], SK_ITEMS.filter(i => ((c.data || {})[i.k] || {}).r === 'afv').map(i => i.t).join(', ')]));
+            ch.forEach(c => { if (c.note) doc.paragraph(dkFull(c.created_at.slice(0, 10)) + ': ' + c.note, { size: 9 }); });
+        } else doc.paragraph('Ingen kontroller endnu.', { size: 10 });
+        const pts = skPoints().slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at)), nums = numbering();
+        head('Punkter (' + pts.length + ')');
+        if (pts.length) doc.table([{ title: 'Nr', w: 34 }, { title: 'Dato', w: 90 }, { title: 'Punkt', w: 170 }, { title: 'Position', w: 120 }, { title: 'Status', w: 109.28 }], pts.map(p => [String(nums[p.id] || ''), dkWhen(p.created_at), p.title || (p.note || '').slice(0, 50), p.lat != null ? p.lat.toFixed(5) + ', ' + p.lng.toFixed(5) : '', p.dev_closed_at ? 'Lukket' : 'Åben']));
+        else doc.paragraph('Ingen punkter registreret.', { size: 10 });
+        const withImg = pts.filter(p => photoPaths(p).length).slice(0, 12);
+        for (let i = 0; i < withImg.length; i++) {
+            btn.textContent = 'Billede ' + (i + 1) + ' af ' + withImg.length + '…';
+            const u8 = await photoBytes(withImg[i], 900, 0.72); if (!u8) continue;
+            doc.ensure(215); doc.text(doc.margin, doc.y, '#' + (nums[withImg[i].id] || '') + ' ' + (withImg[i].title || '') + ' · ' + dkWhen(withImg[i].created_at), { size: 9, bold: true }); doc.y += 12; doc.image(u8, doc.margin, doc.y, 260, 190); doc.y += 198;
+        }
+        btn.textContent = 'Gør PDF klar…';
+        saveBytes(doc.build(), 'application/pdf', 'UniSjak_Afdeling_' + safeName(pr.case_number || pr.name) + '.pdf');
+        toast('Rapporten er hentet.', 'ok');
+    } catch (e) { fail(e); } finally { btn.disabled = false; btn.innerHTML = lab; }
+}
+
 /* ------------------------------ NAVIGATION ------------------------------ */
 /* Bundmenu: maks. 4 store faste knapper + "Mere" (ingen sidelæns rulning, så tryk aldrig tolkes som swipe) */
-const NAV_ORDER = ['home', 'ks', 'comp', 'map', 'timer', 'cal', 'contacts', 'tasks', 'shifts', 'plan', 'materials', 'overview', 'conv'];
-const NAV_META = { contacts: ['fa-address-book', 'Kontakt'], cal: ['fa-calendar-days', 'Kalender'], conv: ['fa-comments', 'Beskeder'], home: ['fa-house', 'Hjem'], overview: ['fa-chart-column', 'Overblik'], ks: ['fa-camera', 'KS'], comp: ['fa-gauge-high', 'Komprimering'], map: ['fa-map', 'Kort'], timer: ['fa-clock', 'Timer'], shifts: ['fa-calendar-week', 'Vagter'], plan: ['fa-chart-gantt', 'Planlægning'], materials: ['fa-boxes-stacked', 'Materiale'], tasks: ['fa-list-check', 'Opgaver'] };
+const NAV_ORDER = ['home', 'ks', 'skov', 'comp', 'map', 'timer', 'cal', 'contacts', 'tasks', 'shifts', 'plan', 'materials', 'overview', 'conv'];
+const NAV_META = { contacts: ['fa-address-book', 'Kontakt'], cal: ['fa-calendar-days', 'Kalender'], conv: ['fa-comments', 'Beskeder'], home: ['fa-house', 'Hjem'], overview: ['fa-chart-column', 'Overblik'], ks: ['fa-camera', 'KS'], comp: ['fa-gauge-high', 'Komprimering'], skov: ['fa-tree', 'Skov'], map: ['fa-map', 'Kort'], timer: ['fa-clock', 'Timer'], shifts: ['fa-calendar-week', 'Vagter'], plan: ['fa-chart-gantt', 'Planlægning'], materials: ['fa-boxes-stacked', 'Materiale'], tasks: ['fa-list-check', 'Opgaver'] };
 function navEnabled() { return NAV_ORDER.filter(t => { const e = $('nav-' + t); return e && e.style.display !== 'none'; }); }
 function navLayout() {
     const en = navEnabled(), over = en.length > 5 ? en.slice(4) : [];
@@ -7881,7 +8210,7 @@ function navMore() {
 }
 function switchTab(tab) {
     S.mobTab = tab;
-    ['home', 'overview', 'ks', 'comp', 'map', 'timer', 'shifts', 'plan', 'materials', 'tasks', 'conv', 'cal', 'contacts', 'admin'].forEach(t => {
+    ['home', 'overview', 'ks', 'skov', 'comp', 'map', 'timer', 'shifts', 'plan', 'materials', 'tasks', 'conv', 'cal', 'contacts', 'admin'].forEach(t => {
         const el = $('tab-' + t); if (el) el.classList.toggle('hidden', t !== tab);
         const nav = $('nav-' + t); if (nav) { nav.className = 'flex flex-col items-center flex-1 min-w-0 py-2 justify-center ' + (t === tab ? 'active-tab' : 'inactive-tab'); }
     });
@@ -7892,6 +8221,7 @@ function switchTab(tab) {
     if (tab === 'cal') ccEnter();
     if (tab === 'contacts') loadContacts();
     if (tab === 'comp') renderComp();
+    if (tab === 'skov') { SK.sig = ''; renderSkov(); skovEnsure(); } else skMapStop();
     if (tab === 'plan') { U.week = 0; U.day = null; ugEnsure().then(scheduleRender).catch(() => {}); }
     const c = $('app-content'); if (c) c.scrollTop = 0;
 }
@@ -7899,10 +8229,10 @@ function switchPcView(view) {
     if (view === 'admin' && S.profile && !isAdmin() && !isSub() && !isLoen()) view = 'cal';   // Hold & Indstillinger: admin (alt), projektchef (egne sager) og projektleder (egne områder)
     if (view === 'overview' && S.profile && !isGuest() && !isTimeMgr()) {   // medarbejdere får ikke kontor-overblikket
         const nav = v => { const e = $('pc-nav-' + v); return !!e && e.style.display !== 'none' && !e.classList.contains('hidden'); };
-        view = ['timers', 'ks', 'comp', 'tasks', 'materials', 'plan', 'conv', 'cal', 'contacts'].find(nav) || 'cal';
+        view = ['timers', 'ks', 'skov', 'comp', 'tasks', 'materials', 'plan', 'conv', 'cal', 'contacts'].find(nav) || 'cal';
     }
     S.pcView = view;
-    const titles = { overview: 'Kontor Overblik', plan: 'Planlægning', shifts: 'Vagtplan', timers: 'Timer & Løngodkendelse', ks: 'Kvalitetssikring', comp: 'Komprimering', map: 'Byggepladskort', materials: 'Materialemodtagelse', tasks: 'Opgaver & Pakkeliste', conv: 'Beskeder', cal: 'Kalender', contacts: 'Kontakt', admin: 'Hold & Indstillinger' };
+    const titles = { overview: 'Kontor Overblik', plan: 'Planlægning', shifts: 'Vagtplan', timers: 'Timer & Løngodkendelse', ks: 'Kvalitetssikring', skov: 'Skov', comp: 'Komprimering', map: 'Byggepladskort', materials: 'Materialemodtagelse', tasks: 'Opgaver & Pakkeliste', conv: 'Beskeder', cal: 'Kalender', contacts: 'Kontakt', admin: 'Hold & Indstillinger' };
     Object.keys(titles).forEach(v => {
         const el = $('pc-view-' + v); if (el) el.classList.toggle('hidden', v !== view);
         const nav = $('pc-nav-' + v);
@@ -7915,6 +8245,7 @@ function switchPcView(view) {
     if (view === 'cal') ccEnter();
     if (view === 'contacts') loadContacts();
     if (view === 'comp') renderComp();
+    if (view === 'skov') { SK.sig = ''; renderSkov(); skovEnsure(); } else skMapStop();
     if (view === 'map') { if (MP.sa) mapSaReset(); mapOpen(); } else mapStopLocate();
     if (view === 'plan') { ugEnsure().then(() => isAdmin() ? ensureRange('time', ugMonday(), addDays(ugMonday(), 6)) : null).then(scheduleRender).catch(() => {}); scheduleRender(); }
 }
@@ -12144,6 +12475,18 @@ async function handleAct(act, el) {
         case 'clock-out': return clockOut(d.id);
         case 'clock-edit': return openClockEdit(d.id || null, d.user || null, d.shift || null);
         case 'pt-map': return ptOnDrawing(d.id);
+        case 'skov-tab': SK.tab = d.tab; SK.sig = ''; return renderSkov();
+        case 'skov-pt': return skPoint(d.t);
+        case 'skov-chk': return skChkOpen(d.kind);
+        case 'skov-rate': { const it = SK_ITEMS.find(i => i.k === d.k); if (!SKC || !it) return; const x = SKC.d[d.k] = SKC.d[d.k] || {}; x.r = d.r; x.auto = false; return skChkSync(); }
+        case 'skov-chk-save': return skChkSave(el);
+        case 'skov-view': return skView(d.id);
+        case 'skov-info': return skInfoOpen();
+        case 'skov-pdf': return skPdf(el);
+        case 'skov-up': return $('skov-file').click();
+        case 'skov-lay-del': return skLayDel(d.id);
+        case 'skov-center': if (SK.me && SK.map) SK.map.setView([SK.me.lat, SK.me.lng], 18); else toast('Venter på din position…', 'info'); return;
+        case 'skov-fit': if (SK.map && SK.bounds && SK.bounds.isValid()) SK.map.fitBounds(SK.bounds.pad(.15)); return;
         case 'comp-tab': S.compTab = d.tab; return renderComp();
         case 'comp-mat': S.compMat = d.mat || ''; return renderComp();
         case 'lab-add': return $('lab-file-input').click();
