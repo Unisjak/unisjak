@@ -2890,7 +2890,7 @@ function photoImg(p, cls, idx, zoom) {
 function photoHead(p, fallback) { const t = p.title || p.note || fallback; return t.length > 140 ? t.slice(0, 137) + '…' : t; }
 function photoMeta(p, tone) {
     const bits = [];
-    if (p.category) bits.push(`<span class="bg-gray-800 text-gray-300 px-1.5 py-0.5 rounded text-[9px] font-bold">${esc(catName(p.category))}</span>`);
+    if (p.category) bits.push(`<span class="bg-gray-800 text-gray-300 px-1.5 py-0.5 rounded text-[9px] font-bold">${esc(catName(p.category, p.project_id))}</span>`);
     if (p.quantity) bits.push(`<span class="text-${tone}-400 font-black">${esc(p.quantity)}</span>`);
     if (p.location) bits.push(`<span class="text-gray-400">Oplag: ${esc(p.location)}</span>`);
     if (isCasePt(p) && (p.case_assignees || []).length) bits.push(`<span class="text-sky-300 font-bold"><i class="fa-solid fa-user-check mr-1"></i>${esc(p.case_assignees.map(caseWho).map(n => isGuest() ? n : firstName(n)).join(', '))}</span>`);
@@ -6128,7 +6128,7 @@ async function savePhotoEntry(btn) {
         if (hoRet) { S.hoNew = false; renderAll(); toast('Manglen er gemt som ' + devNo(data) + '.', 'ok'); bgHandover(hoRet); btn.textContent = label; btn.disabled = false; return; }
         if (CV.wantNew) { cvNewPointDone(data); btn.textContent = label; btn.disabled = false; return; }
         if (data.is_extra) { await pullExtraTask(data); toast('Ekstraarbejde ' + exNo(data) + ' er oprettet – opgaven ligger under Opgaver' + (S.extraAssign.size ? '.' : ' (modtager kan vælges senere).'), 'ok'); }
-        if (wantDev && S.caseReady) toast((data.dev_no ? devNo(data) : 'Fejl og mangler') + ' er gemt – skriv og afslut direkte i punktet.', 'ok');
+        if (wantDev && S.caseReady) toast(isSkovPid(data.project_id) ? 'Punkt er gemt.' : (data.dev_no ? devNo(data) : 'Fejl og mangler') + ' er gemt – skriv og afslut direkte i punktet.', 'ok');
         if (data.safety_level) toast(sfNo(data) + ' (' + SAFE[data.safety_level].n + ') er gemt' + (S.caseReady ? ' – skriv og afslut direkte i punktet.' : '.'), 'ok');
         const keepRef = S.matRef; S.matRef = null;
         fillAddress(data);
@@ -6285,7 +6285,7 @@ function safetyBarHtml() {
     let h = `<div class="flex flex-wrap items-center gap-2">`;
     const mine = cp.filter(p => (p.case_assignees || []).includes(myId()) && !isClosed(p)).length;
     if (mine) h += chip('mine', 'Mine', mine, 'bg-sky-400');
-    if (fm.length) h += chip('fm', 'Fejl og mangler', fm.length, 'bg-amber-500');
+    if (fm.length) h += chip('fm', catName('Afvigelse', S.currentProject), fm.length, 'bg-amber-500');
     if (showSafe) h += chip('roed', 'Rød', sp.filter(p => p.safety_level === 'roed').length, 'bg-red-500') + chip('gul', 'Gul', sp.filter(p => p.safety_level === 'gul').length, 'bg-amber-400') + chip('groen', 'Grøn', sp.filter(p => p.safety_level === 'groen').length, 'bg-emerald-500');
     const openN = S.caseReady ? cp.filter(p => !isClosed(p)).length : sp.filter(p => !isClosed(p)).length;
     return h + chip('open', 'Åbne', openN, '') + `<button type="button" data-act="safe-report" class="chip ml-auto"><i class="fa-solid fa-file-export mr-1"></i>Rapport</button></div>`;
@@ -6639,7 +6639,8 @@ async function loadKsUpdates() {
         S.ksUpdates = r.data || []; S.caseReady = true;
     } catch (e) { S.ksUpdates = []; S.caseReady = false; }
 }
-function catName(c) { return c === 'Afvigelse' ? 'Fejl og mangler' : (c || ''); }
+const isSkovPid = pid => skovCo() || (!!pid && (S.skovPids || []).includes(pid));   // i Skov hedder fund bare "Punkt", ikke "Fejl og mangler"
+function catName(c, pid) { return c === 'Afvigelse' ? (isSkovPid(pid === undefined ? (skovHere() ? S.currentProject : null) : pid) ? 'Punkt' : 'Fejl og mangler') : (c || ''); }
 const CASE_CATS = ['Afvigelse', 'Sikkerhed'];
 const tilsynIdsOf = p => (p.case_assignees || []).filter(id => { const x = S.profiles.find(q => q.id === id); return x && x.role === 'gaest' && x.guest_kind === 'tilsyn'; });
 function tilsynState(p) {
@@ -6650,7 +6651,7 @@ function tilsynState(p) {
 }
 const isCasePt = p => !!p && S.caseReady && p.kind === 'ks' && !p.is_extra && CASE_CATS.indexOf(p.category) !== -1;
 const casePoints = () => S.photos.filter(p => (isGuest() || p.project_id === S.currentProject) && isCasePt(p));
-const devNo = p => 'FM-' + String(p && p.dev_no || 0).padStart(3, '0');
+const devNo = p => (p && isSkovPid(p.project_id) ? 'P-' : 'FM-') + String(p && p.dev_no || 0).padStart(3, '0');
 const caseNo = p => p.safety_level ? sfNo(p) : (p.dev_no ? devNo(p) : '');
 const caseUpdatesOf = p => S.ksUpdates.filter(u => u.photo_id === p.id);
 const canEditPt = p => isManager() || (!!p && p.user_id === myId() && !isCasePt(p)) || (!!p && !!p.compaction && compactOn());
@@ -6730,7 +6731,7 @@ async function updShare(id) {
 function casePanelHtml(p) {
     const closed = isClosed(p), isSafe = p.category === 'Sikkerhed';
     const ico = isSafe ? 'fa-shield-halved text-sky-400' : 'fa-triangle-exclamation text-amber-400';
-    let h = `<div class="rounded-2xl border border-gray-700 bg-gray-900/60 p-3 space-y-3" data-casebox="${p.id}"><div class="flex items-center justify-between gap-2 flex-wrap"><span class="text-xs font-black text-white"><i class="fa-solid ${ico} mr-1.5"></i>${isSafe ? 'Sikkerhed' : 'Fejl og mangler'}</span>${safetyTag(p)}</div>`;
+    let h = `<div class="rounded-2xl border border-gray-700 bg-gray-900/60 p-3 space-y-3" data-casebox="${p.id}"><div class="flex items-center justify-between gap-2 flex-wrap"><span class="text-xs font-black text-white"><i class="fa-solid ${ico} mr-1.5"></i>${isSafe ? 'Sikkerhed' : catName('Afvigelse', p.project_id)}</span>${safetyTag(p)}</div>`;
     const ids = p.case_assignees || [];
     h += `<div class="space-y-1.5"><span class="lbl !mb-0">Ansvarlig</span>` + (isManager()
         ? `<div class="flex flex-wrap gap-2">${caseChipsHtml(new Set(ids), 'case-assign-edit')}</div>`
