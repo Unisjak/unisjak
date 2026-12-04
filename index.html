@@ -8014,7 +8014,7 @@ function skAfdHtml(pr) {
     const tiles = `<div class="grid grid-cols-3 gap-2">${tile(open.length, 'Åbne punkter', open.length ? 'text-amber-300' : 'text-emerald-300')}${tile(pts.length - open.length, 'Lukkede', 'text-emerald-300')}${tile(ch.length, 'Kontroller', 'text-sky-300')}</div>`;
     const lastCard = last ? `<div class="bg-card border border-card rounded-xl p-3 flex items-center justify-between gap-2"><div class="min-w-0"><p class="text-[11px] font-bold text-gray-400">Seneste ${last.kind === 'kontrol' ? 'kontrol' : 'egenopfølgning'} · ${dkWhen(last.created_at)}</p></div><span class="shrink-0 border ${SK_RES[last.result][1]} px-2 py-1 rounded-lg text-xs font-black">${SK_RES[last.result][0]}</span></div>` : '';
     const chips = `<div><p class="lbl">Nyt punkt med billede og position</p><div class="grid grid-cols-2 gap-2">${SK_PTS.map(t => `<button type="button" data-act="skov-pt" data-t="${esc(t)}" class="bg-gray-800 border border-gray-700 text-gray-100 py-3.5 px-2 rounded-xl text-xs font-black active:scale-[.98]"><i class="fa-solid fa-camera mr-1.5 text-orange-400"></i>${esc(t)}</button>`).join('')}</div></div>`;
-    const acts = gst ? '' : `<div class="grid ${kont ? 'grid-cols-2' : 'grid-cols-1'} gap-2"><button type="button" data-act="skov-chk" data-kind="egen" class="brand-orange text-white py-4 rounded-2xl font-black shadow active:scale-[.98]"><i class="fa-solid fa-clipboard-check mr-1.5"></i>Egenopfølgning</button>${kont ? `<button type="button" data-act="skov-chk" data-kind="kontrol" class="bg-gray-800 border border-gray-700 text-gray-100 py-4 rounded-2xl font-black active:scale-[.98]"><i class="fa-solid fa-magnifying-glass mr-1.5"></i>Kontrol</button>` : ''}</div>`;
+    const acts = gst ? '' : `<button type="button" data-act="skov-chk" data-kind="${kont ? 'kontrol' : 'egen'}" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-4 rounded-2xl font-black active:scale-[.98]"><i class="fa-solid ${kont ? 'fa-magnifying-glass' : 'fa-clipboard-check'} mr-1.5"></i>${kont ? 'Kontrol' : 'Egenopfølgning'}</button>`;
     const pdf = `<button type="button" data-act="skov-pdf" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-file-pdf mr-1.5 text-orange-400"></i>Hent rapport (PDF)</button>`;
     const nyt = gst ? '' : `<button type="button" data-act="skov-go" data-tab="skpkt" class="w-full brand-orange text-white py-5 rounded-2xl font-black text-lg shadow flex items-center justify-center gap-2 active:scale-[.98]"><i class="fa-solid fa-camera"></i>Nyt punkt</button>`;
     const nextB = nxt && !gst && (kont || st0 !== 'afsluttet') ? `<button type="button" data-act="skov-next" class="w-full bg-sky-600 text-white py-4 rounded-2xl font-black shadow active:scale-[.98]"><i class="fa-solid fa-arrow-right mr-1.5"></i>${nxt}</button>` : '';
@@ -8032,7 +8032,7 @@ function skKonHtml() {
     const list = ch.length ? ch.map(c => { const n = Object.values(c.data || {}).filter(v => v && v.r === 'afv').length; return `<div data-act="skov-view" data-id="${c.id}" class="bg-card border border-card rounded-xl p-3 cursor-pointer space-y-1"><div class="flex items-center justify-between gap-2"><span class="font-black text-white text-sm">${c.kind === 'kontrol' ? 'Kontrol' : 'Egenopfølgning'}</span><span class="border ${SK_RES[c.result][1]} px-2 py-1 rounded-lg text-xs font-black">${SK_RES[c.result][0]}</span></div><p class="text-[11px] text-gray-400">${dkWhen(c.created_at)} · ${esc(userName(c.created_by))}${n ? ' · ' + n + (n === 1 ? ' afvigelse' : ' afvigelser') : ''}</p></div>`; }).join('')
         : '<p class="text-sm text-gray-400 py-8 text-center">Ingen kontroller endnu på denne afdeling.</p>';
     const kont = skKont(skProj());
-    return (isGuest() ? '' : `<div class="grid ${kont ? 'grid-cols-2' : 'grid-cols-1'} gap-2"><button type="button" data-act="skov-chk" data-kind="egen" class="brand-orange text-white py-4 rounded-2xl font-black shadow"><i class="fa-solid fa-clipboard-check mr-1.5"></i>Egenopfølgning</button>${kont ? `<button type="button" data-act="skov-chk" data-kind="kontrol" class="bg-gray-800 border border-gray-700 text-gray-100 py-4 rounded-2xl font-black"><i class="fa-solid fa-magnifying-glass mr-1.5"></i>Kontrol</button>` : ''}</div>`) + `<div class="space-y-2">${list}</div>`;
+    return (isGuest() ? '' : `<button type="button" data-act="skov-chk" data-kind="${kont ? 'kontrol' : 'egen'}" class="w-full brand-orange text-white py-4 rounded-2xl font-black shadow"><i class="fa-solid ${kont ? 'fa-magnifying-glass' : 'fa-clipboard-check'} mr-1.5"></i>${kont ? 'Ny kontrol' : 'Ny egenopfølgning'}</button>`) + `<div class="space-y-2">${list}</div>`;
 }
 /* ---- kort ---- */
 function skMapHtml() {
@@ -8167,38 +8167,48 @@ function skPreApply() {
 /* ---- kontrolskema ---- */
 let SKC = null;
 function skAuto(it, v) { return v == null || it.max == null ? null : v > it.max ? 'afv' : 'ok'; }
+const SK_PT_ITEM = { 'Skade på blivende træ': 'blivende', 'Køreskade / dybt spor': 'spordybde', 'Kvas mangler på spor': 'kvas', 'For høje stød': 'stoed', 'Skade i Pas På-område': 'paspaa' };
+function skChkAuto() {   // appen udfylder selv ud fra afdelingens åbne punkter
+    const d = {}, open = skPoints().filter(p => !p.dev_closed_at), cnt = {};
+    SK_ITEMS.forEach(i => { d[i.k] = { r: 'ok', v: null }; });
+    open.forEach(p => { const k = SK_PT_ITEM[p.title]; if (k) cnt[k] = (cnt[k] || 0) + 1; });
+    Object.keys(cnt).forEach(k => { d[k].r = (cnt[k] >= 3 || k === 'paspaa') ? 'afv' : 'bem'; });
+    return { d, cnt, other: open.filter(p => !SK_PT_ITEM[p.title]).length };
+}
 function skChkOpen(kind) {
     if (isGuest() || (kind === 'kontrol' && !skKont(skProj()))) return;
     if (!skProj()) return toast('Vælg først en ' + placeW() + '.');
-    SKC = { kind: kind === 'kontrol' ? 'kontrol' : 'egen', d: {}, note: '' }; skChkRender();
+    const au = skChkAuto(); SKC = { kind: kind === 'kontrol' ? 'kontrol' : 'egen', d: au.d, cnt: au.cnt, other: au.other, note: '', pick: null }; skChkRender();
 }
+function skChkRes0() { const r = skChkResult(SKC.d); return r === 'godkendt' && SKC.other ? 'bemaerkning' : r; }
 function skChkRender() {
     const pr = proj(skProj()), C = SKC; if (!pr || !C) return;
-    const items = SK_ITEMS.map(it => {
-        const x = C.d[it.k] || {}, rate = (r) => `<button type="button" data-act="skov-rate" data-k="${it.k}" data-r="${r}" class="py-3 rounded-xl text-xs font-black border ${x.r === r ? (r === 'ok' ? 'bg-emerald-600 border-emerald-500 text-white' : r === 'bem' ? 'bg-amber-500 border-amber-400 text-black' : 'bg-red-600 border-red-500 text-white') : 'bg-gray-800 border-gray-700 text-gray-200'}">${SK_RATE[r][0]}</button>`;
-        return `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><div class="flex items-center justify-between gap-2"><p class="font-black text-white text-sm">${esc(it.t)}</p>${it.max != null ? `<span class="text-[10px] font-bold text-gray-400">grænse ${it.max} ${it.u}</span>` : ''}</div>` +
-            (it.u ? `<div class="flex items-center gap-2"><input type="text" inputmode="decimal" data-skv="${it.k}" value="${x.v == null ? '' : String(x.v).replace('.', ',')}" placeholder="Måling (${it.u})" class="inp min-w-0 flex-1"><span class="text-xs font-bold text-gray-400">${it.u}</span></div>` : '') +
-            `<div class="grid grid-cols-3 gap-2">${rate('ok')}${rate('bem')}${rate('afv')}</div></div>`;
-    }).join('');
-    skModal(`<div class="flex items-center justify-between"><div><p class="text-[11px] font-black uppercase text-orange-400">${C.kind === 'kontrol' ? 'Kontrol (stikprøve)' : 'Egenopfølgning'}</p><h3 class="font-black text-white text-lg leading-tight">${esc(projLabel(pr))}</h3></div><button type="button" onclick="skClose()" class="text-gray-400 p-2"><i class="fa-solid fa-xmark text-xl"></i></button></div>` +
-        `<p class="text-[11px] text-gray-400">Udkast til kontrolpunkter. Punkter og grænser rettes sammen med Naturstyrelsen.</p>${items}<div><label class="lbl">Bemærkning</label><textarea id="skc-note" rows="3" class="inp">${esc(C.note)}</textarea></div><div id="skc-res"></div><button type="button" data-act="skov-chk-save" class="w-full brand-orange text-white py-4 rounded-2xl font-black shadow">Gem</button>`);
-    skChkRes();
+    const sug = skChkRes0(), cur = C.pick || sug, nOpen = Object.values(C.cnt).reduce((a, b) => a + b, 0) + C.other;
+    const found = SK_ITEMS.filter(i => C.cnt[i.k]).map(i => `<div class="flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 ${C.d[i.k].r === 'afv' ? 'border-red-700/60 bg-red-950/30 text-red-200' : 'border-amber-700/60 bg-amber-950/30 text-amber-200'}"><span class="text-sm font-black">${esc(i.t)}</span><span class="text-sm font-black">${C.cnt[i.k]} ${C.cnt[i.k] === 1 ? 'punkt' : 'punkter'}</span></div>`).join('') + (C.other ? `<div class="flex items-center justify-between gap-2 rounded-xl border border-amber-700/60 bg-amber-950/30 text-amber-200 px-3 py-2.5"><span class="text-sm font-black">Andet</span><span class="text-sm font-black">${C.other}</span></div>` : '');
+    const btn = (r, ic) => { const on = cur === r, col = r === 'godkendt' ? 'bg-emerald-600 border-emerald-500 text-white' : r === 'bemaerkning' ? 'bg-amber-500 border-amber-400 text-black' : 'bg-red-600 border-red-500 text-white';
+        return `<button type="button" data-act="skov-res" data-r="${r}" class="w-full py-4 rounded-2xl text-base font-black border-2 flex items-center justify-center gap-2 ${on ? col : 'bg-gray-800 border-gray-700 text-gray-200'}"><i class="fa-solid ${ic}"></i>${SK_RES[r][0]}${on && !C.pick ? '<span class="text-[10px] font-bold opacity-80">· foreslået</span>' : ''}</button>`; };
+    const meas = SK_ITEMS.filter(i => i.u).map(i => `<div class="flex items-center gap-2"><span class="text-xs font-bold text-gray-300 w-40 shrink-0">${esc(i.t)}${i.max != null ? ' <span class="text-gray-500">(grænse ' + i.max + ' ' + i.u + ')</span>' : ''}</span><input type="text" inputmode="decimal" data-skv="${i.k}" value="${(C.d[i.k] || {}).v == null ? '' : String((C.d[i.k] || {}).v).replace('.', ',')}" placeholder="${i.u}" class="inp min-w-0 flex-1"></div>`).join('');
+    skModal(`<div class="flex items-center justify-between"><div><p class="text-[11px] font-black uppercase text-orange-400">${C.kind === 'kontrol' ? 'Kontrol' : 'Egenopfølgning'}</p><h3 class="font-black text-white text-lg leading-tight">${esc(projLabel(pr))}</h3></div><button type="button" onclick="skClose()" class="text-gray-400 p-2"><i class="fa-solid fa-xmark text-xl"></i></button></div>` +
+        (nOpen ? `<p class="text-sm text-gray-300">Appen har talt de åbne punkter på afdelingen:</p><div class="space-y-1.5">${found}</div>` : `<div class="rounded-2xl border border-emerald-700/60 bg-emerald-950/30 p-4 text-center"><p class="text-emerald-300 font-black">Ingen åbne punkter</p><p class="text-xs text-gray-400">Alt ser fint ud.</p></div>`) +
+        `<p class="text-xs font-bold text-gray-400 uppercase tracking-wide">Resultat</p><div class="space-y-2">${btn('godkendt', 'fa-circle-check')}${btn('bemaerkning', 'fa-circle-exclamation')}${btn('afvigelse', 'fa-triangle-exclamation')}</div>` +
+        `<div><label class="lbl">Bemærkning (valgfri)</label><textarea id="skc-note" rows="2" class="inp">${esc(C.note)}</textarea></div>` +
+        `<details class="bg-card border border-card rounded-xl p-3"><summary class="text-sm font-black text-gray-200 cursor-pointer">Målinger (valgfri)</summary><div class="space-y-2 mt-3">${meas}</div></details>` +
+        `<div id="skc-res" class="hidden">Samlet resultat ${SK_RES[cur][0]}</div><button type="button" data-act="skov-chk-save" class="w-full brand-orange text-white py-4 rounded-2xl font-black shadow">Gem: ${SK_RES[cur][0]}</button>`);
     const o = $('skov-modal');
     o.querySelectorAll('[data-skv]').forEach(inp => inp.oninput = () => {
-        const it = SK_ITEMS.find(i => i.k === inp.dataset.skv), v = cpNum(inp.value), x = C.d[it.k] = C.d[it.k] || {}; x.v = v;
-        const a = skAuto(it, v); if (a && (x.r == null || x.auto)) { x.r = a; x.auto = true; skChkSync(); }
+        const it = SK_ITEMS.find(i => i.k === inp.dataset.skv), v = cpNum(inp.value); C.d[it.k].v = v;
+        const a = skAuto(it, v); if (a === 'afv') C.d[it.k].r = 'afv'; else if (a === 'ok' && !(C.cnt[it.k])) C.d[it.k].r = 'ok';
     });
     const n = $('skc-note'); if (n) n.oninput = () => { C.note = n.value; };
 }
-function skChkSync() { const o = $('skov-modal'), top = o ? o.scrollTop : 0; const note = $('skc-note'); if (note) SKC.note = note.value; const vals = {}; document.querySelectorAll('[data-skv]').forEach(i => { vals[i.dataset.skv] = i.value; }); skChkRender(); document.querySelectorAll('[data-skv]').forEach(i => { if (vals[i.dataset.skv] != null) i.value = vals[i.dataset.skv]; }); const a = document.activeElement; if ($('skov-modal')) $('skov-modal').scrollTop = top; void a; }
+function skChkSync() { const o = $('skov-modal'), top = o ? o.scrollTop : 0; const note = $('skc-note'); if (note) SKC.note = note.value; skChkRender(); const m = $('skov-modal'); if (m) m.scrollTop = top; }
 function skChkResult(d) { const rs = SK_ITEMS.map(i => (d[i.k] || {}).r); if (rs.includes('afv')) return 'afvigelse'; if (rs.includes('bem')) return 'bemaerkning'; return 'godkendt'; }
-function skChkRes() { const el = $('skc-res'); if (!el || !SKC) return; const done = SK_ITEMS.every(i => (SKC.d[i.k] || {}).r), r = skChkResult(SKC.d); el.innerHTML = done ? `<div class="border ${SK_RES[r][1]} rounded-2xl p-4 text-center"><p class="text-[11px] font-bold uppercase text-gray-400">Samlet resultat</p><p class="text-xl font-black">${SK_RES[r][0]}</p></div>` : `<p class="text-xs text-gray-400 text-center">Vælg for hvert punkt – så vises det samlede resultat.</p>`; }
 async function skChkSave(btn) {
     const C = SKC; if (!C) return; const note = $('skc-note'); if (note) C.note = note.value;
-    if (!SK_ITEMS.every(i => (C.d[i.k] || {}).r)) return toast('Vælg I orden, Bemærkning eller Afvigelse for alle punkter.', 'info');
     btn.disabled = true;
     const data = {}; SK_ITEMS.forEach(i => { const x = C.d[i.k]; data[i.k] = { r: x.r, v: x.v == null ? null : x.v }; });
-    const row = { id: newUuid(), company_id: ((proj(skProj()) || {}).company_id || S.profile.company_id), project_id: skProj(), kind: C.kind, data, result: skChkResult(data), note: C.note.trim() || null };
+    const result = C.pick || skChkRes0();
+    const row = { id: newUuid(), company_id: ((proj(skProj()) || {}).company_id || S.profile.company_id), project_id: skProj(), kind: C.kind, data, result, note: C.note.trim() || null };
     try {
         if (!navigator.onLine) throw new Error('offline');
         const r = await sb.from('skov_checks').insert(row).select().single(); if (r.error) throw r.error;
@@ -12696,7 +12706,7 @@ async function handleAct(act, el) {
         case 'skov-go': return mapPcMode() ? switchPcView(d.tab) : switchTab(d.tab);
         case 'skov-pt': return isGuest() ? null : skPoint(d.t);
         case 'skov-chk': return skChkOpen(d.kind);
-        case 'skov-rate': { const it = SK_ITEMS.find(i => i.k === d.k); if (!SKC || !it) return; const x = SKC.d[d.k] = SKC.d[d.k] || {}; x.r = d.r; x.auto = false; return skChkSync(); }
+        case 'skov-res': { if (!SKC) return; SKC.pick = d.r; return skChkSync(); }
         case 'skov-chk-save': return skChkSave(el);
         case 'skov-view': return skView(d.id);
         case 'skov-info': return skInfoOpen();

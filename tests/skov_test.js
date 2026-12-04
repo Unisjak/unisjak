@@ -20,9 +20,10 @@ const r=await p.evaluate(async()=>{
  switchTab('skov'); await new Promise(r=>setTimeout(r,300));
  const root=skRoot(); o.html=root.innerText.slice(0,200).replace(/\n+/g,' | ');
  o.afdHtml=root.innerHTML.length;SK.tab='kon';SK.sig='';renderSkov();o.kon=skRoot().innerText.slice(0,80);o.pkt=(SK.tab='pkt',SK.sig='',renderSkov(),skRoot().innerText.slice(0,70));SK.tab='map';SK.sig='';renderSkov();await new Promise(r=>setTimeout(r,200));o.mapEl=!!document.getElementById('skov-map');
- skChkOpen('kontrol'); SKC.d.blivende={v:3,r:'afv'}; o.res1=skChkResult({blivende:{r:'afv'}});
- SK_ITEMS.forEach(i=>{SKC.d[i.k]=SKC.d[i.k]||{r:'ok'}}); o.res2=skChkResult(SKC.d);
- skChkSync(); o.resText=document.getElementById('skc-res').innerText.replace(/\n/g,' ');
+ S.photos=[{id:'a',project_id:'p1',kind:'ks',category:'Afvigelse',title:'Skade på blivende træ',created_at:new Date().toISOString()},{id:'b',project_id:'p1',kind:'ks',category:'Afvigelse',title:'Skade på blivende træ',dev_closed_at:'x',created_at:new Date().toISOString()}];
+ skChkOpen('kontrol'); o.auto1=[SKC.d.blivende.r,SKC.d.kvas.r,skChkRes0()]; o.res1=skChkResult({blivende:{r:'afv'}});
+ S.photos=[];skChkOpen('kontrol'); o.auto0=skChkRes0(); S.photos=[1,2,3].map(n=>({id:'q'+n,project_id:'p1',kind:'ks',category:'Afvigelse',title:'Køreskade / dybt spor',created_at:new Date().toISOString()}));skChkOpen('kontrol'); o.auto3=[SKC.d.spordybde.r,skChkRes0()];
+ SKC.pick='godkendt';skChkSync(); o.resText=document.getElementById('skc-res').innerText.replace(/\n/g,' ');
  o.auto=[skAuto(SK_ITEMS[0],1),skAuto(SK_ITEMS[0],2.5),skAuto(SK_ITEMS[2],5)];
  
  S.projects=[{id:'p1',name:'Afd. 12',case_number:'RS-12',company_id:'c1',status:'aktiv'},{id:'p2',name:'Afd. 13',company_id:'c1',status:'aktiv'},{id:'p3',name:'Afd. 14',company_id:'c1',status:'aktiv'}];
