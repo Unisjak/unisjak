@@ -8224,7 +8224,7 @@ async function skChkSave(btn) {
     try {
         if (!navigator.onLine) throw new Error('offline');
         const r = await sb.from('skov_checks').insert(row).select().single(); if (r.error) throw r.error;
-        SK.checks.unshift(r.data); skClose(); SK.sig = ''; renderSkov(); toast('Gemt: ' + SK_RES[row.result][0] + '.', 'ok'); SKC = null;
+        SK.checks.unshift(r.data); skClose(); SK.sig = ''; renderSkov(); toast('Gemt: ' + SK_RES[row.result][0] + '. Besked er sendt.', 'ok'); SKC = null;
     } catch (e) { btn.disabled = false; if (isNetErr(e) || (e && e.message === 'offline')) toast('Ingen forbindelse. Prøv igen, når du har net.', 'info'); else fail(e); }
 }
 function skView(id) {
