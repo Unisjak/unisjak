@@ -45,5 +45,14 @@ const r=await p.evaluate(async()=>{
  o.gOn=skovOn();SK.tab='afd';SK.sig='';renderSkov();await new Promise(r=>setTimeout(r,150));
  const hg=skRoot().innerHTML; o.gUI={egen:hg.includes('data-kind="egen"'),nyt:hg.includes('data-act="skov-go"'),next:hg.includes('data-act="skov-next"'),ret:hg.includes('data-act="skov-info"'),ov:document.getElementById('nav-skover').style.display};
  o.gNewpt=hg.includes('skov-newpt');
+ // almindeligt firma (haandvaerk) inviteret til en Skov-afdeling: ekstra Skov-fane, resten uændret
+ S.profile={id:'u4',role:'admin',company_id:'c2',name:'Haandv'};S.company={id:'c2',industry:'haandvaerk',modules:{}};S.skovXFor='u4';S.skovX=true;S.skovPids=['p1'];
+ S.projects=[{id:'q1',name:'Egen sag',company_id:'c2',status:'aktiv'},{id:'p1',name:'Afd. 12',case_number:'RS-12',company_id:'c1',status:'aktiv'}];S.currentProject='q1';
+ applyIndustry(); const vv=ids=>ids.filter(i=>{const e=document.getElementById(i);return e&&e.style.display!=='none'});
+ o.xNav=vv(['nav-home','nav-ks','nav-skov','nav-timer']); o.xCo=skovCo(); o.xOn=skovOn(); o.xHereBefore=skovHere();
+ switchTab('skov'); await new Promise(r=>setTimeout(r,250)); o.xProj=S.currentProject; o.xHere=skovHere();
+ const hx=skRoot().innerHTML; o.xUI={egen:hx.includes('data-kind="egen"'),kontrol:hx.includes('data-kind="kontrol"'),nyt:hx.includes('skov-newpt'),ret:hx.includes('data-act="skov-info"')};
+ switchTab('home'); o.xHome=!document.getElementById('tab-home').classList.contains('hidden');
+ S.skovX=false; applyIndustry(); o.xOff=vv(['nav-skov']);
  return o});
 console.log(JSON.stringify(r,null,1),errs);await b.close()})()

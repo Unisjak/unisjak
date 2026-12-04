@@ -1635,7 +1635,7 @@ function applyIndustry() {
     if (!shOn && S.mobTab === 'shifts') switchTab('home');
     if (ks && S.pcView === 'overview') setTimeout(initPcMap, 150);
     document.body.classList.toggle('skov-mode', skovCo());
-    if (skovCo()) skShell(set);
+    if (skovCo()) skShell(set); else skovProbe();
     try { navLayout(); } catch (e) { console.warn(e); }
 }
 const DAYS = ['Mandag', 'Tirsdag', 'Onsdag', 'Torsdag', 'Fredag', 'Lørdag', 'Søndag'];
@@ -6039,7 +6039,7 @@ async function ingestFiles(files) {
     openPhotoModal(activeKind);
 }
 function fillCatOptions() {
-    const cats = isTilsyn() ? CASE_CATS : skovCo() ? ['Afvigelse'] : KS_CATS;
+    const cats = isTilsyn() ? CASE_CATS : skovHere() ? ['Afvigelse'] : KS_CATS;
     $('pf-cat').innerHTML = (isTilsyn() ? '' : '<option value="">Vælg kategori…</option>') + cats.map(c => `<option value="${esc(c)}">${esc(catName(c))}</option>`).join('');
 }
 function tilsynNew(cat) { S.tilsynCat = cat; triggerCamera('ks'); }
@@ -6047,11 +6047,11 @@ function openPhotoModal(kind) {
     activeKind = kind;
     const opening = $('modal-photo-note').classList.contains('hidden');
     if (opening) {
-        $('photo-modal-title').textContent = kind === 'ks' ? (skovCo() ? 'Nyt punkt' : 'Nyt KS-punkt') : 'Modtag materiale';
+        $('photo-modal-title').textContent = kind === 'ks' ? (skovHere() ? 'Nyt punkt' : 'Nyt KS-punkt') : 'Modtag materiale';
         ['pf-title', 'pf-qty', 'pf-loc', 'photo-note-text'].forEach(id => { $(id).value = ''; });
-        fillCatOptions(); $('pf-cat').value = isTilsyn() ? (S.tilsynCat || 'Afvigelse') : skovCo() ? 'Afvigelse' : '';
+        fillCatOptions(); $('pf-cat').value = isTilsyn() ? (S.tilsynCat || 'Afvigelse') : skovHere() ? 'Afvigelse' : '';
         setPhotoMode('pf', kind);
-        show('pf-w-ho', (!!S.hoNew || skovCo()) && kind === 'ks'); $('pf-ho-due').value = ''; if (S.hoNew && kind === 'ks') $('pf-cat').value = 'Afvigelse';
+        show('pf-w-ho', (!!S.hoNew || skovHere()) && kind === 'ks'); $('pf-ho-due').value = ''; if (S.hoNew && kind === 'ks') $('pf-cat').value = 'Afvigelse';
         extraFormReset(kind); safeFormReset(); skPreApply();
         renderVoiceBoxes();
         renderGpsStatus();
@@ -6106,7 +6106,7 @@ async function savePhotoEntry(btn) {
         if (wantSafety) { row.safety_level = S.safeLv; }
         if (S.caseReady && (wantSafety || wantDev)) row.case_assignees = isTilsyn() ? [myId()] : [...S.caseAssign];
         if (wantExtra) { row.is_extra = true; row.extra_assignees = [...S.extraAssign]; }
-        const hoRet = S.hoNew && wantDev ? pid : null; if (hoRet) { row.handover = true; row.due_date = $('pf-ho-due').value || null; } else if (skovCo() && wantDev) row.due_date = $('pf-ho-due').value || null;
+        const hoRet = S.hoNew && wantDev ? pid : null; if (hoRet) { row.handover = true; row.due_date = $('pf-ho-due').value || null; } else if (skovHere() && wantDev) row.due_date = $('pf-ho-due').value || null;
         if (activeKind === 'materiale' && S.matRef && S.extraReady) row.extra_ref = S.matRef;
         if (U.ready && U.photoZone && activeKind === 'ks') row.zone_id = U.photoZone;
         let data = null, error = null;
@@ -7886,7 +7886,19 @@ function renderMobOverview() {
    Egen pakke (companies.modules.plan = 'skov'). En afdeling er en sag.
    Kortlag (GeoJSON / shapefil) ligger i skov_layers, kontrolskemaer i skov_checks, og skader m.m. er almindelige KS-punkter (Afvigelse). */
 const skovCo = () => planOf() === 'skov';
-const skovOn = () => !!S.profile && (!isGuest() || isTilsyn()) && skovCo() && myOn('ks');
+const skovOn = () => !!S.profile && (!isGuest() || isTilsyn()) && (skovCo() || !!S.skovX) && myOn('ks');
+/* Almindeligt UniSjak-firma (fx en entreprenør), der er inviteret til en Skov-afdeling: får en ekstra Skov-fane til netop de afdelinger, resten af appen er uændret. */
+const skovHere = () => skovCo() || (!!S.skovX && (S.skovPids || []).includes(S.currentProject));
+async function skovProbe() {
+    if (skovCo() || !S.profile || S.skovXFor === S.profile.id) return;
+    S.skovXFor = S.profile.id; S.skovX = false; S.skovPids = [];
+    try {
+        const r = await sb.from('skov_info').select('project_id').limit(200); if (r.error) throw r.error;
+        S.skovPids = (r.data || []).map(x => x.project_id); S.skovX = S.skovPids.length > 0;
+        if (S.skovX) { const sp = document.querySelector('#nav-skov span'); if (sp) sp.textContent = 'Skov'; NAV_META.skov[1] = 'Skov'; applyIndustry(); }
+    } catch (e) { S.skovXFor = null; if (!isNetErr(e)) console.warn(e); }
+}
+function skXPick() { if (!skovCo() && S.skovX && !(S.skovPids || []).includes(S.currentProject)) { const p = (S.skovPids || []).find(id => proj(id)); if (p) changeProject(p); } }
 const SK = { info: {}, layers: [], checks: [], at: 0, busy: false, tab: 'afd', map: null, grp: null, me: null, meMk: null, watch: null, sig: '', kind: 'pas_paa', err: '' };
 const SK_KINDS = { pas_paa: ['Pas På-områder', '#dc2626'], spor: ['Spor', '#f59e0b'], hugst: ['Hugstområde', '#16a34a'], andet: ['Andet', '#2563eb'] };
 const SK_PTS = ['Skade på blivende træ', 'Køreskade / dybt spor', 'Kvas mangler på spor', 'For høje stød', 'Skade i Pas På-område', 'Andet'];
@@ -7986,6 +7998,7 @@ function renderSkov() {
     if (!SK.at && !SK.busy) { skovEnsure(true); }
     let body;
     if (SK.err) body = `<div class="bg-card border border-card rounded-2xl p-5 text-sm text-amber-300 font-bold">${esc(SK.err)}</div>`;
+    else if (!skovCo() && !skovHere()) body = `<div class="bg-card border border-card rounded-2xl p-5 text-sm text-gray-400">Vælg en afdeling, du er inviteret til, øverst.</div>`;
     else if (!pr && SK.tab !== 'ov') body = `<div class="bg-card border border-card rounded-2xl p-5 text-sm text-gray-400">Vælg først en ${esc(placeW())}.</div>`;
     else if (SK.tab === 'ov') body = skOvHtml();
     else body = SK.tab === 'map' ? skMapHtml() : skAfdHtml(pr);
@@ -8434,7 +8447,7 @@ function switchTab(tab) {
     if (tab === 'cal') ccEnter();
     if (tab === 'contacts') loadContacts();
     if (tab === 'comp') renderComp();
-    if (tab === 'skov') { SK.sig = ''; renderSkov(); skovEnsure(); } else skMapStop();
+    if (tab === 'skov') { skXPick(); SK.sig = ''; renderSkov(); skovEnsure(); } else skMapStop();
     if (tab === 'plan') { U.week = 0; U.day = null; ugEnsure().then(scheduleRender).catch(() => {}); }
     const c = $('app-content'); if (c) c.scrollTop = 0;
 }
@@ -8461,7 +8474,7 @@ function switchPcView(view) {
     if (view === 'cal') ccEnter();
     if (view === 'contacts') loadContacts();
     if (view === 'comp') renderComp();
-    if (view === 'skov') { SK.sig = ''; renderSkov(); skovEnsure(); } else skMapStop();
+    if (view === 'skov') { skXPick(); SK.sig = ''; renderSkov(); skovEnsure(); } else skMapStop();
     if (view === 'map') { if (MP.sa) mapSaReset(); mapOpen(); } else mapStopLocate();
     if (view === 'plan') { ugEnsure().then(() => isAdmin() ? ensureRange('time', ugMonday(), addDays(ugMonday(), 6)) : null).then(scheduleRender).catch(() => {}); scheduleRender(); }
 }
