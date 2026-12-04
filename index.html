@@ -2890,7 +2890,7 @@ function photoImg(p, cls, idx, zoom) {
 function photoHead(p, fallback) { const t = p.title || p.note || fallback; return t.length > 140 ? t.slice(0, 137) + '…' : t; }
 function photoMeta(p, tone) {
     const bits = [];
-    if (p.category) bits.push(`<span class="bg-gray-800 text-gray-300 px-1.5 py-0.5 rounded text-[9px] font-bold">${esc(catName(p.category, p.project_id))}</span>`);
+    if (p.category) bits.push(`<span class="bg-gray-800 text-gray-300 px-1.5 py-0.5 rounded text-[9px] font-bold">${esc(p.category === 'Afvigelse' && isSkovPid(p.project_id) && p.title ? p.title : catName(p.category, p.project_id))}</span>`);
     if (p.quantity) bits.push(`<span class="text-${tone}-400 font-black">${esc(p.quantity)}</span>`);
     if (p.location) bits.push(`<span class="text-gray-400">Oplag: ${esc(p.location)}</span>`);
     if (isCasePt(p) && (p.case_assignees || []).length) bits.push(`<span class="text-sky-300 font-bold"><i class="fa-solid fa-user-check mr-1"></i>${esc(p.case_assignees.map(caseWho).map(n => isGuest() ? n : firstName(n)).join(', '))}</span>`);
@@ -6205,6 +6205,7 @@ function openPhoto(id) {
     setPhotoMode('ef', p.kind);
     $('ef-title').value = p.title || '';
     if (p.category) setSelectValue($('ef-cat'), p.category); else $('ef-cat').value = '';
+    { const o = [...$('ef-cat').options].find(x => x.value === 'Afvigelse'); if (o) o.textContent = p.category === 'Afvigelse' && isSkovPid(p.project_id) ? (p.title || 'Punkt') : 'Fejl og mangler'; }
     $('ef-qty').value = p.quantity || '';
     $('ef-loc').value = p.location || '';
     $('edit-note-text').value = p.note || '';
@@ -8177,6 +8178,7 @@ function skPreApply() {
     const p = S.skovPre; S.skovPre = null;
     if (!p || Date.now() - p.at > 180000 || !skovOn()) return;
     $('pf-cat').value = 'Afvigelse'; $('pf-title').value = p.t;
+    { const o = [...$('pf-cat').options].find(x => x.value === 'Afvigelse'); if (o) o.textContent = p.t; }
     try { $('pf-cat').dispatchEvent(new Event('change')); } catch (e) { /* ignore */ }
 }
 /* ---- kontrolskema ---- */
