@@ -8157,9 +8157,11 @@ function skExportGj() {
 }
 function skWmsModal() {
     skModal(`<div class="flex items-center justify-between"><h3 class="font-black text-white text-lg">Tilføj baggrundskort (WMS)</h3><button type="button" onclick="skClose()" class="text-gray-400 p-2"><i class="fa-solid fa-xmark text-xl"></i></button></div>
+        <button type="button" onclick="$('skw-n').value='Natur- og Friluftskort';$('skw-u').value='https://api.dataforsyningen.dk/wms/natur_friluftskort';$('skw-l').value='Natur_Friluft_basis';$('skw-j').checked=false" class="w-full bg-gray-800 border border-gray-700 text-gray-200 py-3 rounded-xl font-black text-sm">Udfyld: Natur- og Friluftskort (Dataforsyningen)</button>
         <div><label class="lbl">Navn</label><input id="skw-n" class="inp" maxlength="60" placeholder="Fx Luftfoto"></div>
         <div><label class="lbl">Adresse (https://…)</label><input id="skw-u" class="inp" inputmode="url" placeholder="https://…/wms"></div>
-        <div><label class="lbl">Lagnavn</label><input id="skw-l" class="inp" placeholder="Fx orto_foto"></div>
+        <div><label class="lbl">Lagnavn</label><input id="skw-l" class="inp" placeholder="Fx Natur_Friluft_basis"></div>
+        <div><label class="lbl">Token fra Dataforsyningen (valgfri)</label><input id="skw-t" class="inp" autocomplete="off" placeholder="Indsæt token"></div>
         <label class="flex items-center gap-2 text-sm font-bold text-gray-200"><input id="skw-j" type="checkbox"> Billedformat JPEG (luftfoto)</label>
         <p class="text-xs text-gray-400">Adressen kan indeholde en nøgle (token). Den kan ses af alle, der har adgang til afdelingen.</p>
         <button type="button" onclick="skWmsSave(this)" class="w-full brand-orange text-white py-4 rounded-2xl font-black text-lg">Gem kortlag</button>`);
@@ -8168,6 +8170,8 @@ async function skWmsSave(btn) {
     const name = ($('skw-n').value || '').trim().slice(0, 60), url = ($('skw-u').value || '').trim(), layers = ($('skw-l').value || '').trim(), jpg = $('skw-j').checked;
     if (!name || !layers) return toast('Skriv et navn og et lagnavn.', 'info');
     if (!/^https:\/\//i.test(url)) return toast('Adressen skal starte med https://', 'info');
+    const tk = ($('skw-t') ? $('skw-t').value : '').trim(); if (tk && !/^[\w\-]{8,80}$/.test(tk)) return toast('Tokenet ser ikke rigtigt ud.', 'info');
+    if (tk && !/[?&]token=/i.test(url)) url += (url.includes('?') ? '&' : '?') + 'token=' + tk;
     btn.disabled = true;
     try {
         const r = await sb.from('skov_layers').insert({ company_id: S.profile.company_id, project_id: skProj(), name, kind: 'wms', meta: { url, layers, format: jpg ? 'image/jpeg' : 'image/png', transparent: !jpg, version: '1.3.0' } }).select(SK_LCOLS).single();
