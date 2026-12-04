@@ -571,6 +571,7 @@
                     <button onclick="switchPcView('plan')" id="pc-nav-plan" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-chart-gantt w-4 text-center"></i><span id="pc-nav-plan-label">Planlægning</span></button>
                     <button onclick="switchPcView('timers')" id="pc-nav-timers" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-clock w-4 text-center"></i><span>Timer &amp; Løngodkendelse</span></button>
                     <button onclick="switchPcView('ks')" id="pc-nav-ks" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-map-location-dot w-4 text-center"></i><span>Kvalitetssikring</span></button>
+                    <button onclick="switchPcView('skover')" id="pc-nav-skover" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-gauge w-4 text-center"></i><span>Overblik</span></button>
                     <button onclick="switchPcView('skov')" id="pc-nav-skov" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-tree w-4 text-center"></i><span>Afdeling</span></button>
                     <button onclick="switchPcView('skmap')" id="pc-nav-skmap" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-map-location-dot w-4 text-center"></i><span>Kort</span></button>
                     <button onclick="switchPcView('skkon')" id="pc-nav-skkon" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-clipboard-check w-4 text-center"></i><span>Kontrol</span></button>
@@ -941,6 +942,7 @@
             <div id="tab-contacts" class="hidden"><div class="contacts-root space-y-3"></div></div>
             <div id="tab-skov" class="hidden"><div class="skov-root"></div></div>
             <div id="tab-comp" class="hidden"><div class="comp-root"></div></div>
+            <input id="skov-imp" type="file" accept=".geojson,.json,.zip,application/json,application/zip" class="hidden" onchange="skImport(this)">
             <input id="skov-file" type="file" accept=".geojson,.json,.zip,application/json,application/zip" class="hidden" onchange="skUpload(this)">
             <input id="lab-file-input" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" class="hidden" onchange="labUpload(this)">
 
@@ -955,6 +957,7 @@
             <button onclick="switchTab('home')" id="nav-home" class="flex flex-col items-center active-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-house text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Hjem</span></button>
             <button onclick="switchTab('overview')" id="nav-overview" style="display:none" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-chart-column text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Overblik</span></button>
             <button onclick="switchTab('ks')" id="nav-ks" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-camera text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">KS</span></button>
+            <button onclick="switchTab('skover')" id="nav-skover" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-gauge text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Overblik</span></button>
             <button onclick="switchTab('skov')" id="nav-skov" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-tree text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Afdeling</span></button>
             <button onclick="switchTab('skmap')" id="nav-skmap" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-map-location-dot text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Kort</span></button>
             <button onclick="switchTab('skkon')" id="nav-skkon" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-clipboard-check text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Kontrol</span></button>
@@ -1653,7 +1656,11 @@ function hFmt(n) { let s = (Math.round(Number(n) * 100) / 100).toFixed(2); if (s
 function hhmm(t) { return t ? String(t).slice(0, 5) : ''; }
 function dkDate(d) { return d.toLocaleDateString('da-DK', { day: '2-digit', month: '2-digit' }); }
 function whenLabel(iso) { const d = new Date(iso); return d.toLocaleDateString('da-DK', { day: 'numeric', month: 'short' }) + ' kl. ' + d.toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' }); }
-function roleLabel(r) { return r === 'admin' ? 'Admin' : r === 'projektchef' ? 'Projektchef' : r === 'projektleder' ? 'Projektleder' : r === 'loen' ? 'Løn' : r === 'gaest' ? 'Gæst' : 'Medarbejder'; }
+function roleLabel(r) {
+    if (typeof skovCo === 'function' && skovCo()) return r === 'admin' ? 'Administrator' : r === 'projektchef' ? 'Distriktsleder' : r === 'projektleder' ? 'Driftsleder' : r === 'loen' ? 'Løn' : r === 'gaest' ? 'Gæst' : 'Skovarbejder';
+    return roleLabel0(r);
+}
+function roleLabel0(r) { return r === 'admin' ? 'Admin' : r === 'projektchef' ? 'Projektchef' : r === 'projektleder' ? 'Projektleder' : r === 'loen' ? 'Løn' : r === 'gaest' ? 'Gæst' : 'Medarbejder'; }
 function newUuid() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
 
 const proj = id => S.projects.find(p => p.id === id);
@@ -3904,6 +3911,8 @@ function empFilter(el, root) {
 }
 S.empNewRole = 'svend'; S.empOpen = null;
 function empRoleBtns() {
+    if (skovCo()) { const o = [['svend', 'Skovarbejder', 'Ser sine afdelinger, registrerer kontrol og punkter'], ['projektleder', 'Driftsleder', 'Styrer sine afdelinger'], ['projektchef', 'Distriktsleder', 'Overblik over alle afdelinger i sit distrikt'], ['admin', 'Administrator', 'Alt – alle distrikter og entreprenører']];
+        return o.map(([r, t, sub]) => `<button type="button" data-act="emp-n-role" data-r="${r}" class="rounded-xl border-2 px-2 py-3 text-center transition ${S.empNewRole === r ? 'border-orange-500 bg-orange-950/40 text-white' : 'border-gray-700 bg-gray-900 text-gray-300'}"><span class="block text-sm font-black">${t}</span><span class="block text-[10px] ${S.empNewRole === r ? 'text-orange-200' : 'text-gray-500'}">${sub}</span></button>`).join(''); }
     const opts = [['svend', 'Medarbejder', 'Din egen medarbejder: timer, KS og opgaver'], ['admin', 'Admin', 'Styrer hele virksomheden'], ['projektchef', 'Projektchef', 'Styrer sine egne sager og alle deres områder'], ['projektleder', 'Projektleder', 'Styrer sine ansvarsområder (fag/zone) på en sag'], ['tilsyn', 'Bygherre / Tilsyn', 'Følger sagen og godkender – ser kun det, du deler'], ['gaest', 'Gæst (fagmand)', 'Ekstern, der kun ser opgaver, han er tildelt']];
     return opts.map(([r, t, sub]) => `<button type="button" data-act="emp-n-role" data-r="${r}" class="rounded-xl border-2 px-2 py-3 text-center transition ${S.empNewRole === r ? 'border-orange-500 bg-orange-950/40 text-white' : 'border-gray-700 bg-gray-900 text-gray-300'}"><span class="block text-sm font-black">${t}</span><span class="block text-[10px] ${S.empNewRole === r ? 'text-orange-200' : 'text-gray-500'} mt-0.5 leading-tight">${sub}</span></button>`).join('');
 }
@@ -7898,10 +7907,11 @@ async function skovEnsure(force) {
     if (!skovOn() || SK.busy || (!force && Date.now() - SK.at < 30000)) return;
     SK.busy = true;
     try {
-        const [a, b, c] = await Promise.all([sb.from('skov_info').select('*'), sb.from('skov_layers').select('*').order('created_at'), sb.from('skov_checks').select('*').order('created_at', { ascending: false })]);
-        const er = a.error || b.error || c.error; if (er) throw er;
+        const [a, b, c, h] = await Promise.all([sb.from('skov_info').select('*'), sb.from('skov_layers').select('id,company_id,project_id,name,kind,sample,created_at').order('created_at'), sb.from('skov_checks').select('*').order('created_at', { ascending: false }).limit(5000), sb.from('skov_layers').select('*').eq('kind', 'hugst')]);
+        const er = a.error || b.error || c.error || h.error; if (er) throw er;
+        const full = {}; (h.data || []).forEach(l => { full[l.id] = l; });
         SK.info = {}; (a.data || []).forEach(r => { SK.info[r.project_id] = r; });
-        SK.layers = b.data || []; SK.checks = c.data || []; SK.at = Date.now(); SK.err = '';
+        SK.layers = (b.data || []).map(l => full[l.id] || l); SK.checks = c.data || []; SK.at = Date.now(); SK.err = '';
         try { localStorage.setItem(skCacheKey(), JSON.stringify({ info: SK.info, layers: SK.layers, checks: SK.checks })); } catch (e) { /* fuld */ }
     } catch (e) {
         SK.at = Date.now() - 20000;
@@ -7913,7 +7923,9 @@ async function skovEnsure(force) {
 function skShell(set) {   // Skov er sin egen app: kun afdeling, kort, kontrol og punkter (+ indstillinger)
     const on = skovOn();
     ['home', 'overview', 'ks', 'comp', 'map', 'timer', 'cal', 'shifts', 'plan', 'materials', 'tasks', 'contacts', 'timers'].forEach(t => ['nav-' + t, 'pc-nav-' + t, 'tab-' + t, 'pc-view-' + t].forEach(id => set($(id), false)));
-    Object.keys(SK_ALIAS).forEach(k => { set($('nav-' + k), on); set($('pc-nav-' + k), on); });
+    Object.keys(SK_ALIAS).forEach(k => { const v = on && (k !== 'skover' || isManager()); set($('nav-' + k), v); set($('pc-nav-' + k), v); });
+    if (on && !SK.init) { SK.init = true; SK.tab = isManager() ? 'ov' : 'afd'; }
+    if (on && SK.tab === 'ov' && !isManager()) SK.tab = 'afd';
     set($('tab-skov'), on); set($('pc-view-skov'), on);
     ['nav-conv', 'pc-nav-conv', 'tab-conv', 'pc-view-conv'].forEach(id => set($(id), on && myOn('conv')));
     if (on) {
@@ -7923,6 +7935,10 @@ function skShell(set) {   // Skov er sin egen app: kun afdeling, kort, kontrol o
 }
 const skProj = () => S.currentProject;
 const skLayers = () => SK.layers.filter(l => l.project_id === skProj());
+async function skEnsureLayers() {   // kortlagene hentes først, når en afdeling åbnes (store filer)
+    const pid = skProj(); if (!pid || !skLayers().some(l => !l.geojson)) return;
+    try { const r = await sb.from('skov_layers').select('*').eq('project_id', pid); if (r.error) throw r.error; const m = {}; r.data.forEach(l => { m[l.id] = l; }); SK.layers = SK.layers.map(l => m[l.id] || l); } catch (e) { if (!isNetErr(e)) console.error(e); }
+}
 const skChecks = () => SK.checks.filter(c => c.project_id === skProj());
 const skPoints = () => (S.photos || []).filter(p => p.project_id === skProj() && p.kind === 'ks' && p.category === 'Afvigelse');
 const skRoot = () => [...document.querySelectorAll('.skov-root')].find(e => e.offsetParent !== null) || null;
@@ -7961,34 +7977,38 @@ function renderSkov() {
     const root = skRoot(); if (!root) return;
     roots.forEach(e => { if (e !== root) e.innerHTML = ''; });
     const pid = skProj(), pr = pid ? proj(pid) : null;
-    const sig = [SK.tab, pid, SK.err, SK.at && 1, SK.layers.length, SK.checks.length, (SK.info[pid] || {}).updated_at, skPoints().map(p => p.id + (p.dev_closed_at ? 'c' : '')).join(',')].join('|');
+    const sig = [SK.tab, pid, SK.err, JSON.stringify(SK.f), (S.photos || []).length, SK.at && 1, SK.layers.length, SK.checks.length, (SK.info[pid] || {}).updated_at, skPoints().map(p => p.id + (p.dev_closed_at ? 'c' : '')).join(',')].join('|');
     if (sig === SK.sig && root.innerHTML) return;
     SK.sig = sig; skMapStop();
     if (!SK.at && !SK.busy) { skovEnsure(true); }
     let body;
     if (SK.err) body = `<div class="bg-card border border-card rounded-2xl p-5 text-sm text-amber-300 font-bold">${esc(SK.err)}</div>`;
-    else if (!pr) body = `<div class="bg-card border border-card rounded-2xl p-5 text-sm text-gray-400">Vælg først en ${esc(placeW())}.</div>`;
+    else if (!pr && SK.tab !== 'ov') body = `<div class="bg-card border border-card rounded-2xl p-5 text-sm text-gray-400">Vælg først en ${esc(placeW())}.</div>`;
+    else if (SK.tab === 'ov') body = skOvHtml();
     else body = SK.tab === 'map' ? skMapHtml() : SK.tab === 'kon' ? skKonHtml() : SK.tab === 'pkt' ? skPktHtml() : skAfdHtml(pr);
     root.innerHTML = `<div class="space-y-4">${body}</div>`;
-    if (SK.tab === 'map' && pr && !SK.err) setTimeout(skMapInit, 30);
+    if (SK.tab === 'ov' && !SK.err) setTimeout(skOvMapInit, 30);
+    if (SK.tab === 'map' && pr && !SK.err) { const sg = SK.sig; skEnsureLayers().then(() => { if (SK.sig === sg && SK.tab === 'map') { skMapStop(); skMapInit(); } }); }
 }
 function skDays(a, b) { return a && b ? Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 86400000) : null; }
 function skAfdHtml(pr) {
     const inf = SK.info[pr.id] || {}, pts = skPoints(), open = pts.filter(p => !p.dev_closed_at), ch = skChecks(), mgr = isManager();
     const row = (l, v) => v ? `<div class="flex justify-between gap-3 text-sm"><span class="text-gray-400">${l}</span><span class="font-black text-white text-right">${esc(v)}</span></div>` : '';
+    const st0 = inf.status || 'planlagt', nxt = { planlagt: 'Anmeld arbejde', meldt: 'Meld ankomst', i_gang: 'Meld afsluttet', afsluttet: 'Kontrol udført' }[st0];
     const d = skDays(inf.anmeldt_at, inf.ankomst_at);
     const warn = d != null && d < 5 ? `<p class="text-xs font-bold text-amber-300"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Meldt ${d < 0 ? 'efter ankomst' : d + (d === 1 ? ' dag' : ' dage') + ' før ankomst'} – mindre end 5 dage.</p>` : '';
     const last = ch[0];
     const tile = (n, l, c) => `<div class="bg-card border border-card rounded-xl p-3 text-center"><p class="text-2xl font-black ${c}">${n}</p><p class="text-[10px] font-bold uppercase text-gray-400">${l}</p></div>`;
     const card = `<div class="bg-card border border-card rounded-2xl p-4 space-y-2"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-[11px] font-black uppercase text-orange-400">Afdeling</p><h3 class="font-black text-white text-lg leading-tight">${esc(projLabel(pr))}</h3></div>${mgr ? `<button type="button" data-act="skov-info" class="shrink-0 bg-gray-800 border border-gray-700 text-gray-200 px-3 py-2.5 rounded-xl text-xs font-black"><i class="fa-solid fa-pen mr-1"></i>Ret</button>` : ''}</div>` +
-        (row('Skov', inf.skov) + row('Areal', inf.areal_ha != null ? String(inf.areal_ha).replace('.', ',') + ' ha' : '') + row('Hugstform', inf.hugstform) + row('Arbejdet meldt', inf.anmeldt_at ? dkFull(inf.anmeldt_at) : '') + row('Ankomst', inf.ankomst_at ? dkFull(inf.ankomst_at) : '') || '<p class="text-xs text-gray-400">Ingen oplysninger endnu.' + (mgr ? ' Tryk på Ret.' : '') + '</p>') + warn + (inf.note ? `<p class="text-xs text-gray-300 whitespace-pre-line">${esc(inf.note)}</p>` : '') + `</div>`;
+        (row('Status', SK_ST[st0]) + row('Entreprenør', inf.entreprenor) + row('Distrikt', inf.distrikt) + row('Skov', inf.skov) + row('Areal', inf.areal_ha != null ? String(inf.areal_ha).replace('.', ',') + ' ha' : '') + row('Hugstform', inf.hugstform) + row('Arbejdet meldt', inf.anmeldt_at ? dkFull(inf.anmeldt_at) : '') + row('Ankomst', inf.ankomst_at ? dkFull(inf.ankomst_at) : '') + row('Afsluttet', inf.afsluttet_at ? dkFull(inf.afsluttet_at) : '') || '<p class="text-xs text-gray-400">Ingen oplysninger endnu.' + (mgr ? ' Tryk på Ret.' : '') + '</p>') + warn + (inf.note ? `<p class="text-xs text-gray-300 whitespace-pre-line">${esc(inf.note)}</p>` : '') + `</div>`;
     const tiles = `<div class="grid grid-cols-3 gap-2">${tile(open.length, 'Åbne punkter', open.length ? 'text-amber-300' : 'text-emerald-300')}${tile(pts.length - open.length, 'Lukkede', 'text-emerald-300')}${tile(ch.length, 'Kontroller', 'text-sky-300')}</div>`;
     const lastCard = last ? `<div class="bg-card border border-card rounded-xl p-3 flex items-center justify-between gap-2"><div class="min-w-0"><p class="text-[11px] font-bold text-gray-400">Seneste ${last.kind === 'kontrol' ? 'kontrol' : 'egenopfølgning'} · ${dkWhen(last.created_at)}</p></div><span class="shrink-0 border ${SK_RES[last.result][1]} px-2 py-1 rounded-lg text-xs font-black">${SK_RES[last.result][0]}</span></div>` : '';
     const chips = `<div><p class="lbl">Nyt punkt med billede og position</p><div class="grid grid-cols-2 gap-2">${SK_PTS.map(t => `<button type="button" data-act="skov-pt" data-t="${esc(t)}" class="bg-gray-800 border border-gray-700 text-gray-100 py-3.5 px-2 rounded-xl text-xs font-black active:scale-[.98]"><i class="fa-solid fa-camera mr-1.5 text-orange-400"></i>${esc(t)}</button>`).join('')}</div></div>`;
     const acts = `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="skov-chk" data-kind="egen" class="brand-orange text-white py-4 rounded-2xl font-black shadow active:scale-[.98]"><i class="fa-solid fa-clipboard-check mr-1.5"></i>Egenopfølgning</button><button type="button" data-act="skov-chk" data-kind="kontrol" class="bg-gray-800 border border-gray-700 text-gray-100 py-4 rounded-2xl font-black active:scale-[.98]"><i class="fa-solid fa-magnifying-glass mr-1.5"></i>Kontrol</button></div>`;
     const pdf = `<button type="button" data-act="skov-pdf" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-file-pdf mr-1.5 text-orange-400"></i>Hent rapport (PDF)</button>`;
     const nyt = `<button type="button" data-act="skov-go" data-tab="skpkt" class="w-full brand-orange text-white py-5 rounded-2xl font-black text-lg shadow flex items-center justify-center gap-2 active:scale-[.98]"><i class="fa-solid fa-camera"></i>Nyt punkt</button>`;
-    return card + nyt + tiles + lastCard + acts + pdf;
+    const nextB = nxt ? `<button type="button" data-act="skov-next" class="w-full bg-sky-600 text-white py-4 rounded-2xl font-black shadow active:scale-[.98]"><i class="fa-solid fa-arrow-right mr-1.5"></i>${nxt}</button>` : '';
+    return card + nextB + nyt + tiles + lastCard + acts + pdf;
 }
 function skPktHtml() {
     const pts = skPoints().slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))), nums = numbering();
@@ -8014,6 +8034,7 @@ function skMapStop() {
     if (SK.watch != null) { try { navigator.geolocation.clearWatch(SK.watch); } catch (e) { /* ignore */ } SK.watch = null; }
     if (SK.map) { try { SK.map.remove(); } catch (e) { /* ignore */ } }
     SK.map = null; SK.grp = null; SK.meMk = null;
+    if (SK.ovMap) { try { SK.ovMap.remove(); } catch (e) { /* ignore */ } } SK.ovMap = null; SK.ovGrp = null; SK.ovFit = false;
 }
 function skMapInit() {
     const el = $('skov-map'); if (!el || typeof L === 'undefined') return;
@@ -8113,13 +8134,13 @@ function skInfoOpen() {
     const pr = proj(skProj()); if (!pr || !isManager()) return; const i = SK.info[pr.id] || {};
     const f = (id, l, v, t, ph) => `<div><label class="lbl">${l}</label><input id="${id}" type="${t || 'text'}" value="${esc(v == null ? '' : v)}" placeholder="${esc(ph || '')}" class="inp"></div>`;
     skModal(`<div class="flex items-center justify-between"><h3 class="font-black text-white text-lg">Afdeling</h3><button type="button" onclick="skClose()" class="text-gray-400 p-2"><i class="fa-solid fa-xmark text-xl"></i></button></div>` +
-        f('ski-skov', 'Skov', i.skov, 'text', 'Fx Rold Skov') + f('ski-ha', 'Areal (ha)', i.areal_ha, 'text', '12,5') + f('ski-form', 'Hugstform', i.hugstform, 'text', 'Fx Tynding, løvtræ') + f('ski-anm', 'Arbejdet meldt', i.anmeldt_at, 'date') + f('ski-ank', 'Ankomst på afdelingen', i.ankomst_at, 'date') +
+        f('ski-entr', 'Entreprenør', i.entreprenor, 'text', 'Fx Skovdrift ApS') + f('ski-dist', 'Distrikt / enhed', i.distrikt, 'text', 'Fx Himmerland') + `<div><label class="lbl">Status</label><select id="ski-st" class="inp">${Object.keys(SK_ST).map(k => `<option value="${k}" ${(i.status || 'planlagt') === k ? 'selected' : ''}>${SK_ST[k]}</option>`).join('')}</select></div>` + f('ski-skov', 'Skov', i.skov, 'text', 'Fx Rold Skov') + f('ski-ha', 'Areal (ha)', i.areal_ha, 'text', '12,5') + f('ski-form', 'Hugstform', i.hugstform, 'text', 'Fx Tynding, løvtræ') + f('ski-anm', 'Arbejdet meldt', i.anmeldt_at, 'date') + f('ski-ank', 'Ankomst på afdelingen', i.ankomst_at, 'date') +
         `<div><label class="lbl">Note</label><textarea id="ski-note" rows="3" class="inp">${esc(i.note || '')}</textarea></div><button type="button" onclick="skInfoSave(this)" class="w-full brand-orange text-white py-4 rounded-2xl font-black shadow">Gem</button>`);
 }
 async function skInfoSave(btn) {
     const pr = proj(skProj()); if (!pr) return; btn.disabled = true;
     const v = id => $(id).value.trim(), ha = v('ski-ha').replace(',', '.');
-    const row = { project_id: pr.id, company_id: pr.company_id || S.profile.company_id, skov: v('ski-skov') || null, areal_ha: ha && Number.isFinite(Number(ha)) ? Number(ha) : null, hugstform: v('ski-form') || null, anmeldt_at: v('ski-anm') || null, ankomst_at: v('ski-ank') || null, note: v('ski-note') || null, updated_at: new Date().toISOString() };
+    const row = { project_id: pr.id, company_id: pr.company_id || S.profile.company_id, skov: v('ski-skov') || null, entreprenor: v('ski-entr') || null, distrikt: v('ski-dist') || null, status: v('ski-st') || 'planlagt', afsluttet_at: (SK.info[pr.id] || {}).afsluttet_at || null, areal_ha: ha && Number.isFinite(Number(ha)) ? Number(ha) : null, hugstform: v('ski-form') || null, anmeldt_at: v('ski-anm') || null, ankomst_at: v('ski-ank') || null, note: v('ski-note') || null, updated_at: new Date().toISOString() };
     const r = await sb.from('skov_info').upsert(row).select().single(); btn.disabled = false;
     if (r.error) return fail(r.error);
     SK.info[pr.id] = r.data; skClose(); SK.sig = ''; renderSkov(); toast('Gemt.', 'ok');
@@ -8212,8 +8233,8 @@ async function skPdf(btn) {
 
 /* ------------------------------ NAVIGATION ------------------------------ */
 /* Bundmenu: maks. 4 store faste knapper + "Mere" (ingen sidelæns rulning, så tryk aldrig tolkes som swipe) */
-const NAV_ORDER = ['home', 'ks', 'skov', 'skmap', 'skkon', 'skpkt', 'comp', 'map', 'timer', 'cal', 'contacts', 'tasks', 'shifts', 'plan', 'materials', 'overview', 'conv'];
-const NAV_META = { contacts: ['fa-address-book', 'Kontakt'], cal: ['fa-calendar-days', 'Kalender'], conv: ['fa-comments', 'Beskeder'], home: ['fa-house', 'Hjem'], overview: ['fa-chart-column', 'Overblik'], ks: ['fa-camera', 'KS'], comp: ['fa-gauge-high', 'Komprimering'], skov: ['fa-tree', 'Afdeling'], skmap: ['fa-map-location-dot', 'Kort'], skkon: ['fa-clipboard-check', 'Kontrol'], skpkt: ['fa-camera', 'Punkter'], map: ['fa-map', 'Kort'], timer: ['fa-clock', 'Timer'], shifts: ['fa-calendar-week', 'Vagter'], plan: ['fa-chart-gantt', 'Planlægning'], materials: ['fa-boxes-stacked', 'Materiale'], tasks: ['fa-list-check', 'Opgaver'] };
+const NAV_ORDER = ['home', 'ks', 'skover', 'skov', 'skmap', 'skkon', 'skpkt', 'comp', 'map', 'timer', 'cal', 'contacts', 'tasks', 'shifts', 'plan', 'materials', 'overview', 'conv'];
+const NAV_META = { contacts: ['fa-address-book', 'Kontakt'], cal: ['fa-calendar-days', 'Kalender'], conv: ['fa-comments', 'Beskeder'], home: ['fa-house', 'Hjem'], overview: ['fa-chart-column', 'Overblik'], ks: ['fa-camera', 'KS'], comp: ['fa-gauge-high', 'Komprimering'], skover: ['fa-gauge', 'Overblik'], skov: ['fa-tree', 'Afdeling'], skmap: ['fa-map-location-dot', 'Kort'], skkon: ['fa-clipboard-check', 'Kontrol'], skpkt: ['fa-camera', 'Punkter'], map: ['fa-map', 'Kort'], timer: ['fa-clock', 'Timer'], shifts: ['fa-calendar-week', 'Vagter'], plan: ['fa-chart-gantt', 'Planlægning'], materials: ['fa-boxes-stacked', 'Materiale'], tasks: ['fa-list-check', 'Opgaver'] };
 function navEnabled() { return NAV_ORDER.filter(t => { const e = $('nav-' + t); return e && e.style.display !== 'none'; }); }
 function navLayout() {
     const en = navEnabled(), over = en.length > 5 ? en.slice(4) : [];
@@ -8234,7 +8255,146 @@ function navMore() {
     o.addEventListener('click', e => { const b = e.target.closest('[data-nav]'); if (!b) return; o.remove(); if (b.dataset.nav) switchTab(b.dataset.nav); });
     document.body.appendChild(o);
 }
-const SK_ALIAS = { skov: 'afd', skmap: 'map', skkon: 'kon', skpkt: 'pkt' };
+/* ---- Overblik (hele porteføljen: alle afdelinger, distrikter og entreprenører) ---- */
+const SK_ST = { planlagt: 'Planlagt', meldt: 'Anmeldt', i_gang: 'I gang', afsluttet: 'Afsluttet', kontrolleret: 'Kontrolleret' };
+const SK_RISK = { rod: ['Kræver handling', '#dc2626', 0], gul: ['Opmærksomhed', '#f59e0b', 1], ok: ['I orden', '#16a34a', 2], gra: ['Planlagt', '#94a3b8', 3] };
+SK.f = { status: '', distrikt: '', entr: '', risk: '', q: '', group: 'entr', n: 40 };
+function skAll() {
+    const chs = {}, pts = {};
+    SK.checks.forEach(c => { (chs[c.project_id] = chs[c.project_id] || []).push(c); });
+    (S.photos || []).forEach(x => { if (x.kind === 'ks' && x.category === 'Afvigelse') (pts[x.project_id] = pts[x.project_id] || []).push(x); });
+    return (S.projects || []).filter(p => p.status !== 'afsluttet').map(p => {
+        const inf = SK.info[p.id] || {}, cs = chs[p.id] || [], last = cs[0], ps = pts[p.id] || [], open = ps.filter(x => !x.dev_closed_at).length, d = skDays(inf.anmeldt_at, inf.ankomst_at), st = inf.status || 'planlagt';
+        let risk = 'ok';
+        if ((last && last.result === 'afvigelse') || open >= 3) risk = 'rod';
+        else if ((last && last.result === 'bemaerkning') || open > 0 || (d != null && d < 5 && st !== 'planlagt')) risk = 'gul';
+        else if (st === 'planlagt' && !cs.length) risk = 'gra';
+        return { p, inf, st, last, nCh: cs.length, nOk: cs.filter(c => c.result === 'godkendt').length, open, nPts: ps.length, risk, short: d != null && d < 5 && st !== 'planlagt', entr: inf.entreprenor || '', dist: inf.distrikt || '' };
+    });
+}
+function skFilt(rows) {
+    const f = SK.f, q = (f.q || '').toLowerCase();
+    return rows.filter(r => (!f.status || r.st === f.status) && (!f.distrikt || r.dist === f.distrikt) && (!f.entr || r.entr === f.entr) && (!f.risk || r.risk === f.risk) &&
+        (!q || [r.p.name, r.p.case_number, r.inf.skov, r.entr, r.dist].some(t => String(t || '').toLowerCase().includes(q))));
+}
+const skSort = rows => rows.slice().sort((a, b) => SK_RISK[a.risk][2] - SK_RISK[b.risk][2] || b.open - a.open || String(a.p.name).localeCompare(String(b.p.name), 'da'));
+function skFlt(k, v) { SK.f[k] = v; SK.f.n = 40; SK.sig = ''; renderSkov(); }
+let skQT = null;
+function skOvQ(v) { SK.f.q = v; SK.f.n = 40; clearTimeout(skQT); skQT = setTimeout(skOvRefresh, 200); }
+function skOvRefresh() { const el = $('skov-ov-list'); if (!el) return; const rows = skSort(skFilt(skAll())); el.innerHTML = skOvListHtml(rows); skOvMapDraw(rows); const c = $('skov-ov-count'); if (c) c.textContent = rows.length; }
+function skOvListHtml(rows) {
+    if (!rows.length) return '<p class="text-sm text-gray-400 py-6 text-center">Ingen afdelinger passer til filtrene.</p>';
+    const shown = rows.slice(0, SK.f.n);
+    return shown.map(r => `<div data-act="skov-open" data-id="${r.p.id}" class="bg-card border border-card rounded-xl p-3 cursor-pointer flex items-center gap-3"><span class="shrink-0 w-3 h-3 rounded-full" style="background:${SK_RISK[r.risk][1]}"></span><div class="min-w-0 flex-1"><p class="font-black text-white text-sm truncate">${esc(r.p.case_number ? r.p.case_number + ' – ' : '')}${esc(r.p.name)}</p><p class="text-[11px] text-gray-400 truncate">${esc([r.inf.skov, r.dist, r.entr].filter(Boolean).join(' · ') || 'Ingen oplysninger')}</p></div><div class="shrink-0 text-right"><p class="text-[11px] font-black text-gray-200">${SK_ST[r.st]}</p><p class="text-[10px] text-gray-400">${r.open ? r.open + ' åbne' : 'ingen åbne'}${r.last ? ' · ' + SK_RES[r.last.result][0].toLowerCase() : ''}</p></div></div>`).join('') +
+        (rows.length > shown.length ? `<button type="button" data-act="skov-more" class="w-full bg-gray-800 border border-gray-700 text-gray-200 py-3 rounded-xl font-black text-sm">Vis flere (${rows.length - shown.length})</button>` : '');
+}
+function skGroups(rows, key) {
+    const m = {};
+    rows.forEach(r => { const k = r[key] || 'Ikke angivet'; const g = m[k] = m[k] || { k, n: 0, ch: 0, ok: 0, open: 0, rod: 0, igang: 0 }; g.n++; g.ch += r.nCh; g.ok += r.nOk; g.open += r.open; if (r.risk === 'rod') g.rod++; if (r.st === 'i_gang' || r.st === 'meldt') g.igang++; });
+    return Object.values(m).sort((a, b) => b.rod - a.rod || b.open - a.open || b.n - a.n);
+}
+function skOvHtml() {
+    const all = skAll(), f = SK.f, rows = skSort(skFilt(all)), mgr = isManager();
+    const cnt = k => all.filter(r => r.risk === k).length, uniq = k => [...new Set(all.map(r => r[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'da'));
+    const tile = (n, l, c, act) => `<div ${act ? `data-act="skov-risk" data-r="${act}"` : ''} class="bg-card border border-card rounded-xl p-3 text-center ${act ? 'cursor-pointer' : ''}"><p class="text-2xl font-black ${c}">${n}</p><p class="text-[10px] font-bold uppercase text-gray-400">${l}</p></div>`;
+    const tiles = `<div class="grid grid-cols-2 sm:grid-cols-5 gap-2">${tile(all.length, 'Afdelinger', 'text-white')}${tile(all.filter(r => r.st === 'i_gang' || r.st === 'meldt').length, 'Aktive', 'text-sky-300')}${tile(cnt('rod'), 'Kræver handling', 'text-red-300', 'rod')}${tile(all.reduce((s, r) => s + r.open, 0), 'Åbne punkter', 'text-amber-300')}${tile(all.filter(r => r.short).length, 'Meldt for sent', 'text-amber-300')}</div>`;
+    const opt = (arr, v) => '<option value="">Alle</option>' + arr.map(x => `<option value="${esc(x)}" ${v === x ? 'selected' : ''}>${esc(x)}</option>`).join('');
+    const filt = `<div class="space-y-2"><input type="search" value="${esc(f.q)}" oninput="skOvQ(this.value)" placeholder="Søg afdeling, skov, distrikt eller entreprenør" class="inp"><div class="grid grid-cols-3 gap-2"><select class="inp min-w-0" onchange="skFlt('status',this.value)"><option value="">Alle status</option>${Object.keys(SK_ST).map(k => `<option value="${k}" ${f.status === k ? 'selected' : ''}>${SK_ST[k]}</option>`).join('')}</select><select class="inp min-w-0" onchange="skFlt('distrikt',this.value)">${opt(uniq('dist'), f.distrikt).replace('>Alle<', '>Alle distrikter<')}</select><select class="inp min-w-0" onchange="skFlt('entr',this.value)">${opt(uniq('entr'), f.entr).replace('>Alle<', '>Alle entreprenører<')}</select></div>` +
+        `<div class="flex flex-wrap gap-2">${Object.keys(SK_RISK).map(k => `<button type="button" data-act="skov-risk" data-r="${k}" class="px-3 py-2 rounded-xl text-xs font-black border ${f.risk === k ? 'text-white border-transparent' : 'bg-gray-800 border-gray-700 text-gray-200'}" ${f.risk === k ? `style="background:${SK_RISK[k][1]}"` : ''}><i class="inline-block w-2.5 h-2.5 rounded-full mr-1.5 align-middle" style="background:${SK_RISK[k][1]}"></i>${SK_RISK[k][0]} (${cnt(k)})</button>`).join('')}${(f.status || f.distrikt || f.entr || f.risk || f.q) ? `<button type="button" data-act="skov-clr" class="px-3 py-2 rounded-xl text-xs font-black bg-gray-900 border border-gray-700 text-sky-300">Nulstil</button>` : ''}</div></div>`;
+    const map = `<div id="skov-ov-map" class="w-full rounded-2xl border border-gray-800 overflow-hidden bg-gray-900 z-0" style="height:340px"></div>`;
+    const gk = f.group === 'dist' ? 'dist' : 'entr', gs = skGroups(all, gk);
+    const grp = `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><div class="grid grid-cols-2 gap-2">${[['entr', 'Entreprenører'], ['dist', 'Distrikter']].map(([k, l]) => `<button type="button" data-act="skov-grp" data-g="${k}" class="py-2.5 rounded-xl text-xs font-black border ${gk === k ? 'brand-orange text-white border-transparent' : 'bg-gray-800 border-gray-700 text-gray-200'}">${l}</button>`).join('')}</div>` +
+        `<div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr class="text-[10px] uppercase text-gray-400 text-left"><th class="py-1.5 pr-2">${gk === 'entr' ? 'Entreprenør' : 'Distrikt'}</th><th class="pr-2 text-right">Afd.</th><th class="pr-2 text-right">Kontroller</th><th class="pr-2 text-right">Godkendt</th><th class="pr-2 text-right">Åbne</th><th class="text-right">Røde</th></tr></thead><tbody>` +
+        gs.map(g => `<tr data-act="skov-flt" data-k="${gk === 'entr' ? 'entr' : 'distrikt'}" data-v="${esc(g.k === 'Ikke angivet' ? '' : g.k)}" class="border-t border-gray-800 cursor-pointer"><td class="py-2 pr-2 font-black text-white">${esc(g.k)}</td><td class="pr-2 text-right text-gray-200">${g.n}</td><td class="pr-2 text-right text-gray-200">${g.ch}</td><td class="pr-2 text-right font-black ${g.ch && g.ok / g.ch < .7 ? 'text-red-300' : 'text-emerald-300'}">${g.ch ? Math.round(100 * g.ok / g.ch) + ' %' : '–'}</td><td class="pr-2 text-right text-amber-300 font-black">${g.open}</td><td class="text-right font-black ${g.rod ? 'text-red-300' : 'text-gray-500'}">${g.rod}</td></tr>`).join('') + `</tbody></table></div></div>`;
+    const tools = mgr ? `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="skov-imp" class="bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-file-import mr-1.5 text-orange-400"></i>Importér afdelinger</button><button type="button" data-act="skov-csv" class="bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-file-csv mr-1.5 text-orange-400"></i>Hent oversigt (CSV)</button></div>` : '';
+    return tiles + filt + map + grp + `<div class="flex items-center justify-between"><p class="lbl !mb-0">Afdelinger (<span id="skov-ov-count">${rows.length}</span>)</p><p class="text-[10px] text-gray-400">Mest akutte først</p></div><div id="skov-ov-list" class="space-y-2">${skOvListHtml(rows)}</div>` + tools;
+}
+function skOvMapInit() {
+    const el = $('skov-ov-map'); if (!el || typeof L === 'undefined') return;
+    const m = SK.ovMap = L.map(el, { zoomControl: false }); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m); L.control.zoom({ position: 'topright' }).addTo(m);
+    SK.ovGrp = L.featureGroup().addTo(m); skOvMapDraw(skSort(skFilt(skAll())), true);
+}
+function skOvMapDraw(rows, fit) {
+    if (!SK.ovMap || !SK.ovGrp) return; const m = SK.ovMap, g = SK.ovGrp; g.clearLayers();
+    const hug = {}; SK.layers.forEach(l => { if (l.kind === 'hugst' && l.geojson) hug[l.project_id] = l; });
+    rows.forEach(r => {
+        const col = SK_RISK[r.risk][1], pop = `<b>${esc(r.p.name)}</b><br>${esc([r.inf.skov, r.dist].filter(Boolean).join(' · '))}<br>${esc(r.entr || '')}<br>${SK_ST[r.st]} · ${SK_RISK[r.risk][0]}<br><a href="#" onclick="skOpen('${r.p.id}');return false">Åbn afdeling</a>`;
+        const l = hug[r.p.id];
+        if (l) L.geoJSON(l.geojson, { style: { color: col, weight: 2, fillColor: col, fillOpacity: .4 } }).bindPopup(pop).addTo(g);
+        else if (r.p.lat != null) L.circleMarker([r.p.lat, r.p.lng], { radius: 8, color: '#fff', weight: 2, fillColor: col, fillOpacity: 1 }).bindPopup(pop).addTo(g);
+    });
+    if (fit || !SK.ovFit) { if (g.getLayers().length) { m.fitBounds(g.getBounds().pad(.1)); SK.ovFit = true; } else m.setView([56.2, 10.0], 7); }
+}
+function skOpen(id) { changeProject(id); SK.tab = 'afd'; if (mapPcMode()) switchPcView('skov'); else switchTab('skov'); }
+/* ---- import af mange afdelinger fra én fil ---- */
+const skPick = (p, ks) => { p = p || {}; const k = Object.keys(p).find(x => ks.includes(x.toLowerCase())); return k && p[k] != null ? String(p[k]).trim() : ''; };
+function skCenter(g) { const c = skFirstCoord(g.coordinates || (g.geometries && g.geometries[0] && g.geometries[0].coordinates)); return c ? { lng: c[0], lat: c[1] } : null; }
+async function skImport(el) {
+    const f = el.files && el.files[0]; el.value = ''; if (!f || !isManager()) return;
+    if (f.size > 12 * 1024 * 1024) return toast('Filen er for stor (højst 12 MB).', 'info');
+    try {
+        let gj;
+        if (/\.zip$/i.test(f.name)) { toast('Læser shapefil…', 'info'); await skLoadShp(); const r = await window.shp(await f.arrayBuffer()); gj = { type: 'FeatureCollection', features: [].concat(r).flatMap(x => x.features || []) }; }
+        else if (/\.(geo)?json$/i.test(f.name)) gj = JSON.parse(await f.text());
+        else return toast('Vælg en .geojson eller en .zip med shapefil.', 'info');
+        gj = skCheckGeo(gj);
+        const fs = gj.features.filter(x => /Polygon/.test(x.geometry.type));
+        if (!fs.length) return toast('Filen skal indeholde afdelinger som flader (polygoner).', 'info');
+        if (fs.length > 300) return toast('Højst 300 afdelinger ad gangen. Del filen op.', 'info');
+        if (!window.confirm('Opret ' + fs.length + ' afdelinger fra "' + f.name + '"?')) return;
+        toast('Opretter ' + fs.length + ' afdelinger…', 'info');
+        const cid = S.profile.company_id, base = (S.projects || []).length;
+        const prow = fs.map((x, i) => { const c = skCenter(x.geometry), pr = x.properties; return { company_id: cid, name: skPick(pr, ['afdeling', 'afd', 'afdnavn', 'navn', 'name']) || 'Afdeling ' + (base + i + 1), case_number: skPick(pr, ['afdnr', 'afd_nr', 'nummer', 'nr', 'id']) || null, lat: c ? c.lat : null, lng: c ? c.lng : null, created_by: myId() }; });
+        const ins = await sb.from('projects').insert(prow).select(); if (ins.error) throw ins.error;
+        ins.data.forEach(d => mergeRow(S.projects, d));
+        const irow = ins.data.map((d, i) => { const pr = fs[i].properties, st = skPick(pr, ['status']).toLowerCase(); return { project_id: d.id, company_id: cid, skov: skPick(pr, ['skov', 'skovnavn', 'forest']) || null, distrikt: skPick(pr, ['distrikt', 'enhed', 'district']) || null, entreprenor: skPick(pr, ['entreprenor', 'entreprenør', 'contractor']) || null, hugstform: skPick(pr, ['hugstform', 'hugst']) || null, status: SK_ST[st] ? st : 'planlagt' }; });
+        const i2 = await sb.from('skov_info').upsert(irow).select(); if (i2.error) throw i2.error;
+        i2.data.forEach(r => { SK.info[r.project_id] = r; });
+        const lrow = ins.data.map((d, i) => ({ company_id: cid, project_id: d.id, name: 'Hugstområde', kind: 'hugst', geojson: { type: 'FeatureCollection', features: [fs[i]] } }));
+        for (let i = 0; i < lrow.length; i += 40) { const l2 = await sb.from('skov_layers').insert(lrow.slice(i, i + 40)).select(); if (l2.error) throw l2.error; SK.layers.push(...l2.data); }
+        SK.sig = ''; renderSkov(); renderAll(); toast(ins.data.length + ' afdelinger er oprettet.', 'ok');
+    } catch (e) { if (e && e.message && !e.code && !e.status) toast(e.message, 'info'); else fail(e); }
+}
+function skCsv() {
+    const rows = skSort(skFilt(skAll())), q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const head = ['Afdeling', 'Sagsnr', 'Skov', 'Distrikt', 'Entreprenør', 'Status', 'Risiko', 'Åbne punkter', 'Punkter i alt', 'Kontroller', 'Seneste kontrol', 'Anmeldt', 'Ankomst', 'Afsluttet'];
+    const body = rows.map(r => [r.p.name, r.p.case_number, r.inf.skov, r.dist, r.entr, SK_ST[r.st], SK_RISK[r.risk][0], r.open, r.nPts, r.nCh, r.last ? SK_RES[r.last.result][0] : '', r.inf.anmeldt_at, r.inf.ankomst_at, r.inf.afsluttet_at].map(q).join(';'));
+    saveBytes(new TextEncoder().encode('﻿' + [head.map(q).join(';')].concat(body).join('\r\n')), 'text/csv', 'UniSjak_Skov_oversigt_' + fmtDate(new Date()) + '.csv');
+}
+/* ---- næste trin på afdelingen (anmeld → ankommet → afsluttet → kontrolleret), med besked til holdet ---- */
+async function skInfoPatch(pid, patch) {
+    const pr = proj(pid), old = SK.info[pid] || {};
+    const row = Object.assign({ project_id: pid, company_id: (pr && pr.company_id) || S.profile.company_id }, old, patch, { updated_at: new Date().toISOString() });
+    const r = await sb.from('skov_info').upsert(row).select().single(); if (r.error) throw r.error;
+    SK.info[pid] = r.data; return r.data;
+}
+async function skMsg(pid, subject, body) {
+    if (!isManager()) return false;
+    try { const r = await sb.rpc('conv_open', { p_channel: 'intern', p_subject: subject.slice(0, 120), p_project: pid, p_audience: 'projekt', p_users: [], p_emails: [], p_body: body, p_links: [], p_attach: [] }); if (r.error) throw r.error; try { cvLoadThreads(); } catch (e) { /* ignore */ } return true; } catch (e) { console.error(e); return false; }
+}
+function skNextOpen() {
+    const pid = skProj(), pr = proj(pid); if (!pr) return; const inf = SK.info[pid] || {}, st = inf.status || 'planlagt', ttl = projLabel(pr);
+    const cfg = { planlagt: ['Anmeld arbejde', 'Sig hvornår I forventer at komme. Der sendes en besked til alle på afdelingen.', true], meldt: ['Meld ankomst', 'Arbejdet startes, og der sendes en besked til alle på afdelingen.', false], i_gang: ['Meld afsluttet', 'Afdelingen er færdig og klar til kontrol. Der sendes en besked til alle på afdelingen.', false], afsluttet: ['Kontrol udført', 'Markér, at Naturstyrelsens kontrol er gennemført.', false] }[st];
+    if (!cfg) return;
+    skModal(`<div class="flex items-center justify-between"><div><p class="text-[11px] font-black uppercase text-orange-400">${cfg[0]}</p><h3 class="font-black text-white text-lg leading-tight">${esc(ttl)}</h3></div><button type="button" onclick="skClose()" class="text-gray-400 p-2"><i class="fa-solid fa-xmark text-xl"></i></button></div><p class="text-sm text-gray-300">${cfg[1]}</p>` +
+        (cfg[2] ? `<div><label class="lbl">Forventet ankomst</label><input id="skn-date" type="date" value="${fmtDate(addDays(new Date(), 5))}" class="inp"></div>` : '') + `<div><label class="lbl">Besked (valgfri)</label><textarea id="skn-note" rows="3" class="inp"></textarea></div><button type="button" data-act="skov-next-go" class="w-full brand-orange text-white py-4 rounded-2xl font-black shadow">${cfg[0]}</button>`);
+}
+async function skNextGo(btn) {
+    const pid = skProj(), pr = proj(pid); if (!pr) return; const inf = SK.info[pid] || {}, st = inf.status || 'planlagt', today = fmtDate(new Date()), note = ($('skn-note') || { value: '' }).value.trim(), ttl = projLabel(pr);
+    btn.disabled = true;
+    try {
+        let patch, subj, body;
+        if (st === 'planlagt') { const dt = ($('skn-date') || {}).value; if (!dt) { btn.disabled = false; return toast('Vælg en dato.', 'info'); } patch = { status: 'meldt', anmeldt_at: today, ankomst_at: dt }; subj = 'Anmeldt: ' + ttl; body = 'Arbejdet er anmeldt. Forventet ankomst ' + dkFull(dt) + '.'; }
+        else if (st === 'meldt') { patch = { status: 'i_gang', ankomst_at: today }; subj = 'Ankommet: ' + ttl; body = 'Entreprenøren er ankommet og har startet arbejdet.'; }
+        else if (st === 'i_gang') { patch = { status: 'afsluttet', afsluttet_at: today }; subj = 'Afsluttet: ' + ttl; body = 'Arbejdet er afsluttet og klar til kontrol.'; }
+        else { patch = { status: 'kontrolleret' }; subj = 'Kontrolleret: ' + ttl; body = 'Kontrollen er gennemført.'; }
+        await skInfoPatch(pid, patch);
+        const sent = await skMsg(pid, subj, body + (note ? '\n' + note : ''));
+        skClose(); SK.sig = ''; renderSkov(); toast(sent ? 'Gemt, og beskeden er sendt.' : 'Gemt.', 'ok');
+    } catch (e) { btn.disabled = false; fail(e); }
+}
+
+const SK_ALIAS = { skover: 'ov', skov: 'afd', skmap: 'map', skkon: 'kon', skpkt: 'pkt' };
 function switchTab(tab) {
     if (SK_ALIAS[tab]) { SK.tab = SK_ALIAS[tab]; tab = 'skov'; }
     if (skovCo() && tab !== 'skov' && tab !== 'admin' && tab !== 'conv') tab = 'skov';
@@ -8270,7 +8430,7 @@ function switchPcView(view) {
         const nav = $('pc-nav-' + v);
         if (nav) nav.className = 'w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent transition ' + (v === view ? 'sidebar-active' : 'text-gray-400 hover:bg-gray-800/60 hover:text-white');
     });
-    $('pc-header-title').textContent = view === 'skov' ? ({ afd: 'Afdeling', map: 'Kort', kon: 'Kontrol', pkt: 'Punkter' }[SK.tab] || 'Afdeling') : (titles[view] || 'Kontor Overblik');
+    $('pc-header-title').textContent = view === 'skov' ? ({ ov: 'Overblik', afd: 'Afdeling', map: 'Kort', kon: 'Kontrol', pkt: 'Punkter' }[SK.tab] || 'Afdeling') : (titles[view] || 'Kontor Overblik');
     if (skovCo()) Object.keys(SK_ALIAS).forEach(k => { const n = $('pc-nav-' + k); if (n) n.className = 'w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent transition ' + (view === 'skov' && SK_ALIAS[k] === SK.tab ? 'sidebar-active' : 'text-gray-400 hover:bg-gray-800/60 hover:text-white'); });
     show('pc-kpis', view === 'overview'); show('pc-hdr-export', view === 'overview'); show('pc-hdr-newks', view === 'overview');
     if (view === 'overview') { setTimeout(initPcMap, 150); scheduleRender(); }
@@ -12508,6 +12668,16 @@ async function handleAct(act, el) {
         case 'clock-out': return clockOut(d.id);
         case 'clock-edit': return openClockEdit(d.id || null, d.user || null, d.shift || null);
         case 'pt-map': return ptOnDrawing(d.id);
+        case 'skov-open': return skOpen(d.id);
+        case 'skov-more': SK.f.n += 40; SK.sig = ''; return renderSkov();
+        case 'skov-risk': SK.f.risk = SK.f.risk === d.r ? '' : d.r; SK.f.n = 40; SK.sig = ''; return renderSkov();
+        case 'skov-clr': SK.f = Object.assign({}, SK.f, { status: '', distrikt: '', entr: '', risk: '', q: '', n: 40 }); SK.sig = ''; return renderSkov();
+        case 'skov-grp': SK.f.group = d.g; SK.sig = ''; return renderSkov();
+        case 'skov-flt': SK.f[d.k] = SK.f[d.k] === d.v ? '' : d.v; SK.f.n = 40; SK.sig = ''; return renderSkov();
+        case 'skov-imp': return $('skov-imp').click();
+        case 'skov-csv': return skCsv();
+        case 'skov-next': return skNextOpen();
+        case 'skov-next-go': return skNextGo(el);
         case 'skov-go': return mapPcMode() ? switchPcView(d.tab) : switchTab(d.tab);
         case 'skov-pt': return skPoint(d.t);
         case 'skov-chk': return skChkOpen(d.kind);

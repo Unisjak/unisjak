@@ -24,5 +24,16 @@ const r=await p.evaluate(async()=>{
  SK_ITEMS.forEach(i=>{SKC.d[i.k]=SKC.d[i.k]||{r:'ok'}}); o.res2=skChkResult(SKC.d);
  skChkSync(); o.resText=document.getElementById('skc-res').innerText.replace(/\n/g,' ');
  o.auto=[skAuto(SK_ITEMS[0],1),skAuto(SK_ITEMS[0],2.5),skAuto(SK_ITEMS[2],5)];
+ 
+ S.projects=[{id:'p1',name:'Afd. 12',case_number:'RS-12',company_id:'c1',status:'aktiv'},{id:'p2',name:'Afd. 13',company_id:'c1',status:'aktiv'},{id:'p3',name:'Afd. 14',company_id:'c1',status:'aktiv'}];
+ SK.info={p1:{project_id:'p1',entreprenor:'Skov A/S',distrikt:'Himmerland',status:'i_gang',anmeldt_at:'2026-11-30',ankomst_at:'2026-12-02'},p2:{project_id:'p2',entreprenor:'Skov A/S',distrikt:'Himmerland',status:'afsluttet'},p3:{project_id:'p3',entreprenor:'Træ ApS',distrikt:'Midtjylland',status:'planlagt'}};
+ SK.checks=[{id:'c1',project_id:'p1',kind:'kontrol',result:'afvigelse',data:{},created_at:new Date().toISOString()},{id:'c2',project_id:'p2',kind:'egen',result:'godkendt',data:{},created_at:new Date().toISOString()}];
+ S.photos=[{id:'x1',project_id:'p1',kind:'ks',category:'Afvigelse',created_at:new Date().toISOString()}];
+ SK.tab='ov';SK.sig='';renderSkov();await new Promise(r=>setTimeout(r,200));
+ const rt=skRoot(); o.ov=rt.innerText.replace(/\n+/g,' | ').slice(0,420); o.ovMap=!!document.getElementById('skov-ov-map');
+ const rows=skAll(); o.risks=rows.map(r=>r.risk).join(',');
+ o.grp=skGroups(rows,'entr').map(g=>g.k+':'+g.n+'/'+g.rod).join(' ');
+ skFlt('entr','Træ ApS'); o.filt=skFilt(skAll()).length; skFlt('entr','');
+ o.mgrNav=['nav-skover','pc-nav-skover'].map(i=>document.getElementById(i).style.display);
  return o});
 console.log(JSON.stringify(r,null,1),errs);await b.close()})()
