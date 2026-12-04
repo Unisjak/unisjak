@@ -2132,6 +2132,7 @@ async function offReapply() {   // uafsendte ændringer vises, også efter en ge
         if (it.kind === 'photo' && !S.photos.some(p => p.id === it.row.id)) offLocalPhoto(it.row, it.shots);
         if (it.kind === 'time' && !S.time.some(t => t.id === it.row.id)) mergeRow(S.time, Object.assign({ created_at: new Date(it.ts).toISOString() }, it.row, { _pending: true }));
     }
+    try { await skPendingApply(); } catch (e) { /* ignore */ }
 }
 function offNotify(data) {
     try {
@@ -2161,7 +2162,25 @@ async function outboxSend(it) {
         if (res.error) throw res.error;
         mergeRow(S.time, res.data); return;
     }
+    if (it.kind === 'skov_check') {
+        let res = await sb.from('skov_checks').insert(it.row).select().single();
+        if (res.error && res.error.code === '23505') res = await sb.from('skov_checks').select('*').eq('id', it.row.id).single();
+        if (res.error) throw res.error;
+        SK.checks = SK.checks.filter(c => c.id !== it.row.id); SK.checks.unshift(res.data); SK.sig = ''; return;
+    }
+    if (it.kind === 'skov_report') {
+        const r = await sb.rpc('skov_report', { p_project: it.row.project_id, p_status: it.row.status, p_date: it.row.date || null, p_note: it.row.note || null }); if (r.error) throw r.error;
+        const q = await sb.from('skov_info').select('*').eq('project_id', it.row.project_id).maybeSingle(); if (q.data) SK.info[it.row.project_id] = q.data;
+        try { cvLoadThreads(); } catch (e) { /* ignore */ } SK.sig = ''; return;
+    }
     throw new Error('Ukendt ændring');
+}
+async function skPendingApply() {   // kontroller og statusmeldinger, der venter på net, vises med det samme
+    if (!S.profile) return;
+    for (const it of (await offAll('outbox')).filter(i => i.uid === S.profile.id).sort((a, b) => a.ts - b.ts)) {
+        if (it.kind === 'skov_check' && !SK.checks.some(c => c.id === it.row.id)) SK.checks.unshift(Object.assign({ created_at: new Date(it.ts).toISOString(), created_by: it.uid, _pending: true }, it.row));
+        if (it.kind === 'skov_report') { const pid = it.row.project_id; SK.info[pid] = Object.assign({}, SK.info[pid] || { project_id: pid }, { status: it.row.status, _pending: true }); }
+    }
 }
 async function outboxFlush() {
     if (OFF.busy || !navigator.onLine || S.offline || !S.started || !S.profile) return;
@@ -2177,14 +2196,15 @@ async function outboxFlush() {
             }
         }
     } finally { OFF.busy = false; }
-    if (sent) { toast(sent === 1 ? 'Din ændring fra offline er sendt.' : sent + ' ændringer fra offline er sendt.', 'ok'); try { renderAll(); resolveUrls(); } catch (e) { /* ignore */ } }
+    if (sent) { try { if (skovOn()) skovEnsure(true); } catch (e) { /* ignore */ } toast(sent === 1 ? 'Din ændring fra offline er sendt.' : sent + ' ændringer fra offline er sendt.', 'ok'); try { renderAll(); resolveUrls(); } catch (e) { /* ignore */ } }
     offBar();
 }
 async function outboxTap() {
     const items = (await offAll('outbox')).filter(i => S.profile && i.uid === S.profile.id), bad = items.filter(i => i.failed);
     if (!bad.length) { outboxFlush(); return; }
     if (confirm(bad.length + (bad.length === 1 ? ' ændring' : ' ændringer') + ' kunne ikke sendes (' + (bad[0].err || 'fejl') + '). Slet fra telefonen? Tryk Annuller for at prøve igen.')) {
-        for (const it of bad) { await offDel('outbox', it.id); if (it.kind === 'photo') dropRow(S.photos, it.row); else dropRow(S.time, it.row); }
+        for (const it of bad) { await offDel('outbox', it.id); if (it.kind === 'photo') dropRow(S.photos, it.row); else if (it.kind === 'time') dropRow(S.time, it.row); else if (it.kind === 'skov_check') SK.checks = SK.checks.filter(c => c.id !== it.row.id); }
+        if (bad.some(i => /^skov_/.test(i.kind))) skovEnsure(true);
         renderAll();
     } else for (const it of bad) { it.failed = false; it.tries = 0; await offSet('outbox', it); }
     outboxFlush(); offBar();
@@ -6103,7 +6123,8 @@ async function savePhotoEntry(btn) {
             } catch (e) { if (isNetErr(e)) netErr = e; else throw e; }
         }
         if (S.gpsPromise) await S.gpsPromise;
-        const gps = (S.gps && Date.now() - S.gps.ts < 15 * 60000) ? S.gps : null;
+        const gps = (S.gps && Date.now() - S.gps.ts < (isSkovPid(pid) ? 2 * 60000 : 15 * 60000)) ? S.gps : null;
+        if (isSkovPid(pid)) { if (!gps) toast('Gemmer uden GPS-position. Prøv igen på åbent sted.', 'info'); else if (gps.accuracy > 50) toast('GPS er upræcis (±' + Math.round(gps.accuracy) + ' m). Punktet gemmes, men placeringen kan være forkert.', 'info'); }
         const row = Object.assign({
             id: newUuid(), company_id: cid, project_id: pid, user_id: myId(), kind: activeKind, image_path: shots[0] ? shots[0].path : null,
             lat: gps ? gps.lat : null, lng: gps ? gps.lng : null,
@@ -7928,18 +7949,18 @@ async function skovEnsure(force) {
     if (!skovOn() || SK.busy || (!force && Date.now() - SK.at < 30000)) return;
     SK.busy = true;
     try {
-        const [a, b, c, h] = await Promise.all([sb.from('skov_info').select('*'), sb.from('skov_layers').select('id,company_id,project_id,name,kind,sample,created_at').order('created_at'), sb.from('skov_checks').select('*').order('created_at', { ascending: false }).limit(5000), sb.from('skov_layers').select('*').eq('kind', 'hugst')]);
+        const [a, b, c, h] = await Promise.all([sb.from('skov_info').select('*'), sb.from('skov_layers').select(SK_LCOLS).order('created_at'), sb.from('skov_checks').select('*').order('created_at', { ascending: false }).limit(5000), sb.from('skov_layers').select(SK_LFULL).eq('kind', 'hugst')]);
         const er = a.error || b.error || c.error || h.error; if (er) throw er;
         const full = {}; (h.data || []).forEach(l => { full[l.id] = l; });
         SK.info = {}; (a.data || []).forEach(r => { SK.info[r.project_id] = r; });
         SK.layers = (b.data || []).map(l => full[l.id] || l); SK.checks = c.data || []; SK.at = Date.now(); SK.err = '';
-        try { localStorage.setItem(skCacheKey(), JSON.stringify({ info: SK.info, layers: SK.layers, checks: SK.checks })); } catch (e) { /* fuld */ }
+        try { if (!(await offSet('kv', JSON.parse(JSON.stringify({ info: SK.info, layers: SK.layers.map(l => l.kind === 'wms' || l.geojson ? l : l), checks: SK.checks.filter(c => !c._pending) })), skCacheKey()))) throw new Error('idb'); try { localStorage.removeItem(skCacheKey()); } catch (e) { /* ignore */ } } catch (e) { /* fuld */ }
     } catch (e) {
         SK.at = Date.now() - 20000;
-        let ok = false; try { const j = JSON.parse(localStorage.getItem(skCacheKey()) || 'null'); if (j) { SK.info = j.info || {}; SK.layers = j.layers || []; SK.checks = j.checks || []; ok = true; } } catch (x) { /* ingen */ }
+        let ok = false; try { let j = await offGet('kv', skCacheKey()); if (!j) j = JSON.parse(localStorage.getItem(skCacheKey()) || 'null'); if (j) { SK.info = j.info || {}; SK.layers = j.layers || []; SK.checks = j.checks || []; ok = true; } } catch (x) { /* ingen */ }
         if (!isNetErr(e)) { console.error(e); SK.err = /relation|does not exist|schema cache/i.test(errText(e)) ? 'Skov er ikke slået til i databasen endnu.' : errText(e); }
         else if (!ok) SK.err = 'Ingen forbindelse og intet gemt kort endnu.';
-    } finally { SK.busy = false; SK.sig = ''; renderSkov(); }
+    } finally { SK.busy = false; try { await skPendingApply(); } catch (e) { /* ignore */ } SK.sig = ''; renderSkov(); }
 }
 function skShell(set) {   // Skov er sin egen app: kun afdeling, kort, kontrol og punkter (+ indstillinger)
     const on = skovOn();
@@ -7958,10 +7979,12 @@ const skProj = () => S.currentProject;
 const skOwnP = pid => { const p = proj(pid); return !!p && !!S.profile && p.company_id === S.profile.company_id; };   // afdelingen tilhører vores eget firma (ikke delt ind som entreprenør)
 const skEdit = pid => skOwnP(pid) && !isGuest() && (isAdmin() || isPL());   // ret oplysninger, upload kort
 const skKont = pid => skOwnP(pid) && !isGuest();   // må udføre kontrol (Naturstyrelsens egen)
-const skLayers = () => SK.layers.filter(l => l.project_id === skProj());
+const skLayers = () => SK.layers.filter(l => l.project_id === skProj() && l.kind !== 'wms');
+const skWms = () => SK.layers.filter(l => l.project_id === skProj() && l.kind === 'wms' && l.meta);
+const SK_LCOLS = 'id,company_id,project_id,name,kind,sample,created_at,crs_src,meta', SK_LFULL = SK_LCOLS + ',geojson';
 async function skEnsureLayers() {   // kortlagene hentes først, når en afdeling åbnes (store filer)
     const pid = skProj(); if (!pid || !skLayers().some(l => !l.geojson)) return;
-    try { const r = await sb.from('skov_layers').select('*').eq('project_id', pid); if (r.error) throw r.error; const m = {}; r.data.forEach(l => { m[l.id] = l; }); SK.layers = SK.layers.map(l => m[l.id] || l); } catch (e) { if (!isNetErr(e)) console.error(e); }
+    try { const r = await sb.from('skov_layers').select(SK_LFULL).eq('project_id', pid).neq('kind', 'wms'); if (r.error) throw r.error; const m = {}; r.data.forEach(l => { m[l.id] = l; }); SK.layers = SK.layers.map(l => m[l.id] || l); } catch (e) { if (!isNetErr(e)) console.error(e); }
 }
 const skChecks = () => SK.checks.filter(c => c.project_id === skProj());
 const skPoints = () => (S.photos || []).filter(p => p.project_id === skProj() && p.kind === 'ks' && p.category === 'Afvigelse');
@@ -7985,14 +8008,16 @@ function skDistRing(lat, lng, ring) {   // meter til nærmeste kant
     return best;
 }
 function skFeatures(l) { const g = l.geojson; return !g ? [] : g.type === 'FeatureCollection' ? (g.features || []) : g.type === 'Feature' ? [g] : [{ type: 'Feature', properties: {}, geometry: g }]; }
-function skPasPaa(lat, lng) {   // { inside: navn|null, near: {name, d}|null }
-    let inside = null, near = null;
+function skPasPaa(lat, lng, acc) {   // { inside: navn|null (sikkert inde), maybe: {name, d}|null (GPS-cirklen rammer området), near: {name, d}|null }
+    acc = Math.max(0, +acc || 0); let inside = null, maybe = null, near = null;
     skLayers().filter(l => l.kind === 'pas_paa').forEach(l => skFeatures(l).forEach(f => skRings(f.geometry).forEach(poly => {
         const nm = (f.properties && (f.properties.navn || f.properties.name || f.properties.NAVN)) || l.name;
-        if (skInPoly(lng, lat, poly)) inside = inside || nm;
-        else { const d = skDistRing(lat, lng, poly[0]); if (d < 25 && (!near || d < near.d)) near = { name: nm, d }; }
+        const isIn = skInPoly(lng, lat, poly), d = Math.min(...poly.map(r => skDistRing(lat, lng, r)));
+        if (isIn && d >= acc) inside = inside || nm;
+        else if (isIn || d <= acc) { if (!maybe || d < maybe.d) maybe = { name: nm, d }; }
+        else if (d < 25) { if (!near || d < near.d) near = { name: nm, d }; }
     })));
-    return { inside, near };
+    return { inside, maybe: inside ? null : maybe, near: inside || maybe ? null : near };
 }
 /* ---- visning ---- */
 function renderSkov() {
@@ -8060,7 +8085,7 @@ function skMapHtml() {
     const ls = skLayers(), mgr = skEdit(skProj());
     const leg = ls.length ? `<div class="flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-bold text-gray-300">${ls.map(l => `<span class="inline-flex items-center gap-1"><i class="inline-block w-3 h-3 rounded-sm" style="background:${SK_KINDS[l.kind][1]}"></i>${esc(l.name)}${mgr ? `<button type="button" data-act="skov-lay-del" data-id="${l.id}" class="text-gray-500 ml-0.5" title="Fjern lag"><i class="fa-solid fa-xmark"></i></button>` : ''}</span>`).join('')}</div>` : '<p class="text-xs text-gray-400">' + (mgr ? 'Der er ikke lagt noget kort på denne afdeling endnu. Upload Pas På-områder, spor og hugstområde nedenfor.' : 'Der er ikke lagt noget kort op endnu.') + '</p>';
     const up = mgr ? `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><p class="lbl !mb-0">Upload kort (GeoJSON eller shapefil som .zip)</p><div class="flex gap-2"><select id="skov-kind" class="inp min-w-0 flex-1" onchange="SK.kind=this.value">${Object.keys(SK_KINDS).map(k => `<option value="${k}" ${SK.kind === k ? 'selected' : ''}>${SK_KINDS[k][0]}</option>`).join('')}</select><button type="button" data-act="skov-up" class="shrink-0 brand-orange text-white px-4 rounded-xl font-black text-sm"><i class="fa-solid fa-upload mr-1.5"></i>Vælg fil</button></div></div>` : '';
-    return `<div id="skov-warn" class="hidden"></div><div class="relative"><div id="skov-map" class="w-full rounded-2xl border border-gray-800 overflow-hidden bg-gray-900 z-0" style="height:calc(100dvh - 400px);min-height:320px"></div><div id="skov-me" class="absolute left-2 bottom-2 right-2 z-[500] pointer-events-none"></div></div><div class="grid grid-cols-2 gap-2"><button type="button" data-act="skov-center" class="bg-gray-800 border border-gray-700 text-gray-200 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-location-crosshairs mr-1.5"></i>Min position</button><button type="button" data-act="skov-fit" class="bg-gray-800 border border-gray-700 text-gray-200 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-expand mr-1.5"></i>Hele afdelingen</button></div>${leg}${up}`;
+    return `<div id="skov-warn" class="hidden"></div><div class="relative"><div id="skov-map" class="w-full rounded-2xl border border-gray-800 overflow-hidden bg-gray-900 z-0" style="height:calc(100dvh - 400px);min-height:320px"></div><div id="skov-me" class="absolute left-2 bottom-2 right-2 z-[500] pointer-events-none"></div></div><div class="grid grid-cols-2 gap-2"><button type="button" data-act="skov-center" class="bg-gray-800 border border-gray-700 text-gray-200 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-location-crosshairs mr-1.5"></i>Min position</button><button type="button" data-act="skov-fit" class="bg-gray-800 border border-gray-700 text-gray-200 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-expand mr-1.5"></i>Hele afdelingen</button></div><button type="button" data-act="skov-gj" class="w-full bg-gray-800 border border-gray-700 text-gray-200 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-download mr-1.5"></i>Hent kort og punkter (GeoJSON)</button>${leg}${up}${mgr ? '<button type="button" data-act="skov-wms" class="w-full bg-gray-800 border border-gray-700 text-gray-200 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-layer-group mr-1.5"></i>Tilføj baggrundskort (WMS)</button>' : ''}`;
 }
 function skMapStop() {
     if (SK.watch != null) { try { navigator.geolocation.clearWatch(SK.watch); } catch (e) { /* ignore */ } SK.watch = null; }
@@ -8071,7 +8096,9 @@ function skMapStop() {
 function skMapInit() {
     const el = $('skov-map'); if (!el || typeof L === 'undefined') return;
     const m = SK.map = L.map(el, { zoomControl: false }), grp = SK.grp = L.featureGroup().addTo(m);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
+    const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
+    const ov = {}; skWms().forEach(l => { const mt = l.meta || {}; try { ov[l.name] = L.tileLayer.wms(mt.url, { layers: mt.layers, format: mt.format || 'image/png', transparent: mt.transparent !== false, version: mt.version || '1.3.0', attribution: mt.attribution || '', maxZoom: 21 }).addTo(m); } catch (e) { /* ugyldigt lag */ } });
+    if (Object.keys(ov).length) L.control.layers({ 'Kort': osm }, ov, { position: 'topleft' }).addTo(m);
     L.control.zoom({ position: 'topright' }).addTo(m);
     const lg = L.featureGroup();
     skLayers().forEach(l => {
@@ -8093,6 +8120,7 @@ function skMapInit() {
     SK.bounds = lg.getLayers().length ? lg.getBounds() : (pts.length ? L.latLngBounds(pts.map(p => [p.lat, p.lng])) : null);
     if (SK.bounds && SK.bounds.isValid()) m.fitBounds(SK.bounds.pad(.15)); else { const c = mapCenter(); m.setView([c.lat, c.lng], 15); }
     skLocate();
+    skTilePrefetch(); if (skEdit(skProj())) skLoadShp().catch(() => {});
 }
 function skLocate() {
     const t = $('skov-me'); const msg = (h, c) => { if (t) t.innerHTML = h ? `<div class="inline-block max-w-full bg-white/95 border border-gray-700 rounded-xl px-3 py-1.5 text-[11px] font-black ${c || 'text-gray-200'} shadow">${h}</div>` : ''; };
@@ -8102,6 +8130,49 @@ function skLocate() {
         SK.watch = navigator.geolocation.watchPosition(pos => { SK.me = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy }; skMe(); },
             err => msg(err && err.code === 1 ? 'Din telefon må ikke bruge placering. Slå det til i indstillinger.' : 'Kunne ikke finde din position.', 'text-amber-300'), { enableHighAccuracy: true, maximumAge: 3000, timeout: 30000 });
     } catch (e) { msg('Kunne ikke finde din position.', 'text-amber-300'); }
+}
+function skTiles(b, z) {
+    const n = 2 ** z, X = lng => Math.floor((lng + 180) / 360 * n), Y = lat => { const r = lat * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n); };
+    const out = []; for (let i = X(b.getWest()); i <= X(b.getEast()); i++) for (let j = Y(b.getNorth()); j <= Y(b.getSouth()); j++) out.push([z, i, j]);
+    return out;
+}
+async function skTilePrefetch() {   // grundkort for afdelingen gemmes til brug uden dækning (højst ca. 300 fliser)
+    const pid = skProj(); if (!pid || !SK.bounds || !SK.bounds.isValid() || !navigator.onLine || S.offline || (navigator.connection && navigator.connection.saveData)) return;
+    const flag = 'unisjak_skovtiles_' + pid; try { if (localStorage.getItem(flag)) return; } catch (e) { /* ignore */ }
+    const b = SK.bounds.pad(.25); let list = [];
+    for (const z of [13, 14, 15, 16, 17]) { const t = skTiles(b, z); if (list.length + t.length > 300) break; list = list.concat(t); }
+    let i = 0, fail = 0;
+    const w = async () => { while (i < list.length) { const [z, x, y] = list[i++]; try { const r = await fetch('https://a.tile.openstreetmap.org/' + z + '/' + x + '/' + y + '.png', { mode: 'cors', credentials: 'omit' }); if (!r.ok) fail++; } catch (e) { fail++; } } };
+    await Promise.all([w(), w()]);
+    if (!fail) { try { localStorage.setItem(flag, '1'); } catch (e) { /* ignore */ } toast('Kortet over afdelingen er gemt til brug uden net.', 'ok'); }
+}
+function skExportGj() {
+    const pid = skProj(), pr = proj(pid); if (!pid) return;
+    const fs = []; skLayers().forEach(l => skFeatures(l).forEach(f => { if (f && f.geometry) fs.push({ type: 'Feature', properties: Object.assign({}, f.properties || {}, { lag: l.name, type: l.kind }), geometry: f.geometry }); }));
+    const nums = numbering();
+    skPoints().filter(p => p.lat != null && p.lng != null).forEach(p => fs.push({ type: 'Feature', properties: { punkt: nums[p.id] || null, titel: p.title || null, note: p.note || null, status: p.dev_closed_at ? 'lukket' : 'åben', oprettet: p.created_at, gps_noejagtighed_m: p.gps_accuracy != null ? p.gps_accuracy : null, gps_tid: p.gps_at || null, type: 'punkt' }, geometry: { type: 'Point', coordinates: [p.lng, p.lat] } }));
+    if (!fs.length) return toast('Der er intet på kortet at hente endnu.', 'info');
+    const gj = { type: 'FeatureCollection', name: pr ? pr.name : 'afdeling', crs: { type: 'name', properties: { name: 'urn:ogc:def:crs:OGC:1.3:CRS84' } }, features: fs };
+    saveBytes(new TextEncoder().encode(JSON.stringify(gj)), 'application/geo+json', 'UniSjak_Skov_' + (pr ? pr.name : 'afdeling').replace(/[^\w\-]+/g, '_') + '_' + fmtDate(new Date()) + '.geojson');
+}
+function skWmsModal() {
+    skModal(`<div class="flex items-center justify-between"><h3 class="font-black text-white text-lg">Tilføj baggrundskort (WMS)</h3><button type="button" onclick="skClose()" class="text-gray-400 p-2"><i class="fa-solid fa-xmark text-xl"></i></button></div>
+        <div><label class="lbl">Navn</label><input id="skw-n" class="inp" maxlength="60" placeholder="Fx Luftfoto"></div>
+        <div><label class="lbl">Adresse (https://…)</label><input id="skw-u" class="inp" inputmode="url" placeholder="https://…/wms"></div>
+        <div><label class="lbl">Lagnavn</label><input id="skw-l" class="inp" placeholder="Fx orto_foto"></div>
+        <label class="flex items-center gap-2 text-sm font-bold text-gray-200"><input id="skw-j" type="checkbox"> Billedformat JPEG (luftfoto)</label>
+        <p class="text-xs text-gray-400">Adressen kan indeholde en nøgle (token). Den kan ses af alle, der har adgang til afdelingen.</p>
+        <button type="button" onclick="skWmsSave(this)" class="w-full brand-orange text-white py-4 rounded-2xl font-black text-lg">Gem kortlag</button>`);
+}
+async function skWmsSave(btn) {
+    const name = ($('skw-n').value || '').trim().slice(0, 60), url = ($('skw-u').value || '').trim(), layers = ($('skw-l').value || '').trim(), jpg = $('skw-j').checked;
+    if (!name || !layers) return toast('Skriv et navn og et lagnavn.', 'info');
+    if (!/^https:\/\//i.test(url)) return toast('Adressen skal starte med https://', 'info');
+    btn.disabled = true;
+    try {
+        const r = await sb.from('skov_layers').insert({ company_id: S.profile.company_id, project_id: skProj(), name, kind: 'wms', meta: { url, layers, format: jpg ? 'image/jpeg' : 'image/png', transparent: !jpg, version: '1.3.0' } }).select(SK_LCOLS).single();
+        if (r.error) throw r.error; SK.layers.push(r.data); skClose(); SK.sig = ''; renderSkov(); toast('Kortlaget er tilføjet.', 'ok');
+    } catch (e) { btn.disabled = false; fail(e); }
 }
 let skLastWarn = '';
 function skMe() { skMeAt(SK.me); }
@@ -8113,12 +8184,16 @@ function skMeAt(me) {
     L.circle(ll, { radius: Math.max(me.acc || 5, 3), color: '#2563eb', weight: 1, fillColor: '#2563eb', fillOpacity: .12 }).addTo(SK.meMk);
     L.circleMarker(ll, { radius: 8, color: '#fff', weight: 3, fillColor: '#2563eb', fillOpacity: 1 }).addTo(SK.meMk);
     const t = $('skov-me'); if (t) t.innerHTML = `<div class="inline-block bg-white/95 border border-gray-700 rounded-xl px-3 py-1.5 text-[11px] font-black text-gray-200 shadow">GPS ±${Math.round(me.acc || 0)} m</div>`;
-    const r = skPasPaa(me.lat, me.lng), w = $('skov-warn'); if (!w) return;
-    const key = r.inside ? 'in:' + r.inside : r.near ? 'near:' + r.near.name : '';
-    if (r.inside) w.innerHTML = `<div class="bg-red-600 text-white rounded-2xl p-4 flex items-center gap-3"><i class="fa-solid fa-triangle-exclamation text-2xl"></i><div><p class="font-black text-base">PAS PÅ – du er i et beskyttet område</p><p class="text-sm font-bold opacity-95">${esc(r.inside)}</p></div></div>`;
-    else if (r.near) w.innerHTML = `<div class="bg-amber-500 text-black rounded-2xl p-4 flex items-center gap-3"><i class="fa-solid fa-triangle-exclamation text-2xl"></i><div><p class="font-black text-base">Tæt på Pas På-område</p><p class="text-sm font-bold">${esc(r.near.name)} · ca. ${Math.round(r.near.d)} m</p></div></div>`;
-    w.classList.toggle('hidden', !key);
-    if (key && key !== skLastWarn) { try { if (navigator.vibrate) navigator.vibrate(r.inside ? [300, 120, 300] : 150); } catch (e) { /* ignore */ } }
+    const r = skPasPaa(me.lat, me.lng, me.acc), w = $('skov-warn'); if (!w) return;
+    const poor = (me.acc || 0) > 30, key = (r.inside ? 'in:' + r.inside : r.maybe ? 'maybe:' + r.maybe.name : r.near ? 'near:' + r.near.name : '') + (poor ? '|poor' : '');
+    const wb = (cls, ic, h, sub) => `<div class="${cls} rounded-2xl p-4 flex items-center gap-3"><i class="fa-solid ${ic} text-2xl"></i><div><p class="font-black text-base">${h}</p>${sub ? `<p class="text-sm font-bold opacity-95">${sub}</p>` : ''}</div></div>`;
+    let h = '';
+    if (r.inside) h = wb('bg-red-600 text-white', 'fa-triangle-exclamation', 'PAS PÅ – du er i et beskyttet område', esc(r.inside));
+    else if (r.maybe) h = wb('bg-red-600 text-white', 'fa-triangle-exclamation', 'Måske i et Pas På-område', esc(r.maybe.name) + ' · GPS ±' + Math.round(me.acc || 0) + ' m');
+    else if (r.near) h = wb('bg-amber-500 text-black', 'fa-triangle-exclamation', 'Tæt på Pas På-område', esc(r.near.name) + ' · ca. ' + Math.round(r.near.d) + ' m');
+    if (poor) h += wb('bg-gray-800 text-white mt-2', 'fa-satellite-dish', 'GPS er upræcis (±' + Math.round(me.acc) + ' m)', 'Gå ud på åbent sted, og vent lidt, før du stoler på advarslen.');
+    w.innerHTML = h; w.classList.toggle('hidden', !h);
+    if (key && key !== skLastWarn) { try { if (navigator.vibrate) navigator.vibrate(r.inside || r.maybe ? [300, 120, 300] : 150); } catch (e) { /* ignore */ } }
     skLastWarn = key;
 }
 /* ---- upload af kortlag ---- */
@@ -8129,11 +8204,47 @@ function skLoadShp() {
     return skShpP;
 }
 function skFirstCoord(c) { while (Array.isArray(c) && Array.isArray(c[0])) c = c[0]; return c; }
-function skCheckGeo(gj) {
-    const fs = skFeatures({ geojson: gj }).filter(f => f && f.geometry); if (!fs.length) throw new Error('Filen indeholder ingen figurer.');
-    for (const f of fs.slice(0, 20)) { const c = skFirstCoord(f.geometry.coordinates || (f.geometry.geometries && f.geometry.geometries[0] && f.geometry.geometries[0].coordinates)); if (!c || !(c[0] >= 7 && c[0] <= 16 && c[1] >= 54 && c[1] <= 58)) throw new Error('Koordinaterne ser ikke ud til at være i WGS84 (længde/bredde) for Danmark. Gem som GeoJSON i EPSG:4326, eller send shapefil med .prj-fil.'); }
-    return { type: 'FeatureCollection', features: fs };
+const SK_BB = { x0: 6, x1: 16, y0: 54, y1: 58 };
+function skCrsOf(gj) { const n = gj && gj.crs && gj.crs.properties && gj.crs.properties.name; if (!n) return null; if (/CRS84/i.test(n)) return 'EPSG:4326'; const m = String(n).match(/EPSG:{1,2}(\d+)/i); return m ? 'EPSG:' + m[1] : null; }
+function skMapC(c, fn) { return typeof c[0] === 'number' ? fn(c) : c.map(x => skMapC(x, fn)); }
+function skCleanGeom(g, st) {   // gyldige tal, lukkede ringe, ingen tomme dele
+    if (!g || !g.type) return null;
+    if (g.type === 'GeometryCollection') { const gs = (g.geometries || []).map(x => skCleanGeom(x, st)).filter(Boolean); return gs.length ? { type: 'GeometryCollection', geometries: gs } : null; }
+    const ok = c => Array.isArray(c) && c.length >= 2 && isFinite(c[0]) && isFinite(c[1]);
+    const pos = c => [+c[0], +c[1]];
+    const ring = r => { if (!Array.isArray(r) || !r.every(ok)) return null; r = r.map(pos); if (r.length && (r[0][0] !== r[r.length - 1][0] || r[0][1] !== r[r.length - 1][1])) { r.push(r[0].slice()); st.fixed++; } return r.length >= 4 ? r : null; };
+    const poly = pl => { if (!Array.isArray(pl)) return null; const rs = pl.map(ring); return rs[0] ? rs.filter(Boolean) : null; };
+    const line = l => (Array.isArray(l) && l.every(ok) && l.length >= 2) ? l.map(pos) : null;
+    const c = g.coordinates; let o = null;
+    if (g.type === 'Point') o = ok(c) ? pos(c) : null;
+    else if (g.type === 'MultiPoint') { o = (c || []).filter(ok).map(pos); if (!o.length) o = null; }
+    else if (g.type === 'LineString') o = line(c);
+    else if (g.type === 'MultiLineString') { o = (c || []).map(line).filter(Boolean); if (!o.length) o = null; }
+    else if (g.type === 'Polygon') o = poly(c);
+    else if (g.type === 'MultiPolygon') { o = (c || []).map(poly).filter(Boolean); if (!o.length) o = null; }
+    return o ? { type: g.type, coordinates: o } : null;
 }
+function skCheckGeo(gj) {
+    const rep = SK.lastRep = { crs: 'EPSG:4326', converted: false, dropped: 0, fixed: 0 };
+    let fs = skFeatures({ geojson: gj }).filter(f => f && f.geometry); if (!fs.length) throw new Error('Filen indeholder ingen figurer.');
+    const c0 = skFirstCoord((fs.find(f => f.geometry.coordinates) || {}).geometry && fs.find(f => f.geometry.coordinates).geometry.coordinates || (fs[0].geometry.geometries && fs[0].geometry.geometries[0] && fs[0].geometry.geometries[0].coordinates));
+    if (!c0 || !isFinite(c0[0]) || !isFinite(c0[1])) throw new Error('Filen mangler gyldige koordinater.');
+    let conv = null;
+    if (Math.abs(c0[0]) > 180 || Math.abs(c0[1]) > 90) {
+        let code = skCrsOf(gj); if (!code || !GEO.NAMES[code] || code === 'WGS84') code = GEO.detect(c0[0], c0[1]);
+        if (!code) throw new Error('Kunne ikke genkende koordinatsystemet. Gem kortet som GeoJSON i WGS84 (EPSG:4326) eller ETRS89 / UTM zone 32N (EPSG:25832).');
+        const z = GEO.zoneOf(code); rep.crs = code; rep.converted = true;
+        conv = c => { const r = GEO.fromUtm(c[0], c[1], z); return [+r.lng.toFixed(7), +r.lat.toFixed(7)].concat(c.slice(2)); };
+    }
+    const out = [];
+    const mapG = g => g.type === 'GeometryCollection' ? Object.assign({}, g, { geometries: g.geometries.map(mapG) }) : conv ? Object.assign({}, g, { coordinates: skMapC(g.coordinates, conv) }) : g;
+    for (const f of fs) { const g = skCleanGeom(conv ? mapG(f.geometry) : f.geometry, rep); if (!g) { rep.dropped++; continue; } out.push({ type: 'Feature', properties: f.properties || {}, geometry: g }); }
+    if (!out.length) throw new Error('Ingen af figurerne var gyldige.');
+    const flat = g => g.type === 'GeometryCollection' ? g.geometries.flatMap(flat) : [g];
+    for (const f of out) for (const g of flat(f.geometry)) { let bad = false; const chk = c => { if (c[0] < SK_BB.x0 || c[0] > SK_BB.x1 || c[1] < SK_BB.y0 || c[1] > SK_BB.y1) bad = true; }; skMapC(g.coordinates, chk); if (bad) throw new Error('Figurerne ligger uden for Danmark' + (rep.converted ? ' (efter omregning fra ' + (GEO.NAMES[rep.crs] || rep.crs) + ')' : '. Er kortet i WGS84 (EPSG:4326)?') + ' Tjek koordinatsystemet.'); }
+    return { type: 'FeatureCollection', features: out };
+}
+const skRepMsg = () => { const r = SK.lastRep || {}; return (r.converted ? ' Omregnet fra ' + (GEO.NAMES[r.crs] || r.crs) + '.' : '') + (r.dropped ? ' ' + r.dropped + ' ugyldige figurer blev sprunget over.' : '') + (r.fixed ? ' ' + r.fixed + ' åbne flader blev lukket.' : ''); };
 async function skUpload(el) {
     const f = el.files && el.files[0]; el.value = ''; if (!f || !skEdit(skProj()) || !skProj()) return;
     if (f.size > 8 * 1024 * 1024) return toast('Filen er for stor (højst 8 MB).', 'info');
@@ -8145,9 +8256,9 @@ async function skUpload(el) {
         gj = skCheckGeo(gj);
         if (JSON.stringify(gj).length > 3500000) return toast('Kortet er for detaljeret (over 3 MB). Forenkl det i GIS først.', 'info');
         const kind = SK.kind, name = f.name.replace(/\.[^.]+$/, '').slice(0, 100);
-        const r = await sb.from('skov_layers').insert({ company_id: S.profile.company_id, project_id: skProj(), name, kind, geojson: gj }).select().single();
+        const r = await sb.from('skov_layers').insert({ company_id: S.profile.company_id, project_id: skProj(), name, kind, geojson: gj, crs_src: (SK.lastRep || {}).crs || 'EPSG:4326' }).select().single();
         if (r.error) throw r.error;
-        SK.layers.push(r.data); SK.sig = ''; renderSkov(); toast(gj.features.length + ' figurer lagt på kortet som ' + SK_KINDS[kind][0].toLowerCase() + '.', 'ok');
+        SK.layers.push(r.data); SK.sig = ''; renderSkov(); toast(gj.features.length + ' figurer lagt på kortet som ' + SK_KINDS[kind][0].toLowerCase() + '.' + skRepMsg(), 'ok');
     } catch (e) { if (e && e.message && !e.code && !e.status) toast(e.message, 'info'); else fail(e); }
 }
 async function skLayDel(id) {
@@ -8236,7 +8347,12 @@ async function skChkSave(btn) {
         if (!navigator.onLine) throw new Error('offline');
         const r = await sb.from('skov_checks').insert(row).select().single(); if (r.error) throw r.error;
         SK.checks.unshift(r.data); skClose(); SK.sig = ''; renderSkov(); toast('Gemt: ' + SK_RES[row.result][0] + '. Besked er sendt.', 'ok'); SKC = null;
-    } catch (e) { btn.disabled = false; if (isNetErr(e) || (e && e.message === 'offline')) toast('Ingen forbindelse. Prøv igen, når du har net.', 'info'); else fail(e); }
+    } catch (e) {
+        if (isNetErr(e) || (e && e.message === 'offline')) {
+            try { await offQueue('skov_check', row); SK.checks.unshift(Object.assign({ created_at: new Date().toISOString(), created_by: myId(), _pending: true }, row)); skClose(); SK.sig = ''; renderSkov(); SKC = null; toast('Gemt på telefonen. Sendes, når du har net.', 'info'); }
+            catch (x) { btn.disabled = false; fail(x); }
+        } else { btn.disabled = false; fail(e); }
+    }
 }
 function skView(id) {
     const c = SK.checks.find(x => x.id === id); if (!c) return; const pr = proj(c.project_id);
@@ -8399,7 +8515,7 @@ async function skImport(el) {
         i2.data.forEach(r => { SK.info[r.project_id] = r; });
         const lrow = ins.data.map((d, i) => ({ company_id: cid, project_id: d.id, name: 'Hugstområde', kind: 'hugst', geojson: { type: 'FeatureCollection', features: [fs[i]] } }));
         for (let i = 0; i < lrow.length; i += 40) { const l2 = await sb.from('skov_layers').insert(lrow.slice(i, i + 40)).select(); if (l2.error) throw l2.error; SK.layers.push(...l2.data); }
-        SK.sig = ''; renderSkov(); renderAll(); toast(ins.data.length + ' afdelinger er oprettet.', 'ok');
+        SK.sig = ''; renderSkov(); renderAll(); toast(ins.data.length + ' afdelinger er oprettet.' + skRepMsg(), 'ok');
     } catch (e) { if (e && e.message && !e.code && !e.status) toast(e.message, 'info'); else fail(e); }
 }
 function skCsv() {
@@ -8426,6 +8542,7 @@ function skNextOpen() {
     skModal(`<div class="flex items-center justify-between"><div><p class="text-[11px] font-black uppercase text-orange-400">${cfg[0]}</p><h3 class="font-black text-white text-lg leading-tight">${esc(ttl)}</h3></div><button type="button" onclick="skClose()" class="text-gray-400 p-2"><i class="fa-solid fa-xmark text-xl"></i></button></div><p class="text-sm text-gray-300">${cfg[1]}</p>` +
         (cfg[2] ? `<div><label class="lbl">Forventet ankomst</label><input id="skn-date" type="date" value="${fmtDate(addDays(new Date(), 5))}" class="inp"></div>` : '') + `<div><label class="lbl">Besked (valgfri)</label><textarea id="skn-note" rows="3" class="inp"></textarea></div><button type="button" data-act="skov-next-go" class="w-full brand-orange text-white py-4 rounded-2xl font-black shadow">${cfg[0]}</button>`);
 }
+const skNextStatus = st => st === 'planlagt' ? 'meldt' : st === 'meldt' ? 'i_gang' : st === 'i_gang' ? 'afsluttet' : 'kontrolleret';
 async function skNextGo(btn) {
     const pid = skProj(), pr = proj(pid); if (!pr) return; const inf = SK.info[pid] || {}, st = inf.status || 'planlagt', note = ($('skn-note') || { value: '' }).value.trim();
     btn.disabled = true;
@@ -8435,11 +8552,17 @@ async function skNextGo(btn) {
         else if (st === 'meldt') status = 'i_gang';
         else if (st === 'i_gang') status = 'afsluttet';
         else status = 'kontrolleret';
+        if (!navigator.onLine) throw new Error('offline');
         const r = await sb.rpc('skov_report', { p_project: pid, p_status: status, p_date: dt, p_note: note || null }); if (r.error) throw r.error;
         const q = await sb.from('skov_info').select('*').eq('project_id', pid).maybeSingle(); if (q.data) SK.info[pid] = q.data;
         try { cvLoadThreads(); } catch (e) { /* ignore */ }
         skClose(); SK.sig = ''; renderSkov(); toast('Gemt, og beskeden er sendt.', 'ok');
-    } catch (e) { btn.disabled = false; fail(e); }
+    } catch (e) {
+        if (isNetErr(e) || (e && e.message === 'offline')) {
+            try { const st2 = (e && e.message === 'offline') ? null : null; await offQueue('skov_report', { project_id: pid, status: skNextStatus(st), date: ($('skn-date') || {}).value || null, note: note || null }); SK.info[pid] = Object.assign({}, SK.info[pid] || { project_id: pid }, { status: skNextStatus(st), _pending: true }); skClose(); SK.sig = ''; renderSkov(); toast('Gemt på telefonen. Beskeden sendes, når du har net.', 'info'); }
+            catch (x) { btn.disabled = false; fail(x); }
+        } else { btn.disabled = false; fail(e); }
+    }
 }
 
 const SK_ALIAS = { skover: 'ov', skov: 'afd', skmap: 'map', skkon: 'afd', skpkt: 'afd' };
@@ -12741,6 +12864,8 @@ async function handleAct(act, el) {
         case 'skov-up': return $('skov-file').click();
         case 'skov-lay-del': return skLayDel(d.id);
         case 'skov-center': if (SK.me && SK.map) SK.map.setView([SK.me.lat, SK.me.lng], 18); else toast('Venter på din position…', 'info'); return;
+        case 'skov-gj': skExportGj(); return;
+        case 'skov-wms': skWmsModal(); return;
         case 'skov-fit': if (SK.map && SK.bounds && SK.bounds.isValid()) SK.map.fitBounds(SK.bounds.pad(.15)); return;
         case 'comp-tab': S.compTab = d.tab; return renderComp();
         case 'comp-mat': S.compMat = d.mat || ''; return renderComp();

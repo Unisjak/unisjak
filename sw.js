@@ -1,7 +1,7 @@
 /* UniSjak service worker – push-notifikationer + offline.
    Appen hentes altid fra nettet først (så den er frisk), men falder tilbage til den gemte kopi, når der ikke er dækning.
    Bibliotekerne (Tailwind, Leaflet, Supabase, ikoner) og kort/billeder fra Supabase Storage gemmes til brug uden net. */
-const SHELL = 'unisjak-shell-v1', LIBS = 'unisjak-libs-v1', MEDIA = 'unisjak-media-v1';
+const SHELL = 'unisjak-shell-v1', LIBS = 'unisjak-libs-v1', MEDIA = 'unisjak-media-v1', TILES = 'unisjak-tiles-v1', TILE_MAX = 2500;
 const LIB_HOSTS = ['cdn.tailwindcss.com', 'unpkg.com', 'cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 const MEDIA_MAX = 1500;
 
@@ -19,7 +19,7 @@ self.addEventListener('install', e => {
   e.waitUntil(cacheShell().catch(() => {}));
 });
 self.addEventListener('activate', e => e.waitUntil((async () => {
-  const keep = [SHELL, LIBS, MEDIA];
+  const keep = [SHELL, LIBS, MEDIA, TILES];
   for (const k of await caches.keys()) if (/^unisjak-/.test(k) && !keep.includes(k)) await caches.delete(k);
   await self.clients.claim();
 })()));
@@ -27,7 +27,7 @@ self.addEventListener('activate', e => e.waitUntil((async () => {
 /* Når brugeren logger ud, tømmer appen de gemte filer (en anden kan bruge telefonen bagefter). */
 self.addEventListener('message', e => {
   if (e.data && e.data.type === 'cache-shell') e.waitUntil(cacheShell().catch(() => {}));
-  if (e.data && e.data.type === 'clear-offline') e.waitUntil(Promise.all([caches.delete(MEDIA), caches.delete(SHELL)]));
+  if (e.data && e.data.type === 'clear-offline') e.waitUntil(Promise.all([caches.delete(MEDIA), caches.delete(SHELL), caches.delete(TILES)]));
 });
 
 const withTimeout = (p, ms, fallback) => Promise.race([p, new Promise(res => setTimeout(() => res(fallback), ms))]);
@@ -86,6 +86,15 @@ async function mediaFetch(e, u) {
   }
 }
 
+/* Kortfliser (OpenStreetMap): den gemte flise først, ellers nettet – så kortet også vises uden dækning. */
+async function tileFetch(e, u) {
+  const cache = await caches.open(TILES), key = new Request('https://tile.openstreetmap.org' + u.pathname);
+  const hit = await cache.match(key); if (hit) return hit;
+  const r = await fetch(u.href, { mode: 'cors', credentials: 'omit' });
+  if (r.ok) e.waitUntil(cache.put(key, r.clone()).then(async () => { const ks = await cache.keys(); if (ks.length > TILE_MAX) for (const k of ks.slice(0, ks.length - TILE_MAX + 200)) await cache.delete(k); }).catch(() => {}));
+  return r;
+}
+
 self.addEventListener('fetch', e => {
   const req = e.request; if (req.method !== 'GET') return;
   let u; try { u = new URL(req.url); } catch (x) { return; }
@@ -95,6 +104,7 @@ self.addEventListener('fetch', e => {
     return e.respondWith(staticFetch(e));
   }
   if (/\.supabase\.co$/.test(u.hostname)) { if (u.pathname.startsWith('/storage/v1/object/')) e.respondWith(mediaFetch(e, u)); return; }
+  if (/^[abc]\.tile\.openstreetmap\.org$/.test(u.hostname)) return e.respondWith(tileFetch(e, u).catch(() => Response.error()));
   if (LIB_HOSTS.includes(u.hostname)) return e.respondWith(libFetch(e));
 });
 
