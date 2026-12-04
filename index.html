@@ -162,6 +162,11 @@
         .btn-busy .busy-i { margin-right: .4rem; }
         .inp { width: 100%; background: #FFFFFF; border: 1px solid #D6D1C7; border-radius: 0.75rem; padding: 0.85rem; color: #12233F; font-weight: 700; font-size: 0.875rem; }
         .inp:focus { outline: none; border-color: #12233F; }
+        /* ingen sidelæns glidning på mobil, og datofelter må aldrig være bredere end skærmen (iOS giver dem en fast minimumsbredde) */
+        html, body { max-width: 100%; overflow-x: hidden; overscroll-behavior-x: none; }
+        #app-content, #mobile-shell { overflow-x: hidden; }
+        input[type=date], input[type=time], input[type=datetime-local], input[type=month] { min-width: 0; max-width: 100%; box-sizing: border-box; -webkit-appearance: none; appearance: none; display: block; text-align: left; }
+        input[type=date].inp, input[type=time].inp { min-height: 3.25rem; }
         #skov-modal input[type=date], #skov-modal .inp { min-width: 0; max-width: 100%; box-sizing: border-box; -webkit-appearance: none; appearance: none; display: block; text-align: left; min-height: 3.25rem; }
         .chip { padding: 0.55rem 0.85rem; border-radius: 0.75rem; border: 1px solid #D6D1C7; background: #FFFFFF; color: #566070; font-weight: 800; font-size: 0.8rem; }
         .chip-on { background: #12233F; border-color: #12233F; color: #fff; }
