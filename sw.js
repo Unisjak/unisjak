@@ -5,9 +5,18 @@ const SHELL = 'unisjak-shell-v1', LIBS = 'unisjak-libs-v1', MEDIA = 'unisjak-med
 const LIB_HOSTS = ['cdn.tailwindcss.com', 'unpkg.com', 'cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 const MEDIA_MAX = 1500;
 
+/* Siden gemmes som et "rent" svar (uden omdirigerings-markering), ellers kan browseren nægte at vise den uden net. */
+async function putShell(cache, r) {
+  if (!r || !r.ok) return;
+  const body = await r.clone().blob();
+  await cache.put('/', new Response(body, { status: 200, headers: { 'Content-Type': r.headers.get('Content-Type') || 'text/html; charset=utf-8' } }));
+}
+const cacheShell = async () => { const c = await caches.open(SHELL); await putShell(c, await fetch('/', { cache: 'reload' })); };
+const OFFLINE_PAGE = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>UniSjak</title><body style="font:16px system-ui;padding:32px;text-align:center"><h2>Ingen forbindelse</h2><p>UniSjak skal åbnes med net én gang, før den kan bruges uden dækning. Prøv igen, når du har net.</p></body>';
+
 self.addEventListener('install', e => {
   self.skipWaiting();
-  e.waitUntil(caches.open(SHELL).then(c => c.add(new Request('/', { cache: 'reload' }))).catch(() => {}));
+  e.waitUntil(cacheShell().catch(() => {}));
 });
 self.addEventListener('activate', e => e.waitUntil((async () => {
   const keep = [SHELL, LIBS, MEDIA];
@@ -17,6 +26,7 @@ self.addEventListener('activate', e => e.waitUntil((async () => {
 
 /* Når brugeren logger ud, tømmer appen de gemte filer (en anden kan bruge telefonen bagefter). */
 self.addEventListener('message', e => {
+  if (e.data && e.data.type === 'cache-shell') e.waitUntil(cacheShell().catch(() => {}));
   if (e.data && e.data.type === 'clear-offline') e.waitUntil(Promise.all([caches.delete(MEDIA), caches.delete(SHELL)]));
 });
 
@@ -26,8 +36,8 @@ async function navFetch(e) {
   const req = e.request, u = new URL(req.url), cache = await caches.open(SHELL);
   const isRoot = u.pathname === '/' || u.pathname === '/index.html';
   const cached = await cache.match('/');
-  const net = fetch(req).then(r => { if (isRoot && r.ok && r.type !== 'opaqueredirect') cache.put('/', r.clone()); return r; });
-  if (!cached || !isRoot) return net.catch(async err => { const hit = await cache.match(req); if (hit) return hit; if (cached) return cached; throw err; });
+  const net = fetch(req).then(r => { if (isRoot && r.ok && r.type !== 'opaqueredirect') putShell(cache, r.clone()).catch(() => {}); return r; });
+  if (!cached || !isRoot) return net.catch(async err => { const hit = await cache.match(req); if (hit) return hit; if (cached) return cached; return new Response(OFFLINE_PAGE, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }); });
   e.waitUntil(net.catch(() => {}));
   return withTimeout(net.catch(() => cached), 5000, cached);   // dårligt net: den gemte side efter 5 sek.
 }

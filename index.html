@@ -2343,7 +2343,14 @@ async function startApp() {
     ]);
     pickInitialProject();
     S.started = true; applyGlobalSettings();
-    try { if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {}); } catch (e) { /* ignore */ }
+    try {
+        if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then(async reg => {
+            if (reg.active) reg.active.postMessage({ type: 'cache-shell' });   // sørg for, at siden ligger klar til brug uden net
+            await new Promise(r => setTimeout(r, 3000));
+            const c = await caches.open('unisjak-shell-v1');
+            if (await c.match('/') && !localStorage.getItem('unisjak_offline_ready')) { localStorage.setItem('unisjak_offline_ready', '1'); toast('Appen er klar til brug uden net.', 'ok'); }
+        }).catch(() => {});
+    } catch (e) { /* ignore */ }
     offReapply().then(() => { renderAll(); outboxFlush(); offBar(); offSnapshot(); });
     pushSync().then(() => { try { renderTeam(); } catch (e) { /* ignore */ } });
     subscribeRealtime();
