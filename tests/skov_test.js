@@ -19,7 +19,7 @@ const r=await p.evaluate(async()=>{
  SK.at=Date.now();SK.info={};
  switchTab('skov'); await new Promise(r=>setTimeout(r,300));
  const root=skRoot(); o.html=root.innerText.slice(0,200).replace(/\n+/g,' | ');
- o.afdHtml=root.innerHTML.length;SK.tab='kon';SK.sig='';renderSkov();o.kon=skRoot().innerText.slice(0,80);o.pkt=(SK.tab='pkt',SK.sig='',renderSkov(),skRoot().innerText.slice(0,70));SK.tab='map';SK.sig='';renderSkov();await new Promise(r=>setTimeout(r,200));o.mapEl=!!document.getElementById('skov-map');
+ o.afdHtml=root.innerHTML.length;SK.tab='afd';SK.sig='';renderSkov();o.feed=/punkter og kontroller/i.test(skRoot().innerText);skNewPt();o.newpt=document.getElementById('skov-modal').innerText.slice(0,60).replace(/\n+/g,' | ');skClose();SK.tab='map';SK.sig='';renderSkov();await new Promise(r=>setTimeout(r,200));o.mapEl=!!document.getElementById('skov-map');
  S.photos=[{id:'a',project_id:'p1',kind:'ks',category:'Afvigelse',title:'Skade på blivende træ',created_at:new Date().toISOString()},{id:'b',project_id:'p1',kind:'ks',category:'Afvigelse',title:'Skade på blivende træ',dev_closed_at:'x',created_at:new Date().toISOString()}];
  skChkOpen('kontrol'); o.auto1=[SKC.d.blivende.r,SKC.d.kvas.r,skChkRes0()]; o.res1=skChkResult({blivende:{r:'afv'}});
  S.photos=[];skChkOpen('kontrol'); o.auto0=skChkRes0(); S.photos=[1,2,3].map(n=>({id:'q'+n,project_id:'p1',kind:'ks',category:'Afvigelse',title:'Køreskade / dybt spor',created_at:new Date().toISOString()}));skChkOpen('kontrol'); o.auto3=[SKC.d.spordybde.r,skChkRes0()];
@@ -44,6 +44,6 @@ const r=await p.evaluate(async()=>{
  S.profile={id:'u3',role:'gaest',guest_kind:'tilsyn',company_id:'c1',name:'Gæst'};S.company={id:'c1',industry:'haandvaerk',modules:{plan:'skov'}};
  o.gOn=skovOn();SK.tab='afd';SK.sig='';renderSkov();await new Promise(r=>setTimeout(r,150));
  const hg=skRoot().innerHTML; o.gUI={egen:hg.includes('data-kind="egen"'),nyt:hg.includes('data-act="skov-go"'),next:hg.includes('data-act="skov-next"'),ret:hg.includes('data-act="skov-info"'),ov:document.getElementById('nav-skover').style.display};
- SK.tab='pkt';SK.sig='';renderSkov();o.gPkt=skRoot().innerHTML.includes('data-act="skov-pt"');
+ o.gNewpt=hg.includes('skov-newpt');
  return o});
 console.log(JSON.stringify(r,null,1),errs);await b.close()})()
