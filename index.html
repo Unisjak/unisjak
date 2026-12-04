@@ -6194,7 +6194,7 @@ function openPhoto(id) {
     if (!p) return;
     S.editPhotoId = id; PH.idx = 0; PH.target = 'edit'; S.caseDraft = '';
     const canEdit = canEditPt(p);
-    $('edit-modal-title').textContent = (p.kind === 'ks' ? 'KS' : 'Materiale') + ' – ' + userName(p.user_id);
+    $('edit-modal-title').textContent = isSkovPid(p.project_id) && p.kind === 'ks' ? (p.title || 'Punkt') : (p.kind === 'ks' ? 'KS' : 'Materiale') + ' – ' + userName(p.user_id);
     renderEditGallery();
     S.editSafeLv = ''; renderEditExtra(p); renderEditSafety(p); renderEditCompact(p);
     if (p.is_extra) loadExtraTime(p.id);
@@ -6731,7 +6731,7 @@ async function updShare(id) {
 function casePanelHtml(p) {
     const closed = isClosed(p), isSafe = p.category === 'Sikkerhed';
     const ico = isSafe ? 'fa-shield-halved text-sky-400' : 'fa-triangle-exclamation text-amber-400';
-    let h = `<div class="rounded-2xl border border-gray-700 bg-gray-900/60 p-3 space-y-3" data-casebox="${p.id}"><div class="flex items-center justify-between gap-2 flex-wrap"><span class="text-xs font-black text-white"><i class="fa-solid ${ico} mr-1.5"></i>${isSafe ? 'Sikkerhed' : catName('Afvigelse', p.project_id)}</span>${safetyTag(p)}</div>`;
+    let h = `<div class="rounded-2xl border border-gray-700 bg-gray-900/60 p-3 space-y-3" data-casebox="${p.id}"><div class="flex items-center justify-between gap-2 flex-wrap"><span class="text-xs font-black text-white"><i class="fa-solid ${ico} mr-1.5"></i>${isSafe ? 'Sikkerhed' : isSkovPid(p.project_id) ? esc(p.title || 'Punkt') : catName('Afvigelse', p.project_id)}</span>${safetyTag(p)}</div>`;
     const ids = p.case_assignees || [];
     h += `<div class="space-y-1.5"><span class="lbl !mb-0">Ansvarlig</span>` + (isManager()
         ? `<div class="flex flex-wrap gap-2">${caseChipsHtml(new Set(ids), 'case-assign-edit')}</div>`
