@@ -1657,6 +1657,8 @@ let toastTimer;
 // Førsteberøring: hvor kom besøgende fra? Gemmes lokalt og følger med tilmelding/henvendelse som "kilde" i CRM'et.
 function leadSource() {
     try {
+        const gq = new URLSearchParams(location.search).get('ref');
+        if (gq && /^gaest/i.test(gq)) { const g = gq.replace(/[\r\n]+/g, ' ').slice(0, 120); localStorage.setItem('unisjak_src', g); return g; }
         let v = localStorage.getItem('unisjak_src');
         if (!v) {
             const q = new URLSearchParams(location.search);
@@ -3495,6 +3497,7 @@ function teamHtml() {
         `<div><label class="lbl">Ny adgangskode (mindst 8 tegn)</label><div class="flex gap-2"><input data-f="my-pass" type="password" autocomplete="new-password" class="inp flex-1"><button data-act="save-pass" class="bg-gray-700 text-white px-5 rounded-xl font-bold">Skift</button></div></div>` +
         `<div><label class="lbl">${esc(tr('lang'))} / Language</label><select data-chg="set-lang" class="inp">${Object.keys(UG_LANGS).map(l => `<option value="${l}" ${myLang() === l ? 'selected' : ''}>${UG_LANGS[l]}</option>`).join('')}</select></div>` +
         `<p class="text-[11px] text-gray-500">Din rolle: <b class="text-orange-400">${roleLabel(me.role)}</b></p>` +
+        (isGuest() && !isTilsyn() ? `<a href="https://unisjak.dk/?ref=${encodeURIComponent('gaest-' + String((S.company && S.company.name) || '').replace(/[^\p{L}\p{N} ]+/gu, '').trim().slice(0, 40))}" target="_blank" rel="noopener" class="block w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm text-center"><i class="fa-solid fa-rocket mr-1.5"></i>Brug UniSjak til dine egne sager<span class="block text-[11px] font-semibold opacity-90">30 dages gratis prøve</span></a>` : '') +
         (me.is_superadmin === true ? `<button data-act="sa-open" class="w-full bg-violet-950/50 border border-violet-700/60 text-violet-200 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-crown mr-1.5"></i>Superadmin</button>` : '') +
         (hasShifts() ? `<button data-act="open-person" data-user="me" class="w-full bg-gray-800 border border-gray-700 text-sky-300 py-3.5 rounded-xl font-bold text-sm"><i class="fa-solid fa-calendar-xmark mr-1.5"></i>Mine friønsker</button>` : '') +
         `<button data-act="logout" class="w-full bg-red-950/60 border border-red-800 text-red-400 py-3.5 rounded-xl font-bold text-sm">Log ud</button></div>`;
@@ -12535,7 +12538,7 @@ async function saLoadSettings() {
     const s = await sb.from('crm_accounts').select('source,stage').limit(2000); S.sa.srcs = s.error ? [] : (s.data || []);
 }
 const saSet = k => (S.sa.set && S.sa.set[k]) || {};
-async function saLoadOverview() { S.sa.ov = null; const r = await sb.rpc('sa_overview'); S.sa.ov = r.error ? { error: r.error.message } : r.data; }
+async function saLoadOverview() { S.sa.ov = null; const [r, st] = await Promise.all([sb.rpc('sa_overview'), sb.rpc('sa_stats')]); S.sa.ov = r.error ? { error: r.error.message } : r.data; S.sa.stats = st.error ? null : st.data; }
 async function saLoadAudit() { const r = await sb.rpc('sa_audit', { p_limit: 100 }); S.sa.audit = r.error ? [] : (r.data || []); }
 const saAudit = (action, target, detail) => { try { sb.rpc('sa_audit_add', { p_action: action, p_target: target, p_detail: detail || null }).then(() => {}, () => {}); } catch (e) { /* ignore */ } };
 async function saSaveSetting(key, value) {
@@ -12563,7 +12566,12 @@ function saOvHtml() {
     if (o.error) return `<p class="text-xs text-red-300">${esc(o.error)}</p>`;
     const cs = o.customers || [], mrr = cs.reduce((n, c) => n + (Number(c.mrr) || 0), 0), paying = cs.filter(c => Number(c.mrr) > 0).length;
     const mail = o.mail || {}, mailBad = (Number(mail.bounced) || 0) + (Number(mail.complained) || 0) + (Number(mail.failed) || 0), mailAll = Object.values(mail).reduce((n, x) => n + Number(x), 0);
-    return `<div class="grid grid-cols-2 md:grid-cols-4 gap-3">${saTile(saKr(mrr), 'Anslået pr. måned (aktive kunder)', 'text-emerald-400')}${saTile(saKr(mrr * 12), 'Anslået pr. år')}${saTile(paying, 'Betalende kunder')}${saTile(Number(o.users_total) || 0, 'Aktive brugere i alt')}</div>` +
+    const st = S.sa.stats, pl = (st && st.plans) || {}, pn = k => pl[k] || { companies: 0, users: 0 };
+    const stHtml = st ? `<div class="grid grid-cols-2 md:grid-cols-4 gap-3">${saTile(Number(st.companies) || 0, 'Virksomheder i alt')}${saTile(Number(st.users) || 0, 'Brugere (ikke gæster)')}${saTile(Number(st.guests) || 0, 'Gæster')}${saTile(Number(st.in_trial) || 0, 'I prøveperiode')}</div>` +
+        `<div class="grid grid-cols-2 md:grid-cols-4 gap-3">${saTile('+' + (Number(st.new7) || 0), 'Nye virksomheder, 7 dage')}${saTile('+' + (Number(st.new30) || 0), 'Nye virksomheder, 30 dage')}${saTile(Number(st.guest_signups) || 0, 'Tilmeldt via gæstelink', 'text-sky-300')}</div>` +
+        saCard('Pr. pakke', `<table class="w-full text-sm"><thead><tr class="text-left text-[10px] uppercase tracking-wider text-gray-500"><th class="py-2 pr-3">Pakke</th><th class="py-2 pr-3 text-right">Virksomheder</th><th class="py-2 text-right">Brugere</th></tr></thead><tbody>` +
+        [['standard', 'Standard'], ['komplet', 'Udvidet'], ['bygherre', 'Bygherre']].map(([k, t]) => `<tr class="border-t border-gray-800"><td class="py-2.5 pr-3 font-black text-white">${t}</td><td class="py-2.5 pr-3 text-right text-gray-200">${Number(pn(k).companies)}</td><td class="py-2.5 text-right text-gray-200">${Number(pn(k).users)}</td></tr>`).join('') + `</tbody></table>`, 'Brugere tæller aktive medarbejdere. Gæster og underentreprenører er gratis og tælles for sig.') : '';
+    return stHtml + `<div class="grid grid-cols-2 md:grid-cols-4 gap-3">${saTile(saKr(mrr), 'Anslået pr. måned (aktive kunder)', 'text-emerald-400')}${saTile(saKr(mrr * 12), 'Anslået pr. år')}${saTile(paying, 'Betalende kunder')}${saTile(Number(o.users_total) || 0, 'Aktive brugere i alt')}</div>` +
         `<div class="grid grid-cols-2 md:grid-cols-4 gap-3">${saTile(Number(o.ks_total) || 0, 'KS-punkter i alt')}${saTile(Number(o.time_total) || 0, 'Timeregistreringer i alt')}${saTile(mailAll, 'Mails sendt (30 dage)')}${saTile(mailBad, 'Mails med fejl (30 dage)', mailBad ? 'text-red-400' : 'text-emerald-400')}</div>` +
         saCard('Kunder', `<div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-left text-[10px] uppercase tracking-wider text-gray-500"><th class="py-2 pr-3">Kunde</th><th class="py-2 pr-3">Fase</th><th class="py-2 pr-3 text-right">Brugere</th><th class="py-2 pr-3 text-right">KS 7 d.</th><th class="py-2 pr-3 text-right">Timer 7 d.</th><th class="py-2 text-right">Pr. måned</th></tr></thead><tbody>` +
             (cs.map(c => `<tr class="border-t border-gray-800"><td class="py-2.5 pr-3 font-black text-white">${esc(c.name)}${(Number(c.ks_7d) + Number(c.time_7d)) === 0 ? ' <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-red-950 text-red-300 ml-1">ingen brug</span>' : ''}</td><td class="py-2.5 pr-3">${saChip(SA_STAGE_CLS[c.stage] || 'bg-gray-800 text-gray-300', saStage(c.stage))}</td><td class="py-2.5 pr-3 text-right text-gray-200">${c.users}</td><td class="py-2.5 pr-3 text-right text-gray-200">${c.ks_7d}</td><td class="py-2.5 pr-3 text-right text-gray-200">${c.time_7d}</td><td class="py-2.5 text-right font-black text-white">${Number(c.mrr) ? saKr(c.mrr) : '–'}</td></tr>`).join('') || '<tr><td colspan="6" class="py-6 text-center text-xs text-gray-500">Ingen kunder endnu.</td></tr>') +
