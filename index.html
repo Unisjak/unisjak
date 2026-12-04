@@ -1986,9 +1986,232 @@ async function doOnboard(btn) {
     btn.disabled = false;
 }
 
+/* ------------------------------ OFFLINE ------------------------------ */
+/* Appen virker uden dækning: de sidst hentede data ligger på telefonen, og KS-punkter med billeder og timer, der oprettes uden net,
+   gemmes i en kø (IndexedDB) og sendes automatisk, når der er forbindelse igen. Service workeren (sw.js) gemmer appen, kortet og billederne. */
+const OFF = { db: null, busy: false, snapT: 0, warmed: new Set() };
+const OFF_SKIP = new Set(['session', 'profile', 'channel', 'live', 'wasDown', 'lastActive', 'gps', 'gpsPromise', 'gpsState', 'urls', 'started', 'resolving', 'saMode', 'sa', 'offline', 'snapAt',
+    'currentProject', 'panelProject', 'editShift', 'editPhotoId', 'editTimerId', 'timerRef', 'matRef', 'hoNew', 'safeLv', 'caseAssign', 'extraAssign', 'editSafeLv']);
+const isNetErr = e => {
+    if (!navigator.onLine) return true;
+    const m = [e && e.message, e && e.details, e && e.name, e && e.originalError && e.originalError.message].filter(Boolean).join(' ');
+    return /failed to fetch|networkerror|load failed|network request failed|err_internet|err_network|err_connection|fetch failed|AuthRetryableFetchError/i.test(m);
+};
+const offUrl = (bucket, path) => SUPABASE_URL + '/storage/v1/object/sign/' + bucket + '/' + String(path).split('/').map(encodeURIComponent).join('/');
+const offReq = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+function offDb() {
+    if (!OFF.db) OFF.db = new Promise((res, rej) => {
+        try {
+            const r = indexedDB.open('unisjak-offline', 1);
+            r.onupgradeneeded = () => { r.result.createObjectStore('kv'); r.result.createObjectStore('outbox', { keyPath: 'id' }); };
+            r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+        } catch (e) { rej(e); }
+    }).catch(e => { OFF.db = null; throw e; });
+    return OFF.db;
+}
+async function offGet(store, key) { try { const db = await offDb(); return await offReq(db.transaction(store).objectStore(store).get(key)); } catch (e) { return undefined; } }
+async function offAll(store) { try { const db = await offDb(); return (await offReq(db.transaction(store).objectStore(store).getAll())) || []; } catch (e) { return []; } }
+async function offSet(store, val, key) {
+    try { const db = await offDb(), st = db.transaction(store, 'readwrite').objectStore(store); await offReq(key === undefined ? st.put(val) : st.put(val, key)); return true; } catch (e) { return false; }
+}
+async function offDel(store, key) { try { const db = await offDb(); await offReq(db.transaction(store, 'readwrite').objectStore(store).delete(key)); } catch (e) { /* ignore */ } }
+async function offWipeUser() {   // ved udlogning: de hentede data og de gemte filer fjernes; uafsendte ændringer bliver liggende til brugeren logger ind igen
+    try { const db = await offDb(); await offReq(db.transaction('kv', 'readwrite').objectStore('kv').clear()); } catch (e) { /* ignore */ }
+    try { if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({ type: 'clear-offline' }); } catch (e) { /* ignore */ }
+}
+
+/* ---- lokal kopi af data ---- */
+function offSnapshot() {
+    if (!S.started || !S.profile || S.offline) return;
+    clearTimeout(OFF.snapT);
+    OFF.snapT = setTimeout(async () => {
+        try {
+            const data = {};
+            for (const k of Object.keys(S)) {
+                if (OFF_SKIP.has(k)) continue;
+                const v = S[k];
+                if (typeof v === 'function' || v instanceof Set || v instanceof Map || (typeof Node !== 'undefined' && v instanceof Node)) continue;
+                data[k] = v;
+            }
+            await offSet('kv', JSON.parse(JSON.stringify({ userId: S.profile.id, at: Date.now(), profile: S.profile, data })), 'snap');
+        } catch (e) { /* stille */ }
+    }, 1500);
+}
+async function offHydrate(uid) {
+    const snap = await offGet('kv', 'snap');
+    if (!snap || snap.userId !== uid) return false;
+    Object.assign(S, snap.data); S.profile = snap.profile; S.offline = true; S.snapAt = snap.at;
+    return true;
+}
+function offStoredSession() {
+    try {
+        const ref = new URL(SUPABASE_URL).hostname.split('.')[0], raw = localStorage.getItem('sb-' + ref + '-auth-token');
+        const s = raw && JSON.parse(raw); return s && s.user && s.refresh_token ? s : null;
+    } catch (e) { return null; }
+}
+async function offIsOffline() {
+    if (!navigator.onLine) return true;
+    try { await fetch(SUPABASE_URL + '/auth/v1/health', { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(4000) }); return false; } catch (e) { return true; }
+}
+async function offBoot(st) {   // koldstart uden net: åbn med de sidst hentede data
+    S.resolving = true;
+    try {
+        if (!(await offHydrate(st.user.id))) return false;
+        S.session = { user: st.user, access_token: st.access_token, refresh_token: st.refresh_token };
+        pickInitialProject(); S.started = true;
+        try { applyGlobalSettings(); } catch (e) { /* ignore */ }
+        setLive('off'); showScreen('app');
+        renderAll();
+        try { switchTab('home'); switchPcView('overview'); } catch (e) { /* ignore */ }
+        await offReapply(); offBar();
+        return true;
+    } catch (e) { console.error(e); S.offline = false; S.started = false; return false; } finally { S.resolving = false; }
+}
+async function offGoOnline() {
+    offBar();
+    if (S.offline && S.session && S.session.refresh_token) {
+        try {
+            const r = await sb.auth.refreshSession({ refresh_token: S.session.refresh_token });
+            if (r.error || !r.data || !r.data.session) throw r.error || new Error('session');
+            S.session = r.data.session; S.offline = false;
+            subscribeRealtime(); await doRefresh();
+        } catch (e) {
+            if (isNetErr(e)) return;
+            S.offline = false; toast('Log ind igen. Dine ændringer fra offline er gemt og sendes bagefter.', 'info');
+            try { await sb.auth.signOut(); } catch (x) { /* ignore */ }
+            return;
+        }
+    }
+    outboxFlush();
+}
+
+/* ---- kø med ændringer, der sendes senere ---- */
+async function offQueue(kind, row, extra) {
+    const item = Object.assign({ id: 'q' + newUuid(), kind, uid: myId(), ts: Date.now(), tries: 0, row }, extra || {});
+    if (!(await offSet('outbox', item))) throw new Error('Kunne ikke gemme på telefonen. Frigør plads, og prøv igen.');
+    offBar(); return item;
+}
+function offLocalPhoto(row, shots) {
+    (shots || []).forEach(s => { S.urls[s.path] = { url: URL.createObjectURL(s.blob), exp: Date.now() + 365 * 86400000 }; });
+    mergeRow(S.photos, Object.assign({ created_at: new Date().toISOString() }, row, { _pending: true }));
+}
+async function offReapply() {   // uafsendte ændringer vises, også efter en genindlæsning
+    const items = (await offAll('outbox')).filter(i => S.profile && i.uid === S.profile.id);
+    for (const it of items) {
+        if (it.kind === 'photo' && !S.photos.some(p => p.id === it.row.id)) offLocalPhoto(it.row, it.shots);
+        if (it.kind === 'time' && !S.time.some(t => t.id === it.row.id)) mergeRow(S.time, Object.assign({ created_at: new Date(it.ts).toISOString() }, it.row, { _pending: true }));
+    }
+}
+function offNotify(data) {
+    try {
+        const pj = proj(data.project_id), where = pj ? pj.name : '', wantDev = data.category === 'Afvigelse';
+        if (data.safety_level) pushAssign(data.case_assignees, 'Sikkerhed: ' + SAFE[data.safety_level].n, (data.note || 'Ny sikkerhedsopgave') + (where ? ' – ' + where : ''), 'ks');
+        else if (data.dev_no || wantDev) pushAssign(data.case_assignees, 'Ny fejl og mangel', (data.note || 'Fejl og mangel') + (where ? ' – ' + where : ''), 'ks');
+        if (data.is_extra) pushAssign(data.extra_assignees, 'Nyt ekstraarbejde', (data.note || 'Ekstraarbejde') + (where ? ' – ' + where : ''), 'tasks');
+        fillAddress(data);
+    } catch (e) { /* stille */ }
+}
+async function outboxSend(it) {
+    if (it.kind === 'photo') {
+        for (const s of it.shots || []) {
+            if (s.done) continue;
+            const up = await sb.storage.from(BUCKET).upload(s.path, s.blob, { contentType: 'image/jpeg', upsert: false });
+            if (up.error && !/already exists|duplicate/i.test(up.error.message || '') && String(up.error.statusCode) !== '409') throw up.error;
+            s.done = true;
+        }
+        let res = await photoWrite(it.row, pl => sb.from('photo_entries').insert(pl).select().single());
+        if (res.error && res.error.code === '23505') res = await sb.from('photo_entries').select('*').eq('id', it.row.id).single();
+        if (res.error) throw res.error;
+        mergeRow(S.photos, res.data); offNotify(res.data); return;
+    }
+    if (it.kind === 'time') {
+        let res = await sb.from('time_entries').insert(it.row).select().single();
+        if (res.error && res.error.code === '23505') res = await sb.from('time_entries').select('*').eq('id', it.row.id).single();
+        if (res.error) throw res.error;
+        mergeRow(S.time, res.data); return;
+    }
+    throw new Error('Ukendt ændring');
+}
+async function outboxFlush() {
+    if (OFF.busy || !navigator.onLine || S.offline || !S.started || !S.profile) return;
+    OFF.busy = true; let sent = 0;
+    try {
+        const items = (await offAll('outbox')).filter(i => i.uid === S.profile.id).sort((a, b) => a.ts - b.ts);
+        for (const it of items) {
+            if (it.failed) continue;
+            try { await outboxSend(it); await offDel('outbox', it.id); sent++; }
+            catch (e) {
+                if (isNetErr(e)) { await offSet('outbox', it); break; }
+                console.error(e); it.tries = (it.tries || 0) + 1; it.err = errText(e); if (it.tries >= 3) it.failed = true; await offSet('outbox', it);
+            }
+        }
+    } finally { OFF.busy = false; }
+    if (sent) { toast(sent === 1 ? 'Din ændring fra offline er sendt.' : sent + ' ændringer fra offline er sendt.', 'ok'); try { renderAll(); resolveUrls(); } catch (e) { /* ignore */ } }
+    offBar();
+}
+async function outboxTap() {
+    const items = (await offAll('outbox')).filter(i => S.profile && i.uid === S.profile.id), bad = items.filter(i => i.failed);
+    if (!bad.length) { outboxFlush(); return; }
+    if (confirm(bad.length + (bad.length === 1 ? ' ændring' : ' ændringer') + ' kunne ikke sendes (' + (bad[0].err || 'fejl') + '). Slet fra telefonen? Tryk Annuller for at prøve igen.')) {
+        for (const it of bad) { await offDel('outbox', it.id); if (it.kind === 'photo') dropRow(S.photos, it.row); else dropRow(S.time, it.row); }
+        renderAll();
+    } else for (const it of bad) { it.failed = false; it.tries = 0; await offSet('outbox', it); }
+    outboxFlush(); offBar();
+}
+async function offBar() {
+    if (!S.started || !S.profile) { const o = $('off-bar'); if (o) o.style.display = 'none'; return; }
+    let el = $('off-bar');
+    if (!el) {
+        el = document.createElement('div'); el.id = 'off-bar'; el.setAttribute('role', 'status');
+        el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 4px);z-index:9500;padding:5px 14px;border-radius:999px;font:700 12px/1.3 system-ui,sans-serif;color:#fff;display:none;max-width:92vw;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.35)';
+        el.addEventListener('click', outboxTap); document.body.appendChild(el);
+    }
+    const items = (await offAll('outbox')).filter(i => i.uid === S.profile.id), n = items.length, f = items.filter(i => i.failed).length, off = S.offline || !navigator.onLine;
+    let txt = '', bg = '';
+    if (f) { txt = f + (f === 1 ? ' ændring kunne ikke sendes – tryk' : ' ændringer kunne ikke sendes – tryk'); bg = '#B91C1C'; }
+    else if (off) { txt = 'Offline' + (n ? ' · ' + n + (n === 1 ? ' venter' : ' venter') : ' · alt gemmes på telefonen'); bg = '#B45309'; }
+    else if (n) { txt = n + (n === 1 ? ' ændring sendes…' : ' ændringer sendes…'); bg = '#0369A1'; }
+    el.textContent = txt; el.style.background = bg; el.style.display = txt ? 'block' : 'none';
+}
+
+/* ---- kort og billeder til brug uden net ---- */
+async function mapOfflinePrefetch(m) {
+    if (!navigator.onLine || S.offline || (navigator.connection && navigator.connection.saveData)) return;
+    const T = m.tiles && m.tiles.base ? m.tiles : null, flag = 'unisjak_mapoff_' + m.id + '_' + (m.updated_at || m.created_at || '');
+    try { if (localStorage.getItem(flag)) return; } catch (e) { /* ignore */ }
+    let paths = [], viaUrl = false;
+    if (T) {
+        for (let k = 0; k <= T.n; k++) {   // grove niveauer først
+            const lv = []; for (let y = 0; y < T.ny[k]; y++) for (let x = 0; x < T.nx[k]; x++) lv.push(mapTilePath(T, k, x, y));
+            if (paths.length && paths.length + lv.length > 700) break; paths = paths.concat(lv);
+        }
+        if (T.feat) paths.push(T.base + T.feat);
+    } else { viaUrl = true; paths = [m.file_path]; }
+    let i = 0, fail = 0;
+    const worker = async () => {
+        while (i < paths.length) {
+            const p = paths[i++];
+            try { if (viaUrl) { const r = await fetch(await mapSignedUrl(m)); if (!r.ok) fail++; } else { const r = await sb.storage.from(MB).download(p); if (r.error) fail++; } } catch (e) { fail++; }
+        }
+    };
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    if (!fail) { try { localStorage.setItem(flag, '1'); } catch (e) { /* ignore */ } toast('Kortet er gemt til brug uden net.', 'ok'); }
+}
+async function offWarm(paths) {   // henter de nyeste billeder i baggrunden, så de også kan ses uden net
+    if (!navigator.onLine || S.offline || (navigator.connection && navigator.connection.saveData)) return;
+    const todo = paths.filter(p => !OFF.warmed.has(p) && S.urls[p] && S.urls[p].url && !/^blob:/.test(S.urls[p].url)).slice(0, 60);
+    let i = 0;
+    const worker = async () => { while (i < todo.length) { const p = todo[i++]; OFF.warmed.add(p); try { await fetch(S.urls[p].url); } catch (e) { /* ignore */ } } };
+    await Promise.all([worker(), worker(), worker()]);
+}
+window.addEventListener('online', () => { offGoOnline(); });
+window.addEventListener('offline', () => { offBar(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { offBar(); if (navigator.onLine && !S.offline) outboxFlush(); } else offSnapshot(); });
+setInterval(() => { if (S.started && navigator.onLine && !S.offline) { outboxFlush(); offSnapshot(); } }, 30000);
+
 async function handleSession(session) {
     if (session) INV.ok = false;
-    if (!session) { resetApp(); showLanding(); return; }
+    if (!session) { const st = offStoredSession(); if (st && !S.started && await offIsOffline() && await offBoot(st)) return; resetApp(); showLanding(); return; }
     if ((S.started || S.saMode) && S.profile && S.profile.id === session.user.id) { S.session = session; return; }
     if (S.resolving) return;
     S.resolving = true;
@@ -2005,7 +2228,7 @@ async function handleSession(session) {
 }
 
 function onAuthEvent(event, session) {
-    if (event === 'SIGNED_OUT') { resetApp(); showLanding(); return; }
+    if (event === 'SIGNED_OUT') { offWipeUser(); resetApp(); showLanding(); return; }
     if (event === 'PASSWORD_RECOVERY') { S.session = session; show('modal-recovery', true); }
     if (event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') { if (session) S.session = session; return; }
     if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'PASSWORD_RECOVERY') handleSession(session);
@@ -2120,6 +2343,8 @@ async function startApp() {
     ]);
     pickInitialProject();
     S.started = true; applyGlobalSettings();
+    try { if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {}); } catch (e) { /* ignore */ }
+    offReapply().then(() => { renderAll(); outboxFlush(); offBar(); offSnapshot(); });
     pushSync().then(() => { try { renderTeam(); } catch (e) { /* ignore */ } });
     subscribeRealtime();
     renderAll();
@@ -2137,6 +2362,7 @@ async function doRefresh() {
     if (!S.started) return;
     try {
         await loadCore();
+        await offReapply();
         for (const kind of ['time', 'shifts']) {
             const r = S.range[kind];
             S.range[kind] = null; S[kind] = [];
@@ -2149,7 +2375,7 @@ async function doRefresh() {
         }
         pickInitialProject();
         renderAll();
-        resolveUrls();
+        resolveUrls(); offSnapshot();
     } catch (e) { console.error(e); }
 }
 
@@ -2272,13 +2498,16 @@ async function resolveUrls() {
         .flatMap(p => photoPaths(p).concat(p.done_paths || []))
         .filter(path => path && (!S.urls[path] || S.urls[path].exp < Date.now() + 60000));
     if (!need.length) return;
+    const offFill = list => { list.forEach(pth => { S.urls[pth] = { url: offUrl(BUCKET, pth), exp: Date.now() + 120000 }; }); scheduleRender(); };
+    if (S.offline || !navigator.onLine) return offFill(need);
     for (let i = 0; i < need.length; i += 100) {
         const chunk = need.slice(i, i + 100);
         const { data, error } = await sb.storage.from(BUCKET).createSignedUrls(chunk, 3600);
-        if (error) { console.error(error); continue; }
+        if (error) { if (isNetErr(error)) { offFill(chunk); continue; } console.error(error); continue; }
         (data || []).forEach(d => { if (d.signedUrl) S.urls[d.path] = { url: d.signedUrl, exp: Date.now() + 3600000 }; });
     }
     scheduleRender();
+    offWarm(S.photos.filter(p => p.project_id === S.currentProject).flatMap(p => photoPaths(p)).slice(0, 80)).catch(() => {});
 }
 setInterval(() => { if (S.started) resolveUrls(); }, 5 * 60 * 1000);
 
@@ -5448,7 +5677,16 @@ async function saveTimerEntry(btn) {
         if (S.timerRef) fields.extra_ref = S.timerRef;
         let res;
         if (S.editTimerId) res = await sb.from('time_entries').update(fields).eq('id', S.editTimerId).select().single();
-        else res = await sb.from('time_entries').insert(Object.assign({ company_id: S.profile.company_id, project_id: S.currentProject, user_id: myId() }, fields)).select().single();
+        else {
+            const trow = Object.assign({ id: newUuid(), company_id: S.profile.company_id, project_id: S.currentProject, user_id: myId() }, fields);
+            try { res = await sb.from('time_entries').insert(trow).select().single(); } catch (e) { res = { error: e }; }
+            if (res.error && isNetErr(res.error)) {   // ingen forbindelse: gem på telefonen
+                await offQueue('time', trow);
+                mergeRow(S.time, Object.assign({ created_at: new Date().toISOString() }, trow, { _pending: true }));
+                closeModal('modal-timer'); toast('Timerne er gemt på telefonen. Sendes, når du er online igen.', 'ok'); renderAll();
+                btn.disabled = false; return;
+            }
+        }
         if (res.error && fields.allowances && missingCol(res.error)) throw new Error('Tillæg kræver, at den nyeste unisjak_pro.sql er kørt i Supabase.');
         if (res.error && ext && missingCol(res.error)) throw new Error('Ekstraarbejde kræver, at den nyeste unisjak_pro.sql er kørt i Supabase.');
         if (res.error) throw res.error;
@@ -5789,30 +6027,44 @@ async function savePhotoEntry(btn) {
     btn.disabled = true;
     const label = btn.textContent;
     const pid = S.currentProject, cid = ownCo(S.currentProject), paths = [];
+    const shots = tempShots.map(sh => ({ path: cid + '/' + pid + '/' + newUuid() + '.jpg', blob: sh.blob }));
     try {
-        for (let i = 0; i < tempShots.length; i++) {
-            if (tempShots.length > 1) btn.textContent = 'Gemmer billede ' + (i + 1) + ' af ' + tempShots.length + '…';
-            const path = cid + '/' + pid + '/' + newUuid() + '.jpg';
-            const up = await sb.storage.from(BUCKET).upload(path, tempShots[i].blob, { contentType: 'image/jpeg', upsert: false });
-            if (up.error) throw up.error;
-            paths.push(path);
+        let netErr = null;
+        if (!navigator.onLine) netErr = new Error('offline');
+        else {
+            try {
+                for (let i = 0; i < shots.length; i++) {
+                    if (shots.length > 1) btn.textContent = 'Gemmer billede ' + (i + 1) + ' af ' + shots.length + '…';
+                    const up = await sb.storage.from(BUCKET).upload(shots[i].path, shots[i].blob, { contentType: 'image/jpeg', upsert: false });
+                    if (up.error) throw up.error;
+                    paths.push(shots[i].path);
+                }
+            } catch (e) { if (isNetErr(e)) netErr = e; else throw e; }
         }
         if (S.gpsPromise) await S.gpsPromise;
         const gps = (S.gps && Date.now() - S.gps.ts < 15 * 60000) ? S.gps : null;
         const row = Object.assign({
-            company_id: cid, project_id: pid, user_id: myId(), kind: activeKind, image_path: paths[0] || null,
+            id: newUuid(), company_id: cid, project_id: pid, user_id: myId(), kind: activeKind, image_path: shots[0] ? shots[0].path : null,
             lat: gps ? gps.lat : null, lng: gps ? gps.lng : null,
             gps_accuracy: gps ? Math.round(gps.accuracy * 10) / 10 : null, gps_at: gps ? new Date(gps.ts).toISOString() : null
         }, base);
-        if (S.multiPhoto) row.image_paths = paths;
+        if (S.multiPhoto) row.image_paths = shots.map(sh => sh.path);
         if (wantSafety) { row.safety_level = S.safeLv; }
         if (S.caseReady && (wantSafety || wantDev)) row.case_assignees = isTilsyn() ? [myId()] : [...S.caseAssign];
         if (wantExtra) { row.is_extra = true; row.extra_assignees = [...S.extraAssign]; }
         const hoRet = S.hoNew && wantDev ? pid : null; if (hoRet) { row.handover = true; row.due_date = $('pf-ho-due').value || null; }
         if (activeKind === 'materiale' && S.matRef && S.extraReady) row.extra_ref = S.matRef;
         if (U.ready && U.photoZone && activeKind === 'ks') row.zone_id = U.photoZone;
-        const { data, error } = await photoWrite(row, pl => sb.from('photo_entries').insert(pl).select().single());
+        let data = null, error = null;
+        if (!netErr) { try { ({ data, error } = await photoWrite(row, pl => sb.from('photo_entries').insert(pl).select().single())); } catch (e) { error = e; } if (error && isNetErr(error)) { netErr = error; error = null; } }
         U.photoZone = null;
+        if (netErr) {   // ingen forbindelse: gem på telefonen, og send, når der er net igen
+            const q = await offQueue('photo', row, { shots: shots.map(sh => ({ path: sh.path, blob: sh.blob, done: paths.includes(sh.path) })) });
+            offLocalPhoto(row, shots);
+            clearShots(); S.hoNew = false; CV.saving = true; closeModal('modal-photo-note'); CV.saving = false; CV.wantNew = false;
+            toast('Gemt på telefonen. Sendes, når du er online igen.', 'ok');
+            switchTab(activeKind === 'ks' ? 'ks' : 'materials'); renderAll(); btn.textContent = label; btn.disabled = false; return;
+        }
         if (error) { if (paths.length) await sb.storage.from(BUCKET).remove(paths); throw error; }
         mergeRow(S.photos, data);
         try { const pj = proj(data.project_id), where = pj ? pj.name : ''; if (data.safety_level) pushAssign(data.case_assignees, 'Sikkerhed: ' + SAFE[data.safety_level].n, (data.note || 'Ny sikkerhedsopgave') + (where ? ' – ' + where : ''), 'ks'); else if (data.dev_no || wantDev) pushAssign(data.case_assignees, 'Ny fejl og mangel', (data.note || 'Fejl og mangel') + (where ? ' – ' + where : ''), 'ks'); if (isTilsyn() && (data.safety_level || data.dev_no || wantDev)) pushAssign([], (data.safety_level ? 'Sikkerhed fra ' : 'Fejl og mangel fra ') + (S.profile.full_name || 'tilsyn'), (data.note || data.title || 'Ny sag') + (where ? ' – ' + where : ''), 'ks', true); if (data.is_extra) pushAssign(data.extra_assignees, 'Nyt ekstraarbejde', (data.note || 'Ekstraarbejde') + (where ? ' – ' + where : ''), 'tasks'); } catch (e) { /* stille */ }
@@ -12728,7 +12980,9 @@ async function mapLoad(force) {
     if (!pid) { MP.list = []; MP.loadedFor = null; MP.cur = null; return; }
     if (!force && MP.loadedFor === pid) return;
     const keep = MP.cur;
-    const r = await sb.from('site_maps').select('*').eq('project_id', pid).order('created_at');
+    let r; try { r = await sb.from('site_maps').select('*').eq('project_id', pid).order('created_at'); } catch (e) { r = { error: e }; }
+    if (r.error && isNetErr(r.error)) { const c = await offGet('kv', 'maps:' + pid); if (c) r = { data: c, error: null }; }
+    else if (!r.error) offSet('kv', r.data || [], 'maps:' + pid);
     if (r.error) { console.error(r.error); MP.missing = /site_maps|schema cache|relation/i.test(r.error.message || ''); MP.list = []; MP.loadedFor = pid; MP.cur = null; return; }
     MP.missing = false; MP.list = r.data || []; MP.loadedFor = pid;
     MP.cur = MP.list.some(x => x.id === keep) ? keep : (MP.list.length ? MP.list[0].id : null);
@@ -12736,7 +12990,9 @@ async function mapLoad(force) {
 }
 async function mapSignedUrl(m) {
     const c = MP.urls[m.id]; if (c && c.exp > Date.now() + 60000) return c.url;
-    const r = await sb.storage.from(MB).createSignedUrl(m.file_path, 3600);
+    if (S.offline || !navigator.onLine) return offUrl(MB, m.file_path);
+    const r = await sb.storage.from(MB).createSignedUrl(m.file_path, 3600).catch(e => ({ error: e }));
+    if (r.error && isNetErr(r.error)) return offUrl(MB, m.file_path);
     if (r.error || !r.data) throw r.error || new Error('url');
     MP.urls[m.id] = { url: r.data.signedUrl, exp: Date.now() + 3600000 };
     return r.data.signedUrl;
@@ -12997,6 +13253,7 @@ async function mapDraw(m, fit, setup) {
     else if (fit) { MP.firstFix = true; mapStartLocate(); }
     if (MP.me) mapMe();
     if (T && T.feat) mapVecInit(m, T, map, el, setup).catch(e => console.error('vec', e));
+    if (!setup && !MP.sa) setTimeout(() => { mapOfflinePrefetch(m).catch(() => {}); }, 2500);
     setTimeout(() => { try { map.invalidateSize(); } catch (e) { /* ignore */ } }, 200);
 }
 function mapPinColor(p) { if (p.compaction) { const r = cpResult(p.compaction, p.compaction.req_pct); return r ? CP_RES[r].pin : '#FF5500'; } return isCasePt(p) ? (isClosed(p) ? '#16A34A' : '#DC2626') : (p.safety_level ? '#DC2626' : '#FF5500'); }

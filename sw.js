@@ -1,6 +1,93 @@
-/* UniSjak service worker – kun til push-notifikationer (ingen caching, så appen altid er frisk). */
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+/* UniSjak service worker – push-notifikationer + offline.
+   Appen hentes altid fra nettet først (så den er frisk), men falder tilbage til den gemte kopi, når der ikke er dækning.
+   Bibliotekerne (Tailwind, Leaflet, Supabase, ikoner) og kort/billeder fra Supabase Storage gemmes til brug uden net. */
+const SHELL = 'unisjak-shell-v1', LIBS = 'unisjak-libs-v1', MEDIA = 'unisjak-media-v1';
+const LIB_HOSTS = ['cdn.tailwindcss.com', 'unpkg.com', 'cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
+const MEDIA_MAX = 1500;
+
+self.addEventListener('install', e => {
+  self.skipWaiting();
+  e.waitUntil(caches.open(SHELL).then(c => c.add(new Request('/', { cache: 'reload' }))).catch(() => {}));
+});
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  const keep = [SHELL, LIBS, MEDIA];
+  for (const k of await caches.keys()) if (/^unisjak-/.test(k) && !keep.includes(k)) await caches.delete(k);
+  await self.clients.claim();
+})()));
+
+/* Når brugeren logger ud, tømmer appen de gemte filer (en anden kan bruge telefonen bagefter). */
+self.addEventListener('message', e => {
+  if (e.data && e.data.type === 'clear-offline') e.waitUntil(Promise.all([caches.delete(MEDIA), caches.delete(SHELL)]));
+});
+
+const withTimeout = (p, ms, fallback) => Promise.race([p, new Promise(res => setTimeout(() => res(fallback), ms))]);
+
+async function navFetch(e) {
+  const req = e.request, u = new URL(req.url), cache = await caches.open(SHELL);
+  const isRoot = u.pathname === '/' || u.pathname === '/index.html';
+  const cached = await cache.match('/');
+  const net = fetch(req).then(r => { if (isRoot && r.ok && r.type !== 'opaqueredirect') cache.put('/', r.clone()); return r; });
+  if (!cached || !isRoot) return net.catch(async err => { const hit = await cache.match(req); if (hit) return hit; if (cached) return cached; throw err; });
+  e.waitUntil(net.catch(() => {}));
+  return withTimeout(net.catch(() => cached), 5000, cached);   // dårligt net: den gemte side efter 5 sek.
+}
+
+async function staticFetch(e) {
+  const req = e.request, cache = await caches.open(SHELL);
+  try {
+    const r = await fetch(req);
+    if (r.ok && r.status !== 206) cache.put(req.url, r.clone());
+    return r;
+  } catch (err) { const hit = await cache.match(req.url); if (hit) return hit; throw err; }
+}
+
+async function libFetch(e) {
+  const req = e.request, cache = await caches.open(LIBS), hit = await cache.match(req.url);
+  const get = async () => {
+    let r;
+    if (req.mode === 'no-cors' && ['script', 'style', 'font'].includes(req.destination)) {   // ikke "opaque", så gemmen fylder lidt
+      try { r = await fetch(req.url, { mode: 'cors', credentials: 'omit' }); } catch (err) { r = null; }
+    }
+    if (!r) r = await fetch(req);
+    if (r.ok || r.type === 'opaque') cache.put(req.url, r.clone());
+    return r;
+  };
+  if (hit) { e.waitUntil(get().catch(() => {})); return hit; }
+  return get();
+}
+
+async function trim(cache) {
+  const keys = await cache.keys();
+  if (keys.length > MEDIA_MAX) for (const k of keys.slice(0, keys.length - MEDIA_MAX + 200)) await cache.delete(k);
+}
+/* Billeder og kort fra Supabase Storage: nettet først, ellers den gemte kopi (nøglen er stien uden token). */
+async function mediaFetch(e, u) {
+  const req = e.request, cache = await caches.open(MEDIA), key = new Request(u.origin + u.pathname);
+  try {
+    let net;
+    if (req.destination === 'image' && req.mode === 'no-cors') {
+      try { net = await fetch(req.url, { mode: 'cors', credentials: 'omit' }); } catch (err) { if (!navigator.onLine) throw err; net = await fetch(req); }
+    } else net = await fetch(req);
+    if (net.ok && net.status !== 206 && net.type !== 'opaque') { e.waitUntil(cache.put(key, net.clone()).then(() => trim(cache)).catch(() => {})); return net; }
+    return (await cache.match(key)) || net;
+  } catch (err) {
+    const hit = await cache.match(key); if (hit) return hit;
+    throw err;
+  }
+}
+
+self.addEventListener('fetch', e => {
+  const req = e.request; if (req.method !== 'GET') return;
+  let u; try { u = new URL(req.url); } catch (x) { return; }
+  if (u.origin === self.location.origin) {
+    if (u.pathname.startsWith('/.netlify/') || req.headers.has('range') || /\.(mp4|webm|mov)$/i.test(u.pathname)) return;
+    if (req.mode === 'navigate') return e.respondWith(navFetch(e));
+    return e.respondWith(staticFetch(e));
+  }
+  if (/\.supabase\.co$/.test(u.hostname)) { if (u.pathname.startsWith('/storage/v1/object/')) e.respondWith(mediaFetch(e, u)); return; }
+  if (LIB_HOSTS.includes(u.hostname)) return e.respondWith(libFetch(e));
+});
+
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { d = { title: 'UniSjak', body: e.data ? e.data.text() : '' }; }
   const title = d.title || 'UniSjak';
