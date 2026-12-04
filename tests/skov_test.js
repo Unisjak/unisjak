@@ -35,5 +35,14 @@ const r=await p.evaluate(async()=>{
  o.grp=skGroups(rows,'entr').map(g=>g.k+':'+g.n+'/'+g.rod).join(' ');
  skFlt('entr','Træ ApS'); o.filt=skFilt(skAll()).length; skFlt('entr','');
  o.mgrNav=['nav-skover','pc-nav-skover'].map(i=>document.getElementById(i).style.display);
+ // delt entreprenør (eget firma c2, afdeling tilhører c1): må ikke rette eller udføre kontrol
+ S.profile={id:'u2',role:'admin',company_id:'c2',name:'Entr'};S.company={id:'c2',industry:'haandvaerk',modules:{plan:'skov'}};S.currentProject='p1';
+ o.entr={edit:skEdit('p1'),kont:skKont('p1'),own:skOwnP('p1')};SK.tab='afd';SK.sig='';renderSkov();await new Promise(r=>setTimeout(r,150));
+ const he=skRoot().innerHTML; o.entrUI={kontrolBtn:he.includes('data-kind="kontrol"'),egenBtn:he.includes('data-kind="egen"'),ret:he.includes('data-act="skov-info"'),invite:he.includes('share-invite')};
+ // gæst (tilsyn): kun læse
+ S.profile={id:'u3',role:'gaest',guest_kind:'tilsyn',company_id:'c1',name:'Gæst'};S.company={id:'c1',industry:'haandvaerk',modules:{plan:'skov'}};
+ o.gOn=skovOn();SK.tab='afd';SK.sig='';renderSkov();await new Promise(r=>setTimeout(r,150));
+ const hg=skRoot().innerHTML; o.gUI={egen:hg.includes('data-kind="egen"'),nyt:hg.includes('data-act="skov-go"'),next:hg.includes('data-act="skov-next"'),ret:hg.includes('data-act="skov-info"'),ov:document.getElementById('nav-skover').style.display};
+ SK.tab='pkt';SK.sig='';renderSkov();o.gPkt=skRoot().innerHTML.includes('data-act="skov-pt"');
  return o});
 console.log(JSON.stringify(r,null,1),errs);await b.close()})()
