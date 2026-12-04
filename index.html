@@ -7901,15 +7901,15 @@ async function skovProbe() {
 function skXPick() { if (!skovCo() && S.skovX && !(S.skovPids || []).includes(S.currentProject)) { const p = (S.skovPids || []).find(id => proj(id)); if (p) changeProject(p); } }
 const SK = { info: {}, layers: [], checks: [], at: 0, busy: false, tab: 'afd', map: null, grp: null, me: null, meMk: null, watch: null, sig: '', kind: 'pas_paa', err: '' };
 const SK_KINDS = { pas_paa: ['Pas På-områder', '#dc2626'], spor: ['Spor', '#f59e0b'], hugst: ['Hugstområde', '#16a34a'], andet: ['Andet', '#2563eb'] };
-const SK_PTS = ['Skade på blivende træ', 'Køreskade / dybt spor', 'Kvas mangler på spor', 'For høje stød', 'Skade i Pas På-område', 'Andet'];
-/* UDKAST til kontrolpunkter (maskinskovning, tynding). Rettes sammen med Naturstyrelsen – grænserne skal bekræftes. */
+const SK_PTS = ['Skade på blivende træ', 'Spor 10–25 cm dybt', 'Spor over 25 cm dybt', 'Kvas mangler på spor', 'For høje stød', 'Skade i Pas På-område', 'Andet'];
+/* Grænser fra "Anerkendt praksis: Maskinskovning – skader" og kvalitetsopfølgningsskemaet (Videntjenesten, KU): skader højst 2 % af stående træer (maks. 1 af 50 i prøveparcel; skadet = over 15 cm² bark), spordybde normalt højst 10 cm (undtagelsesvis 25 cm over højst 5 m), stød højst 2/3 af diameteren, sporafstand 17–23 m, sporbredde 3,5–4,0 m. Kvas og stød har ingen talgrænse i kilderne. */
 const SK_ITEMS = [
     { k: 'blivende', t: 'Skader på blivende træer', u: '%', max: 2 },
     { k: 'spordybde', t: 'Spordybde', u: 'cm', max: 10 },
-    { k: 'sporbredde', t: 'Sporbredde', u: 'm' },
-    { k: 'sporafstand', t: 'Afstand mellem spor', u: 'm' },
+    { k: 'sporbredde', t: 'Sporbredde', u: 'm', min: 3.5, max: 4 },
+    { k: 'sporafstand', t: 'Afstand mellem spor', u: 'm', min: 17, max: 23 },
     { k: 'kvas', t: 'Kvas på sporene' },
-    { k: 'stoed', t: 'Stødhøjde' },
+    { k: 'stoed', t: 'Stødhøjde (højst 2/3 af diameteren)' },
     { k: 'paspaa', t: 'Pas På-områder skånet' }
 ];
 const SK_RES = { godkendt: ['Godkendt', 'text-emerald-300 border-emerald-700/60 bg-emerald-950/40'], bemaerkning: ['Bemærkninger', 'text-amber-300 border-amber-700/60 bg-amber-950/40'], afvigelse: ['Afvigelse', 'text-red-300 border-red-700/60 bg-red-950/40'] };
@@ -8178,13 +8178,14 @@ function skPreApply() {
 }
 /* ---- kontrolskema ---- */
 let SKC = null;
-function skAuto(it, v) { return v == null || it.max == null ? null : v > it.max ? 'afv' : 'ok'; }
-const SK_PT_ITEM = { 'Skade på blivende træ': 'blivende', 'Køreskade / dybt spor': 'spordybde', 'Kvas mangler på spor': 'kvas', 'For høje stød': 'stoed', 'Skade i Pas På-område': 'paspaa' };
+function skAuto(it, v) { return v == null || (it.max == null && it.min == null) ? null : (it.max != null && v > it.max) || (it.min != null && v < it.min) ? 'afv' : 'ok'; }
+const SK_PT_ITEM = { 'Skade på blivende træ': 'blivende', 'Køreskade / dybt spor': 'spordybde', 'Spor 10–25 cm dybt': 'spordybde', 'Spor over 25 cm dybt': 'spordybde', 'Kvas mangler på spor': 'kvas', 'For høje stød': 'stoed', 'Skade i Pas På-område': 'paspaa' };
 function skChkAuto() {   // appen udfylder selv ud fra afdelingens åbne punkter
     const d = {}, open = skPoints().filter(p => !p.dev_closed_at), cnt = {};
     SK_ITEMS.forEach(i => { d[i.k] = { r: 'ok', v: null }; });
     open.forEach(p => { const k = SK_PT_ITEM[p.title]; if (k) cnt[k] = (cnt[k] || 0) + 1; });
-    Object.keys(cnt).forEach(k => { d[k].r = (cnt[k] >= 3 || k === 'paspaa') ? 'afv' : 'bem'; });
+    Object.keys(cnt).forEach(k => { d[k].r = (k === 'blivende' && cnt[k] >= 2) || k === 'paspaa' ? 'afv' : 'bem'; });   // blivende træer: højst 1 skade af 50 (2 %)
+    if (open.some(p => p.title === 'Spor over 25 cm dybt')) d.spordybde.r = 'afv';   // over 25 cm er aldrig tilladt
     return { d, cnt, other: open.filter(p => !SK_PT_ITEM[p.title]).length };
 }
 function skChkOpen(kind) {
