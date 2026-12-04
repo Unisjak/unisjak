@@ -53,6 +53,9 @@ const r=await p.evaluate(async()=>{
  switchTab('skov'); await new Promise(r=>setTimeout(r,250)); o.xProj=S.currentProject; o.xHere=skovHere();
  const hx=skRoot().innerHTML; o.xUI={egen:hx.includes('data-kind="egen"'),kontrol:hx.includes('data-kind="kontrol"'),nyt:hx.includes('skov-newpt'),ret:hx.includes('data-act="skov-info"')};
  switchTab('home'); o.xHome=!document.getElementById('tab-home').classList.contains('hidden');
+ S.photos=[{id:'sk1',project_id:'p1',kind:'ks',category:'Afvigelse',title:'Skade på blivende træ',created_at:new Date().toISOString()},{id:'own1',project_id:'q1',kind:'ks',category:'Afvigelse',title:'Egen fejl',created_at:new Date().toISOString()}];
+ S.currentProject='p1'; switchTab('ks'); o.xLeft=S.currentProject; o.xKs=photosOf('ks').map(p=>p.id).join(','); S.currentProject='p1'; o.xKsOnSkov=photosOf('ks').length;
+ S.currentProject='p1'; let tt=''; const oldT=window.toast; window.toast=m=>{tt=m}; triggerCamera('ks'); window.toast=oldT; o.xCamBlocked=tt;
  S.skovX=false; applyIndustry(); o.xOff=vv(['nav-skov']);
  return o});
 console.log(JSON.stringify(r,null,1),errs);await b.close()})()

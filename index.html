@@ -2875,11 +2875,11 @@ function renderTimerTab() {
 }
 
 /* ---- fotos ---- */
-function photosOf(kind) { return S.photos.filter(p => (p.project_id === S.currentProject || isGuest()) && p.kind === kind).sort((a, b) => a.created_at < b.created_at ? 1 : -1); }
+function photosOf(kind) { return S.photos.filter(p => (p.project_id === S.currentProject || isGuest()) && p.kind === kind && !(S.skovX && !skovCo() && isSkovPid(p.project_id))).sort((a, b) => a.created_at < b.created_at ? 1 : -1); }
 function numbering() {
     const m = {};
     ['ks', 'materiale'].forEach(kind => {
-        S.photos.filter(p => (p.project_id === S.currentProject || isGuest()) && p.kind === kind).sort((a, b) => a.created_at < b.created_at ? -1 : 1).forEach((p, i) => { m[p.id] = i + 1; });
+        S.photos.filter(p => (p.project_id === S.currentProject || isGuest()) && p.kind === kind && !(S.skovX && !skovCo() && isSkovPid(p.project_id))).sort((a, b) => a.created_at < b.created_at ? -1 : 1).forEach((p, i) => { m[p.id] = i + 1; });
     });
     return m;
 }
@@ -5984,6 +5984,7 @@ function clearShots() { tempShots.forEach(s => { try { URL.revokeObjectURL(s.url
 function triggerCamera(kind, ho) {
     S.hoNew = !!ho;
     if (!S.currentProject) return toast(isManager() ? 'Opret først en ' + placeW() + '.' : 'Du er ikke tildelt nogen ' + placeW(true) + ' endnu.');
+    if (kind === 'ks' && S.skovX && !skovCo() && isSkovPid(S.currentProject) && !(S.skovPre && Date.now() - S.skovPre.at < 180000)) return toast('Punkter i skov laver du under Skov-fanen.', 'info');
     activeKind = kind; PH.target = 'new'; S.matRef = null;
     U.photoZone = U.pendingZone || null; U.pendingZone = null;
     clearShots();
@@ -6650,7 +6651,7 @@ function tilsynState(p) {
     return null;
 }
 const isCasePt = p => !!p && S.caseReady && p.kind === 'ks' && !p.is_extra && CASE_CATS.indexOf(p.category) !== -1;
-const casePoints = () => S.photos.filter(p => (isGuest() || p.project_id === S.currentProject) && isCasePt(p));
+const casePoints = () => S.photos.filter(p => (isGuest() || p.project_id === S.currentProject) && isCasePt(p) && !(S.skovX && !skovCo() && isSkovPid(p.project_id) && S.mobTab !== 'skov' && S.pcView !== 'skov'));
 const devNo = p => (p && isSkovPid(p.project_id) ? 'P-' : 'FM-') + String(p && p.dev_no || 0).padStart(3, '0');
 const caseNo = p => p.safety_level ? sfNo(p) : (p.dev_no ? devNo(p) : '');
 const caseUpdatesOf = p => S.ksUpdates.filter(u => u.photo_id === p.id);
@@ -8435,9 +8436,11 @@ async function skNextGo(btn) {
 }
 
 const SK_ALIAS = { skover: 'ov', skov: 'afd', skmap: 'map', skkon: 'afd', skpkt: 'afd' };
+function skXLeave(tab) { if (S.skovX && !skovCo() && tab !== 'skov' && isSkovPid(S.currentProject)) { const o = (S.projects || []).find(p => !isSkovPid(p.id) && p.status !== 'afsluttet') || (S.projects || []).find(p => !isSkovPid(p.id)); if (o) changeProject(o.id); } }
 function switchTab(tab) {
     if (SK_ALIAS[tab]) { SK.tab = SK_ALIAS[tab]; tab = 'skov'; }
     if (skovCo() && tab !== 'skov' && tab !== 'admin' && tab !== 'conv') tab = 'skov';
+    skXLeave(SK_ALIAS[tab] ? 'skov' : tab);
     S.mobTab = tab;
     ['home', 'overview', 'ks', 'skov', 'comp', 'map', 'timer', 'shifts', 'plan', 'materials', 'tasks', 'conv', 'cal', 'contacts', 'admin'].forEach(t => {
         const el = $('tab-' + t); if (el) el.classList.toggle('hidden', t !== tab);
@@ -8463,6 +8466,7 @@ function switchPcView(view) {
         const nav = v => { const e = $('pc-nav-' + v); return !!e && e.style.display !== 'none' && !e.classList.contains('hidden'); };
         view = ['timers', 'ks', 'skov', 'comp', 'tasks', 'materials', 'plan', 'conv', 'cal', 'contacts'].find(nav) || 'cal';
     }
+    skXLeave(view);
     S.pcView = view;
     const titles = { overview: 'Kontor Overblik', plan: 'Planlægning', shifts: 'Vagtplan', timers: 'Timer & Løngodkendelse', ks: 'Kvalitetssikring', skov: 'Skov', comp: 'Komprimering', map: 'Byggepladskort', materials: 'Materialemodtagelse', tasks: 'Opgaver & Pakkeliste', conv: 'Beskeder', cal: 'Kalender', contacts: 'Kontakt', admin: 'Hold & Indstillinger' };
     Object.keys(titles).forEach(v => {
