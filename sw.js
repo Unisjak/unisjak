@@ -9,7 +9,7 @@ const MEDIA_MAX = 1500;
 async function putShell(cache, r) {
   if (!r || !r.ok) return;
   const body = await r.clone().blob();
-  await cache.put('/', new Response(body, { status: 200, headers: { 'Content-Type': r.headers.get('Content-Type') || 'text/html; charset=utf-8' } }));
+  await cache.put('/', new Response(body, { status: 200, headers: { 'Content-Type': r.headers.get('Content-Type') || 'text/html; charset=utf-8', 'X-Shell-Tag': r.headers.get('etag') || r.headers.get('last-modified') || r.headers.get('content-length') || '' } }));
 }
 const cacheShell = async () => { const c = await caches.open(SHELL); await putShell(c, await fetch('/', { cache: 'reload' })); };
 const OFFLINE_PAGE = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>UniSjak</title><body style="font:16px system-ui;padding:32px;text-align:center"><h2>Ingen forbindelse</h2><p>UniSjak skal åbnes med net én gang, før den kan bruges uden dækning. Prøv igen, når du har net.</p></body>';

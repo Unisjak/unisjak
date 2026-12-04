@@ -2209,6 +2209,26 @@ window.addEventListener('offline', () => { offBar(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { offBar(); if (navigator.onLine && !S.offline) outboxFlush(); } else offSnapshot(); });
 setInterval(() => { if (S.started && navigator.onLine && !S.offline) { outboxFlush(); offSnapshot(); } }, 30000);
 
+/* ---- altid nyeste version: når der er lagt en ny version op, opdaterer appen sig selv, så snart intet er åbent ---- */
+const UPD = { tag: null, busy: false };
+const updTag = async () => { try { const r = await fetch('/', { method: 'HEAD', cache: 'no-store' }); return r.headers.get('etag') || r.headers.get('last-modified') || r.headers.get('content-length') || null; } catch (e) { return null; } };
+async function updCheck() {
+    if (UPD.busy || !S.started || S.offline || !navigator.onLine || document.visibilityState !== 'visible') return;
+    UPD.busy = true;
+    try {
+        if (!UPD.tag) { try { const c = await caches.open('unisjak-shell-v1'), m = await c.match('/'); UPD.tag = (m && m.headers.get('X-Shell-Tag')) || null; } catch (e) { /* ignore */ } }
+        const t = await updTag(); if (!t) return;
+        if (!UPD.tag) { UPD.tag = t; return; }
+        if (t === UPD.tag) return;
+        const open = [...document.querySelectorAll('[id^="modal-"]')].some(m => !m.classList.contains('hidden') && m.offsetParent !== null);
+        if ((await offAll('outbox')).length || open || OFF.busy) return;   // vent til næste gang
+        location.reload();
+    } finally { UPD.busy = false; }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(updCheck, 1500); });
+setInterval(updCheck, 10 * 60 * 1000);
+setTimeout(updCheck, 20000);
+
 async function handleSession(session) {
     if (session) INV.ok = false;
     if (!session) { const st = offStoredSession(); if (st && !S.started && await offIsOffline() && await offBoot(st)) return; resetApp(); showLanding(); return; }
