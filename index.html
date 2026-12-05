@@ -3902,7 +3902,7 @@ async function saToggleAllow(el) {
     S.sa.al = { cid: al.cid, keys: (r.data || []).map(t => t.key) };
     toast(el.checked ? 'Slået til for kunden.' : 'Slået fra for kunden.', 'ok');
 }
-const saModsHtml = m => SA_MODULES.map(([k, t]) => `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl px-3 py-2.5 cursor-pointer"><span class="text-sm font-bold text-white">${t}</span><input type="checkbox" data-sa-mod="${k}" ${(k === 'compact' || k === 'website' ? (m || {})[k] === true : (m || {})[k] !== false) ? 'checked' : ''} class="w-6 h-6 accent-orange-500"></label>`).join('');
+const saModsHtml = m => SA_MODULES.filter(x => WEB_FEATURE || x[0] !== 'website').map(([k, t]) => `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl px-3 py-2.5 cursor-pointer"><span class="text-sm font-bold text-white">${t}</span><input type="checkbox" data-sa-mod="${k}" ${(k === 'compact' || k === 'website' ? (m || {})[k] === true : (m || {})[k] !== false) ? 'checked' : ''} class="w-6 h-6 accent-orange-500"></label>`).join('');
 const saLabsHtml = l => SA_LABELS.map(([k, t]) => `<div><label class="lbl">${t}</label><input data-sa-lbl="${k}" maxlength="40" class="inp" value="${esc((l || {})[k] || '')}" placeholder="Standard"></div>`).join('');
 const SA_PKG = [['komplet', 'Udvidet', 'Alle funktioner: timer, KS, byggepladskort, materialer, opgaver, planlægning og beskeder'], ['standard', 'Standard', 'Timer og kvalitetssikring'], ['bygherre', 'Bygherre', 'Uden timer og løn'], ['skov', 'Skov', 'Afdelinger, kort og kontrol']];
 const saPkgOff = p => p === 'standard' ? PLAN_KOMPLET : p === 'bygherre' ? PLAN_FORS_OFF : p === 'skov' ? PLAN_SKOV_OFF : [];
@@ -5632,7 +5632,8 @@ async function saveEditedPhoto(btn) {
    Billeder til siden er KOPIER i den offentlige bøtte website-photos (aldrig originalerne): genkodet i browseren (EXIF/GPS væk), tilfældigt filnavn. */
 const WEBB = 'website-photos';
 const WB = { loaded: false, loading: false, site: null, photos: [], tab: 'udseende', t: null, pt: null, saving: false };
-const webCo = () => !!(S.company && S.company.modules && typeof S.company.modules === 'object' && S.company.modules.website === true);
+let WEB_FEATURE = false;   // PARKERET 2026-12-05: Hjemmeside er slået fra i appen (koden og data bevares). Se docs/hjemmeside-parkeret.md
+const webCo = () => WEB_FEATURE && !!(S.company && S.company.modules && typeof S.company.modules === 'object' && S.company.modules.website === true);
 const webOn = () => !!S.profile && !isGuest() && isAdmin() && webCo();
 const webPub = p => SUPABASE_URL + '/storage/v1/object/public/' + WEBB + '/' + String(p).split('/').map(encodeURIComponent).join('/');
 const webSlug = s => String(s || '').toLowerCase().replace(/æ/g, 'ae').replace(/ø/g, 'oe').replace(/å/g, 'aa').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
