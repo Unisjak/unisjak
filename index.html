@@ -7652,7 +7652,7 @@ function renderSkov() {
     else if (SK.tab === 'ov') body = skOvHtml();
     else body = SK.tab === 'map' ? skMapHtml() : skAfdHtml(pr);
     root.innerHTML = `<div class="space-y-4">${body}</div>`;
-    if (SK.tab === 'ov' && !SK.err) setTimeout(skOvMapInit, 30);
+    if (SK.tab === 'ov' && !SK.err && SK.view !== 'entr') setTimeout(skOvMapInit, 30);
     if (SK.tab === 'map' && pr && !SK.err) { const sg = SK.sig; skEnsureLayers().then(() => { if (SK.sig === sg && SK.tab === 'map') { skMapStop(); skMapInit(); } }); }
 }
 function skDays(a, b) { return a && b ? Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 86400000) : null; }
@@ -8038,23 +8038,33 @@ function navMore() {
 /* ---- Overblik (hele porteføljen: alle afdelinger, distrikter og entreprenører) ---- */
 const SK_ST = { planlagt: 'Planlagt', meldt: 'Anmeldt', i_gang: 'I gang', afsluttet: 'Afsluttet', kontrolleret: 'Kontrolleret' };
 const SK_RISK = { rod: ['Kræver handling', '#dc2626', 0], gul: ['Opmærksomhed', '#f59e0b', 1], ok: ['I orden', '#16a34a', 2], gra: ['Planlagt', '#94a3b8', 3] };
-SK.f = { status: '', distrikt: '', entr: '', risk: '', q: '', group: 'entr', n: 40 };
+SK.f = { status: '', distrikt: '', entr: '', risk: '', q: '', group: 'entr', n: 40 }; SK.view = 'afd';
 function skAll() {
     const chs = {}, pts = {};
     SK.checks.forEach(c => { (chs[c.project_id] = chs[c.project_id] || []).push(c); });
     (S.photos || []).forEach(x => { if (x.kind === 'ks' && x.category === 'Afvigelse') (pts[x.project_id] = pts[x.project_id] || []).push(x); });
     return (S.projects || []).filter(p => p.status !== 'afsluttet').map(p => {
+        const ents = skEnts(p.id, (SK.info[p.id] || {}).entreprenor);
         const inf = SK.info[p.id] || {}, cs = chs[p.id] || [], last = cs[0], ps = pts[p.id] || [], open = ps.filter(x => !x.dev_closed_at).length, d = skDays(inf.anmeldt_at, inf.ankomst_at), st = inf.status || 'planlagt';
         let risk = 'ok';
         if ((last && last.result === 'afvigelse') || open >= 3) risk = 'rod';
         else if ((last && last.result === 'bemaerkning') || open > 0 || (d != null && d < 5 && st !== 'planlagt')) risk = 'gul';
         else if (st === 'planlagt' && !cs.length) risk = 'gra';
-        return { p, inf, st, last, nCh: cs.length, nOk: cs.filter(c => c.result === 'godkendt').length, open, nPts: ps.length, risk, short: d != null && d < 5 && st !== 'planlagt', entr: inf.entreprenor || '', dist: inf.distrikt || '' };
+        return { p, inf, st, last, nCh: cs.length, nOk: cs.filter(c => c.result === 'godkendt').length, open, nPts: ps.length, risk, short: d != null && d < 5 && st !== 'planlagt', entr: ents.map(e => e.name).join(', '), ents, dist: inf.distrikt || '' };
     });
+}
+function skEnts(pid, text) {   // entreprenører på en afdeling: tekstfeltet + dem, der er inviteret med kode
+    const out = [], seen = new Set(), add = (name, cid, ppl) => { const k = String(name || '').trim().toLowerCase(); if (!k) return; if (seen.has(k)) { const e = out.find(x => x.name.toLowerCase() === k); if (e && cid && !e.cid) { e.cid = cid; e.ppl = ppl; } return; } seen.add(k); out.push({ name: String(name).trim(), cid: cid || null, ppl: ppl || 0 }); };
+    (S.sharedCos || []).filter(c => c.project_id === pid && c.status === 'active').forEach(c => {
+        const nm = ((S.sharedList || []).find(x => x.project_id === pid && x.role === 'owner' && x.other_company_id === c.company_id) || {}).owner_name;
+        add(nm || 'Entreprenør', c.company_id, (S.sharedParts || []).filter(x => x.project_id === pid && x.company_id === c.company_id).length);
+    });
+    add(text, null, 0);
+    return out;
 }
 function skFilt(rows) {
     const f = SK.f, q = (f.q || '').toLowerCase();
-    return rows.filter(r => (!f.status || r.st === f.status) && (!f.distrikt || r.dist === f.distrikt) && (!f.entr || r.entr === f.entr) && (!f.risk || r.risk === f.risk) &&
+    return rows.filter(r => (!f.status || r.st === f.status) && (!f.distrikt || r.dist === f.distrikt) && (!f.entr || r.ents.some(e => e.name === f.entr)) && (!f.risk || r.risk === f.risk) &&
         (!q || [r.p.name, r.p.case_number, r.inf.skov, r.entr, r.dist].some(t => String(t || '').toLowerCase().includes(q))));
 }
 const skSort = rows => rows.slice().sort((a, b) => SK_RISK[a.risk][2] - SK_RISK[b.risk][2] || b.open - a.open || String(a.p.name).localeCompare(String(b.p.name), 'da'));
@@ -8070,12 +8080,15 @@ function skOvListHtml(rows) {
 }
 function skGroups(rows, key) {
     const m = {};
-    rows.forEach(r => { const k = r[key] || 'Ikke angivet'; const g = m[k] = m[k] || { k, n: 0, ch: 0, ok: 0, open: 0, rod: 0, igang: 0 }; g.n++; g.ch += r.nCh; g.ok += r.nOk; g.open += r.open; if (r.risk === 'rod') g.rod++; if (r.st === 'i_gang' || r.st === 'meldt') g.igang++; });
+    rows.forEach(r => {
+        const ks = key === 'entr' ? (r.ents.length ? r.ents : [{ name: '', ppl: 0, cid: null }]) : [{ name: r[key] || '', ppl: 0, cid: null }];
+        ks.forEach(e => { const k = e.name || 'Ikke angivet'; const g = m[k] = m[k] || { k, n: 0, ch: 0, ok: 0, open: 0, rod: 0, igang: 0, ppl: 0, inv: false, ids: [] }; g.n++; g.ch += r.nCh; g.ok += r.nOk; g.open += r.open; g.ppl += e.ppl || 0; if (e.cid) g.inv = true; g.ids.push(r.p.id); if (r.risk === 'rod') g.rod++; if (r.st === 'i_gang' || r.st === 'meldt') g.igang++; });
+    });
     return Object.values(m).sort((a, b) => b.rod - a.rod || b.open - a.open || b.n - a.n);
 }
 function skOvHtml() {
     const all = skAll(), f = SK.f, rows = skSort(skFilt(all)), mgr = isAdmin() || isPL();
-    const cnt = k => all.filter(r => r.risk === k).length, uniq = k => [...new Set(all.map(r => r[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'da'));
+    const cnt = k => all.filter(r => r.risk === k).length, uniq = k => [...new Set(all.flatMap(r => k === 'entr' ? r.ents.map(e => e.name) : [r[k]]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'da'));
     const tile = (n, l, c, act) => `<div ${act ? `data-act="skov-risk" data-r="${act}"` : ''} class="bg-card border border-card rounded-xl p-3 text-center ${act ? 'cursor-pointer' : ''}"><p class="text-2xl font-black ${c}">${n}</p><p class="text-[10px] font-bold uppercase text-gray-400">${l}</p></div>`;
     const tiles = `<div class="grid grid-cols-2 sm:grid-cols-5 gap-2">${tile(all.length, 'Afdelinger', 'text-white')}${tile(all.filter(r => r.st === 'i_gang' || r.st === 'meldt').length, 'Aktive', 'text-sky-300')}${tile(cnt('rod'), 'Kræver handling', 'text-red-300', 'rod')}${tile(all.reduce((s, r) => s + r.open, 0), 'Åbne punkter', 'text-amber-300')}${tile(all.filter(r => r.short).length, 'Meldt for sent', 'text-amber-300')}</div>`;
     const opt = (arr, v) => '<option value="">Alle</option>' + arr.map(x => `<option value="${esc(x)}" ${v === x ? 'selected' : ''}>${esc(x)}</option>`).join('');
@@ -8089,7 +8102,15 @@ function skOvHtml() {
     const joinB = isAdmin() ? `<button type="button" data-act="share-join-open" class="w-full bg-gray-800 border border-gray-700 text-sky-300 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-key mr-1.5"></i>Deltag med kode fra Naturstyrelsen</button>` : '';
         const tools = mgr ? `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="skov-imp" class="bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-file-import mr-1.5 text-orange-400"></i>Importér afdelinger</button><button type="button" data-act="skov-csv" class="bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-file-csv mr-1.5 text-orange-400"></i>Hent oversigt (CSV)</button></div>` : '';
     const toolsAll = '<div class="space-y-2">' + tools + joinB + '</div>';
-    return tiles + filt + map + grp + `<div class="flex items-center justify-between"><p class="lbl !mb-0">Afdelinger (<span id="skov-ov-count">${rows.length}</span>)</p><p class="text-[10px] text-gray-400">Mest akutte først</p></div><div id="skov-ov-list" class="space-y-2">${skOvListHtml(rows)}</div>` + toolsAll;
+    const seg = `<div class="flex bg-gray-900 border border-gray-800 rounded-xl p-1 gap-1">${[['afd', 'Afdelinger'], ['entr', 'Entreprenører']].map(([k, l]) => `<button type="button" data-act="skov-view" data-v="${k}" class="flex-1 py-2 rounded-lg text-sm font-bold ${SK.view === k ? 'bg-orange-600 text-white' : 'text-gray-400'}">${l}</button>`).join('')}</div>`;
+    if (SK.view === 'entr') return seg + skEntOvHtml(all) + toolsAll;
+    return seg + tiles + filt + map + grp + `<div class="flex items-center justify-between"><p class="lbl !mb-0">Afdelinger (<span id="skov-ov-count">${rows.length}</span>)</p><p class="text-[10px] text-gray-400">Mest akutte først</p></div><div id="skov-ov-list" class="space-y-2">${skOvListHtml(rows)}</div>` + toolsAll;
+}
+function skEntOvHtml(all) {   // entreprenørerne som kunder: ét kort pr. entreprenør
+    const gs = skGroups(all, 'entr').filter(g => g.k !== 'Ikke angivet'), none = skGroups(all, 'entr').find(g => g.k === 'Ikke angivet');
+    const card = g => `<div data-act="skov-ent" data-v="${esc(g.k)}" class="bg-card border border-card rounded-2xl p-4 cursor-pointer space-y-2"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="font-black text-white text-base truncate">${esc(g.k)}</p><p class="text-[11px] text-gray-400">${g.n} ${g.n === 1 ? 'afdeling' : 'afdelinger'}${g.inv ? ' · ' + g.ppl + ' ' + (g.ppl === 1 ? 'medarbejder' : 'medarbejdere') + ' på kode' : ''}</p></div>${g.inv ? '<span class="shrink-0 text-[10px] font-black px-2 py-1 rounded-lg bg-emerald-900/50 text-emerald-300 border border-emerald-700/50">Inviteret</span>' : ''}</div>` +
+        `<div class="grid grid-cols-4 gap-2 text-center"><div><p class="text-lg font-black text-white">${g.ch}</p><p class="text-[10px] text-gray-400">Kontroller</p></div><div><p class="text-lg font-black ${g.ch && g.ok / g.ch < .7 ? 'text-red-300' : 'text-emerald-300'}">${g.ch ? Math.round(100 * g.ok / g.ch) + ' %' : '–'}</p><p class="text-[10px] text-gray-400">Godkendt</p></div><div><p class="text-lg font-black text-amber-300">${g.open}</p><p class="text-[10px] text-gray-400">Åbne</p></div><div><p class="text-lg font-black ${g.rod ? 'text-red-300' : 'text-gray-500'}">${g.rod}</p><p class="text-[10px] text-gray-400">Røde</p></div></div></div>`;
+    return `<div class="space-y-2">${gs.length ? gs.map(card).join('') : '<p class="text-sm text-gray-400 py-6 text-center">Ingen entreprenører endnu. Åbn en afdeling og vælg "Inviter entreprenør med kode".</p>'}${none ? `<p class="text-[11px] text-gray-500 text-center pt-1">${none.n} afdelinger uden entreprenør</p>` : ''}</div>`;
 }
 function skOvMapInit() {
     const el = $('skov-ov-map'); if (!el || typeof L === 'undefined') return;
@@ -11866,6 +11887,8 @@ async function handleAct(act, el) {
         case 'skov-more': SK.f.n += 40; SK.sig = ''; return renderSkov();
         case 'skov-risk': SK.f.risk = SK.f.risk === d.r ? '' : d.r; SK.f.n = 40; SK.sig = ''; return renderSkov();
         case 'skov-clr': SK.f = Object.assign({}, SK.f, { status: '', distrikt: '', entr: '', risk: '', q: '', n: 40 }); SK.sig = ''; return renderSkov();
+        case 'skov-view': SK.view = d.v === 'entr' ? 'entr' : 'afd'; SK.sig = ''; return renderSkov();
+        case 'skov-ent': SK.f.entr = d.v; SK.f.n = 40; SK.view = 'afd'; SK.sig = ''; return renderSkov();
         case 'skov-grp': SK.f.group = d.g; SK.sig = ''; return renderSkov();
         case 'skov-flt': SK.f[d.k] = SK.f[d.k] === d.v ? '' : d.v; SK.f.n = 40; SK.sig = ''; return renderSkov();
         case 'skov-imp': return $('skov-imp').click();
