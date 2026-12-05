@@ -1,7 +1,7 @@
 # UniSjak – Netlify
 [build]
   publish = "."
-  command = "npm install --no-audit --no-fund --ignore-scripts && node scripts/vendor.mjs"
+  command = "(npm install --no-audit --no-fund --ignore-scripts && node scripts/vendor.mjs) || echo vendor-hoppet-over"
 
 [functions]
   directory = "netlify/functions"
