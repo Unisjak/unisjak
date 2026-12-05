@@ -588,6 +588,7 @@
                     <button onclick="switchPcView('materials')" id="pc-nav-materials" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-boxes-stacked w-4 text-center"></i><span>Materialer</span></button>
                     <button onclick="switchPcView('tasks')" id="pc-nav-tasks" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-list-check w-4 text-center"></i><span>Opgaver</span></button>
                     <button onclick="switchPcView('conv')" id="pc-nav-conv" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-comments w-4 text-center"></i><span class="flex-1 text-left">Beskeder</span><span id="pc-conv-badge" class="hidden min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-black items-center justify-center">0</span></button>
+                    <button onclick="switchPcView('kunder')" id="pc-nav-kunder" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-address-card w-4 text-center"></i><span>Kunder</span></button>
                     <button onclick="switchPcView('web')" id="pc-nav-web" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-globe w-4 text-center"></i><span>Hjemmeside</span></button>
                     <button onclick="switchPcView('admin')" id="pc-nav-admin" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-users-gear w-4 text-center"></i><span>Hold &amp; Indstillinger</span></button>
                 </nav>
@@ -748,6 +749,7 @@
                 </div>
 
                 <!-- HOLD & INDSTILLINGER -->
+                <div id="pc-view-kunder" class="hidden max-w-3xl" style="display:none"><div id="ku-root-pc"></div></div>
                 <div id="pc-view-web" class="hidden" style="display:none"><div id="web-root"></div></div>
                 <div id="pc-view-admin" class="hidden"><div id="pc-admin-root" data-teamroot="1" class="grid grid-cols-2 gap-6 items-start"></div></div>
             </div>
@@ -909,6 +911,7 @@
             <div id="tab-contacts" class="hidden"><div class="contacts-root space-y-3"></div></div>
             <div id="tab-skov" class="hidden"><div class="skov-root"></div></div>
             <div id="tab-comp" class="hidden"><div class="comp-root"></div></div>
+            <div id="tab-kunder" class="hidden" style="display:none"><div id="ku-root-m"></div></div>
             <div id="tab-web" class="hidden"><div id="web-root-m"></div></div>
             <input id="skov-imp" type="file" accept=".geojson,.json,.zip,application/json,application/zip" class="hidden" onchange="skImport(this)">
             <input id="skov-file" type="file" accept=".geojson,.json,.zip,application/json,application/zip" class="hidden" onchange="skUpload(this)">
@@ -939,6 +942,7 @@
             <button onclick="switchTab('materials')" id="nav-materials" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-boxes-stacked text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Materialer</span></button>
             <button onclick="switchTab('tasks')" id="nav-tasks" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><span class="relative"><i class="fa-solid fa-list-check text-xl"></i><span id="nav-tasks-badge" class="hidden absolute -top-2 -right-3 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center">0</span></span><span class="text-[11px] font-bold mt-1 truncate max-w-full">Opgaver</span></button>
             <button onclick="switchTab('conv')" id="nav-conv" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><span class="relative"><i class="fa-solid fa-comments text-xl"></i><span id="nav-conv-badge" class="hidden absolute -top-2 -right-3 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center">0</span></span><span class="text-[11px] font-bold mt-1 truncate max-w-full">Beskeder</span></button>
+            <button onclick="switchTab('kunder')" id="nav-kunder" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-address-card text-xl"></i><span class="text-[11px] font-bold mt-1 truncate">Kunder</span></button>
             <button onclick="switchTab('contacts')" id="nav-contacts" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-address-book text-xl"></i><span class="text-[11px] font-bold mt-1 truncate">Kontakt</span></button>
             <button onclick="navMore()" id="nav-more" style="display:none" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-grip text-xl"></i><span class="text-[11px] font-bold mt-1">Mere</span></button>
         </nav>
@@ -1453,6 +1457,9 @@ function applyIndustry() {
     if (!skovOn() && S.pcView === 'skov') switchPcView('overview');
     if (!skovOn() && S.mobTab === 'skov') switchTab('home');
     ['nav-comp', 'pc-nav-comp', 'tab-comp', 'pc-view-comp'].forEach(id => set($(id), compactOn()));
+    ['nav-kunder', 'tab-kunder', 'pc-nav-kunder', 'pc-view-kunder'].forEach(id => set($(id), kuOn()));
+    if (!kuOn() && S.mobTab === 'kunder') switchTab('home');
+    if (!kuOn() && S.pcView === 'kunder') switchPcView('overview');
     ['nav-web', 'tab-web', 'pc-nav-web', 'pc-view-web'].forEach(id => set($(id), webOn()));
     if (!webOn() && S.mobTab === 'web') switchTab('home');
     if (!webOn() && S.pcView === 'web') switchPcView('overview');
@@ -1788,6 +1795,7 @@ async function doLogout() {
 }
 
 function resetApp() {
+    try { KU.rows = []; KU.loaded = false; KU.edit = null; KU.q = ''; KU.kind = ''; KU.msg = ''; } catch (e) { /* ignore */ }
     if (S.channel) { try { sb.removeChannel(S.channel); } catch (e) {} S.channel = null; }
     if (S.chCompany) { try { sb.removeChannel(S.chCompany); } catch (e) {} S.chCompany = null; }
     if (S.chPlan) { try { sb.removeChannel(S.chPlan); } catch (e) {} S.chPlan = null; }
@@ -4444,6 +4452,14 @@ async function saAct(act, el) {
         case 'sa-create': return saCreate();
         case 'sa-save': return saSave();
         case 'sa-del-company': return saDeleteCompany();
+        case 'ku-new': return kuNew();
+        case 'ku-open': return kuOpen(d.id);
+        case 'ku-back': KU.edit = null; return kuRender();
+        case 'ku-kind': KU.kind = d.k || ''; return kuRender();
+        case 'ku-cvr': return kuCvr();
+        case 'ku-save': return kuSave();
+        case 'ku-del': return kuDel();
+        case 'ku-csv': return kuCsv();
         case 'mu-add': return muAdd();
         case 'mu-fav': { const f = MU.favs[+d.i]; if (!f) return; muRead(); MU.draft.push({ name: f.name, qty: 1, unit: f.unit || 'stk', source: 'manuel', on: true }); renderMatUse(true); const R = muRoot(), q = R && R.querySelector('[data-mu-q="' + (MU.draft.length - 1) + '"]'); if (q) { q.focus(); q.select(); } return; }
         case 'mu-clear': MU.draft = []; MU.supplier = ''; MU.err = ''; return renderMatUse(true);
@@ -8013,8 +8029,8 @@ async function skPdf(btn) {
 
 /* ------------------------------ NAVIGATION ------------------------------ */
 /* Bundmenu: maks. 4 store faste knapper + "Mere" (ingen sidelæns rulning, så tryk aldrig tolkes som swipe) */
-const NAV_ORDER = ['home', 'ks', 'skover', 'skov', 'skmap', 'skkon', 'skpkt', 'comp', 'web', 'map', 'timer', 'cal', 'contacts', 'tasks', 'plan', 'materials', 'overview', 'conv'];
-const NAV_META = { web: ['fa-globe', 'Hjemmeside'], contacts: ['fa-address-book', 'Kontakt'], cal: ['fa-calendar-days', 'Kalender'], conv: ['fa-comments', 'Beskeder'], home: ['fa-house', 'Hjem'], overview: ['fa-chart-column', 'Overblik'], ks: ['fa-camera', 'KS'], comp: ['fa-gauge-high', 'Komprimering'], skover: ['fa-gauge', 'Overblik'], skov: ['fa-tree', 'Afdeling'], skmap: ['fa-map-location-dot', 'Kort'], skkon: ['fa-clipboard-check', 'Kontrol'], skpkt: ['fa-camera', 'Punkter'], map: ['fa-map', 'Kort'], timer: ['fa-clock', 'Timer'], plan: ['fa-chart-gantt', 'Planlægning'], materials: ['fa-boxes-stacked', 'Materiale'], tasks: ['fa-list-check', 'Opgaver'] };
+const NAV_ORDER = ['home', 'ks', 'skover', 'skov', 'skmap', 'skkon', 'skpkt', 'comp', 'web', 'map', 'timer', 'cal', 'contacts', 'kunder', 'tasks', 'plan', 'materials', 'overview', 'conv'];
+const NAV_META = { web: ['fa-globe', 'Hjemmeside'], contacts: ['fa-address-book', 'Kontakt'], kunder: ['fa-address-card', 'Kunder'], cal: ['fa-calendar-days', 'Kalender'], conv: ['fa-comments', 'Beskeder'], home: ['fa-house', 'Hjem'], overview: ['fa-chart-column', 'Overblik'], ks: ['fa-camera', 'KS'], comp: ['fa-gauge-high', 'Komprimering'], skover: ['fa-gauge', 'Overblik'], skov: ['fa-tree', 'Afdeling'], skmap: ['fa-map-location-dot', 'Kort'], skkon: ['fa-clipboard-check', 'Kontrol'], skpkt: ['fa-camera', 'Punkter'], map: ['fa-map', 'Kort'], timer: ['fa-clock', 'Timer'], plan: ['fa-chart-gantt', 'Planlægning'], materials: ['fa-boxes-stacked', 'Materiale'], tasks: ['fa-list-check', 'Opgaver'] };
 function navEnabled() { return NAV_ORDER.filter(t => { const e = $('nav-' + t); return e && e.style.display !== 'none'; }); }
 function navLayout() {
     const en = navEnabled(), over = en.length > 5 ? en.slice(4) : [];
@@ -8212,7 +8228,7 @@ function switchTab(tab) {
     if (skovCo() && tab !== 'skov' && tab !== 'admin' && tab !== 'conv') tab = 'skov';
     skXLeave(SK_ALIAS[tab] ? 'skov' : tab);
     S.mobTab = tab;
-    ['home', 'overview', 'ks', 'skov', 'comp', 'web', 'map', 'timer', 'plan', 'materials', 'tasks', 'conv', 'cal', 'contacts', 'admin'].forEach(t => {
+    ['home', 'overview', 'ks', 'skov', 'comp', 'web', 'map', 'timer', 'plan', 'materials', 'tasks', 'conv', 'cal', 'contacts', 'kunder', 'admin'].forEach(t => {
         const el = $('tab-' + t); if (el) el.classList.toggle('hidden', t !== tab);
         const nav = $('nav-' + t); if (nav) { nav.className = 'flex flex-col items-center flex-1 min-w-0 py-2 justify-center ' + (t === tab ? 'active-tab' : 'inactive-tab'); }
     });
@@ -8226,6 +8242,7 @@ function switchTab(tab) {
     if (tab === 'contacts') loadContacts();
     if (tab === 'comp') renderComp();
     if (tab === 'web') webEnter();
+    if (tab === 'kunder') kuEnter();
     if (tab === 'skov') { skXPick(); SK.sig = ''; renderSkov(); skovEnsure(); } else skMapStop();
     if (tab === 'plan') { U.week = 0; U.day = null; ugEnsure().then(scheduleRender).catch(() => {}); }
     const c = $('app-content'); if (c) c.scrollTop = 0;
@@ -8240,7 +8257,7 @@ function switchPcView(view) {
     }
     skXLeave(view);
     S.pcView = view;
-    const titles = { overview: 'Kontor Overblik', plan: 'Planlægning', timers: 'Timer & Løngodkendelse', ks: 'Kvalitetssikring', skov: 'Skov', comp: 'Komprimering', web: 'Hjemmeside', map: 'Byggepladskort', materials: 'Materialemodtagelse', tasks: 'Opgaver & Pakkeliste', conv: 'Beskeder', cal: 'Kalender', contacts: 'Kontakt', admin: 'Hold & Indstillinger' };
+    const titles = { overview: 'Kontor Overblik', plan: 'Planlægning', timers: 'Timer & Løngodkendelse', ks: 'Kvalitetssikring', skov: 'Skov', comp: 'Komprimering', web: 'Hjemmeside', kunder: 'Kunder', map: 'Byggepladskort', materials: 'Materialemodtagelse', tasks: 'Opgaver & Pakkeliste', conv: 'Beskeder', cal: 'Kalender', contacts: 'Kontakt', admin: 'Hold & Indstillinger' };
     Object.keys(titles).forEach(v => {
         const el = $('pc-view-' + v); if (el) el.classList.toggle('hidden', v !== view);
         const nav = $('pc-nav-' + v);
@@ -8256,6 +8273,7 @@ function switchPcView(view) {
     if (view === 'contacts') loadContacts();
     if (view === 'comp') renderComp();
     if (view === 'web') webEnter();
+    if (view === 'kunder') kuEnter();
     if (view === 'skov') { skXPick(); SK.sig = ''; renderSkov(); skovEnsure(); } else skMapStop();
     if (view === 'map') { if (MP.sa) mapSaReset(); mapOpen(); } else mapStopLocate();
     if (view === 'plan') { ugEnsure().then(() => isAdmin() ? ensureRange('time', ugMonday(), addDays(ugMonday(), 6)) : null).then(scheduleRender).catch(() => {}); scheduleRender(); }
@@ -9714,6 +9732,128 @@ function parseMulti(text, ctx) {
     const out = { date: tm.date, start: tm.start, end: tm.end, pause: tm.pause, hours: tm.hours, notes, project_id: hit.project ? hit.project.id : null, hasKs: !!m, ks: null };
     if (m) { const k = parseKs(b); out.ks = { note: [k.title, k.note].filter(Boolean).join('. '), category: k.category }; }
     return out;
+}
+
+/* ---- KUNDEOVERSIGT: kunder, bygherrer, entreprenører og leverandører med CVR-opslag og kobling til sager ---- */
+const KU = { rows: [], loaded: false, busy: false, q: '', kind: '', edit: null, msg: '', sel: new Set() };
+const KU_KINDS = [['kunde', 'Kunde'], ['bygherre', 'Bygherre'], ['entreprenor', 'Entreprenør'], ['leverandor', 'Leverandør'], ['andet', 'Andet']];
+const KU_F = ['name', 'kind', 'status', 'cvr', 'ean', 'address', 'zip', 'city', 'phone', 'email', 'web', 'contact_name', 'contact_title', 'contact_phone', 'contact_email', 'billing_email', 'payment_days', 'notes'];
+const kuOn = () => !!S.profile && !isGuest() && isManager() && !skovCo();
+const kuKindN = k => (KU_KINDS.find(x => x[0] === k) || [0, 'Kunde'])[1];
+const kuRoots = () => ['ku-root-m', 'ku-root-pc'].map(id => $(id)).filter(Boolean);
+const kuProjN = id => (S.projects || []).filter(p => p.customer_id === id).length;
+async function kuLoad() {
+    if (!kuOn() || KU.busy) return; KU.busy = true;
+    try { const r = await sb.from('customers').select('*').order('name').limit(2000); if (r.error) throw r.error; KU.rows = r.data || []; KU.loaded = true; }
+    catch (e) { KU.rows = []; KU.loaded = true; KU.msg = 'Kunderne kunne ikke hentes.'; }
+    KU.busy = false; kuRender();
+}
+function kuEnter() { if (!KU.loaded) kuLoad(); else kuRender(); }
+const kuFilt = () => {
+    const q = KU.q.trim().toLowerCase();
+    return KU.rows.filter(c => (!KU.kind || c.kind === KU.kind) && (!q || [c.name, c.cvr, c.city, c.contact_name, c.email, c.phone, c.ean].some(t => String(t || '').toLowerCase().includes(q))))
+        .sort((a, b) => (a.status === b.status ? 0 : a.status === 'aktiv' ? -1 : 1) || String(a.name).localeCompare(String(b.name), 'da'));
+};
+function kuListHtml() {
+    const rows = kuFilt();
+    if (!rows.length) return `<p class="text-sm text-gray-400 py-8 text-center">${KU.rows.length ? 'Ingen kunder passer til søgningen.' : 'Ingen kunder endnu. Tryk "Ny kunde" og find virksomheden på CVR-nummer.'}</p>`;
+    return rows.map(c => { const n = kuProjN(c.id), loc = [c.cvr && 'CVR ' + c.cvr, c.city].filter(Boolean).join(' · '), kon = [c.contact_name, c.contact_phone || c.phone].filter(Boolean).join(' · ');
+        return `<div data-act="ku-open" data-id="${esc(c.id)}" class="bg-card border border-card rounded-xl p-3 cursor-pointer ${c.status === 'inaktiv' ? 'opacity-50' : ''}"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="font-black text-white text-sm truncate">${esc(c.name)}</p>${loc ? `<p class="text-[11px] text-gray-400 truncate">${esc(loc)}</p>` : ''}${kon ? `<p class="text-[11px] text-gray-300 truncate"><i class="fa-solid fa-user text-gray-500 mr-1"></i>${esc(kon)}</p>` : ''}</div><div class="shrink-0 text-right space-y-1"><span class="inline-block text-[10px] font-black px-2 py-0.5 rounded-lg bg-gray-800 text-gray-300 border border-gray-700">${esc(kuKindN(c.kind))}</span>${n ? `<p class="text-[10px] text-gray-400">${n} ${n === 1 ? esc(placeW()) : esc(placeW()) + 'er'}</p>` : ''}</div></div></div>`; }).join('');
+}
+function kuRefreshList() { kuRoots().forEach(r => { const l = r.querySelector('.ku-list'); if (l) l.innerHTML = kuListHtml(); const c = r.querySelector('.ku-count'); if (c) c.textContent = kuFilt().length; }); }
+function kuQ(v) { KU.q = v; kuRefreshList(); }
+function kuHomeHtml() {
+    const cnt = k => KU.rows.filter(c => c.kind === k).length;
+    return `<div class="space-y-3"><div class="flex items-center justify-between gap-2"><h3 class="font-black text-xl text-white">Kunder <span class="text-sm text-gray-400 font-bold">(<span class="ku-count">${kuFilt().length}</span>)</span></h3><button type="button" data-act="ku-new" class="brand-orange text-white px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid fa-plus mr-1"></i>Ny kunde</button></div>` +
+        `<input type="search" value="${esc(KU.q)}" oninput="kuQ(this.value)" placeholder="Søg navn, CVR, by, kontaktperson eller telefon" class="inp">` +
+        `<div class="flex flex-wrap gap-1.5"><button type="button" data-act="ku-kind" data-k="" class="chip ${KU.kind === '' ? 'chip-on' : ''}">Alle (${KU.rows.length})</button>${KU_KINDS.filter(([k]) => cnt(k) || KU.kind === k).map(([k, l]) => `<button type="button" data-act="ku-kind" data-k="${k}" class="chip ${KU.kind === k ? 'chip-on' : ''}">${l} (${cnt(k)})</button>`).join('')}</div>` +
+        (KU.msg ? `<p class="text-xs text-red-300">${esc(KU.msg)}</p>` : '') + `<div class="ku-list space-y-2">${kuListHtml()}</div>` +
+        (KU.rows.length ? `<button type="button" data-act="ku-csv" class="w-full text-gray-400 text-xs font-bold py-2"><i class="fa-solid fa-file-csv mr-1"></i>Hent kundeliste (CSV)</button>` : '') + `</div>`;
+}
+function kuFormHtml() {
+    const c = KU.edit, isNew = !c.id, v = k => esc(c[k] == null ? '' : c[k]);
+    const inp = (k, lbl, ph, extra) => `<div><label class="lbl">${lbl}</label><input data-ku="${k}" class="inp" value="${v(k)}" maxlength="200" placeholder="${esc(ph || '')}" ${extra || ''}></div>`;
+    const sel = (k, lbl, opts) => `<div><label class="lbl">${lbl}</label><select data-ku="${k}" class="inp">${opts.map(([a, b]) => `<option value="${a}" ${c[k] === a ? 'selected' : ''}>${b}</option>`).join('')}</select></div>`;
+    const sec = t => `<p class="lbl !mb-0 pt-1 text-orange-300">${t}</p>`;
+    const projs = (S.projects || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'da'));
+    return `<div class="space-y-3"><div class="flex items-center gap-2"><button type="button" data-act="ku-back" class="text-sky-300 text-sm font-bold px-1"><i class="fa-solid fa-chevron-left mr-1"></i>Kunder</button></div><h3 class="font-black text-xl text-white">${isNew ? 'Ny kunde' : esc(c.name)}</h3>` +
+        `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><label class="lbl">Find virksomhed i CVR</label><div class="flex gap-2"><input data-ku="cvrq" class="inp flex-1 min-w-0" maxlength="120" inputmode="search" placeholder="CVR-nummer eller firmanavn" value="${esc(c.cvr || '')}" onkeydown="if(event.key==='Enter'){event.preventDefault();kuCvr();}"><button type="button" data-act="ku-cvr" class="shrink-0 bg-sky-700 text-white px-4 rounded-xl font-black text-sm"><i class="fa-solid fa-magnifying-glass mr-1"></i>Hent</button></div><p class="ku-cvrmsg text-[11px] text-gray-400">Navn, adresse, telefon og e-mail udfyldes automatisk. Du kan rette bagefter.</p></div>` +
+        `<div class="bg-card border border-card rounded-2xl p-3 space-y-3">${sec('Virksomhed')}${inp('name', 'Navn *', 'Firmanavn')}<div class="grid grid-cols-2 gap-2">${sel('kind', 'Type', KU_KINDS)}${sel('status', 'Status', [['aktiv', 'Aktiv'], ['inaktiv', 'Inaktiv']])}</div><div class="grid grid-cols-2 gap-2">${inp('cvr', 'CVR', '8 cifre', 'inputmode="numeric"')}${inp('ean', 'EAN-nr.', 'Til e-faktura', 'inputmode="numeric"')}</div>` +
+        `${sec('Adresse')}${inp('address', 'Vej og nr.', '')}<div class="grid grid-cols-3 gap-2"><div>${inp('zip', 'Postnr.', '', 'inputmode="numeric"')}</div><div class="col-span-2">${inp('city', 'By', '')}</div></div>` +
+        `${sec('Virksomhedens kontakt')}<div class="grid grid-cols-2 gap-2">${inp('phone', 'Telefon', '', 'inputmode="tel"')}${inp('email', 'E-mail', '', 'inputmode="email"')}</div>${inp('web', 'Hjemmeside', 'www.')}` +
+        `${sec('Kontaktperson')}${inp('contact_name', 'Navn', '')}${inp('contact_title', 'Titel', 'Fx byggeleder')}<div class="grid grid-cols-2 gap-2">${inp('contact_phone', 'Telefon', '', 'inputmode="tel"')}${inp('contact_email', 'E-mail', '', 'inputmode="email"')}</div>` +
+        `${sec('Fakturering')}<div class="grid grid-cols-2 gap-2">${inp('billing_email', 'Faktura-mail', '', 'inputmode="email"')}${inp('payment_days', 'Betalingsfrist (dage)', 'Fx 30', 'inputmode="numeric"')}</div>` +
+        `${sec('Noter')}<textarea data-ku="notes" class="inp" rows="3" maxlength="4000" placeholder="Aftaler, adgang, særlige forhold">${v('notes')}</textarea></div>` +
+        (projs.length ? `<div class="bg-card border border-card rounded-2xl p-3 space-y-2">${sec(esc(placeCap()) + 'er hos kunden')}<div class="space-y-1 max-h-60 overflow-y-auto">${projs.map(p => { const other = p.customer_id && p.customer_id !== c.id ? (KU.rows.find(x => x.id === p.customer_id) || {}).name : '';
+            return `<label class="flex items-center gap-2 text-sm text-gray-200"><input type="checkbox" data-ku-p="${esc(p.id)}" ${KU.sel.has(p.id) ? 'checked' : ''} class="w-5 h-5 accent-orange-500 shrink-0"><span class="min-w-0 truncate">${esc((p.case_number ? p.case_number + ' – ' : '') + p.name)}${other ? ` <span class="text-[10px] text-gray-500">(hos ${esc(other)})</span>` : ''}</span></label>`; }).join('')}</div></div>` : '') +
+        `<div class="grid grid-cols-3 gap-2"><button type="button" data-act="ku-back" class="bg-gray-800 border border-gray-700 text-gray-300 py-3 rounded-xl text-sm font-bold">Annuller</button><button type="button" data-act="ku-save" class="col-span-2 brand-orange text-white py-3 rounded-xl font-black text-sm">${isNew ? 'Opret kunde' : 'Gem ændringer'}</button></div>` +
+        (isNew ? '' : `<button type="button" data-act="ku-del" class="w-full text-red-300 text-xs font-bold py-2"><i class="fa-solid fa-trash mr-1"></i>Slet kunde</button>`) + `</div>`;
+}
+function kuRender() {
+    const roots = kuRoots(); if (!roots.length) return;
+    if (!kuOn()) { roots.forEach(r => { r.innerHTML = ''; }); return; }
+    const html = !KU.loaded ? '<p class="text-sm text-gray-400 py-6 text-center">Henter…</p>' : (KU.edit ? kuFormHtml() : kuHomeHtml());
+    roots.forEach(r => { r.innerHTML = html; });
+}
+const kuRoot = () => { const m = $('ku-root-m'), p = $('ku-root-pc'); return (m && m.offsetParent) ? m : (p && p.offsetParent ? p : (m || p)); };
+function kuRead() {
+    const R = kuRoot(), o = {}; if (!R) return o;
+    KU_F.forEach(k => { const e = R.querySelector('[data-ku="' + k + '"]'); if (e) o[k] = String(e.value || '').trim(); });
+    return o;
+}
+function kuKeep() { const R = kuRoot(); if (!R || !KU.edit) return; Object.assign(KU.edit, kuRead()); KU.sel = new Set([...R.querySelectorAll('[data-ku-p]')].filter(e => e.checked).map(e => e.dataset.kuP)); }
+function kuNew() { KU.edit = { kind: KU.kind || 'kunde', status: 'aktiv' }; KU.sel = new Set(); kuRender(); }
+function kuOpen(id) { const c = KU.rows.find(x => x.id === id); if (!c) return; KU.edit = Object.assign({}, c); KU.sel = new Set((S.projects || []).filter(p => p.customer_id === id).map(p => p.id)); kuRender(); }
+async function kuCvr() {
+    const R = kuRoot(); if (!R) return;
+    const msg = R.querySelector('.ku-cvrmsg'), q = String((R.querySelector('[data-ku="cvrq"]') || {}).value || '').trim() || String((R.querySelector('[data-ku="cvr"]') || {}).value || '').trim() || String((R.querySelector('[data-ku="name"]') || {}).value || '').trim();
+    if (q.length < 2) return toast('Skriv CVR-nummer eller firmanavn.');
+    if (msg) msg.textContent = 'Søger…';
+    try {
+        const ses = await sb.auth.getSession(), tok = ses && ses.data && ses.data.session && ses.data.session.access_token;
+        const r = await fetch('/.netlify/functions/cvr-customer', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ q }) });
+        const j = await r.json().catch(() => ({}));
+        if (r.status === 429) { if (msg) msg.textContent = 'For mange opslag lige nu. Prøv igen om lidt.'; return; }
+        if (!r.ok) { if (msg) msg.textContent = 'CVR-opslag er ikke tilgængeligt lige nu. Udfyld selv.'; return; }
+        if (!j.firm) { if (msg) msg.textContent = 'Ingen virksomhed fundet. Prøv CVR-nummeret, eller udfyld selv.'; return; }
+        const m = j.firm, put = (k, val) => { const e = R.querySelector('[data-ku="' + k + '"]'); if (e && val) e.value = val; };
+        put('name', m.name); put('cvr', m.cvr); put('address', m.address); put('zip', m.zip); put('city', m.city); put('phone', m.phone); put('email', m.email);
+        const cq = R.querySelector('[data-ku="cvrq"]'); if (cq) cq.value = m.cvr;
+        if (msg) msg.textContent = (m.active ? 'Fundet: ' : 'OPHØRT: ') + [m.name, m.address && (m.address + ', ' + m.zip + ' ' + m.city), m.industry].filter(Boolean).join(' · ');
+    } catch (e) { if (msg) msg.textContent = 'CVR-opslag er ikke tilgængeligt lige nu. Udfyld selv.'; }
+}
+async function kuSave() {
+    kuKeep(); const c = KU.edit; if (!c) return;
+    if (!c.name) return toast('Skriv kundens navn.');
+    c.cvr = String(c.cvr || '').replace(/\s+/g, '');
+    if (c.cvr && !/^\d{8}$/.test(c.cvr)) return toast('CVR-nummer skal være 8 cifre.');
+    if (c.payment_days && !/^\d{1,3}$/.test(String(c.payment_days))) return toast('Betalingsfrist skal være et antal dage.');
+    const dup = c.cvr && KU.rows.find(x => x.cvr === c.cvr && x.id !== c.id);
+    if (dup && !confirm('Der findes allerede en kunde med dette CVR: ' + dup.name + '. Gem alligevel?')) return;
+    const row = {}; KU_F.forEach(k => { const t = c[k]; row[k] = (t === undefined || t === '') ? null : t; });
+    row.name = c.name; row.kind = c.kind || 'kunde'; row.status = c.status || 'aktiv'; row.payment_days = c.payment_days ? parseInt(c.payment_days, 10) : null; row.updated_at = new Date().toISOString();
+    let saved;
+    if (c.id) { const r = await sb.from('customers').update(row).eq('id', c.id).select().single(); if (r.error) return fail(r.error); saved = r.data; }
+    else { row.company_id = S.profile.company_id; const r = await sb.from('customers').insert(row).select().single(); if (r.error) return fail(r.error); saved = r.data; }
+    const had = (S.projects || []).filter(p => p.customer_id === saved.id).map(p => p.id), want = [...KU.sel];
+    const drop = had.filter(id => !KU.sel.has(id)), add = want.filter(id => !had.includes(id));
+    if (drop.length) { const r = await sb.from('projects').update({ customer_id: null }).in('id', drop); if (r.error) return fail(r.error); drop.forEach(id => { const p = proj(id); if (p) p.customer_id = null; }); }
+    if (add.length) { const r = await sb.from('projects').update({ customer_id: saved.id }).in('id', add); if (r.error) return fail(r.error); add.forEach(id => { const p = proj(id); if (p) p.customer_id = saved.id; }); }
+    const i = KU.rows.findIndex(x => x.id === saved.id); if (i >= 0) KU.rows[i] = saved; else KU.rows.push(saved);
+    KU.edit = null; KU.msg = ''; toast('Kunden er gemt.', 'ok'); kuRender();
+}
+async function kuDel() {
+    const c = KU.edit; if (!c || !c.id) return;
+    if (!confirm('Slet "' + c.name + '"? ' + placeCap() + 'er hos kunden bliver stående, men uden kunde. Det kan ikke fortrydes.')) return;
+    const r = await sb.from('customers').delete().eq('id', c.id); if (r.error) return fail(r.error);
+    KU.rows = KU.rows.filter(x => x.id !== c.id); (S.projects || []).forEach(p => { if (p.customer_id === c.id) p.customer_id = null; });
+    KU.edit = null; toast('Kunden er slettet.', 'ok'); kuRender();
+}
+function kuCsv() {
+    if (!KU.rows.length) return toast('Der er ingen kunder at hente.');
+    const head = ['Navn', 'Type', 'Status', 'CVR', 'EAN', 'Adresse', 'Postnr.', 'By', 'Telefon', 'E-mail', 'Hjemmeside', 'Kontaktperson', 'Titel', 'Kontakt telefon', 'Kontakt e-mail', 'Faktura-mail', 'Betalingsfrist', 'Antal ' + placeW() + 'er', 'Noter'];
+    const rows = KU.rows.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'da')).map(c => [c.name, kuKindN(c.kind), c.status === 'aktiv' ? 'Aktiv' : 'Inaktiv', c.cvr, c.ean, c.address, c.zip, c.city, c.phone, c.email, c.web, c.contact_name, c.contact_title, c.contact_phone, c.contact_email, c.billing_email, c.payment_days, kuProjN(c.id), c.notes].map(x => x == null ? '' : x));
+    saveBytes(new TextEncoder().encode(csvOf(head, rows)), 'text/csv', 'UniSjak_Kunder_' + fmtDate(new Date()) + '.csv');
 }
 
 /* ---- MATERIALEFORBRUG: hvad er brugt på sagen (uden priser) – hurtigvalg, stemme, følgeseddel, eksport ---- */

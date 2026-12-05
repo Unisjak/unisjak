@@ -1,0 +1,20 @@
+import handler from '../netlify/functions/cvr-customer.mjs';
+let ok = 0, bad = 0; const t = (n, c) => { c ? ok++ : (bad++, console.log('FAIL', n)); };
+const env = { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_ANON_KEY: 'k' };
+const mk = (body, tok = 't') => new Request('https://x/f', { method: 'POST', headers: tok ? { authorization: 'Bearer ' + tok } : {}, body: JSON.stringify(body) });
+const F = (role, active = true, firm = { vat: 1234567, name: 'Munck Havne A/S', address: 'Havnevej 1', zipcode: '6000', city: 'Kolding', phone: '12345678', email: 'a@b.dk' }) => async u => {
+  u = String(u);
+  if (u.includes('/auth/v1/user')) return new Response(JSON.stringify({ id: 'u1' }));
+  if (u.includes('/rest/v1/profiles')) return new Response(JSON.stringify([{ active, role }]));
+  return new Response(JSON.stringify(firm));
+};
+let r = await handler(mk({ q: 'Munck' }), {}, { env, fetch: F('admin') }); let j = await r.json();
+t('ok', r.status === 200 && j.firm.cvr === '01234567' && j.firm.city === 'Kolding');
+r = await handler(mk({ q: 'Munck' }), {}, { env, fetch: F('projektleder') }); t('leder', r.status === 200);
+r = await handler(mk({ q: 'Munck' }), {}, { env, fetch: F('medarbejder') }); t('medarbejder afvist', r.status === 403);
+r = await handler(mk({ q: 'Munck' }), {}, { env, fetch: F('gaest') }); t('gæst afvist', r.status === 403);
+r = await handler(mk({ q: 'Munck' }), {}, { env, fetch: F('admin', false) }); t('inaktiv afvist', r.status === 403);
+r = await handler(mk({ q: 'M' }), {}, { env, fetch: F('admin') }); t('for kort', r.status === 400);
+r = await handler(mk({ q: 'Munck' }, ''), {}, { env, fetch: F('admin') }); t('uden token', r.status === 401);
+r = await handler(mk({ q: 'zzz' }), {}, { env, fetch: F('admin', true, { error: 'NOT_FOUND' }) }); j = await r.json(); t('ikke fundet', r.status === 200 && j.firm === null);
+console.log(ok + ' ok, ' + bad + ' fejl');
