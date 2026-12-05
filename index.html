@@ -585,7 +585,7 @@
                     <button onclick="switchPcView('cal')" id="pc-nav-cal" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-calendar-days w-4 text-center"></i><span>Kalender</span></button>
                     <button onclick="switchPcView('contacts')" id="pc-nav-contacts" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-address-book w-4 text-center"></i><span>Kontakt</span></button>
                     <button onclick="switchPcView('map')" id="pc-nav-map" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-map w-4 text-center"></i><span>Byggepladskort</span></button>
-                    <button onclick="switchPcView('materials')" id="pc-nav-materials" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-boxes-stacked w-4 text-center"></i><span>Materialemodtagelse</span></button>
+                    <button onclick="switchPcView('materials')" id="pc-nav-materials" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-boxes-stacked w-4 text-center"></i><span>Materialer</span></button>
                     <button onclick="switchPcView('tasks')" id="pc-nav-tasks" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-list-check w-4 text-center"></i><span>Opgaver</span></button>
                     <button onclick="switchPcView('conv')" id="pc-nav-conv" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-comments w-4 text-center"></i><span class="flex-1 text-left">Beskeder</span><span id="pc-conv-badge" class="hidden min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-black items-center justify-center">0</span></button>
                     <button onclick="switchPcView('web')" id="pc-nav-web" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-globe w-4 text-center"></i><span>Hjemmeside</span></button>
@@ -719,13 +719,13 @@
                 <div id="pc-view-map" class="hidden"><div id="pc-map-root" class="max-w-5xl"></div></div>
 
                 <!-- MATERIALER -->
-                <div id="pc-view-materials" class="hidden space-y-4">
-                    <div class="flex justify-between items-center bg-card border border-card p-4 rounded-2xl">
-                        <h3 class="font-black text-base text-white">Modtagne Materialer</h3>
-                        <div class="flex space-x-2"><button onclick="openExport('materiale')" class="bg-gray-800 border border-gray-700 text-gray-200 px-4 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-file-export mr-1"></i>Eksportér</button><button data-voiceonly onclick="quickVoice('materiale')" class="bg-red-600 text-white px-4 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-microphone mr-1"></i>Indtal</button><button onclick="triggerCamera('materiale')" class="bg-purple-600 text-white px-4 py-2 rounded-xl text-xs font-bold">+ Registrér</button></div>
-                    </div>
+                <div id="pc-view-materials" class="hidden space-y-4 max-w-5xl">
+                    <div class="flex justify-between items-center gap-4"><h3 class="font-black text-xl text-white">Materialer</h3><div class="w-64"><div class="flex bg-gray-900 border border-gray-800 rounded-xl p-1 gap-1"><button type="button" data-mv="used" onclick="matView('used')" class="mv-b flex-1 py-2 rounded-lg text-sm font-bold">Brugt</button><button type="button" data-mv="recv" onclick="matView('recv')" class="mv-b flex-1 py-2 rounded-lg text-sm font-bold">Modtaget</button></div></div></div>
                     <div id="mu-root-pc"></div>
-                    <div id="pc-materials-grid" class="grid grid-cols-3 gap-4"></div>
+                    <div id="mat-recv-pc" class="hidden space-y-4">
+                        <div class="flex justify-end space-x-2"><button onclick="openExport('materiale')" class="bg-gray-800 border border-gray-700 text-gray-200 px-4 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-file-export mr-1"></i>Eksportér</button><button data-voiceonly onclick="quickVoice('materiale')" class="bg-red-600 text-white px-4 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-microphone mr-1"></i>Indtal</button><button onclick="triggerCamera('materiale')" class="bg-purple-600 text-white px-4 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-camera mr-1"></i>Foto</button></div>
+                        <div id="pc-materials-grid" class="grid grid-cols-3 gap-4"></div>
+                    </div>
                 </div>
 
                 <!-- OPGAVER -->
@@ -809,12 +809,12 @@
                     </div>
                     <i class="fa-solid fa-chevron-right text-gray-500"></i>
                 </button>
-                <button onclick="triggerCamera('materiale')" class="flex-1 w-full bg-card border border-card rounded-3xl p-5 text-left flex items-center justify-between shadow-md hover:border-purple-500/50 active:scale-98 transition group">
+                <button onclick="matView('used');switchTab('materials')" class="flex-1 w-full bg-card border border-card rounded-3xl p-5 text-left flex items-center justify-between shadow-md hover:border-purple-500/50 active:scale-98 transition group">
                     <div class="flex items-center space-x-5">
                         <div class="w-[76px] h-[76px] bg-purple-950/60 border border-purple-600/40 rounded-[22px] flex items-center justify-center shrink-0"><i class="fa-solid fa-truck-ramp-box text-4xl text-purple-400"></i></div>
-                        <div><h2 class="text-[25px] font-black text-white leading-tight tracking-tight">Modtag Materiale</h2><p class="text-sm text-gray-400">Foto &amp; oplagssted</p></div>
+                        <div><h2 class="text-[25px] font-black text-white leading-tight tracking-tight">Materialer</h2><p class="text-sm text-gray-400">Brugt og modtaget</p></div>
                     </div>
-                    <i class="fa-solid fa-plus text-gray-500"></i>
+                    <i class="fa-solid fa-chevron-right text-gray-500"></i>
                 </button>
             </div>
 
@@ -882,13 +882,14 @@
 
             <!-- MATERIALER -->
             <div id="tab-materials" class="hidden space-y-3">
-                <div class="flex justify-between items-center">
-                    <h3 class="font-bold text-base text-gray-300">Modtagne Materialer (<span id="mat-count">0</span>)</h3>
-                    <div class="flex space-x-2"><button data-voiceonly onclick="quickVoice('materiale')" class="bg-red-600 text-white px-3.5 py-2.5 rounded-lg text-sm font-bold flex items-center space-x-1.5"><i class="fa-solid fa-microphone"></i><span>Indtal</span></button><button onclick="triggerCamera('materiale')" class="bg-purple-600 text-white px-4 py-2.5 rounded-lg text-sm font-bold flex items-center space-x-1.5"><i class="fa-solid fa-camera"></i><span>Foto</span></button></div>
-                </div>
-                <button onclick="openExport('materiale')" class="w-full bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 py-3 rounded-xl font-bold text-sm flex items-center justify-center space-x-2"><i class="fa-solid fa-file-export text-purple-400"></i><span>Eksportér materialer</span></button>
+                <h3 class="font-black text-xl text-white">Materialer</h3>
+                <div class="flex bg-gray-900 border border-gray-800 rounded-xl p-1 gap-1"><button type="button" data-mv="used" onclick="matView('used')" class="mv-b flex-1 py-2 rounded-lg text-sm font-bold">Brugt</button><button type="button" data-mv="recv" onclick="matView('recv')" class="mv-b flex-1 py-2 rounded-lg text-sm font-bold">Modtaget (<span id="mat-count">0</span>)</button></div>
                 <div id="mu-root-m"></div>
-                <div id="materials-list" class="space-y-3"></div>
+                <div id="mat-recv-m" class="hidden space-y-3">
+                    <div class="grid grid-cols-2 gap-2"><button data-voiceonly onclick="quickVoice('materiale')" class="bg-red-600 text-white py-3 rounded-xl text-sm font-bold flex items-center justify-center space-x-1.5"><i class="fa-solid fa-microphone"></i><span>Indtal</span></button><button onclick="triggerCamera('materiale')" class="bg-purple-600 text-white py-3 rounded-xl text-sm font-bold flex items-center justify-center space-x-1.5"><i class="fa-solid fa-camera"></i><span>Foto</span></button></div>
+                    <div id="materials-list" class="space-y-3"></div>
+                    <button onclick="openExport('materiale')" class="w-full text-gray-400 text-xs font-bold py-2"><i class="fa-solid fa-file-export mr-1"></i>Eksportér modtagne</button>
+                </div>
             </div>
 
             <!-- OPGAVER -->
@@ -935,7 +936,7 @@
             <button onclick="switchTab('timer')" id="nav-timer" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-clock text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Timer</span></button>
             <button onclick="switchTab('cal')" id="nav-cal" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-calendar-days text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Kalender</span></button>
             <button onclick="switchTab('plan')" id="nav-plan" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-chart-gantt text-xl"></i><span id="nav-plan-label" class="text-[11px] font-bold mt-1 truncate max-w-full">Planlægning</span></button>
-            <button onclick="switchTab('materials')" id="nav-materials" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-boxes-stacked text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Materiale</span></button>
+            <button onclick="switchTab('materials')" id="nav-materials" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-boxes-stacked text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Materialer</span></button>
             <button onclick="switchTab('tasks')" id="nav-tasks" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><span class="relative"><i class="fa-solid fa-list-check text-xl"></i><span id="nav-tasks-badge" class="hidden absolute -top-2 -right-3 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center">0</span></span><span class="text-[11px] font-bold mt-1 truncate max-w-full">Opgaver</span></button>
             <button onclick="switchTab('conv')" id="nav-conv" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><span class="relative"><i class="fa-solid fa-comments text-xl"></i><span id="nav-conv-badge" class="hidden absolute -top-2 -right-3 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center">0</span></span><span class="text-[11px] font-bold mt-1 truncate max-w-full">Beskeder</span></button>
             <button onclick="switchTab('contacts')" id="nav-contacts" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-address-book text-xl"></i><span class="text-[11px] font-bold mt-1 truncate">Kontakt</span></button>
@@ -1391,7 +1392,7 @@ const PLAN_FORS_OFF = ['time'];   // Bygherre: ingen timer og løn
 const PLAN_SKOV_OFF = ['time', 'plan', 'map', 'materials', 'tasks'];   // Skov: afdeling, kort og kontrol – ingen timer, planlægning, materialer eller byggepladskort
 const planOf = () => { const p = S.company && S.company.modules && S.company.modules.plan; return p === 'standard' ? 'standard' : p === 'bygherre' ? 'bygherre' : p === 'skov' ? 'skov' : 'komplet'; };
 const modOn = k => !(S.company && S.company.modules && typeof S.company.modules === 'object' && S.company.modules[k] === false) && !(planOf() === 'standard' && PLAN_KOMPLET.includes(k)) && !(planOf() === 'bygherre' && PLAN_FORS_OFF.includes(k)) && !(planOf() === 'skov' && PLAN_SKOV_OFF.includes(k));
-const FEATS = [['time', 'Timer', 'fa-clock'], ['ks', 'Kvalitetssikring (KS)', 'fa-camera'], ['map', 'Byggepladskort', 'fa-map'], ['materials', 'Materialemodtagelse', 'fa-truck-ramp-box'], ['tasks', 'Opgaver og pakkelister', 'fa-list-check'], ['plan', 'Planlægning', 'fa-chart-gantt'], ['conv', 'Beskeder', 'fa-comments'], ['voice', 'Indtaling (stemme)', 'fa-microphone'], ['compact', 'Komprimeringskontrol', 'fa-gauge-high']];
+const FEATS = [['time', 'Timer', 'fa-clock'], ['ks', 'Kvalitetssikring (KS)', 'fa-camera'], ['map', 'Byggepladskort', 'fa-map'], ['materials', 'Materialer', 'fa-truck-ramp-box'], ['tasks', 'Opgaver og pakkelister', 'fa-list-check'], ['plan', 'Planlægning', 'fa-chart-gantt'], ['conv', 'Beskeder', 'fa-comments'], ['voice', 'Indtaling (stemme)', 'fa-microphone'], ['compact', 'Komprimeringskontrol', 'fa-gauge-high']];
 /* Funktion pr. medarbejder: tildelt af admin (profiles.features) – og aldrig ud over virksomhedens pakke (modOn). Uden valg gælder gamle standarder. */
 function uAllows(p, k) {
     if (!p) return true;
@@ -5489,7 +5490,7 @@ async function savePhotoEntry(btn) {
             offLocalPhoto(row, shots);
             clearShots(); S.hoNew = false; CV.saving = true; closeModal('modal-photo-note'); CV.saving = false; CV.wantNew = false;
             toast('Gemt på telefonen. Sendes, når du er online igen.', 'ok');
-            switchTab(activeKind === 'ks' ? 'ks' : 'materials'); renderAll(); btn.textContent = label; btn.disabled = false; return;
+            if (activeKind !== 'ks') matView('recv'); switchTab(activeKind === 'ks' ? 'ks' : 'materials'); renderAll(); btn.textContent = label; btn.disabled = false; return;
         }
         if (error) { if (paths.length) await sb.storage.from(BUCKET).remove(paths); throw error; }
         mergeRow(S.photos, data);
@@ -5505,7 +5506,7 @@ async function savePhotoEntry(btn) {
         fillAddress(data);
         resolveUrls();
         if (keepRef && data.kind === 'materiale') { const ep = S.photos.find(x => x.id === keepRef); if (ep) { openPhoto(ep.id); renderAll(); btn.textContent = label; btn.disabled = false; return; } }
-        switchTab(activeKind === 'ks' ? 'ks' : 'materials');
+        if (activeKind !== 'ks') matView('recv'); switchTab(activeKind === 'ks' ? 'ks' : 'materials');
         renderAll();
     } catch (e) { fail(e); }
     btn.textContent = label; btn.disabled = false;
@@ -8196,6 +8197,7 @@ function switchTab(tab) {
     });
     if (skovCo()) Object.keys(SK_ALIAS).forEach(k => { const n = $('nav-' + k); if (n) n.className = 'flex flex-col items-center flex-1 min-w-0 py-2 justify-center ' + (tab === 'skov' && SK_ALIAS[k] === SK.tab ? 'active-tab' : 'inactive-tab'); });
     navLayout();
+    if (tab === 'materials') matView(S.matView);
     if (tab === 'map') { if (MP.sa) mapSaReset(); mapOpen(); } else mapStopLocate();
     if (tab === 'overview') renderMobOverview();
     if (tab === 'conv') cvEnter();
@@ -8227,6 +8229,7 @@ function switchPcView(view) {
     if (skovCo()) Object.keys(SK_ALIAS).forEach(k => { const n = $('pc-nav-' + k); if (n) n.className = 'w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent transition ' + (view === 'skov' && SK_ALIAS[k] === SK.tab ? 'sidebar-active' : 'text-gray-400 hover:bg-gray-800/60 hover:text-white'); });
     show('pc-kpis', view === 'overview'); show('pc-hdr-export', view === 'overview'); show('pc-hdr-newks', view === 'overview');
     if (view === 'overview') { setTimeout(initPcMap, 150); scheduleRender(); }
+    if (view === 'materials') matView(S.matView);
     if (view === 'conv') cvEnter();
     if (view === 'cal') ccEnter();
     if (view === 'contacts') loadContacts();
@@ -9320,7 +9323,7 @@ const VOICE_CFG = {
     tupd:         { label: '', compact: true, hint: '' },
     cupd:         { label: '', compact: true, hint: '' },
     case:         { label: 'Indtal sag', hint: 'Sig fx: "sag 1001 Hovedgade 12 Randers"' },
-    matuse:       { label: 'Indtal brugt materiale', hint: 'Sig fx: "12 stk 45x95 og tre meter rør 110"', nohelp: true },
+    matuse:       { label: 'Indtal brugt materiale', hint: 'Sig fx: "12 stk 45x95 og tre meter rør 110"', nohelp: true, compact: true },
     email:        { label: '', compact: true, hint: '' },
     quick:        { label: 'Sig en kommando', hint: 'Sig fx: "Dagens timer 7 til 15 på Hovedgade, og opret KS-punkt ved køkkenet"' }
 };
@@ -9733,22 +9736,22 @@ async function muLoad() {
 function muHtml() {
     const rows = MU.rows, d = MU.draft;
     const unitSel = (cls, sel, att) => `<select ${att || ''} class="${cls}">${MU_UNITS.map(u => `<option ${u === sel ? 'selected' : ''}>${u}</option>`).join('')}</select>`;
-    let h = `<div class="bg-card border border-card rounded-2xl p-4 space-y-3"><div class="flex justify-between items-center gap-2"><h3 class="font-black text-white text-base">Brugt på ${esc(placeW())}en</h3>` +
-        (rows.length ? `<div class="flex gap-1.5"><button type="button" data-act="mu-export" data-fmt="csv" class="bg-gray-800 border border-gray-700 text-gray-200 px-3 py-2 rounded-lg text-xs font-bold"><i class="fa-solid fa-file-csv mr-1"></i>CSV</button><button type="button" data-act="mu-export" data-fmt="pdf" class="bg-gray-800 border border-gray-700 text-gray-200 px-3 py-2 rounded-lg text-xs font-bold"><i class="fa-solid fa-file-pdf mr-1"></i>PDF</button></div>` : '') + `</div>` +
-        `<p class="text-[11px] text-gray-400">Vælg det, der er brugt, så er det med, når der skal faktureres. Her står kun vare og antal – priser sætter I i jeres regnskabsprogram.</p>`;
-    if (MU.favs.length) h += `<div class="flex flex-wrap gap-1.5">${MU.favs.map((f, i) => `<button type="button" data-act="mu-fav" data-i="${i}" class="chip">${esc(f.name)}</button>`).join('')}</div>`;
-    h += `<div class="grid grid-cols-12 gap-2"><input data-mu="name" class="inp col-span-12 sm:col-span-6" maxlength="120" placeholder="Vare, fx 45x95 trykimprægneret" onkeydown="if(event.key==='Enter'){event.preventDefault();muAdd();}"><input data-mu="qty" inputmode="decimal" class="inp col-span-5 sm:col-span-2" placeholder="Antal" onkeydown="if(event.key==='Enter'){event.preventDefault();muAdd();}">${unitSel('inp col-span-3 sm:col-span-2', 'stk', 'data-mu="unit"')}<button type="button" data-act="mu-add" class="col-span-4 sm:col-span-2 brand-orange text-white rounded-xl font-black text-sm">Tilføj</button></div>` +
-        `<div class="grid grid-cols-2 gap-2"><div data-voicebox="matuse"></div><div><button type="button" data-act="mu-note" ${MU.busy ? 'disabled' : ''} class="w-full h-full min-h-[56px] bg-sky-900/50 border border-sky-700 text-sky-100 rounded-xl font-black text-sm px-3"><i class="fa-solid ${MU.busy ? 'fa-spinner fa-spin' : 'fa-file-invoice'} mr-1.5"></i>${MU.busy ? 'Læser…' : 'Følgeseddel'}</button><input type="file" accept="image/*" data-mu="file" class="hidden"></div></div>`;
+    let h = `<div class="space-y-3">`;
+    if (MU.favs.length) h += `<div class="flex flex-wrap gap-1.5">${MU.favs.slice(0, 8).map((f, i) => `<button type="button" data-act="mu-fav" data-i="${i}" class="chip">${esc(f.name)}</button>`).join('')}</div>`;
+    h += `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><div class="flex gap-2 items-center"><input data-mu="name" class="inp flex-1 min-w-0" maxlength="120" placeholder="Hvad er brugt? fx 45x95 trykimprægneret" onkeydown="if(event.key==='Enter'){event.preventDefault();muAdd();}"><div data-voicebox="matuse" class="shrink-0"></div></div>` +
+        `<div class="grid grid-cols-12 gap-2"><input data-mu="qty" inputmode="decimal" class="inp col-span-4" placeholder="Antal" onkeydown="if(event.key==='Enter'){event.preventDefault();muAdd();}">${unitSel('inp col-span-4', 'stk', 'data-mu="unit"')}<button type="button" data-act="mu-add" class="col-span-4 brand-orange text-white rounded-xl font-black text-sm">Tilføj</button></div>` +
+        `<button type="button" data-act="mu-note" ${MU.busy ? 'disabled' : ''} class="w-full text-sky-300 text-sm font-bold py-2"><i class="fa-solid ${MU.busy ? 'fa-spinner fa-spin' : 'fa-file-invoice'} mr-1.5"></i>${MU.busy ? 'Læser…' : 'Scan følgeseddel'}</button><input type="file" accept="image/*" data-mu="file" class="hidden"></div>`;
     if (MU.err) h += `<p class="text-xs text-red-300">${esc(MU.err)}</p>`;
     if (d.length) {
-        h += `<div class="border border-orange-500/40 rounded-xl p-3 space-y-2 bg-orange-950/10"><p class="text-sm font-black text-white">Tjek og gem${MU.supplier ? ` <span class="text-gray-400 font-normal">· ${esc(MU.supplier)}</span>` : ''}</p><p class="text-[11px] text-gray-400">Fjern fluebenet ved det, der ikke blev brugt (rest eller retur), og ret antallet.</p>` +
+        h += `<div class="border border-orange-500/40 rounded-xl p-3 space-y-2 bg-orange-950/10"><p class="text-sm font-black text-white">Tjek og gem${MU.supplier ? ` <span class="text-gray-400 font-normal">· ${esc(MU.supplier)}</span>` : ''}</p><p class="text-[11px] text-gray-400">Fjern fluebenet ved det, der ikke blev brugt.</p>` +
             d.map((x, i) => `<div class="flex items-center gap-2"><input type="checkbox" data-mu-on="${i}" ${x.on !== false ? 'checked' : ''} class="w-6 h-6 accent-orange-500 shrink-0"><div class="min-w-0 flex-1"><p class="text-sm text-white truncate">${esc(x.name)}</p>${x.item_no ? `<p class="text-[10px] text-gray-500">Nr. ${esc(x.item_no)}</p>` : ''}</div><input data-mu-q="${i}" inputmode="decimal" value="${esc(muFmt(x.qty))}" class="inp !w-20 text-right"><span class="text-xs text-gray-400 w-9">${esc(x.unit)}</span></div>`).join('') +
             `<div class="grid grid-cols-3 gap-2"><button type="button" data-act="mu-clear" class="bg-gray-800 border border-gray-700 text-gray-300 py-3 rounded-xl text-sm font-bold">Ryd</button><button type="button" data-act="mu-save" class="col-span-2 brand-orange text-white py-3 rounded-xl font-black text-sm">Gem på ${esc(placeW())}en</button></div></div>`;
     }
     if (rows.length) {
         const by = {}; rows.forEach(r => { (by[r.used_on] = by[r.used_on] || []).push(r); });
         h += Object.keys(by).sort().reverse().slice(0, 30).map(day => `<div><p class="lbl">${esc(dkFull(day))}</p><div class="space-y-1">${by[day].map(r => `<div class="flex items-center gap-2 bg-gray-900/70 border border-gray-800 rounded-lg px-3 py-2"><div class="min-w-0 flex-1"><p class="text-sm text-white truncate">${esc(r.name)}</p><p class="text-[10px] text-gray-500 truncate">${esc(userName(r.user_id))}${r.supplier ? ' · ' + esc(r.supplier) : ''}${r.source === 'foelgeseddel' ? ' · følgeseddel' : ''}</p></div><span class="text-sm font-black text-orange-300 whitespace-nowrap">${esc(muFmt(r.qty))} ${esc(r.unit)}</span>${(r.user_id === myId() || isManager()) ? `<button type="button" data-act="mu-del" data-id="${esc(r.id)}" class="text-gray-500 p-1.5" aria-label="Fjern"><i class="fa-solid fa-trash text-xs"></i></button>` : ''}</div>`).join('')}</div></div>`).join('');
-    } else if (!d.length) h += `<p class="text-xs text-gray-500">Intet registreret endnu. Tilføj det første ovenfor.</p>`;
+        h += `<div class="flex justify-center gap-4 pt-1"><button type="button" data-act="mu-export" data-fmt="csv" class="text-gray-400 text-xs font-bold"><i class="fa-solid fa-file-csv mr-1"></i>Eksportér CSV</button><button type="button" data-act="mu-export" data-fmt="pdf" class="text-gray-400 text-xs font-bold"><i class="fa-solid fa-file-pdf mr-1"></i>PDF</button></div>`;
+    } else if (!d.length) h += `<p class="text-sm text-gray-500 text-center py-6">Intet brugt endnu.</p>`;
     return h + `</div>`;
 }
 function renderMatUse(force) {
@@ -9761,6 +9764,12 @@ function renderMatUse(force) {
     MU.sig = sig;
     const html = muHtml(); roots.forEach(r => { r.innerHTML = html; });
     try { renderVoiceBoxes(); } catch (e) { /* ignore */ }
+}
+function matView(v) {
+    S.matView = v === 'recv' ? 'recv' : 'used';
+    ['m', 'pc'].forEach(k => { const u = $('mu-root-' + k), r = $('mat-recv-' + k); if (u) u.classList.toggle('hidden', S.matView !== 'used'); if (r) r.classList.toggle('hidden', S.matView !== 'recv'); });
+    document.querySelectorAll('[data-mv]').forEach(b => { const on = b.dataset.mv === S.matView; b.classList.toggle('bg-orange-600', on); b.classList.toggle('text-white', on); b.classList.toggle('text-gray-400', !on); });
+    if (S.matView === 'used') renderMatUse(true);
 }
 function muRoot() { const m = $('mu-root-m'), p = $('mu-root-pc'); return (m && m.offsetParent) ? m : (p && p.offsetParent ? p : (m || p)); }
 function muRead() {   // retter fra felterne i kladden
