@@ -103,3 +103,8 @@ revoke all on function public.website_public(text,text), public.website_preview(
 grant execute on function public.website_public(text,text) to anon, authenticated, service_role;
 grant execute on function public.website_preview() to authenticated;
 grant execute on function public.website_lead_add(text,text,text,text,text) to service_role;
+
+-- Tabelrettigheder (RLS ovenfor begrænser til admin/mester i eget firma)
+grant select, insert, update on public.company_websites to authenticated;
+grant select, insert, update, delete on public.website_photos to authenticated;
+grant select on public.website_leads to authenticated;
