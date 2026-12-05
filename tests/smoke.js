@@ -11,7 +11,7 @@ const FAKE_SUPABASE = `
     profiles:[{id:ME,company_id:CID,full_name:'Morten Formand',role:'admin',active:true},{id:SV,company_id:CID,full_name:'Jeppe Svend',role:'svend',active:true}],
     projects:[{id:'p1',company_id:CID,name:'Hovedgade 12',case_number:'1001',status:'aktiv',lat:56.46,lng:10.03,created_at:'2026-11-01T10:00:00Z'}],
     project_members:[{project_id:'p1',user_id:SV,company_id:CID}],
-    week_approvals:[], photo_entries:[], tasks:[], time_entries:[], shifts:[], invitations:[]
+    week_approvals:[], photo_entries:[], tasks:[], time_entries:[], material_usage:[], invitations:[]
   };
   const handlers = [];
   window.__db = db; window.__handlers = handlers; window.__calls = [];

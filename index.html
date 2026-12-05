@@ -724,6 +724,7 @@
                         <h3 class="font-black text-base text-white">Modtagne Materialer</h3>
                         <div class="flex space-x-2"><button onclick="openExport('materiale')" class="bg-gray-800 border border-gray-700 text-gray-200 px-4 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-file-export mr-1"></i>Eksportér</button><button data-voiceonly onclick="quickVoice('materiale')" class="bg-red-600 text-white px-4 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-microphone mr-1"></i>Indtal</button><button onclick="triggerCamera('materiale')" class="bg-purple-600 text-white px-4 py-2 rounded-xl text-xs font-bold">+ Registrér</button></div>
                     </div>
+                    <div id="mu-root-pc"></div>
                     <div id="pc-materials-grid" class="grid grid-cols-3 gap-4"></div>
                 </div>
 
@@ -886,6 +887,7 @@
                     <div class="flex space-x-2"><button data-voiceonly onclick="quickVoice('materiale')" class="bg-red-600 text-white px-3.5 py-2.5 rounded-lg text-sm font-bold flex items-center space-x-1.5"><i class="fa-solid fa-microphone"></i><span>Indtal</span></button><button onclick="triggerCamera('materiale')" class="bg-purple-600 text-white px-4 py-2.5 rounded-lg text-sm font-bold flex items-center space-x-1.5"><i class="fa-solid fa-camera"></i><span>Foto</span></button></div>
                 </div>
                 <button onclick="openExport('materiale')" class="w-full bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 py-3 rounded-xl font-bold text-sm flex items-center justify-center space-x-2"><i class="fa-solid fa-file-export text-purple-400"></i><span>Eksportér materialer</span></button>
+                <div id="mu-root-m"></div>
                 <div id="materials-list" class="space-y-3"></div>
             </div>
 
@@ -2444,7 +2446,7 @@ function renderTilsynStat() {
 }
 function renderAll() {
     try { uiSync(); } catch (e) { /* ignore */ }
-    [renderTilsynStat, renderChrome, renderProjectSelectors, renderKpis, renderMobOverview, renderPcOverview, renderPcTimersList, renderTimerTab, renderPayroll, renderPhotos, renderComp, renderSkov, renderTasks, renderQuick, renderTeam, renderUgeplan, updateMaps]
+    [renderTilsynStat, renderChrome, renderProjectSelectors, renderKpis, renderMobOverview, renderPcOverview, renderPcTimersList, renderTimerTab, renderPayroll, renderPhotos, renderComp, renderSkov, renderTasks, renderMatUse, renderQuick, renderTeam, renderUgeplan, updateMaps]
         .forEach(f => { try { f(); } catch (e) { console.error(f.name, e); } });
 }
 
@@ -4441,6 +4443,13 @@ async function saAct(act, el) {
         case 'sa-create': return saCreate();
         case 'sa-save': return saSave();
         case 'sa-del-company': return saDeleteCompany();
+        case 'mu-add': return muAdd();
+        case 'mu-fav': { const f = MU.favs[+d.i]; if (!f) return; muRead(); MU.draft.push({ name: f.name, qty: 1, unit: f.unit || 'stk', source: 'manuel', on: true }); renderMatUse(true); const R = muRoot(), q = R && R.querySelector('[data-mu-q="' + (MU.draft.length - 1) + '"]'); if (q) { q.focus(); q.select(); } return; }
+        case 'mu-clear': MU.draft = []; MU.supplier = ''; MU.err = ''; return renderMatUse(true);
+        case 'mu-save': return muSave();
+        case 'mu-del': return muDel(d.id);
+        case 'mu-export': return muExport(d.fmt);
+        case 'mu-note': { const R = muRoot(), fi = R && R.querySelector('[data-mu="file"]'); if (fi) fi.click(); return; }
         case 'sa-al': return saToggleAllow(el);
         case 'sa-invite': return saInvite();
         case 'sa-cvr': return saCvrFind();
@@ -8923,6 +8932,7 @@ function parseLocal(kind, text, ctx) {
         case 'cupd': return { text: String(text || '').trim() };
         case 'case': return parseCase(text);
         case 'email': return parseEmail(text);
+        case 'matuse': return parseMatUse(text);
         case 'multi': return parseMulti(text, ctx);
     }
     return {};
@@ -9310,6 +9320,7 @@ const VOICE_CFG = {
     tupd:         { label: '', compact: true, hint: '' },
     cupd:         { label: '', compact: true, hint: '' },
     case:         { label: 'Indtal sag', hint: 'Sig fx: "sag 1001 Hovedgade 12 Randers"' },
+    matuse:       { label: 'Indtal brugt materiale', hint: 'Sig fx: "12 stk 45x95 og tre meter rør 110"', nohelp: true },
     email:        { label: '', compact: true, hint: '' },
     quick:        { label: 'Sig en kommando', hint: 'Sig fx: "Dagens timer 7 til 15 på Hovedgade, og opret KS-punkt ved køkkenet"' }
 };
@@ -9517,7 +9528,7 @@ async function processVoice(box, kind, text) {
     try {
         const ctx = voiceCtx();
         const local = parseLocal(kind, text, ctx);
-        const localOnly = kind === 'task' || kind === 'subtask' || kind === 'tupd' || kind === 'cupd' || kind === 'multi';   // struktur (hovedopgave/underpunkter/personer) tolkes lokalt
+        const localOnly = kind === 'task' || kind === 'subtask' || kind === 'tupd' || kind === 'cupd' || kind === 'multi' || kind === 'matuse';   // struktur (hovedopgave/underpunkter/personer) tolkes lokalt
         const pre = VC.pre; VC.pre = null;
         const ai = localOnly ? null : ((pre && cleanAi(kind, pre)) || await aiParse(kind, text));
         let data = localOnly ? local : mergeVoice(local, ai);
@@ -9543,6 +9554,7 @@ function setSelectValue(sel, v) {
 async function applyVoice(box, kind, d, text, usedAi) {
     const how = usedAi ? 'AI har udfyldt' : 'Udfyldt';
     if (kind === 'multi') return openMultiCard(d, text);
+    if (kind === 'matuse') { if (!d.items || !d.items.length) return toast('Jeg hørte ingen materialer. Prøv igen, eller skriv selv.', 'info'); muRead(); MU.draft = MU.draft.concat(d.items.map(x => ({ ...x, source: 'stemme', on: true }))); renderMatUse(true); return toast('Tjek listen og tryk Gem.', 'ok'); }
     if (kind === 'timer') {
         if ((d.extra === true || /\bekstra|merarbejde|tillægsarbejde/i.test(text)) && !$('timer-extra').checked) { $('timer-extra').checked = true; fillTimerModal(); }
         if (d.date) { $('timer-date-input').value = d.date; fillTimerModal(); }
@@ -9679,6 +9691,138 @@ function parseMulti(text, ctx) {
     if (m) { const k = parseKs(b); out.ks = { note: [k.title, k.note].filter(Boolean).join('. '), category: k.category }; }
     return out;
 }
+
+/* ---- MATERIALEFORBRUG: hvad er brugt på sagen (uden priser) – hurtigvalg, stemme, følgeseddel, eksport ---- */
+const MU = { pid: null, rows: [], favs: [], draft: [], sig: '', busy: false, err: '', supplier: '' };
+const MU_UNITS = ['stk', 'm', 'lbm', 'kg', 'l', 'pk', 'rl', 'sæk', 'palle', 'm2', 'm3', 'sæt'];
+const muOn = () => hasMat() || (modOn('materials') && !isGuest() && !!S.currentProject);
+const MU_NUM = { en: 1, et: 1, to: 2, tre: 3, fire: 4, fem: 5, seks: 6, syv: 7, otte: 8, ni: 9, ti: 10, elleve: 11, tolv: 12, tyve: 20 };
+function muUnitNorm(u) {
+    u = String(u || '').toLowerCase().replace(/\.$/, '');
+    const m = { stk: 'stk', styk: 'stk', stykker: 'stk', m: 'm', meter: 'm', lbm: 'lbm', kg: 'kg', kilo: 'kg', l: 'l', liter: 'l', pk: 'pk', pakke: 'pk', pakker: 'pk', rl: 'rl', rulle: 'rl', ruller: 'rl', sæk: 'sæk', sække: 'sæk', palle: 'palle', paller: 'palle', m2: 'm2', m3: 'm3', sæt: 'sæt' };
+    return m[u] || '';
+}
+function parseMatUse(text) {
+    const items = [];
+    String(text || '').replace(/[.]+$/, '').split(/\s*(?:,|;|\n|\bog\b|\bsamt\b|\bplus\b)\s*/i).forEach(seg => {
+        seg = seg.trim(); if (!seg) return;
+        const m = /^(\d+(?:[.,]\d+)?|en|et|to|tre|fire|fem|seks|syv|otte|ni|ti|elleve|tolv|tyve)\s*(stk\.?|stykker|styk|meter|lbm|kg|kilo|liter|pakker|pakke|pk|ruller|rulle|rl|sække|sæk|paller|palle|m2|m3|sæt|m|l)?(?=\s|$)\s*(?:af\s+)?(.*)$/i.exec(seg);
+        if (!m) { items.push({ name: seg.slice(0, 120), qty: 1, unit: 'stk' }); return; }
+        const q = /^\d/.test(m[1]) ? parseFloat(m[1].replace(',', '.')) : MU_NUM[m[1].toLowerCase()];
+        const name = (m[3] || '').trim();
+        if (!name) { items.push({ name: seg.slice(0, 120), qty: 1, unit: 'stk' }); return; }
+        items.push({ name: name.charAt(0).toUpperCase() + name.slice(1, 120), qty: q || 1, unit: muUnitNorm(m[2]) || 'stk' });
+    });
+    return { items };
+}
+const muFmt = n => String(Math.round(Number(n) * 1000) / 1000).replace('.', ',');
+async function muLoad() {
+    const pid = S.currentProject; if (!pid) return;
+    MU.pid = pid;
+    const [a, b] = await Promise.all([
+        sb.from('material_usage').select('*').eq('project_id', pid).order('used_on', { ascending: false }).order('created_at', { ascending: false }).limit(600),
+        sb.from('material_usage').select('name,unit,project_id').order('created_at', { ascending: false }).limit(500)
+    ]);
+    if (MU.pid !== pid) return;
+    MU.rows = a.error ? [] : (a.data || []);
+    const cnt = new Map();
+    (b.data || []).forEach(r => { const k = r.name.trim().toLowerCase(); const e = cnt.get(k) || { name: r.name.trim(), unit: r.unit, n: 0 }; e.n += r.project_id === pid ? 3 : 1; cnt.set(k, e); });
+    MU.favs = [...cnt.values()].sort((x, y) => y.n - x.n).slice(0, 14);
+    MU.sig = ''; renderMatUse(true);
+}
+function muHtml() {
+    const rows = MU.rows, d = MU.draft;
+    const unitSel = (cls, sel, att) => `<select ${att || ''} class="${cls}">${MU_UNITS.map(u => `<option ${u === sel ? 'selected' : ''}>${u}</option>`).join('')}</select>`;
+    let h = `<div class="bg-card border border-card rounded-2xl p-4 space-y-3"><div class="flex justify-between items-center gap-2"><h3 class="font-black text-white text-base">Brugt på ${esc(placeW())}en</h3>` +
+        (rows.length ? `<div class="flex gap-1.5"><button type="button" data-act="mu-export" data-fmt="csv" class="bg-gray-800 border border-gray-700 text-gray-200 px-3 py-2 rounded-lg text-xs font-bold"><i class="fa-solid fa-file-csv mr-1"></i>CSV</button><button type="button" data-act="mu-export" data-fmt="pdf" class="bg-gray-800 border border-gray-700 text-gray-200 px-3 py-2 rounded-lg text-xs font-bold"><i class="fa-solid fa-file-pdf mr-1"></i>PDF</button></div>` : '') + `</div>` +
+        `<p class="text-[11px] text-gray-400">Vælg det, der er brugt, så er det med, når der skal faktureres. Her står kun vare og antal – priser sætter I i jeres regnskabsprogram.</p>`;
+    if (MU.favs.length) h += `<div class="flex flex-wrap gap-1.5">${MU.favs.map((f, i) => `<button type="button" data-act="mu-fav" data-i="${i}" class="chip">${esc(f.name)}</button>`).join('')}</div>`;
+    h += `<div class="grid grid-cols-12 gap-2"><input data-mu="name" class="inp col-span-12 sm:col-span-6" maxlength="120" placeholder="Vare, fx 45x95 trykimprægneret" onkeydown="if(event.key==='Enter'){event.preventDefault();muAdd();}"><input data-mu="qty" inputmode="decimal" class="inp col-span-5 sm:col-span-2" placeholder="Antal" onkeydown="if(event.key==='Enter'){event.preventDefault();muAdd();}">${unitSel('inp col-span-3 sm:col-span-2', 'stk', 'data-mu="unit"')}<button type="button" data-act="mu-add" class="col-span-4 sm:col-span-2 brand-orange text-white rounded-xl font-black text-sm">Tilføj</button></div>` +
+        `<div class="grid grid-cols-2 gap-2"><div data-voicebox="matuse"></div><div><button type="button" data-act="mu-note" ${MU.busy ? 'disabled' : ''} class="w-full h-full min-h-[56px] bg-sky-900/50 border border-sky-700 text-sky-100 rounded-xl font-black text-sm px-3"><i class="fa-solid ${MU.busy ? 'fa-spinner fa-spin' : 'fa-file-invoice'} mr-1.5"></i>${MU.busy ? 'Læser…' : 'Følgeseddel'}</button><input type="file" accept="image/*" data-mu="file" class="hidden"></div></div>`;
+    if (MU.err) h += `<p class="text-xs text-red-300">${esc(MU.err)}</p>`;
+    if (d.length) {
+        h += `<div class="border border-orange-500/40 rounded-xl p-3 space-y-2 bg-orange-950/10"><p class="text-sm font-black text-white">Tjek og gem${MU.supplier ? ` <span class="text-gray-400 font-normal">· ${esc(MU.supplier)}</span>` : ''}</p><p class="text-[11px] text-gray-400">Fjern fluebenet ved det, der ikke blev brugt (rest eller retur), og ret antallet.</p>` +
+            d.map((x, i) => `<div class="flex items-center gap-2"><input type="checkbox" data-mu-on="${i}" ${x.on !== false ? 'checked' : ''} class="w-6 h-6 accent-orange-500 shrink-0"><div class="min-w-0 flex-1"><p class="text-sm text-white truncate">${esc(x.name)}</p>${x.item_no ? `<p class="text-[10px] text-gray-500">Nr. ${esc(x.item_no)}</p>` : ''}</div><input data-mu-q="${i}" inputmode="decimal" value="${esc(muFmt(x.qty))}" class="inp !w-20 text-right"><span class="text-xs text-gray-400 w-9">${esc(x.unit)}</span></div>`).join('') +
+            `<div class="grid grid-cols-3 gap-2"><button type="button" data-act="mu-clear" class="bg-gray-800 border border-gray-700 text-gray-300 py-3 rounded-xl text-sm font-bold">Ryd</button><button type="button" data-act="mu-save" class="col-span-2 brand-orange text-white py-3 rounded-xl font-black text-sm">Gem på ${esc(placeW())}en</button></div></div>`;
+    }
+    if (rows.length) {
+        const by = {}; rows.forEach(r => { (by[r.used_on] = by[r.used_on] || []).push(r); });
+        h += Object.keys(by).sort().reverse().slice(0, 30).map(day => `<div><p class="lbl">${esc(dkFull(day))}</p><div class="space-y-1">${by[day].map(r => `<div class="flex items-center gap-2 bg-gray-900/70 border border-gray-800 rounded-lg px-3 py-2"><div class="min-w-0 flex-1"><p class="text-sm text-white truncate">${esc(r.name)}</p><p class="text-[10px] text-gray-500 truncate">${esc(userName(r.user_id))}${r.supplier ? ' · ' + esc(r.supplier) : ''}${r.source === 'foelgeseddel' ? ' · følgeseddel' : ''}</p></div><span class="text-sm font-black text-orange-300 whitespace-nowrap">${esc(muFmt(r.qty))} ${esc(r.unit)}</span>${(r.user_id === myId() || isManager()) ? `<button type="button" data-act="mu-del" data-id="${esc(r.id)}" class="text-gray-500 p-1.5" aria-label="Fjern"><i class="fa-solid fa-trash text-xs"></i></button>` : ''}</div>`).join('')}</div></div>`).join('');
+    } else if (!d.length) h += `<p class="text-xs text-gray-500">Intet registreret endnu. Tilføj det første ovenfor.</p>`;
+    return h + `</div>`;
+}
+function renderMatUse(force) {
+    const roots = ['mu-root-m', 'mu-root-pc'].map(id => $(id)).filter(Boolean); if (!roots.length) return;
+    if (!muOn()) { roots.forEach(r => { r.innerHTML = ''; }); return; }
+    if (S.currentProject && MU.pid !== S.currentProject) { MU.pid = S.currentProject; MU.rows = []; MU.draft = []; muLoad(); return; }
+    const sig = JSON.stringify([MU.pid, MU.rows.length, MU.rows[0] && MU.rows[0].id, MU.favs.length, MU.draft, MU.busy, MU.err, MU.supplier, S.currentProject]);
+    if (!force && sig === MU.sig) return;
+    if (!force && roots.some(r => r.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName))) return;
+    MU.sig = sig;
+    const html = muHtml(); roots.forEach(r => { r.innerHTML = html; });
+    try { renderVoiceBoxes(); } catch (e) { /* ignore */ }
+}
+function muRoot() { const m = $('mu-root-m'), p = $('mu-root-pc'); return (m && m.offsetParent) ? m : (p && p.offsetParent ? p : (m || p)); }
+function muRead() {   // retter fra felterne i kladden
+    const R = muRoot(); if (!R) return;
+    R.querySelectorAll('[data-mu-on]').forEach(e => { const x = MU.draft[+e.dataset.muOn]; if (x) x.on = e.checked; });
+    R.querySelectorAll('[data-mu-q]').forEach(e => { const x = MU.draft[+e.dataset.muQ]; const q = parseFloat(String(e.value).replace(',', '.')); if (x && q > 0) x.qty = q; });
+}
+function muAdd() {
+    const R = muRoot(); if (!R) return; muRead();
+    const g = n => R.querySelector('[data-mu="' + n + '"]'), name = (g('name').value || '').trim(), q = parseFloat(String(g('qty').value || '1').replace(',', '.'));
+    if (!name) return toast('Skriv, hvilken vare der er brugt.');
+    if (!(q > 0)) return toast('Skriv et antal.');
+    MU.draft.push({ name, qty: q, unit: g('unit').value || 'stk', source: 'manuel', on: true }); MU.err = ''; renderMatUse(true);
+}
+async function muSave() {
+    muRead(); const pid = S.currentProject; if (!pid) return;
+    const list = MU.draft.filter(x => x.on !== false && x.qty > 0 && x.name);
+    if (!list.length) return toast('Ingen linjer valgt.');
+    const today = fmtDate(new Date());
+    const rows = list.map(x => ({ company_id: S.profile.company_id, project_id: pid, user_id: myId(), name: x.name.slice(0, 120), qty: x.qty, unit: x.unit || 'stk', item_no: x.item_no || null, supplier: x.supplier || MU.supplier || null, used_on: today, source: x.source || 'manuel' }));
+    const r = await sb.from('material_usage').insert(rows).select();
+    if (r.error) return fail(r.error);
+    MU.rows = (r.data || []).concat(MU.rows); MU.draft = []; MU.supplier = ''; MU.err = '';
+    toast(rows.length === 1 ? 'Materiale gemt.' : rows.length + ' linjer gemt.', 'ok'); await muLoad();
+}
+async function muDel(id) {
+    if (!confirm('Fjern linjen?')) return;
+    const r = await sb.from('material_usage').delete().eq('id', id); if (r.error) return fail(r.error);
+    MU.rows = MU.rows.filter(x => x.id !== id); renderMatUse(true);
+}
+async function muNote(file) {
+    if (!file) return;
+    MU.busy = true; MU.err = ''; renderMatUse(true);
+    try {
+        const blob = await compressImage(file, 1800, 0.8);
+        const dataUrl = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob); });
+        const ses = await sb.auth.getSession(), tok = ses && ses.data && ses.data.session && ses.data.session.access_token;
+        const r = await fetch('/.netlify/functions/delivery-read', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ image: dataUrl }) });
+        const j = await r.json().catch(() => ({}));
+        if (r.status === 503) MU.err = 'Aflæsning af følgesedler er ikke sat op endnu. Tilføj varerne selv herover.';
+        else if (r.status === 429) MU.err = 'For mange følgesedler lige nu. Prøv igen om lidt.';
+        else if (!r.ok || !j.ok) MU.err = 'Kunne ikke læse følgesedlen. Prøv et tydeligere billede, eller tilføj varerne selv.';
+        else if (!j.items.length) MU.err = 'Jeg fandt ingen varelinjer på billedet.' + (j.notes ? ' ' + j.notes : '');
+        else { MU.supplier = j.supplier || ''; MU.draft = MU.draft.concat(j.items.map(x => ({ ...x, supplier: j.supplier || '', source: 'foelgeseddel', on: true }))); if (j.notes) toast(j.notes, 'info'); }
+    } catch (e) { MU.err = 'Billedet kunne ikke sendes. Tjek forbindelsen.'; }
+    MU.busy = false; renderMatUse(true);
+}
+function muExport(fmt) {
+    const pr = curProj(); if (!pr || !MU.rows.length) return toast('Der er ikke noget at eksportere.');
+    const rows = MU.rows.slice().sort((a, b) => a.used_on.localeCompare(b.used_on) || a.created_at.localeCompare(b.created_at));
+    const comp = reportCompany(), enc = s => new TextEncoder().encode(s);
+    if (fmt === 'csv') return saveBytes(enc(csvOf(['Sagsnr', 'Sag', 'Dato', 'Varenr', 'Vare', 'Antal', 'Enhed', 'Leverandør', 'Registreret af'], rows.map(r => [pr.case_number || '', pr.name, r.used_on, r.item_no || '', r.name, String(r.qty).replace('.', ','), r.unit, r.supplier || '', userName(r.user_id)]))), 'text/csv', 'UniSjak_Forbrug_' + safeName(pr.case_number || pr.name) + '.csv');
+    const doc = newReport({ company: comp, title: 'Materialeforbrug', sub: placeCap() + ': ' + projLabel(pr), sub2: 'Rapport pr. ' + dkFull(fmtDate(new Date())) }, false);
+    doc.table([{ title: 'Dato', w: 56 }, { title: 'Vare', w: 190 }, { title: 'Antal', w: 52, align: 'right' }, { title: 'Enhed', w: 40 }, { title: 'Leverandør', w: 80 }, { title: 'Af', w: 72 }],
+        rows.map(r => [dkFull(r.used_on), { t: r.name + (r.item_no ? '\nNr. ' + r.item_no : ''), bold: true }, muFmt(r.qty), r.unit, r.supplier || '', userName(r.user_id)]));
+    saveBytes(doc.build(), 'application/pdf', 'UniSjak_Forbrug_' + safeName(pr.case_number || pr.name) + '.pdf');
+}
+document.addEventListener('change', e => {
+    const t = e.target; if (!t || !t.closest || !t.closest('#mu-root-m,#mu-root-pc')) return;
+    if (t.dataset && t.dataset.mu === 'file') { const f = t.files && t.files[0]; t.value = ''; muNote(f); return; }
+    if (t.matches && t.matches('[data-mu-on],[data-mu-q]')) muRead();
+});
 
 /* ---- timer + KS-punkt i ét kort ---- */
 function hoursBetween(s, e, pause) {
