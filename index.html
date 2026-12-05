@@ -573,7 +573,6 @@
 
                 <nav class="space-y-1.5 flex-1 min-h-0 overflow-y-auto pr-1" id="pc-nav-container">
                     <button onclick="switchPcView('overview')" id="pc-nav-overview" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent sidebar-active transition"><i class="fa-solid fa-gauge-high w-4 text-center"></i><span>Kontor Overblik</span></button>
-                    <button onclick="switchPcView('shifts')" id="pc-nav-shifts" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-calendar-week w-4 text-center"></i><span>Vagtplan</span></button>
                     <button onclick="switchPcView('plan')" id="pc-nav-plan" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-chart-gantt w-4 text-center"></i><span id="pc-nav-plan-label">Planlægning</span></button>
                     <button onclick="switchPcView('timers')" id="pc-nav-timers" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-clock w-4 text-center"></i><span>Timer &amp; Løngodkendelse</span></button>
                     <button onclick="switchPcView('ks')" id="pc-nav-ks" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-map-location-dot w-4 text-center"></i><span>Kvalitetssikring</span></button>
@@ -652,7 +651,7 @@
 
                 <!-- OVERBLIK -->
                 <div id="pc-view-overview" class="grid grid-cols-12 gap-6">
-                    <div id="pc-overview-huse" class="hidden col-span-12"></div><div id="pc-overview-butik" class="hidden col-span-12"></div>
+                    <div id="pc-overview-huse" class="hidden col-span-12"></div>
                     <div id="ug-ov" class="hidden col-span-12 bg-card border border-card rounded-2xl p-5 space-y-3"></div>
                     <div class="col-span-7 bg-card border border-card rounded-2xl p-5 space-y-4">
                         <div class="flex justify-between items-center border-b border-gray-800 pb-3">
@@ -687,27 +686,8 @@
                     </div>
                 </div>
 
-                <!-- VAGTPLAN -->
+                <!-- PLANLÆGNING -->
                 <div id="pc-view-plan" class="hidden space-y-4"><div id="ug-board" class="space-y-3"></div></div>
-                <div id="pc-view-shifts" class="hidden space-y-4"><div id="pc-clock-panel" class="hidden"></div><div class="bg-card border border-card rounded-2xl p-5 space-y-4">
-                    <div class="flex justify-between items-center border-b border-gray-800 pb-3">
-                        <div class="flex items-center space-x-3">
-                            <button onclick="changeShiftWeek(-1)" class="w-9 h-9 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300"><i class="fa-solid fa-chevron-left"></i></button>
-                            <h3 class="font-black text-base text-white" id="pc-shifts-week-title">Uge</h3>
-                            <button onclick="changeShiftWeek(1)" class="w-9 h-9 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300"><i class="fa-solid fa-chevron-right"></i></button>
-                            <button data-act="shift-today" class="bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 px-3 py-2 rounded-lg text-xs font-bold">Denne uge</button>
-                        </div>
-                        <div class="flex items-center gap-2 flex-wrap justify-end">
-                            <button data-act="open-roles" class="admin-only hidden bg-gray-800 hover:bg-gray-700 border border-gray-700 text-orange-300 px-3.5 py-2 rounded-xl text-xs font-bold items-center space-x-1.5"><i class="fa-solid fa-user-tag"></i><span>Roller &amp; medarbejdere</span></button>
-                            <button data-act="plan-open" class="mgr-only hidden brand-orange text-white px-3.5 py-2 rounded-xl text-xs font-black shadow items-center space-x-1.5"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Auto-plan</span></button>
-                            <button data-act="copy-shifts" class="mgr-only hidden bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 px-3.5 py-2 rounded-xl text-xs font-bold items-center space-x-1.5"><i class="fa-solid fa-copy"></i><span>Kopiér sidste uge</span></button>
-                            <button onclick="openExport('shifts')" class="mgr-only hidden bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 px-3.5 py-2 rounded-xl text-xs font-bold items-center space-x-1.5"><i class="fa-solid fa-file-export"></i><span>Eksportér</span></button>
-                            <button data-act="open-person" data-user="me" class="bg-gray-800 hover:bg-gray-700 border border-gray-700 text-sky-300 px-3.5 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-calendar-xmark mr-1"></i>Mine friønsker</button>
-                        </div>
-                    </div>
-                    <p class="mgr-only hidden text-xs text-gray-400">Tryk på et felt for at planlægge eller ændre en vagt.</p>
-                    <div id="pc-shifts-grid"></div>
-                </div></div>
 
                 <!-- TIMER -->
                 <div id="pc-view-timers" class="hidden bg-card border border-card rounded-2xl p-6 space-y-4">
@@ -821,13 +801,6 @@
                     </div>
                     <i class="fa-solid fa-chevron-right text-gray-500"></i>
                 </button>
-                <button onclick="switchTab('shifts')" class="flex-1 w-full bg-card border border-card rounded-3xl p-5 text-left flex items-center justify-between shadow-md hover:border-sky-500/50 active:scale-98 transition group">
-                    <div class="flex items-center space-x-5">
-                        <div class="w-[76px] h-[76px] bg-sky-950/60 border border-sky-600/40 rounded-[22px] flex items-center justify-center shrink-0"><i class="fa-solid fa-calendar-week text-4xl text-sky-400"></i></div>
-                        <div><h2 class="text-[25px] font-black text-white leading-tight tracking-tight">Vagtplan</h2><p class="text-sm text-gray-400">Hvem skal hvor</p></div>
-                    </div>
-                    <i class="fa-solid fa-chevron-right text-gray-500"></i>
-                </button>
                 <button onclick="switchTab('tasks')" class="flex-1 w-full bg-card border border-card rounded-3xl p-5 text-left flex items-center justify-between shadow-md hover:border-emerald-500/50 active:scale-98 transition group">
                     <div class="flex items-center space-x-5">
                         <div class="w-[76px] h-[76px] bg-emerald-950/60 border border-emerald-600/40 rounded-[22px] flex items-center justify-center shrink-0"><i class="fa-solid fa-list-check text-4xl text-emerald-400"></i></div>
@@ -903,25 +876,8 @@
                 <button onclick="openExport('timer')" class="mgr-only hidden w-full bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 py-3.5 rounded-xl font-bold text-sm flex items-center justify-center space-x-2"><i class="fa-solid fa-file-export text-emerald-400"></i><span>Eksportér timer (PDF / CSV)</span></button>
             </div>
 
-            <!-- VAGTPLAN -->
+            <!-- PLANLÆGNING -->
             <div id="tab-plan" class="hidden space-y-3"><div id="ug-mobile" class="space-y-3"></div></div>
-            <div id="tab-shifts" class="hidden space-y-3">
-                <div id="m-clock-shifts" class="hidden"></div>
-                <div class="bg-card border border-card rounded-2xl p-3 flex justify-between items-center shadow-lg">
-                    <button onclick="changeShiftWeek(-1)" class="w-12 h-12 rounded-xl bg-gray-800 flex items-center justify-center text-gray-300 active:scale-95"><i class="fa-solid fa-chevron-left"></i></button>
-                    <h3 class="font-black text-base text-white" id="m-shifts-week-title">Uge</h3>
-                    <button onclick="changeShiftWeek(1)" class="w-12 h-12 rounded-xl bg-gray-800 flex items-center justify-center text-gray-300 active:scale-95"><i class="fa-solid fa-chevron-right"></i></button>
-                </div>
-                <button data-act="shift-today" class="w-full bg-gray-800 border border-gray-700 text-gray-200 py-2.5 rounded-xl text-xs font-bold">Denne uge</button>
-                <button data-act="open-roles" class="admin-only hidden w-full bg-gray-800 border border-gray-700 text-orange-300 py-3 rounded-xl text-sm font-bold"><i class="fa-solid fa-user-tag mr-1.5"></i>Roller &amp; medarbejdere</button>
-                <button data-act="plan-open" class="mgr-only hidden w-full brand-orange text-white py-4 rounded-xl font-black text-base shadow-lg items-center justify-center space-x-2"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Auto-plan vagtplan</span></button>
-                <div class="grid grid-cols-2 gap-2">
-                    <button data-act="copy-shifts" class="mgr-only hidden bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 py-3.5 rounded-xl font-bold text-xs items-center justify-center space-x-1.5"><i class="fa-solid fa-copy"></i><span>Kopiér sidste uge</span></button>
-                    <button onclick="openExport('shifts')" class="mgr-only hidden bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 py-3.5 rounded-xl font-bold text-xs items-center justify-center space-x-1.5"><i class="fa-solid fa-file-export"></i><span>Eksportér</span></button>
-                    <button data-act="open-person" data-user="me" class="col-span-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-sky-300 py-3.5 rounded-xl font-bold text-sm"><i class="fa-solid fa-calendar-xmark mr-1.5"></i>Mine friønsker</button>
-                </div>
-                <div id="m-shifts-body"></div>
-            </div>
 
             <!-- MATERIALER -->
             <div id="tab-materials" class="hidden space-y-3">
@@ -976,7 +932,6 @@
             <button onclick="switchTab('map')" id="nav-map" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-map text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Kort</span></button>
             <button onclick="switchTab('timer')" id="nav-timer" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-clock text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Timer</span></button>
             <button onclick="switchTab('cal')" id="nav-cal" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-calendar-days text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Kalender</span></button>
-            <button onclick="switchTab('shifts')" id="nav-shifts" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-calendar-week text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Vagter</span></button>
             <button onclick="switchTab('plan')" id="nav-plan" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-chart-gantt text-xl"></i><span id="nav-plan-label" class="text-[11px] font-bold mt-1 truncate max-w-full">Planlægning</span></button>
             <button onclick="switchTab('materials')" id="nav-materials" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-boxes-stacked text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Materiale</span></button>
             <button onclick="switchTab('tasks')" id="nav-tasks" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><span class="relative"><i class="fa-solid fa-list-check text-xl"></i><span id="nav-tasks-badge" class="hidden absolute -top-2 -right-3 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center">0</span></span><span class="text-[11px] font-bold mt-1 truncate max-w-full">Opgaver</span></button>
@@ -1183,26 +1138,6 @@
         </div>
     </div>
 
-    <div id="modal-shift" class="hidden fixed inset-0 bg-stone-900/80 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-        <div class="bg-card w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-card p-5 space-y-4 max-h-[92vh] overflow-y-auto">
-            <div class="flex justify-between items-center border-b border-gray-800 pb-3">
-                <div><h3 class="font-bold text-base text-white" id="shift-modal-title">Vagt</h3><p class="text-[11px] text-gray-400 mt-0.5" id="shift-modal-sub"></p></div>
-                <button onclick="closeModal('modal-shift')" class="text-gray-400 hover:text-white p-1"><i class="fa-solid fa-xmark text-xl"></i></button>
-            </div>
-            <div data-voicebox="shift"></div>
-            <div id="shift-role-wrap" class="hidden"><label class="lbl">Rolle</label><select id="shift-role" class="inp" onchange="onShiftRoleChange()"></select></div>
-            <div><label id="lbl-shift-place" class="lbl">Sag</label><select id="shift-project" class="inp"></select></div>
-            <div class="grid grid-cols-2 gap-3">
-                <div><label class="lbl">Fra</label><input type="time" id="shift-start" value="06:00" class="inp"></div>
-                <div><label class="lbl">Til</label><input type="time" id="shift-end" value="15:30" class="inp"></div>
-            </div>
-            <div><label class="lbl">Note (valgfri)</label><input type="text" id="shift-note" maxlength="500" class="inp" placeholder="f.eks. Medbring stige"></div>
-            <div class="flex space-x-2">
-                <button id="btn-shift-delete" onclick="deleteShift(this)" class="hidden bg-red-950/60 hover:bg-red-900 border border-red-700/50 text-red-400 py-4 px-5 rounded-xl font-bold text-sm transition"><i class="fa-solid fa-trash"></i></button>
-                <button onclick="saveShift(this)" class="flex-1 brand-orange text-white py-4 rounded-xl font-black shadow-lg">Gem vagt</button>
-            </div>
-        </div>
-    </div>
 
 
     <div id="modal-quick" class="hidden fixed inset-0 bg-stone-900/85 backdrop-blur-sm z-[58] flex items-end sm:items-center justify-center p-0 sm:p-4">
@@ -1215,57 +1150,8 @@
         </div>
     </div>
 
-    <div id="modal-swap" class="hidden fixed inset-0 bg-stone-900/85 backdrop-blur-sm z-[57] flex items-end sm:items-center justify-center p-0 sm:p-4">
-        <div class="bg-card w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-card p-5 space-y-4 max-h-[94vh] overflow-y-auto">
-            <div class="flex justify-between items-center border-b border-gray-800 pb-3">
-                <h3 class="font-bold text-base text-white flex items-center"><i class="fa-solid fa-right-left text-orange-500 mr-2"></i>Byt / Giv vagt væk</h3>
-                <button onclick="closeModal('modal-swap')" class="text-gray-400 hover:text-white p-1"><i class="fa-solid fa-xmark text-xl"></i></button>
-            </div>
-            <div id="swap-shift" class="rounded-xl border border-gray-700 bg-gray-900/70 p-3 text-sm font-bold text-white"></div>
-            <div id="swap-body" class="space-y-2"></div>
-        </div>
-    </div>
 
-    <div id="modal-clock" class="hidden fixed inset-0 bg-stone-900/85 backdrop-blur-sm z-[56] flex items-end sm:items-center justify-center p-0 sm:p-4">
-        <div class="bg-card w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-card p-5 space-y-4 max-h-[94vh] overflow-y-auto">
-            <div class="flex justify-between items-center border-b border-gray-800 pb-3">
-                <h3 class="font-bold text-base text-white flex items-center"><i class="fa-solid fa-stopwatch text-orange-500 mr-2"></i><span id="ck-title">Manuel stempling</span></h3>
-                <button onclick="closeModal('modal-clock')" class="text-gray-400 hover:text-white p-1"><i class="fa-solid fa-xmark text-xl"></i></button>
-            </div>
-            <div><label class="lbl">Medarbejder</label><select id="ck-user" class="inp"></select></div>
-            <div><label class="lbl">Dato</label><input type="date" id="ck-date" class="inp"></div>
-            <div class="grid grid-cols-2 gap-3">
-                <div><label class="lbl">Ind</label><input type="time" id="ck-in" class="inp"></div>
-                <div><label class="lbl">Ud (tom = stadig på vagt)</label><input type="time" id="ck-out" class="inp"></div>
-            </div>
-            <div><label class="lbl">Note (valgfri)</label><input type="text" id="ck-note" maxlength="300" class="inp" placeholder="f.eks. Glemte at stemple ud"></div>
-            <div class="flex space-x-2">
-                <button id="btn-clock-delete" onclick="deleteClock(this)" class="hidden bg-red-950/60 hover:bg-red-900 border border-red-700/50 text-red-400 py-4 px-5 rounded-xl font-bold text-sm"><i class="fa-solid fa-trash"></i></button>
-                <button onclick="saveClockEdit(this)" class="flex-1 brand-orange text-white py-4 rounded-xl font-black shadow-lg">Gem</button>
-            </div>
-        </div>
-    </div>
 
-    <div id="modal-plan" class="hidden fixed inset-0 bg-stone-900/85 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-        <div class="bg-card w-full max-w-2xl rounded-t-2xl sm:rounded-2xl border border-card p-5 space-y-4 max-h-[94vh] overflow-y-auto">
-            <div class="flex justify-between items-center border-b border-gray-800 pb-3">
-                <h3 class="font-bold text-base text-white flex items-center"><i class="fa-solid fa-wand-magic-sparkles text-orange-500 mr-2"></i>Auto-plan vagtplan</h3>
-                <button onclick="closeModal('modal-plan')" class="text-gray-400 hover:text-white p-1"><i class="fa-solid fa-xmark text-xl"></i></button>
-            </div>
-            <div class="flex items-center justify-between">
-                <button onclick="changePlanWeek(-1)" class="w-12 h-12 rounded-xl bg-gray-800 text-gray-300 active:scale-95"><i class="fa-solid fa-chevron-left"></i></button>
-                <span id="plan-week-title" class="font-black text-white text-sm text-center">Uge</span>
-                <button onclick="changePlanWeek(1)" class="w-12 h-12 rounded-xl bg-gray-800 text-gray-300 active:scale-95"><i class="fa-solid fa-chevron-right"></i></button>
-            </div>
-            <p id="plan-roles-line" class="text-[11px] text-gray-400 text-center"></p>
-            <div data-voicebox="plan"></div>
-            <label class="flex items-center space-x-3 bg-gray-900 border border-gray-800 rounded-xl p-3"><input type="checkbox" id="plan-replace" class="w-6 h-6 accent-orange-500"><span class="text-sm font-bold text-white">Erstat eksisterende vagter i ugen</span></label>
-            <button data-act="plan-generate" class="w-full bg-blue-600 hover:bg-blue-500 text-white py-4 rounded-xl font-black shadow-lg">Lav forslag</button>
-            <p class="text-[11px] text-gray-500">Planen tager hensyn til friønsker, roller, mindst 11 timers hvile, højst 6 dage og 40 timer pr. uge – og fordeler timerne retfærdigt. Du ser forslaget først og bestemmer selv, om det lægges ind.</p>
-            <div id="plan-result" class="space-y-3"></div>
-            <button id="btn-plan-apply" onclick="applyPlan(this)" class="hidden w-full brand-orange text-white py-4 rounded-xl font-black shadow-lg">Anvend vagtplan</button>
-        </div>
-    </div>
 
     <div id="modal-ucell" class="hidden fixed inset-0 bg-stone-900/85 backdrop-blur-sm z-[55] flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="bg-card w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-card p-5 space-y-4 max-h-[94vh] overflow-y-auto">
@@ -1438,50 +1324,7 @@
         </div>
     </div>
 
-    <div id="modal-roles" class="hidden fixed inset-0 bg-stone-900/85 backdrop-blur-sm z-[56] flex items-end sm:items-center justify-center p-0 sm:p-4">
-        <div class="bg-card w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-card p-5 space-y-4 max-h-[94vh] overflow-y-auto">
-            <div class="flex justify-between items-center border-b border-gray-800 pb-3">
-                <h3 class="font-bold text-base text-white flex items-center"><i class="fa-solid fa-people-group text-orange-500 mr-2"></i>Vagtroller</h3>
-                <button onclick="closeModal('modal-roles')" class="text-gray-400 hover:text-white p-1"><i class="fa-solid fa-xmark text-xl"></i></button>
-            </div>
-            <p class="text-xs text-gray-400">En rolle er både en vagttype og en kompetence (fx Åbne, Lukke, Bar, Køkken, Opvask). Sæt "personer pr. dag" til det antal, der skal dække rollen – eller 0, hvis den kun er en kompetence (fx "Kan åbne").</p>
-            <div data-voicebox="role"></div>
-            <div class="bg-gray-900 border border-gray-800 rounded-xl p-3 space-y-2">
-                <input id="rl-name" class="inp" maxlength="40" placeholder="Rollens navn">
-                <div id="rl-colors" data-colors class="flex flex-wrap gap-2"></div>
-                <div class="grid grid-cols-2 gap-2"><input id="rl-start" type="time" value="08:00" class="inp"><input id="rl-end" type="time" value="16:00" class="inp"></div>
-                <div class="flex items-center space-x-2"><span class="lbl !mb-0">Personer pr. dag</span><input id="rl-need" type="number" min="0" max="30" value="1" class="inp !w-20"></div>
-                <div id="rl-days" class="flex flex-wrap gap-1.5"></div>
-                <button onclick="addRole()" class="w-full brand-orange text-white py-3.5 rounded-xl font-black">Tilføj rolle</button>
-            </div>
-            <button data-act="preset-roles" class="w-full bg-gray-800 border border-gray-700 text-gray-200 py-3 rounded-xl text-sm font-bold">Foreslå standardroller (Åbne, Lukke, Bar, Køkken, Opvask)</button>
-            <div id="roles-list" class="space-y-2"></div>
-            <div class="border-t border-gray-800 pt-4 space-y-2"><h4 class="font-black text-white text-sm"><i class="fa-solid fa-user-tag text-orange-500 mr-2"></i>Medarbejdere og roller</h4><div id="roles-people" class="space-y-2"></div></div>
-        </div>
-    </div>
 
-    <div id="modal-person" class="hidden fixed inset-0 bg-stone-900/85 backdrop-blur-sm z-[57] flex items-end sm:items-center justify-center p-0 sm:p-4">
-        <div class="bg-card w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-card p-5 space-y-4 max-h-[94vh] overflow-y-auto">
-            <div class="flex justify-between items-center border-b border-gray-800 pb-3">
-                <h3 class="font-bold text-base text-white flex items-center"><i class="fa-solid fa-calendar-xmark text-sky-400 mr-2"></i><span id="person-title">Friønsker</span></h3>
-                <button onclick="closeModal('modal-person')" class="text-gray-400 hover:text-white p-1"><i class="fa-solid fa-xmark text-xl"></i></button>
-            </div>
-            <div id="person-roles-wrap" class="hidden space-y-2"><label class="lbl" id="person-roles-label">Roller</label><div id="person-roles" class="flex flex-wrap gap-1.5"></div></div>
-            <div class="space-y-2"><label class="lbl">Fridage / kan ikke arbejde</label><div id="person-avail-list" class="space-y-1.5"></div></div>
-            <div data-voicebox="avail"></div>
-            <div class="bg-gray-900 border border-gray-800 rounded-xl p-3 space-y-2">
-                <label class="lbl">Fast fridag hver uge</label>
-                <div id="pe-days" class="flex flex-wrap gap-1.5"></div>
-                <button onclick="addAvailDays()" class="w-full bg-sky-700 hover:bg-sky-600 text-white py-3.5 rounded-xl font-black text-sm">Tilføj fast fridag</button>
-            </div>
-            <div class="bg-gray-900 border border-gray-800 rounded-xl p-3 space-y-2">
-                <label class="lbl">Bestemt dato eller periode</label>
-                <div class="grid grid-cols-2 gap-2"><input id="pe-from" type="date" class="inp"><input id="pe-to" type="date" class="inp"></div>
-                <input id="pe-note" class="inp" maxlength="200" placeholder="Note (fx ferie, syg) – valgfri">
-                <button onclick="addAvailRange()" class="w-full bg-sky-700 hover:bg-sky-600 text-white py-3.5 rounded-xl font-black text-sm">Tilføj dato / periode</button>
-            </div>
-        </div>
-    </div>
 
     </div><!-- /app-root -->
 
@@ -1516,9 +1359,9 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
 /* ------------------------------ STATE ------------------------------ */
 const S = {
     session: null, profile: null, company: null, started: false, resolving: false,
-    projects: [], members: [], profiles: [], time: [], approvals: [], photos: [], tasks: [], shifts: [], invitations: [],
-    currentProject: '', panelProject: '', weekOffset: 0, shiftOffset: 0,
-    range: { time: null, shifts: null }, urls: {}, channel: null, live: 'wait', wasDown: false, lastActive: Date.now(),
+    projects: [], members: [], profiles: [], time: [], approvals: [], photos: [], tasks: [], invitations: [],
+    currentProject: '', panelProject: '', weekOffset: 0,
+    range: { time: null }, urls: {}, channel: null, live: 'wait', wasDown: false, lastActive: Date.now(),
     gps: null, editShift: null, editPhotoId: null, editTimerId: null, pcView: 'overview', mobTab: 'home', chCompany: null
 };
 try { S.currentProject = localStorage.getItem('unisjak_project') || ''; } catch (e) {}
@@ -1534,8 +1377,7 @@ const isAdmin = () => !!S.profile && S.profile.role === 'admin';
 const isLoen = () => !!S.profile && S.profile.role === 'loen';   // Løn/bogholder: kun timer og medarbejdere – løneksport og ugegodkendelse
 const isTimeMgr = () => isManager() || isLoen();   // må se alles timer
 
-/* ---- branche: 'haandvaerk' (Kvalitetssikring) eller 'butik' (Vagtplan) ---- */
-/* Butik/vagtplan er udfaset: alle virksomheder er håndværk. Butik-koden nedenfor er slukket via hasShifts() = false. */
+/* Alle virksomheder er håndværk (butik/vagtplan er fjernet). */
 const normIndustry = () => 'haandvaerk';
 const industry = () => normIndustry(S.company && S.company.industry);
 /* ---- adgang: gæst, planlægnings-ret, moduler og egne navne (labels) pr. virksomhed ---- */
@@ -1569,7 +1411,6 @@ const lbl = (k, d) => { const v = LBL()[k]; return typeof v === 'string' && v.tr
 const hasKs = () => industry() === 'haandvaerk' && myOn('ks') && (!isGuest() || isTilsyn() || isEntr() || (S.caseReady && S.photos.some(isCasePt)));
 const hasMap = () => hasKs() && (!isGuest() || isTilsyn()) && myOn('map');
 const hasMat = () => hasKs() && myOn('materials') && !isGuest();
-const hasShifts = () => false;
 async function applyChosenPlan(metaPlan) {
     try { const p = metaPlan || localStorage.getItem('unisjak_plan'); if (p === 'standard' || p === 'komplet') { const r = await sb.rpc('choose_company_plan', { p_plan: p }); if (r.error) console.warn(r.error); localStorage.removeItem('unisjak_plan'); } } catch (e) { /* ignore */ }
 }
@@ -1580,7 +1421,7 @@ async function setCompanyIndustry(cid, val) {
     if (r.error) console.error(r.error);
 }
 const placeW = pl => {
-    const sg = lbl('sag', ''), d = hasShifts() || skovCo() ? (pl ? 'afdelinger' : 'afdeling') : planOf() === 'bygherre' ? (pl ? 'huse' : 'hus') : (pl ? 'sager' : 'sag');
+    const sg = lbl('sag', ''), d = skovCo() ? (pl ? 'afdelinger' : 'afdeling') : planOf() === 'bygherre' ? (pl ? 'huse' : 'hus') : (pl ? 'sager' : 'sag');
     const w = pl ? lbl('sager', sg ? sg + (/e$/i.test(sg) ? 'r' : 'er') : d) : lbl('sag', d);
     return w.charAt(0).toLowerCase() + w.slice(1);
 };
@@ -1588,9 +1429,9 @@ const placeCap = pl => { const w = placeW(pl); return w.charAt(0).toUpperCase() 
 function applyIndustry() {
     try { tabletAuto(); } catch (e) { /* ignore */ }
     try { const sa = document.getElementById('pc-sa-btn'); if (sa) { const on = !!(S.profile && S.profile.is_superadmin === true); sa.classList.toggle('hidden', !on); sa.classList.toggle('flex', on); } } catch (e) {}
-    const ks = hasKs(), sh = hasShifts();
+    const ks = hasKs();
     const set = (el, on) => { if (el) el.style.display = on ? '' : 'none'; };
-    const g = isGuest(), mat = hasMat(), tm = myOn('time') && !g, tk = myOn('tasks'), shOn = sh && modOn('shifts') && !g, plOn = !sh && hasPlan();
+    const g = isGuest(), mat = hasMat(), tm = myOn('time') && !g, tk = myOn('tasks'), plOn = hasPlan();
     ['pc-nav-ks', 'pc-view-ks', 'nav-ks', 'tab-ks'].forEach(id => set($(id), ks));
     ['pc-nav-map', 'pc-view-map', 'nav-map', 'tab-map', 'ks-map-card'].forEach(id => set($(id), hasMap()));
     if (!hasMap() && S.pcView === 'map' && !MP.sa) switchPcView('overview');
@@ -1618,11 +1459,9 @@ function applyIndustry() {
     set(document.querySelector('#tab-home button[onclick*="triggerCamera(\'materiale\')"]'), mat);
     set(document.querySelector('#pc-shell header button[onclick*="triggerCamera(\'materiale\')"]'), mat);
     [['lbl-active-place', 'Aktiv ' + placeCap()], ['btn-new-place', '+ Opret ' + placeW()], ['title-new-place', 'Opret ny ' + placeW()], ['btn-save-place', 'Opret & vælg ' + placeW()], ['lbl-shift-place', placeCap()]].forEach(([id, t]) => { const el = $(id); if (el) el.textContent = t; });
-    ['pc-nav-shifts', 'pc-view-shifts', 'nav-shifts', 'tab-shifts'].forEach(id => set($(id), shOn));
     ['pc-nav-plan', 'pc-view-plan', 'nav-plan', 'tab-plan'].forEach(id => set($(id), plOn));
     if (!plOn && (S.pcView === 'plan')) switchPcView('overview');
     if (!plOn && S.mobTab === 'plan') switchTab('home');
-    if (!shOn && S.pcView === 'shifts') switchPcView('overview');
     if (!tm && S.pcView === 'timers') switchPcView('overview');
     if (!tk && S.pcView === 'tasks') switchPcView('overview');
     if (!tm && S.mobTab === 'timer') switchTab('home');
@@ -1633,7 +1472,6 @@ function applyIndustry() {
     set(document.querySelector('#pc-shell header button[onclick*="triggerCamera(\'ks\')"]'), ks);
     set(document.querySelector('#tab-home button[onclick*="triggerCamera(\'ks\')"]'), ks && !isTilsyn());
     { const tb = $('ks-tilsyn-bar'); if (tb) tb.classList.toggle('hidden', !(ks && isTilsyn())); }
-    set(document.querySelector('#tab-home button[onclick*="switchTab(\'shifts\')"]'), shOn);
     const kpiCard = $('pc-kpi-ks').parentElement;
     set(kpiCard, ks);
     kpiCard.parentElement.classList.toggle('grid-cols-4', ks);
@@ -1646,7 +1484,6 @@ function applyIndustry() {
     if (!mat && S.pcView === 'materials') switchPcView('overview');
     if (!ks && (S.mobTab === 'ks')) switchTab('home');
     if (!mat && S.mobTab === 'materials') switchTab('home');
-    if (!shOn && S.mobTab === 'shifts') switchTab('home');
     if (ks && S.pcView === 'overview') setTimeout(initPcMap, 150);
     document.body.classList.toggle('skov-mode', skovCo());
     if (skovCo()) skShell(set); else skovProbe();
@@ -1953,8 +1790,8 @@ function resetApp() {
     if (S.chPlan) { try { sb.removeChannel(S.chPlan); } catch (e) {} S.chPlan = null; }
     Object.assign(S, { contacts: null, contactsBusy: false,
         session: null, profile: null, company: null, logo: null, started: false,
-        projects: [], members: [], profiles: [], time: [], approvals: [], photos: [], tasks: [], shifts: [], invitations: [], taskUpdates: [], updReady: false, ksUpdates: [], caseReady: false,
-        urls: {}, range: { time: null, shifts: null }, weekOffset: 0, shiftOffset: 0, live: 'wait'
+        projects: [], members: [], profiles: [], time: [], approvals: [], photos: [], tasks: [], invitations: [], taskUpdates: [], updReady: false, ksUpdates: [], caseReady: false,
+        urls: {}, range: { time: null }, weekOffset: 0, live: 'wait'
     });
     if (typeof resetUg === 'function') resetUg();
     if (typeof saStop === 'function') { saStop(); S.sa.list = []; S.sa.companies = []; S.sa.threads = []; S.sa.acct = null; S.sa.msgs = []; S.sa.view = 'list'; S.sa.logo = null; S.sa.al = null; S.sa.today = []; S.sa.queue = []; S.sa.tpls = []; S.sa.counts = {}; S.sa.pg = { rows: [], total: 0 }; S.sa.q = ''; S.sa.health = ''; S.sa.filter = 'alle'; S.sa.tab = 'idag'; S.sa.cal = null; S.sa.appt = null; }
@@ -2354,11 +2191,8 @@ async function loadCore() {
     S.tasks = r[6].data || [];
     S.invitations = isManager() ? (r[7].data || []) : [];
     await loadShared();
-    await loadPlan();
     await loadUg();
     await loadTaskItems();
-    await loadClock();
-    await loadSwaps();
     await loadPay();
     await loadPhotoCols();
     await loadExtraCols();
@@ -2385,8 +2219,7 @@ function mergeRow(arr, row) { if (arr === S.photos && isTilsyn()) row = tilsynMa
 function dropRow(arr, row) { const k = keyOf(row); const i = arr.findIndex(x => keyOf(x) === k); if (i >= 0) arr.splice(i, 1); }
 
 async function ensureRange(kind, from, to) {
-    const table = kind === 'time' ? 'time_entries' : 'shifts';
-    const col = kind === 'time' ? 'work_date' : 'shift_date';
+    const table = 'time_entries', col = 'work_date';
     const f = fmtDate(from), t = fmtDate(to), r = S.range[kind];
     const spans = [];
     if (!r) spans.push([f, t]);
@@ -2417,8 +2250,7 @@ async function startApp() {
     await loadCore();
     const mon = mondayOf(new Date());
     await Promise.all([
-        ensureRange('time', addDays(mon, -84), addDays(mon, 34)),
-        ensureRange('shifts', addDays(mon, -14), addDays(mon, 62))
+        ensureRange('time', addDays(mon, -84), addDays(mon, 34))
     ]);
     pickInitialProject();
     S.started = true; applyGlobalSettings();
@@ -2449,7 +2281,7 @@ async function doRefresh() {
     try {
         await loadCore();
         await offReapply();
-        for (const kind of ['time', 'shifts']) {
+        for (const kind of ['time']) {
             const r = S.range[kind];
             S.range[kind] = null; S[kind] = [];
             if (r) await ensureRange(kind, parseDate(r.from), parseDate(r.to));
@@ -2483,7 +2315,7 @@ function subscribeRealtime() {
     if (S.channel) { try { sb.removeChannel(S.channel); } catch (e) {} }
     setLive('wait');
     const ch = sb.channel('unisjak-live');
-    ['projects', 'project_members', 'profiles', 'time_entries', 'week_approvals', 'photo_entries', 'tasks', 'shifts'].forEach(table => {
+    ['projects', 'project_members', 'profiles', 'time_entries', 'week_approvals', 'photo_entries', 'tasks'].forEach(table => {
         ch.on('postgres_changes', { event: '*', schema: 'public', table }, payload => { try { onChange(table, payload); } catch (e) { console.error(e); } });
     });
     ch.subscribe(status => {
@@ -2525,7 +2357,7 @@ function onChange(table, p) {
     const old = p.old && Object.keys(p.old).length ? p.old : null;
     if (row && row.company_id && row.company_id !== cid) return;
     const del = p.eventType === 'DELETE';
-    const key = { time_entries: 'time', week_approvals: 'approvals', photo_entries: 'photos', tasks: 'tasks', shifts: 'shifts', project_members: 'members', profiles: 'profiles', projects: 'projects' }[table];
+    const key = { time_entries: 'time', week_approvals: 'approvals', photo_entries: 'photos', tasks: 'tasks', project_members: 'members', profiles: 'profiles', projects: 'projects' }[table];
     const arr = S[key];
 
     const prevTask = (table === 'tasks' && row) ? S.tasks.find(t => t.id === row.id) : null;
@@ -2564,7 +2396,6 @@ function onChange(table, p) {
         if (table === 'photo_entries') toast(userName(row.user_id) + ': nyt ' + (row.kind === 'ks' ? 'KS-foto' : 'materiale-foto'), 'info');
         if (table === 'time_entries') toast(userName(row.user_id) + ' har registreret timer', 'info');
     }
-    if (table === 'shifts' && row && row.user_id === me && !isManager()) toast('Din vagtplan er opdateret', 'info');
 
     scheduleRender();
 }
@@ -2613,12 +2444,11 @@ function renderTilsynStat() {
 }
 function renderAll() {
     try { uiSync(); } catch (e) { /* ignore */ }
-    [renderTilsynStat, renderChrome, renderProjectSelectors, renderKpis, renderMobOverview, renderPcOverview, renderPcTimersList, renderTimerTab, renderPayroll, renderPhotos, renderComp, renderSkov, renderTasks, renderShifts, renderClock, renderQuick, renderTeam, renderPlanUi, renderUgeplan, updateMaps]
+    [renderTilsynStat, renderChrome, renderProjectSelectors, renderKpis, renderMobOverview, renderPcOverview, renderPcTimersList, renderTimerTab, renderPayroll, renderPhotos, renderComp, renderSkov, renderTasks, renderQuick, renderTeam, renderUgeplan, updateMaps]
         .forEach(f => { try { f(); } catch (e) { console.error(f.name, e); } });
 }
 
 function activeMonday() { return addDays(mondayOf(new Date()), S.weekOffset * 7); }
-function shiftMonday() { return addDays(mondayOf(new Date()), S.shiftOffset * 7); }
 function weekRange() { const mon = activeMonday(); return { mon, wk: fmtDate(mon), sun: fmtDate(addDays(mon, 6)) }; }
 function weekEntries(wk, sun) { return S.time.filter(t => t.work_date >= wk && t.work_date <= sun); }
 /* ---- godkendelse: hele ugen ELLER til og med en bestemt dag (approved_through) ---- */
@@ -2756,7 +2586,7 @@ function renderChrome() {
     $('user-role-label').textContent = roleLabel(S.profile.role);
     document.querySelectorAll('.mgr-only').forEach(el => el.classList.toggle('hidden', !isTimeMgr()));
     if (isLoen()) document.querySelectorAll('[onclick="openAbsence()"]').forEach(el => el.classList.add('hidden'));
-    document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', !isAdmin() || !hasShifts()));
+    document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', !isAdmin()));
     const p = curProj();
     $('pc-header-subtitle').textContent = 'Live fra marken' + (p ? ' • ' + projLabel(p) : '');
     const msg = S.currentProject ? '' : (isManager() ? 'Opret din første ' + placeW() + ' med "+ Opret ' + placeW() + '" for at komme i gang.' : 'Du er ikke tildelt nogen ' + placeW(true) + ' endnu. Bed din administrator tilføje dig.');
@@ -2974,17 +2804,6 @@ function renderPhotos() {
     ).join('') : '<p class="col-span-3 text-xs text-gray-500 py-8 text-center">Ingen materialer.</p>';
 }
 
-/* ---- vagtplan ---- */
-function shiftOf(uid, ds) { return S.shifts.find(s => s.user_id === uid && s.shift_date === ds); }
-function shiftLine(s) {
-    const p = s.project_id ? proj(s.project_id) : null, r = s.role_id ? roleOf(s.role_id) : null;
-    return [r && r.name, p && projShort(p), s.note].filter(Boolean).join(' · ');
-}
-function renderPlanUi() {
-    if (!S.planReady) return;
-    if (!$('modal-roles').classList.contains('hidden')) renderRolesList();
-    if (!$('modal-person').classList.contains('hidden')) renderPerson();
-}
 /* ---- lønperiode-diagram (standard 21.–20.) ---- */
 S.payOffset = 0; S.payEdit = false;
 const PAY_MONTHS = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
@@ -3185,531 +3004,6 @@ async function savePayday(btn) {
     renderPayroll(); toast('Lønperioden slutter nu den ' + v + '. i måneden.', 'ok');
 }
 
-/* ---- vagtplan: matrix, kladde/udgiv, ind-/udstempling ---- */
-S.clock = []; S.clockReady = false; S.noPublish = false; S.clockEdit = null;
-S.swaps = []; S.swapsReady = false; S.swapShift = null;
-const isPublished = s => s.published !== false;
-const ROLE_COLORS = ['#f97316', '#0ea5e9', '#22c55e', '#a855f7', '#ec4899', '#eab308', '#14b8a6', '#ef4444'];
-const roleHex = r => { const i = Math.max(0, S.roles.findIndex(x => x.id === (r && r.id))); return (r && /^#[0-9a-f]{6}$/i.test(r.color || '') ? r.color : ROLE_COLORS[i % ROLE_COLORS.length]); };
-function hexStyle(hex) {
-    const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255, mix = c => Math.round(c + (255 - c) * 0.62);
-    return `background:rgba(${r},${g},${b},.22);border-color:rgba(${r},${g},${b},.75);color:rgb(${mix(r)},${mix(g)},${mix(b)})`;
-}
-function roleStyle(roleId) {
-    const r = roleId ? roleOf(roleId) : null;
-    return r ? hexStyle(roleHex(r)) : 'background:rgba(168,162,158,.18);border-color:rgba(168,162,158,.5);color:#e7e5e4';
-}
-function shiftMinutes(s) {
-    if (!s.start_time || !s.end_time) return 0;
-    const a = hhmm(s.start_time).split(':').map(Number), b = hhmm(s.end_time).split(':').map(Number);
-    let m = (b[0] * 60 + b[1]) - (a[0] * 60 + a[1]); if (m < 0) m += 1440; return m;
-}
-const hoursOf = min => hFmt(min / 60);
-function availLabel(uid, ds) {
-    const wd = (parseDate(ds).getDay() + 6) % 7;
-    const r = S.avail.find(x => x.user_id === uid && ((x.weekday != null && +x.weekday === wd) || (x.date_from && ds >= x.date_from && ds <= (x.date_to || x.date_from))));
-    return r ? (r.note || 'Fri') : null;
-}
-function openRolesOn(ds) {
-    if (!S.planReady) return [];
-    const wd = (parseDate(ds).getDay() + 6) % 7, out = [];
-    S.roles.forEach(r => {
-        if (r.days && r.days.length && !r.days.map(Number).includes(wd)) return;
-        const have = S.shifts.filter(s => s.shift_date === ds && s.role_id === r.id).length, miss = (r.needed || 0) - have;
-        if (miss > 0) out.push({ role: r, miss });
-    });
-    return out;
-}
-function renderShifts() {
-    const mon = shiftMonday(), iw = isoWeek(mon);
-    const title = 'Uge ' + iw.week + ' (' + iw.year + ')';
-    ['pc-shifts-week-title', 'm-shifts-week-title'].forEach(id => { const el = $(id); if (el) el.textContent = title; });
-    const days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(mon, i));
-    const todayStr = fmtDate(new Date());
-    let html;
-    if (isManager()) {
-        const people = S.profiles.filter(p => p.active).sort((a, b) => a.full_name.localeCompare(b.full_name, 'da'));
-        const wk = S.shifts.filter(s => s.shift_date >= fmtDate(days[0]) && s.shift_date <= fmtDate(days[6]));
-        const drafts = wk.filter(s => !isPublished(s));
-        const th = 'text-[10px] uppercase py-2 px-1 text-center';
-        html = '';
-        if (drafts.length) html += `<div class="mb-3 flex flex-wrap items-center justify-between gap-2 bg-amber-950/40 border border-amber-600/40 rounded-xl p-3"><p class="text-xs text-amber-200 font-bold"><i class="fa-solid fa-pen-ruler mr-1.5"></i>Kladde: ${drafts.length} vagt${drafts.length === 1 ? '' : 'er'} er endnu ikke synlig${drafts.length === 1 ? '' : 'e'} for personalet.</p><button data-act="publish-week" class="bg-emerald-500 hover:bg-emerald-400 text-gray-950 px-4 py-2.5 rounded-xl text-xs font-black shadow"><i class="fa-solid fa-paper-plane mr-1.5"></i>Udgiv vagtplan</button></div>`;
-        else if (wk.length) html += `<p class="mb-3 text-[11px] text-emerald-400 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>Hele ugen er udgivet til personalet.</p>`;
-        if (S.planReady && S.roles.length) html += `<div class="flex flex-wrap gap-1.5 mb-3">${S.roles.map(r => `<span class="text-[10px] font-black px-2 py-1 rounded-md border" style="${roleStyle(r.id)}">${esc(r.name)}</span>`).join('')}<span class="text-[10px] font-black px-2 py-1 rounded-md border border-dashed border-red-500/70 text-red-300">Åben vagt</span><span class="text-[10px] font-black px-2 py-1 rounded-md border border-sky-800 text-sky-300 bg-sky-950/40">Fri / ferie</span></div>`;
-        const todayCol = ds => ds === todayStr ? 'bg-orange-500/5' : '';
-        html += `<div class="overflow-x-auto"><table class="border-separate w-full" style="border-spacing:3px;min-width:760px"><thead><tr><th class="sticky left-0 z-10 bg-white text-left text-[10px] uppercase text-gray-400 px-2 py-2" style="min-width:96px">Medarbejder</th>` +
-            days.map((d, i) => { const t = fmtDate(d) === todayStr; return `<th class="${th} ${t ? 'text-orange-400 bg-orange-500/10 rounded-t-lg border-t-2 border-orange-500' : 'text-gray-400'}">${DAYS_SHORT[i]}<br><span class="font-normal">${dkDate(d)}</span>${t ? '<span class="block text-[8px] font-black">I DAG</span>' : ''}</th>`; }).join('') +
-            `<th class="${th} text-gray-400" style="min-width:56px">Timer</th></tr></thead><tbody>` +
-            people.map(pr => {
-                let tot = 0;
-                const cells = days.map(d => {
-                    const ds = fmtDate(d), s = shiftOf(pr.id, ds), al = S.planReady ? availLabel(pr.id, ds) : null;
-                    let inner, st = '';
-                    if (s) {
-                        tot += shiftMinutes(s);
-                        const rn = s.role_id ? roleOf(s.role_id) : null, dr = !isPublished(s);
-                        st = roleStyle(s.role_id) + (dr ? ';border-style:dotted' : '') + (al ? ';box-shadow:0 0 0 2px rgba(239,68,68,.7)' : '');
-                        inner = `${hhmm(s.start_time) || '--'}–${hhmm(s.end_time) || '--'}` +
-                            (rn ? `<span class="block text-[10px] font-black truncate">${esc(rn.name)}</span>` : '') +
-                            `<span class="block text-[9px] opacity-80 truncate">${esc([s.project_id && proj(s.project_id) ? projShort(proj(s.project_id)) : '', s.note].filter(Boolean).join(' · '))}</span>` +
-                            (dr ? '<span class="block text-[8px] font-black text-amber-300">KLADDE</span>' : '') + (S.swapsReady && swapOfShift(s.id) ? '<span class="block text-[8px] font-black text-sky-300"><i class="fa-solid fa-right-left"></i> BYTTE</span>' : '') + (al ? `<span class="block text-[9px] font-black text-red-300">Ønskede fri!</span>` : '');
-                    } else if (al) { inner = `<span class="text-[10px] font-black">${esc(al)}</span>`; st = 'background:repeating-linear-gradient(45deg,rgba(14,116,144,.18),rgba(14,116,144,.18) 6px,rgba(14,116,144,.08) 6px,rgba(14,116,144,.08) 12px);border-color:#075985;color:#7dd3fc'; }
-                    else { inner = '+'; st = 'background:rgba(17,24,39,.7);border-color:#4a4541;color:#7a746e'; }
-                    return `<td class="${todayCol(ds)}"><button data-act="edit-shift" data-user="${pr.id}" data-date="${ds}" class="w-full min-h-[58px] rounded-lg px-1 border text-[11px] font-bold active:scale-95 transition" style="${st}">${inner}</button></td>`;
-                }).join('');
-                return `<tr><td class="sticky left-0 z-10 bg-white text-sm font-bold text-white px-2 py-1 truncate" style="max-width:110px">${esc(pr.full_name)}</td>${cells}<td class="text-center text-sm font-black ${tot ? 'text-white' : 'text-gray-600'}">${tot ? hoursOf(tot) + ' t' : '–'}</td></tr>`;
-            }).join('') +
-            // åbne vagter
-            (S.planReady && S.roles.length ? `<tr><td class="sticky left-0 z-10 bg-white text-[10px] font-black text-red-300 uppercase px-2 py-1">Åbne vagter</td>` + days.map(d => {
-                const ds = fmtDate(d), open = openRolesOn(ds);
-                return `<td class="${todayCol(ds)} align-top">` + (open.length ? open.map(o => `<button data-act="plan-open" class="w-full mb-1 rounded-lg border-2 border-dashed border-red-500/70 bg-red-950/20 text-red-300 text-[10px] font-black px-1 py-1.5 leading-tight">${esc(o.role.name)}<span class="block text-[9px] opacity-80">${o.miss} mangler</span></button>`).join('') : '<span class="block text-center text-emerald-500 text-xs">✓</span>') + '</td>';
-            }).join('') + '<td></td></tr>' : '') +
-            // totaler pr. dag
-            `<tr><td class="sticky left-0 z-10 bg-white text-[10px] font-black text-gray-400 uppercase px-2 py-2">Total</td>` + days.map(d => {
-                const ds = fmtDate(d), ss = S.shifts.filter(s => s.shift_date === ds), min = ss.reduce((a, s) => a + shiftMinutes(s), 0);
-                return `<td class="${todayCol(ds)} text-center py-1"><span class="block text-xs font-black text-white">${min ? hoursOf(min) + ' t' : '–'}</span><span class="block text-[10px] text-gray-400">${ss.length} vagt${ss.length === 1 ? '' : 'er'}</span></td>`;
-            }).join('') + `<td class="text-center text-xs font-black text-orange-300">${hoursOf(wk.reduce((a, s) => a + shiftMinutes(s), 0))} t</td></tr>` +
-            `</tbody></table></div>`;
-    } else {
-        const me = myId();
-        html = `<div class="bg-card border border-card rounded-2xl overflow-hidden divide-y divide-gray-800">` + days.map((d, i) => {
-            const ds = fmtDate(d), s = shiftOf(me, ds);
-            const sw = s && S.swapsReady ? swapOfShift(s.id) : null;
-            const swBtn = !s || !S.swapsReady || ds < todayStr ? '' : sw ? `<span class="inline-block mt-1.5 text-[10px] font-black text-amber-300 bg-amber-950/40 border border-amber-700/40 rounded px-2 py-1">Bytte afventer</span>` :
-                `<button data-act="swap-open" data-id="${s.id}" class="mt-1.5 px-3 py-2 rounded-xl text-xs font-black bg-gray-800 border border-gray-600 text-gray-100 active:scale-95"><i class="fa-solid fa-right-left mr-1"></i>Byt / Giv væk</button>`;
-            return `<div class="p-4 flex justify-between items-center ${ds === todayStr ? 'bg-orange-950/20' : ''}"><div><span class="font-black text-white block text-sm">${DAYS[i]}${ds === todayStr ? ' <span class="text-[9px] text-orange-400">I DAG</span>' : ''}</span><span class="text-[11px] text-gray-500">${dkDate(d)}</span></div>` +
-                (s ? `<div class="text-right"><p class="font-black text-orange-300 text-sm">${hhmm(s.start_time) || '--'}–${hhmm(s.end_time) || '--'}</p><p class="text-[11px] text-gray-400">${esc(shiftLine(s))}</p>${swBtn}</div>` : '<span class="text-sm text-gray-600">Ingen vagt</span>') + `</div>`;
-        }).join('') + `</div>`;
-    }
-    ['pc-shifts-grid', 'm-shifts-body'].forEach(id => { const el = $(id); if (el) el.innerHTML = html; });
-}
-async function shiftWrite(payload, run) {
-    const strip = pl => { const f = o => { const x = Object.assign({}, o); delete x.published; delete x.published_at; return x; }; return Array.isArray(pl) ? pl.map(f) : f(pl); };
-    let res = await run(S.noPublish ? strip(payload) : payload);
-    if (res.error && missingCol(res.error) && /published/.test(res.error.message || '')) { S.noPublish = true; res = await run(strip(payload)); }
-    return res;
-}
-const draftFlag = () => S.noPublish ? {} : { published: false };
-async function publishWeek() {
-    const mon = shiftMonday(), f = fmtDate(mon), t = fmtDate(addDays(mon, 6));
-    const n = S.shifts.filter(s => s.shift_date >= f && s.shift_date <= t && !isPublished(s)).length;
-    if (!n) return;
-    const { data, error } = await sb.from('shifts').update({ published: true, published_at: new Date().toISOString() }).eq('published', false).gte('shift_date', f).lte('shift_date', t).select();
-    if (error) return fail(error);
-    (data || []).forEach(r => mergeRow(S.shifts, r));
-    renderShifts(); renderClock();
-    toast('Vagtplanen er udgivet til personalet (' + n + ' vagter).', 'ok');
-}
-
-/* ---- vagtbytte: 100 % i appen ---- */
-async function loadSwaps() {
-    try {
-        const since = fmtDate(addDays(new Date(), -8));
-        const r = await sb.from('shift_swaps').select('*').gte('shift_date', since).order('created_at', { ascending: false }).limit(300);
-        if (r.error) throw r.error;
-        S.swaps = r.data || []; S.swapsReady = true;
-    } catch (e) { S.swaps = []; S.swapsReady = false; }
-}
-async function refreshShifts() {
-    const r = S.range.shifts; if (!r) return;
-    const { data, error } = await sb.from('shifts').select('*').gte('shift_date', r.from).lte('shift_date', r.to).limit(5000);
-    if (error) return;
-    const ids = new Set((data || []).map(x => x.id));
-    for (let i = S.shifts.length - 1; i >= 0; i--) { const x = S.shifts[i]; if (x.shift_date >= r.from && x.shift_date <= r.to && !ids.has(x.id)) S.shifts.splice(i, 1); }
-    (data || []).forEach(row => mergeRow(S.shifts, row));
-}
-const swapLive = w => w.status === 'open' || w.status === 'pending';
-const swapOfShift = id => S.swaps.find(w => w.shift_id === id && swapLive(w));
-function swapLine(w) {
-    const d = parseDate(w.shift_date), r = w.role_id ? roleOf(w.role_id) : null, p = w.project_id ? proj(w.project_id) : null;
-    return DAYS_SHORT[(d.getDay() + 6) % 7] + ' ' + dkDate(d) + ' · ' + (hhmm(w.start_time) || '--') + '–' + (hhmm(w.end_time) || '--') + (r ? ' · ' + r.name : '') + (p ? ' · ' + projShort(p) : '');
-}
-function swapStatusText(w) {
-    const who = w.to_user ? 'til ' + firstName(userName(w.to_user)) : 'til kolleger';
-    if (w.status === 'open') return 'Tilbudt ' + who + ' – venter på svar';
-    if (w.status === 'pending') return firstName(userName(w.accepted_by)) + ' vil tage vagten – venter på leder';
-    if (w.status === 'approved') return 'Bytte godkendt – ' + firstName(userName(w.accepted_by)) + ' har vagten nu';
-    if (w.status === 'rejected') return 'Bytte afvist af leder – vagten er stadig din';
-    if (w.status === 'declined') return firstName(userName(w.to_user)) + ' sagde nej – vagten er stadig din';
-    return 'Trukket tilbage';
-}
-function swapInboxHtml() {
-    if (!S.swapsReady || !hasShifts()) return '';
-    const me = myId(), mgr = isManager(), btn = 'px-4 py-3 rounded-xl text-sm font-black';
-    const incoming = S.swaps.filter(w => w.status === 'open' && w.from_user !== me && (w.to_user === me || (!w.to_user && !mgr)));
-    const week = fmtDate(addDays(new Date(), -7));
-    const mine = S.swaps.filter(w => w.from_user === me && (swapLive(w) || (w.status !== 'cancelled' && (w.decided_at || w.created_at || '').slice(0, 10) >= week))).slice(0, 4);
-    if (!incoming.length && !mine.length) return '';
-    let h = '<div data-swaps class="space-y-2">';
-    h += incoming.map(w => `<div data-swap-in="${w.id}" class="rounded-2xl border-2 border-orange-500/70 bg-orange-950/20 p-3 space-y-2"><p class="text-[10px] font-black uppercase text-orange-300">${w.to_user ? 'Vagtbytte til dig' : 'Ledig vagt'}</p>` +
-        `<p class="text-sm font-black text-white">${esc(firstName(userName(w.from_user)))} ${w.to_user ? 'giver dig en vagt' : 'tilbyder en vagt'}</p><p class="text-xs text-orange-200 font-bold">${esc(swapLine(w))}</p>` +
-        `<div class="flex gap-2"><button data-act="swap-take" data-id="${w.id}" class="flex-1 ${btn} bg-emerald-600 text-white"><i class="fa-solid fa-check mr-1"></i>${w.to_user ? 'Accepter bytte' : 'Tag vagt'}</button>` +
-        (w.to_user ? `<button data-act="swap-decline" data-id="${w.id}" class="${btn} bg-gray-800 border border-gray-600 text-gray-200">Nej tak</button>` : '') + `</div></div>`).join('');
-    h += mine.map(w => `<div data-swap-mine="${w.id}" class="rounded-xl border ${swapLive(w) ? 'border-amber-500/50 bg-amber-950/20' : 'border-gray-700 bg-gray-900/60'} p-3 flex items-center justify-between gap-2"><div class="min-w-0"><p class="text-[11px] font-black ${swapLive(w) ? 'text-amber-300' : 'text-gray-300'}">${esc(swapStatusText(w))}</p><p class="text-[11px] text-gray-400">${esc(swapLine(w))}</p></div>` +
-        (swapLive(w) ? `<button data-act="swap-cancel" data-id="${w.id}" class="shrink-0 px-3 py-2 rounded-lg text-[11px] font-black bg-gray-800 border border-gray-600 text-gray-100">Træk tilbage</button>` : '') + `</div>`).join('');
-    return h + '</div>';
-}
-function swapApprovalsHtml() {
-    if (!S.swapsReady || !hasShifts() || !isManager()) return '';
-    const pend = S.swaps.filter(w => w.status === 'pending'), open = S.swaps.filter(w => w.status === 'open');
-    if (!pend.length && !open.length) return '';
-    const btn = 'px-4 py-3 rounded-xl text-sm font-black';
-    let h = `<div data-swap-admin class="rounded-2xl border-2 ${pend.length ? 'border-amber-500/70 bg-amber-950/25' : 'border-gray-700 bg-gray-900/50'} p-3 space-y-2"><p class="text-sm font-black ${pend.length ? 'text-amber-200' : 'text-gray-200'}"><i class="fa-solid fa-right-left mr-2"></i>Vagtbytte${pend.length ? ' til godkendelse (' + pend.length + ')' : ''}</p>`;
-    h += pend.map(w => `<div data-swap-pending="${w.id}" class="rounded-xl bg-gray-900/80 border border-gray-700 p-3 space-y-2"><p class="text-sm font-black text-white">${esc(userName(w.from_user))} <i class="fa-solid fa-arrow-right text-orange-400 mx-1"></i> ${esc(userName(w.accepted_by))}</p><p class="text-xs text-gray-300 font-bold">${esc(swapLine(w))}</p>` +
-        `<div class="flex gap-2"><button data-act="swap-approve" data-id="${w.id}" class="flex-1 ${btn} bg-emerald-600 text-white"><i class="fa-solid fa-check mr-1"></i>Godkend</button><button data-act="swap-reject" data-id="${w.id}" class="${btn} bg-red-950/60 border border-red-700/50 text-red-300">Afvis</button></div></div>`).join('');
-    h += open.map(w => `<div class="flex items-center justify-between gap-2 text-[11px] text-gray-400 border border-gray-800 rounded-lg px-3 py-2"><span class="min-w-0 truncate">${esc(userName(w.from_user))} ${w.to_user ? 'tilbyder ' + esc(firstName(userName(w.to_user))) : 'tilbyder til kolleger'} · ${esc(swapLine(w))}</span><button data-act="swap-cancel" data-id="${w.id}" class="shrink-0 text-gray-300 font-black underline">Annuller</button></div>`).join('');
-    return h + '</div>';
-}
-function swapNeedsSql() { toast('Vagtbytte kræver, at unisjak_pro.sql er kørt i Supabase.'); }
-async function swapRpc(fn, args) {
-    const r = await sb.rpc(fn, args);
-    if (r.error) {
-        if (r.error.code === 'PGRST202' || /Could not find the function|schema cache/i.test(r.error.message || '')) { swapNeedsSql(); return null; }
-        fail(r.error); return null;
-    }
-    return r;
-}
-async function swapAfter() { await loadSwaps(); await refreshShifts(); renderAll(); }
-async function openSwap(shiftId) {
-    if (!S.swapsReady) return swapNeedsSql();
-    const s = S.shifts.find(x => x.id === shiftId); if (!s) return;
-    S.swapShift = shiftId;
-    $('swap-shift').innerHTML = esc(swapLine({ shift_date: s.shift_date, start_time: s.start_time, end_time: s.end_time, role_id: s.role_id, project_id: s.project_id }));
-    $('swap-body').innerHTML = '<p class="text-xs text-gray-400">Finder kolleger…</p>';
-    show('modal-swap', true);
-    const r = await swapRpc('swap_candidates', { p_shift: shiftId });
-    if (!r) return closeModal('modal-swap');
-    const list = r.data || [];
-    const big = 'w-full px-4 py-4 rounded-xl text-sm font-black text-left flex items-center justify-between';
-    $('swap-body').innerHTML = (list.length ? '<p class="lbl">Giv til en bestemt kollega</p>' + list.map(u => `<button data-act="swap-to" data-id="${shiftId}" data-to="${esc(u.user_id)}" class="${big} bg-gray-800 border border-gray-600 text-white"><span>${esc(u.full_name)}</span><i class="fa-solid fa-chevron-right text-xs text-gray-500"></i></button>`).join('')
-        : '<p class="text-xs text-amber-300 bg-amber-950/30 border border-amber-700/40 rounded-xl p-3 font-bold">Ingen kolleger kan tage vagten direkte lige nu (rolle, friønske eller anden vagt).</p>') +
-        `<p class="lbl pt-2">Eller</p><button data-act="swap-offer" data-id="${shiftId}" class="${big} brand-orange text-white"><span><i class="fa-solid fa-bullhorn mr-2"></i>Tilbyd vagt til kolleger</span><i class="fa-solid fa-chevron-right text-xs"></i></button>` +
-        '<p class="text-[10px] text-gray-500">Kun kolleger i samme afdeling med den rette rolle, uden friønske og uden anden vagt den dag kan se tilbuddet. Din leder skal godkende, før vagten flyttes.</p>';
-}
-async function swapRequest(shiftId, to) {
-    const r = await swapRpc('request_swap', { p_shift: shiftId, p_to: to || null });
-    if (!r) return;
-    closeModal('modal-swap'); await swapAfter();
-    toast(to ? 'Sendt til ' + firstName(userName(to)) + '.' : 'Vagten er tilbudt kollegerne.', 'ok');
-}
-async function swapSimple(fn, id, msg) {
-    const r = await swapRpc(fn, Object.assign({ p_swap: id }, fn === 'decide_swap' ? { p_approve: msg.approve } : {}));
-    if (!r) return;
-    await swapAfter(); toast(fn === 'decide_swap' ? msg.text : msg, 'ok');
-}
-
-/* ---- ind-/udstempling ---- */
-async function loadClock() {
-    try {
-        const since = new Date(Date.now() - 62 * 86400000).toISOString();
-        const r = await sb.from('time_clock').select('*').gte('clock_in', since).order('clock_in', { ascending: false }).limit(3000);
-        if (r.error) throw r.error;
-        S.clock = r.data || []; S.clockReady = true;
-    } catch (e) { S.clock = []; S.clockReady = false; }
-}
-const openClockOf = uid => S.clock.find(c => c.user_id === uid && !c.clock_out);
-const hmOf = iso => { const d = new Date(iso); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
-function shiftStartAt(s) { return s && s.start_time ? new Date(s.shift_date + 'T' + hhmm(s.start_time) + ':00') : null; }
-function durLabel(ms) { const m = Math.max(0, Math.floor(ms / 60000)); return m >= 60 ? Math.floor(m / 60) + ' t ' + (m % 60) + ' min' : m + ' min'; }
-function lateBadge(c) {
-    if (c.late_minutes == null) return '';
-    if (c.late_minutes > 2) return `<span class="text-[10px] font-black text-red-300 bg-red-950/50 border border-red-700/40 rounded px-1.5 py-0.5">${c.late_minutes} min for sent</span>`;
-    if (c.late_minutes < -2) return `<span class="text-[10px] font-black text-sky-300 bg-sky-950/50 border border-sky-700/40 rounded px-1.5 py-0.5">${-c.late_minutes} min tidligt</span>`;
-    return '<span class="text-[10px] font-black text-emerald-300 bg-emerald-950/50 border border-emerald-700/40 rounded px-1.5 py-0.5">Til tiden</span>';
-}
-function clockRoleLine(c) {
-    const r = c.role_id ? roleOf(c.role_id) : null, p = c.project_id ? proj(c.project_id) : null;
-    return [r && r.name, p && projShort(p)].filter(Boolean).join(' · ');
-}
-function myClockCard() {
-    const me = myId(), todayStr = fmtDate(new Date()), open = openClockOf(me);
-    const sh = shiftOf(me, todayStr), now = Date.now();
-    const done = S.clock.filter(c => c.user_id === me && c.clock_out && fmtDate(new Date(c.clock_in)) === todayStr);
-    const box = 'rounded-2xl border p-4 space-y-3 shadow-lg';
-    if (open) {
-        return `<div class="${box} bg-emerald-950/40 border-emerald-600/50"><div class="flex items-center justify-between"><div><p class="text-[11px] font-black uppercase text-emerald-300"><i class="fa-solid fa-circle fa-beat-fade text-[8px] mr-1.5"></i>Du er på vagt</p><p class="text-white font-black text-lg">Ind kl. ${hmOf(open.clock_in)}</p><p class="text-xs text-gray-300">${esc(clockRoleLine(open) || 'Uden vagt')} · ${durLabel(now - new Date(open.clock_in))}</p></div>${lateBadge(open)}</div>` +
-            `<button data-act="clock-out" data-id="${open.id}" class="w-full bg-red-600 hover:bg-red-500 text-white py-5 rounded-2xl font-black text-lg shadow-lg active:scale-95 transition"><i class="fa-solid fa-stop mr-2"></i>Stempl ud</button></div>`;
-    }
-    if (sh && !done.length) {
-        const st = shiftStartAt(sh), diff = st ? Math.round((st - now) / 60000) : null;
-        const sub = diff == null ? '' : (diff > 0 ? 'Starter om ' + durLabel(diff * 60000) : (diff < -2 ? -diff + ' min siden vagten startede' : 'Vagten starter nu'));
-        return `<div class="${box} bg-card border-card"><div><p class="text-[11px] font-black uppercase text-orange-400">Din vagt i dag</p><p class="text-white font-black text-lg">${hhmm(sh.start_time) || '--'}–${hhmm(sh.end_time) || '--'}</p><p class="text-xs text-gray-400">${esc(shiftLine(sh) || 'Vagt')}${sub ? ' · ' + sub : ''}</p></div>` +
-            `<button data-act="clock-in" class="w-full bg-emerald-500 hover:bg-emerald-400 text-gray-950 py-5 rounded-2xl font-black text-lg shadow-lg active:scale-95 transition"><i class="fa-solid fa-play mr-2"></i>Stempl ind på vagt</button></div>`;
-    }
-    if (done.length) {
-        const c = done[0], min = Math.round((new Date(c.clock_out) - new Date(c.clock_in)) / 60000);
-        return `<div class="${box} bg-card border-card"><p class="text-xs text-gray-300"><i class="fa-solid fa-circle-check text-emerald-400 mr-1.5"></i>Stemplet ud kl. ${hmOf(c.clock_out)} · ${durLabel(min * 60000)} i dag</p><button data-act="clock-in" class="w-full bg-gray-800 border border-gray-700 text-gray-200 py-3 rounded-xl font-bold text-sm">Stempl ind igen</button></div>`;
-    }
-    return `<div class="${box} bg-card border-card"><p class="text-xs text-gray-400">Ingen vagt i dag.</p><button data-act="clock-in" class="w-full bg-gray-800 border border-gray-700 text-gray-200 py-3 rounded-xl font-bold text-sm">Stempl ind uden vagt</button></div>`;
-}
-function shiftEndAt(s) {
-    const st = shiftStartAt(s); if (!st || !s.end_time) return null;
-    let en = new Date(s.shift_date + 'T' + hhmm(s.end_time) + ':00');
-    if (en <= st) en = new Date(en.getTime() + 86400000);
-    return en;
-}
-/* Alarmer: glemt indstempling (vagt startet) og glemt udstempling (efter planlagt slut / fra tidligere dag) */
-function clockAlarms() {
-    const now = Date.now(), todayStr = fmtDate(new Date()), active = id => { const p = S.profiles.find(x => x.id === id); return p && p.active; };
-    const missIn = S.shifts.filter(s => s.shift_date === todayStr && s.start_time && isPublished(s) && active(s.user_id)).filter(s => {
-        const st = shiftStartAt(s), en = shiftEndAt(s);
-        if (!st || now < st.getTime() + 5 * 60000) return false;
-        if (en && now > en.getTime()) return false;
-        return !S.clock.some(c => c.user_id === s.user_id && (fmtDate(new Date(c.clock_in)) === todayStr || !c.clock_out));
-    }).map(s => ({ s, st: shiftStartAt(s) }));
-    const missOut = S.clock.filter(c => !c.clock_out).map(c => {
-        const sh = (c.shift_id && S.shifts.find(x => x.id === c.shift_id)) || shiftOf(c.user_id, fmtDate(new Date(c.clock_in)));
-        let en = sh ? shiftEndAt(sh) : null;
-        if (en && en.getTime() <= new Date(c.clock_in).getTime()) en = null;
-        const old = fmtDate(new Date(c.clock_in)) < todayStr;
-        const late = en ? now > en.getTime() + 10 * 60000 : old;
-        return late ? { c, en } : null;
-    }).filter(Boolean);
-    return { missIn, missOut };
-}
-function alarmHtml() {
-    const { missIn, missOut } = clockAlarms(), now = Date.now(), n = missIn.length + missOut.length;
-    if (!n) return '';
-    const row = (body, btns) => `<div class="flex flex-wrap items-center justify-between gap-2 bg-red-950/40 border border-red-600/50 rounded-xl px-3 py-2.5"><div class="min-w-0">${body}</div><div class="flex gap-1.5 shrink-0">${btns}</div></div>`;
-    const b1 = 'px-3 py-2 rounded-lg text-[11px] font-black', go = b1 + ' bg-orange-600 hover:bg-orange-500 text-white', man = b1 + ' bg-gray-800 border border-gray-700 text-gray-100';
-    return `<div data-alarm class="rounded-2xl border-2 border-red-500/70 bg-red-950/30 p-3 space-y-2"><p class="text-sm font-black text-red-200"><i class="fa-solid fa-triangle-exclamation mr-2"></i>Stemplingsalarm (${n})</p>` +
-        missIn.map(({ s, st }) => row(`<p class="text-[10px] font-black uppercase text-red-300">Mangler indstempling</p><p class="text-sm font-bold text-white truncate">${esc(userName(s.user_id))}</p><p class="text-[11px] text-red-100">Skulle starte kl. ${hhmm(s.start_time)} · ${durLabel(now - st.getTime())} siden${shiftLine(s) ? ' · ' + esc(shiftLine(s)) : ''}</p>`,
-            `<button data-act="clock-fix-in" data-shift="${s.id}" class="${go}">Stempl ind kl. ${hhmm(s.start_time)}</button><button data-act="clock-edit" data-id="" data-user="${s.user_id}" data-shift="${s.id}" class="${man}">Manuelt</button>`)).join('') +
-        missOut.map(({ c, en }) => row(`<p class="text-[10px] font-black uppercase text-red-300">Mangler udstempling</p><p class="text-sm font-bold text-white truncate">${esc(userName(c.user_id))}</p><p class="text-[11px] text-red-100">Ind kl. ${hmOf(c.clock_in)}${fmtDate(new Date(c.clock_in)) !== fmtDate(new Date()) ? ' (' + dkDate(new Date(c.clock_in)) + ')' : ''}${en ? ' · skulle slutte kl. ' + hmOf(en) : ' · ingen planlagt slut'}</p>`,
-            (en ? `<button data-act="clock-fix-out" data-id="${c.id}" class="${go}">Afslut kl. ${hmOf(en)}</button>` : '') + `<button data-act="clock-edit" data-id="${c.id}" class="${man}">Manuelt</button>`)).join('') + `</div>`;
-}
-async function clockFixIn(shiftId) {
-    const s = S.shifts.find(x => x.id === shiftId); if (!s) return;
-    await clockIn({ user_id: s.user_id, shift_id: s.id, clock_in: shiftStartAt(s).toISOString() });
-}
-async function clockFixOut(id) {
-    const c = S.clock.find(x => x.id === id); if (!c || c.clock_out) return;
-    const sh = (c.shift_id && S.shifts.find(x => x.id === c.shift_id)) || shiftOf(c.user_id, fmtDate(new Date(c.clock_in)));
-    const en = sh ? shiftEndAt(sh) : null;
-    if (!en || en <= new Date(c.clock_in)) return openClockEdit(id);
-    const { data, error } = await sb.from('time_clock').update({ clock_out: en.toISOString() }).eq('id', id).select().single();
-    if (error) return fail(error);
-    mergeRow(S.clock, data); await clockToTimeEntry(data); renderAll();
-    toast('Afsluttet kl. ' + hmOf(data.clock_out) + ' – timerne er oprettet.', 'ok');
-}
-function onNowHtml() {
-    const now = Date.now(), open = S.clock.filter(c => !c.clock_out).sort((a, b) => (a.clock_in < b.clock_in ? -1 : 1));
-    let h = `<div class="bg-card border border-card rounded-2xl p-4 space-y-3"><div class="flex items-center justify-between"><h3 class="font-black text-white text-sm flex items-center"><i class="fa-solid fa-circle fa-beat-fade text-emerald-400 text-[8px] mr-2"></i>På vagt nu <span class="ml-2 text-emerald-300">${open.length}</span></h3><button data-act="clock-edit" data-id="" class="bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 px-3 py-2 rounded-lg text-[11px] font-bold"><i class="fa-solid fa-pen mr-1"></i>Manuel stempling</button></div>`;
-    h += open.length ? `<div class="space-y-1.5">` + open.map(c => `<div class="flex items-center justify-between gap-2 bg-gray-900/70 border border-gray-800 rounded-xl px-3 py-2"><div class="min-w-0"><p class="text-sm font-bold text-white truncate">${esc(userName(c.user_id))}</p><p class="text-[11px] text-gray-400 truncate">${esc(clockRoleLine(c) || 'Uden vagt')} · ind kl. ${hmOf(c.clock_in)} · ${durLabel(now - new Date(c.clock_in))}</p></div><div class="flex items-center gap-1.5 shrink-0">${lateBadge(c)}<button data-act="clock-out" data-id="${c.id}" class="bg-red-950/60 border border-red-700/50 text-red-300 px-2.5 py-1.5 rounded-lg text-[11px] font-black">Ud</button><button data-act="clock-edit" data-id="${c.id}" class="text-gray-500 hover:text-orange-400 p-1.5"><i class="fa-solid fa-pen text-xs"></i></button></div></div>`).join('') + `</div>` : '<p class="text-xs text-gray-500">Ingen er stemplet ind lige nu.</p>';
-    return h + '</div>';
-}
-function todayPlanHtml() {
-    const now = Date.now(), ds = fmtDate(new Date()), d = new Date();
-    const ss = S.shifts.filter(s => s.shift_date === ds).sort((a, b) => hhmm(a.start_time).localeCompare(hhmm(b.start_time)) || userName(a.user_id).localeCompare(userName(b.user_id), 'da'));
-    const miss = new Set(clockAlarms().missIn.map(x => x.s.id));
-    const status = s => {
-        const cs = S.clock.filter(c => c.user_id === s.user_id && fmtDate(new Date(c.clock_in)) === ds);
-        const open = cs.find(c => !c.clock_out), done = cs.find(c => c.clock_out);
-        if (open) return `<span class="text-[10px] font-black text-emerald-300 bg-emerald-950/50 border border-emerald-700/40 rounded px-1.5 py-0.5">På vagt · ind ${hmOf(open.clock_in)}</span>`;
-        if (done) return `<span class="text-[10px] font-black text-gray-300 bg-gray-800 border border-gray-700 rounded px-1.5 py-0.5">Færdig ${hmOf(done.clock_in)}–${hmOf(done.clock_out)}</span>`;
-        if (miss.has(s.id)) return '<span class="text-[10px] font-black text-red-200 bg-red-950/60 border border-red-600/60 rounded px-1.5 py-0.5">Mangler indstempling</span>';
-        const st = shiftStartAt(s);
-        return st && now < st.getTime() ? '<span class="text-[10px] font-black text-sky-300 bg-sky-950/50 border border-sky-700/40 rounded px-1.5 py-0.5">Kommer</span>' : '<span class="text-[10px] font-black text-gray-400">Ikke mødt</span>';
-    };
-    const open = openRolesOn(ds);
-    let h = `<div class="bg-card border border-card rounded-2xl p-4 space-y-3"><div class="flex items-center justify-between"><h3 class="font-black text-white text-sm"><i class="fa-solid fa-calendar-day text-sky-400 mr-2"></i>Dagens vagtplan <span class="text-gray-400 font-bold text-xs">· ${DAYS_SHORT[(d.getDay() + 6) % 7]} ${dkDate(d)}</span></h3><span class="text-[11px] text-gray-400 font-bold">${ss.length} vagt${ss.length === 1 ? '' : 'er'}</span></div>`;
-    h += ss.length ? `<div class="space-y-1.5">` + ss.map(s => { const r = s.role_id ? roleOf(s.role_id) : null; return `<div class="flex items-center justify-between gap-2 bg-gray-900/70 border border-gray-800 rounded-xl px-3 py-2"><div class="min-w-0"><p class="text-sm font-bold text-white truncate">${esc(userName(s.user_id))}${!isPublished(s) ? ' <span class="text-[9px] text-amber-300 font-black">KLADDE</span>' : ''}</p><p class="text-[11px] text-gray-400 truncate"><span class="text-white font-black">${hhmm(s.start_time) || '--'}–${hhmm(s.end_time) || '--'}</span>${r ? ` · <span class="font-black px-1.5 rounded border" style="${roleStyle(r.id)}">${esc(r.name)}</span>` : ''}${s.project_id && proj(s.project_id) ? ' · ' + esc(projShort(proj(s.project_id))) : ''}</p></div><div class="shrink-0">${status(s)}</div></div>`; }).join('') + `</div>` : '<p class="text-xs text-gray-500">Ingen vagter planlagt i dag.</p>';
-    if (open.length) h += `<div class="space-y-1.5"><p class="text-[11px] font-black text-red-300 uppercase">Åbne vagter</p>` + open.map(o => `<div class="rounded-xl border-2 border-dashed border-red-500/70 bg-red-950/20 px-3 py-2 text-xs font-black text-red-300 flex justify-between"><span>${esc(o.role.name)} · ${hhmm(o.role.start_time)}–${hhmm(o.role.end_time)}</span><span>${o.miss} mangler</span></div>`).join('') + `</div>`;
-    return h + '</div>';
-}
-function renderClock() {
-    const on = hasShifts(), mgr = isManager(), ok = on && S.clockReady;
-    const mine = ok ? myClockCard() : '';
-    const alarm = ok && mgr ? alarmHtml() : '', live = ok && mgr ? onNowHtml() : '', plan = ok && mgr ? todayPlanHtml() : '';
-    const needSql = on && !S.clockReady && mgr ? '<p class="text-xs text-amber-300 font-bold bg-amber-950/30 border border-amber-700/40 rounded-xl p-3">Kør unisjak_pro.sql i Supabase for at aktivere ind-/udstempling.</p>' : '';
-    const swapAll = on ? swapApprovalsHtml() + swapInboxHtml() : '';
-    const wrap = h => h.trim() ? `<div class="space-y-3">${h}</div>` : '';
-    const set = (id, h) => { const el = $(id); if (!el) return; if (el.innerHTML !== h) el.innerHTML = h; el.classList.toggle('hidden', !h); };
-    const shiftsTop = wrap(swapAll + alarm + live + mine + needSql);
-    set('pc-clock-panel', on ? shiftsTop : '');
-    set('m-clock-shifts', on ? shiftsTop : '');
-    set('m-clock-home', on ? wrap(swapAll + alarm + mine + live + plan) : '');
-    set('pc-overview-butik', on && mgr ? wrap(swapAll + alarm + `<div class="grid grid-cols-2 gap-6">${live}${plan}</div>` + needSql) : '');
-}
-setInterval(() => { if (S.started && hasShifts() && S.clockReady) renderClock(); }, 30000);
-
-async function clockIn(extra) {
-    if (!S.clockReady) return toast('Ind-/udstempling kræver, at unisjak_pro.sql er kørt i Supabase.');
-    const me = myId(), uid = (extra && extra.user_id) || me;
-    if (openClockOf(uid)) return toast('Allerede stemplet ind.', 'info');
-    const sh = (extra && extra.shift_id && S.shifts.find(x => x.id === extra.shift_id)) || shiftOf(uid, fmtDate(new Date()));
-    const st = shiftStartAt(sh);
-    const row = Object.assign({ company_id: S.profile.company_id, user_id: uid, shift_id: sh ? sh.id : null, project_id: sh ? sh.project_id : null, role_id: sh ? sh.role_id : null, planned_start: st ? st.toISOString() : null }, extra || {});
-    const { data, error } = await sb.from('time_clock').insert(row).select().single();
-    if (error) return fail(error);
-    mergeRow(S.clock, data); renderClock();
-    toast('Stemplet ind kl. ' + hmOf(data.clock_in), 'ok');
-}
-async function clockToTimeEntry(c) {
-    if (!c.clock_out || c.time_entry_id) return null;
-    const pid = c.project_id || S.currentProject;
-    if (!pid) { toast('Stemplet ud – opret/vælg en ' + placeW() + ' for at få timerne med i timeregnskabet.', 'info'); return null; }
-    const a = new Date(c.clock_in), b = new Date(c.clock_out);
-    const hrs = Math.min(24, Math.max(0.01, Math.round((b - a) / 36000) / 100));
-    const t = d => pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':00';
-    const r = await sb.from('time_entries').insert({ company_id: c.company_id, project_id: pid, user_id: c.user_id, work_date: fmtDate(a), start_time: t(a), end_time: t(b), break_minutes: 0, hours: hrs, notes: 'Stemplet' }).select().single();
-    if (r.error) { toast('Stemplet ud, men timerne kunne ikke oprettes: ' + errText(r.error)); return null; }
-    mergeRow(S.time, r.data);
-    const u = await sb.from('time_clock').update({ time_entry_id: r.data.id }).eq('id', c.id).select().single();
-    if (!u.error) mergeRow(S.clock, u.data);
-    return r.data;
-}
-async function clockOut(id) {
-    const c = S.clock.find(x => x.id === id); if (!c || c.clock_out) return;
-    const { data, error } = await sb.from('time_clock').update({ clock_out: new Date().toISOString() }).eq('id', id).select().single();
-    if (error) return fail(error);
-    mergeRow(S.clock, data);
-    await clockToTimeEntry(data);
-    renderAll();
-    toast('Stemplet ud kl. ' + hmOf(data.clock_out), 'ok');
-}
-function openClockEdit(id, userId, shiftId) {
-    const c = id ? S.clock.find(x => x.id === id) : null;
-    S.clockEdit = { id: id || null, shiftId: shiftId || null };
-    const people = S.profiles.filter(p => p.active).sort((a, b) => a.full_name.localeCompare(b.full_name, 'da'));
-    $('ck-user').innerHTML = people.map(p => `<option value="${esc(p.id)}">${esc(p.full_name)}</option>`).join('');
-    const sh = shiftId ? S.shifts.find(x => x.id === shiftId) : null;
-    $('ck-user').value = c ? c.user_id : (userId || (sh && sh.user_id) || (people[0] && people[0].id) || '');
-    $('ck-user').disabled = !!c;
-    const base = c ? new Date(c.clock_in) : (sh && shiftStartAt(sh)) || new Date();
-    $('ck-date').value = fmtDate(base);
-    $('ck-in').value = pad(base.getHours()) + ':' + pad(base.getMinutes());
-    $('ck-out').value = c && c.clock_out ? hmOf(c.clock_out) : '';
-    $('ck-note').value = c ? (c.note || '') : '';
-    $('ck-title').textContent = c ? 'Ret stempling' : 'Manuel stempling';
-    show('btn-clock-delete', !!c);
-    show('modal-clock', true);
-}
-async function saveClockEdit(btn) {
-    const E = S.clockEdit; if (!E) return;
-    const uid = $('ck-user').value, d = $('ck-date').value, tin = $('ck-in').value, tout = $('ck-out').value;
-    if (!uid || !d || !tin) return toast('Vælg medarbejder, dato og indtid.');
-    const a = new Date(d + 'T' + tin + ':00'); let b = null;
-    if (tout) { b = new Date(d + 'T' + tout + ':00'); if (b <= a) b = new Date(b.getTime() + 86400000); }
-    if (b && b - a > 24 * 3600000) return toast('Vagten kan højst være 24 timer.');
-    btn.disabled = true;
-    try {
-        const ex = E.id ? S.clock.find(x => x.id === E.id) : null;
-        const payload = { clock_in: a.toISOString(), clock_out: b ? b.toISOString() : null, note: $('ck-note').value.trim() || null };
-        let res;
-        if (ex) res = await sb.from('time_clock').update(payload).eq('id', ex.id).select().single();
-        else {
-            const sh = (E.shiftId && S.shifts.find(x => x.id === E.shiftId)) || shiftOf(uid, d);
-            const st = shiftStartAt(sh);
-            res = await sb.from('time_clock').insert(Object.assign({ company_id: S.profile.company_id, user_id: uid, shift_id: sh ? sh.id : null, project_id: sh ? sh.project_id : null, role_id: sh ? sh.role_id : null, planned_start: st ? st.toISOString() : null }, payload)).select().single();
-        }
-        if (res.error) throw res.error;
-        mergeRow(S.clock, res.data);
-        const c = res.data;
-        if (c.clock_out) {
-            if (c.time_entry_id) {
-                const hrs = Math.min(24, Math.max(0.01, Math.round((new Date(c.clock_out) - new Date(c.clock_in)) / 36000) / 100));
-                const t = x => pad(x.getHours()) + ':' + pad(x.getMinutes()) + ':00';
-                const u = await sb.from('time_entries').update({ work_date: fmtDate(new Date(c.clock_in)), start_time: t(new Date(c.clock_in)), end_time: t(new Date(c.clock_out)), hours: hrs }).eq('id', c.time_entry_id).select().single();
-                if (!u.error && u.data) mergeRow(S.time, u.data);
-            } else await clockToTimeEntry(c);
-        }
-        closeModal('modal-clock'); renderAll();
-    } catch (e) { fail(e); }
-    btn.disabled = false;
-}
-async function deleteClock(btn) {
-    const E = S.clockEdit, c = E && E.id && S.clock.find(x => x.id === E.id); if (!c || !confirm('Slet stemplingen?')) return;
-    btn.disabled = true;
-    const { error } = await sb.from('time_clock').delete().eq('id', c.id);
-    btn.disabled = false;
-    if (error) return fail(error);
-    dropRow(S.clock, c); closeModal('modal-clock'); renderClock();
-}
-
-async function changeShiftWeek(dir) {
-    S.shiftOffset += dir;
-    scheduleRender();
-    const m = shiftMonday();
-    try { await ensureRange('shifts', m, addDays(m, 6)); scheduleRender(); } catch (e) { fail(e); }
-}
-function onShiftRoleChange() {
-    const r = roleOf($('shift-role').value);
-    if (r && r.start_time) { $('shift-start').value = hhmm(r.start_time); $('shift-end').value = hhmm(r.end_time); }
-}
-function openShiftModal(userId, ds) {
-    S.editShift = { userId, ds };
-    const d = parseDate(ds);
-    const ex = shiftOf(userId, ds);
-    $('shift-modal-title').textContent = 'Vagt – ' + userName(userId);
-    $('shift-modal-sub').textContent = DAYS[(d.getDay() + 6) % 7] + ' ' + dkDate(d);
-    const projs = activeProjects().slice();
-    if (ex && ex.project_id && !projs.find(p => p.id === ex.project_id) && proj(ex.project_id)) projs.push(proj(ex.project_id));
-    $('shift-project').innerHTML = '<option value="">Ingen sag / andet</option>' + projs.map(p => `<option value="${esc(p.id)}">${esc(projLabel(p))}</option>`).join('');
-    $('shift-project').value = ex ? (ex.project_id || '') : (S.currentProject || '');
-    $('shift-role').innerHTML = '<option value="">Ingen rolle</option>' + S.roles.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');
-    $('shift-role').value = ex ? (ex.role_id || '') : '';
-    show('shift-role-wrap', S.planReady && S.roles.length > 0);
-    $('shift-start').value = (ex && hhmm(ex.start_time)) || '06:00';
-    $('shift-end').value = (ex && hhmm(ex.end_time)) || '15:30';
-    $('shift-note').value = ex ? (ex.note || '') : '';
-    show('btn-shift-delete', !!ex);
-    show('modal-shift', true);
-}
-async function saveShift(btn) {
-    if (!S.editShift) return;
-    const { userId, ds } = S.editShift;
-    btn.disabled = true;
-    try {
-        const row = {
-            company_id: S.profile.company_id, user_id: userId, shift_date: ds,
-            project_id: $('shift-project').value || null,
-            start_time: $('shift-start').value || null, end_time: $('shift-end').value || null,
-            note: $('shift-note').value.trim() || null
-        };
-        if (S.planReady) row.role_id = $('shift-role').value || null;
-        if (!shiftOf(userId, ds)) Object.assign(row, draftFlag());   // nye vagter er kladde, til du udgiver
-        const { data, error } = await shiftWrite(row, pl => sb.from('shifts').upsert(pl, { onConflict: 'user_id,shift_date' }).select().single());
-        if (error) throw error;
-        mergeRow(S.shifts, data);
-        closeModal('modal-shift');
-        renderShifts();
-    } catch (e) { fail(e); }
-    btn.disabled = false;
-}
-async function deleteShift(btn) {
-    if (!S.editShift) return;
-    const ex = shiftOf(S.editShift.userId, S.editShift.ds);
-    if (!ex) return closeModal('modal-shift');
-    btn.disabled = true;
-    try {
-        const { error } = await sb.from('shifts').delete().eq('id', ex.id);
-        if (error) throw error;
-        dropRow(S.shifts, ex);
-        closeModal('modal-shift');
-        renderShifts();
-    } catch (e) { fail(e); }
-    btn.disabled = false;
-}
-async function copyLastWeek() {
-    const mon = shiftMonday(), prev = addDays(mon, -7);
-    try {
-        await ensureRange('shifts', prev, addDays(mon, 6));
-        const from = fmtDate(prev), to = fmtDate(mon);
-        const rows = S.shifts.filter(s => s.shift_date >= from && s.shift_date < to).map(s => ({
-            company_id: S.profile.company_id, user_id: s.user_id, project_id: s.project_id,
-            shift_date: fmtDate(addDays(parseDate(s.shift_date), 7)), start_time: s.start_time, end_time: s.end_time, note: s.note, role_id: s.role_id, ...draftFlag()
-        })).filter(r => !shiftOf(r.user_id, r.shift_date));
-        if (!rows.length) return toast('Ingen vagter at kopiere (eller ugen er allerede udfyldt).', 'info');
-        if (!confirm('Kopiér ' + rows.length + ' vagter fra sidste uge til denne uge?')) return;
-        const { data, error } = await shiftWrite(rows, pl => sb.from('shifts').insert(pl).select());
-        if (error) throw error;
-        (data || []).forEach(r => mergeRow(S.shifts, r));
-        renderShifts();
-        toast(rows.length + ' vagter kopieret som kladde – tryk Udgiv, når planen er klar.', 'ok');
-    } catch (e) { fail(e); }
-}
-
 /* ---- hold & indstillinger ---- */
 /* ---- VIRKSOMHEDSLOGO (til PDF'er) ---- */
 const b64ToBytes = b => { const bin = atob(b), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
@@ -3765,12 +3059,6 @@ function teamHtml() {
     if (admin) h += `<div class="${box} md:col-span-2"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-image text-orange-500 mr-2"></i>Virksomhedslogo</h3>` +
         logoBoxHtml(S.logo && S.logo.b64, 'logo-file', 'logo-del', 'Vises øverst på alle PDF\'er sammen med virksomhedsnavnet og teksten "Genereret af UniSjak.dk". PNG eller JPG.') + `</div>`;
     if (mgr) {
-        if (admin && hasShifts()) {
-            h += `<div class="${box} md:col-span-2"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-people-group text-orange-500 mr-2"></i>Vagtroller</h3>` +
-                `<p class="text-xs text-gray-400">Opret og tilpas roller som Åbne, Lukke, Bar, Køkken og Opvask – med tider og behov pr. dag. Bruges af auto-planen.</p>` +
-                (S.planReady ? `<div class="flex flex-wrap gap-1.5">${S.roles.map(r => `<span class="chip chip-on">${esc(r.name)} ${esc(hhmm(r.start_time))}–${esc(hhmm(r.end_time))} ×${r.needed}</span>`).join('') || '<span class="text-xs text-gray-500">Ingen roller endnu.</span>'}</div>` : '<p class="text-xs text-amber-300 font-bold">Kør unisjak_vagtplan.sql i Supabase for at aktivere roller og friønsker.</p>') +
-                `<button data-act="open-roles" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm">Opret og tilpas roller</button></div>`;
-        }
         if ((admin || loen) && !skovCo()) h += `<div class="${box}"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-file-invoice-dollar text-orange-500 mr-2"></i>Løn &amp; fravær</h3>` +
             (S.payReady ? `<p class="text-xs text-gray-400">Registrér syg, ferie m.m. og hent godkendte timer som data til lønsystemet. Medarbejdernummer skrives på hver medarbejder nedenfor.</p><div class="grid grid-cols-1 gap-2">${loen ? '' : `<button data-act="open-absence" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-bold text-sm"><i class="fa-solid fa-umbrella-beach mr-1.5 text-orange-400"></i>Registrér fravær</button>`}<button data-act="open-payexp" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-file-arrow-down mr-1.5"></i>Løn-eksport</button></div>` : '<p class="text-xs text-amber-300 font-bold">Kør den nyeste unisjak_pro.sql i Supabase for at aktivere løn og fravær.</p>') + `</div>`;
         if (admin && compactCo()) h += `<div class="${box}"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-gauge-high text-orange-500 mr-2"></i>Komprimering</h3>` +
@@ -3814,7 +3102,6 @@ function teamHtml() {
         `<p class="text-[11px] text-gray-500">Din rolle: <b class="text-orange-400">${roleLabel(me.role)}</b></p>` +
         (isGuest() && !isTilsyn() ? `<a href="https://unisjak.dk/?ref=${encodeURIComponent('gaest-' + String((S.company && S.company.name) || '').replace(/[^\p{L}\p{N} ]+/gu, '').trim().slice(0, 40))}" target="_blank" rel="noopener" class="block w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm text-center"><i class="fa-solid fa-rocket mr-1.5"></i>Brug UniSjak til dine egne sager<span class="block text-[11px] font-semibold opacity-90">30 dages gratis prøve</span></a>` : '') +
         (me.is_superadmin === true ? `<button data-act="sa-open" class="w-full bg-violet-950/50 border border-violet-700/60 text-violet-200 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-crown mr-1.5"></i>Superadmin</button>` : '') +
-        (hasShifts() ? `<button data-act="open-person" data-user="me" class="w-full bg-gray-800 border border-gray-700 text-sky-300 py-3.5 rounded-xl font-bold text-sm"><i class="fa-solid fa-calendar-xmark mr-1.5"></i>Mine friønsker</button>` : '') +
         `<button data-act="logout" class="w-full bg-red-950/60 border border-red-800 text-red-400 py-3.5 rounded-xl font-bold text-sm">Log ud</button></div>`;
     return h;
 }
@@ -4002,7 +3289,7 @@ async function empCreate() {
     } finally { btn.disabled = false; }
 }
 /* ---- Superadmin-Kontrolcenter: kunder (CRM), indbakke, kundeindstillinger (kun profiler med is_superadmin) ---- */
-const SA_MODULES = [['ks', 'KS / kvalitetssikring'], ['map', 'Byggepladskort'], ['safety', 'Sikkerhed (grøn/gul/rød)'], ['extra', 'Ekstraarbejde'], ['materials', 'Materialer'], ['time', 'Timer & stempling'], ['tasks', 'Opgaver'], ['plan', 'Planlægning'], ['conv', 'Beskeder'], ['shifts', 'Vagtplan (butik)'], ['voice', 'Indtaling (stemme)'], ['compact', 'Komprimeringskontrol (isotopmåler)'], ['website', 'Hjemmeside (tilvalg)']];
+const SA_MODULES = [['ks', 'KS / kvalitetssikring'], ['map', 'Byggepladskort'], ['safety', 'Sikkerhed (grøn/gul/rød)'], ['extra', 'Ekstraarbejde'], ['materials', 'Materialer'], ['time', 'Timer & stempling'], ['tasks', 'Opgaver'], ['plan', 'Planlægning'], ['conv', 'Beskeder'], ['voice', 'Indtaling (stemme)'], ['compact', 'Komprimeringskontrol (isotopmåler)'], ['website', 'Hjemmeside (tilvalg)']];
 const SA_LABELS = [['sag', 'Sag (ental)'], ['sager', 'Sager (flertal)'], ['ks', 'KS'], ['opgaver', 'Opgaver']];
 const SA_STAGES = [['lead', 'Lead'], ['kontaktet', 'Kontaktet'], ['tilbud', 'Tilbud'], ['proeve', 'Prøve'], ['aktiv', 'Aktiv'], ['inaktiv', 'Inaktiv'], ['tabt', 'Tabt']];
 const SA_SEG = [['', 'Ikke valgt'], ['enkeltmand', 'Enkeltmand'], ['entreprenor', 'Entreprenør'], ['offentlig', 'Offentlig'], ['butik', 'Butik / restaurant'], ['andet', 'Andet']];
@@ -4606,27 +3893,50 @@ async function saToggleAllow(el) {
 }
 const saModsHtml = m => SA_MODULES.map(([k, t]) => `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl px-3 py-2.5 cursor-pointer"><span class="text-sm font-bold text-white">${t}</span><input type="checkbox" data-sa-mod="${k}" ${(k === 'compact' || k === 'website' ? (m || {})[k] === true : (m || {})[k] !== false) ? 'checked' : ''} class="w-6 h-6 accent-orange-500"></label>`).join('');
 const saLabsHtml = l => SA_LABELS.map(([k, t]) => `<div><label class="lbl">${t}</label><input data-sa-lbl="${k}" maxlength="40" class="inp" value="${esc((l || {})[k] || '')}" placeholder="Standard"></div>`).join('');
+const SA_PKG = [['komplet', 'Udvidet', 'Alle funktioner: timer, KS, byggepladskort, materialer, opgaver, planlægning og beskeder'], ['standard', 'Standard', 'Timer og kvalitetssikring'], ['bygherre', 'Bygherre', 'Uden timer og løn'], ['skov', 'Skov', 'Afdelinger, kort og kontrol']];
+const saPkgOff = p => p === 'standard' ? PLAN_KOMPLET : p === 'bygherre' ? PLAN_FORS_OFF : p === 'skov' ? PLAN_SKOV_OFF : [];
+const SA_INFO = [['address', 'Adresse', 160], ['zip', 'Postnr.', 10], ['city', 'By', 80], ['phone', 'Telefon', 40], ['email', 'Virksomhedens e-mail', 160], ['industry', 'Branche (fra CVR)', 120], ['employees', 'Ansatte', 40], ['started', 'Startet', 20], ['ean', 'EAN-nummer', 20], ['billing_email', 'Faktura-e-mail', 160], ['contact', 'Kontaktperson', 120]];
+const saPkgSelect = cur => `<select data-sa-f="plan" class="inp" onchange="saPkgPick(this.value)">${SA_PKG.map(([k, t, d]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${t} – ${d}</option>`).join('')}</select>`;
+function saPkgPick(p) {      // pakken bestemmer, hvilke funktioner der er slået til (tilvalg ændres ikke)
+    const off = saPkgOff(p), B = $('sa-main'); if (!B) return;
+    B.querySelectorAll('[data-sa-mod]').forEach(e => { const k = e.dataset.saMod; if (k === 'compact' || k === 'website' || k === 'voice') return; e.checked = !off.includes(k); });
+}
+const saInfoHtml = (i, withCvr) => {
+    i = i || {};
+    const inp = (k, t, n) => `<div><label class="lbl">${t}</label><input data-sa-f="i_${k}" class="inp" maxlength="${n}" value="${esc(i[k] || '')}"></div>`;
+    return `<span class="lbl">Virksomhedsoplysninger</span><div class="grid grid-cols-2 gap-2">${inp('cvr', 'CVR-nummer', 8)}${inp('ean', 'EAN-nummer', 20)}</div><div>${(() => { const [k, t, n] = SA_INFO[0]; return inp(k, t, n); })()}</div>` +
+        `<div class="grid grid-cols-2 gap-2">${inp('zip', 'Postnr.', 10)}${inp('city', 'By', 80)}</div><div class="grid grid-cols-2 gap-2">${inp('phone', 'Telefon', 40)}${inp('email', 'Virksomhedens e-mail', 160)}</div>` +
+        `<div class="grid grid-cols-2 gap-2">${inp('industry', 'Branche (fra CVR)', 120)}${inp('employees', 'Ansatte', 40)}</div><div class="grid grid-cols-2 gap-2">${inp('started', 'Startet', 20)}${inp('billing_email', 'Faktura-e-mail', 160)}</div>` +
+        `${inp('contact', 'Kontaktperson', 120)}<div><label class="lbl">Noter</label><textarea data-sa-f="i_note" rows="2" maxlength="2000" class="inp">${esc(i.note || '')}</textarea></div>`;
+};
+const saCvrBoxHtml = () => `<div><label class="lbl">Find virksomhed i CVR</label><div class="flex gap-2"><input data-sa-f="cvrq" class="inp flex-1" maxlength="120" inputmode="search" placeholder="CVR-nummer eller firmanavn" onkeydown="if(event.key==='Enter'){event.preventDefault();saCvrFind();}" oninput="if(/^\\d{8}$/.test(this.value.trim()))saCvrFind()"><button type="button" data-act="sa-cvr" class="shrink-0 bg-gray-800 border border-gray-700 text-sky-300 px-4 rounded-xl text-sm font-black"><i class="fa-solid fa-magnifying-glass mr-1.5"></i>Find</button></div><p id="sa-cvr-info" class="text-[11px] text-gray-400 mt-1.5">Skriv et CVR-nummer, så udfyldes navn, adresse, telefon og resten selv.</p></div>`;
 function saNewHtml() {
-    return saBack('sa-back', 'Tilbage') + `<h3 class="font-black text-white text-base">Ny kunde</h3>` +
-        `<div><label class="lbl">Virksomhed / organisation</label><input data-sa-f="name" class="inp" maxlength="120" placeholder="F.eks. Vejdirektoratet"></div>` +
-        `<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Branche</label><select data-sa-f="industry" class="inp"><option value="haandvaerk">Håndværk &amp; Byggeri</option></select></div><div class="grid grid-cols-2 gap-2"><div><label class="lbl">Brugere</label><input data-sa-f="max_int" type="number" min="1" class="inp" value="${esc(String(saSet('defaults').max_int || 25))}"></div><div><label class="lbl">Gæster</label><input data-sa-f="max_guest" type="number" min="0" class="inp" value="${esc(String(saSet('defaults').max_guest == null ? 10 : saSet('defaults').max_guest))}"></div></div></div>` +
+    const def = saSet('defaults'), pk = (def.modules && def.modules.plan) || 'komplet';
+    return saBack('sa-back', 'Tilbage') + `<h3 class="font-black text-white text-base">Ny kunde</h3>` + saCvrBoxHtml() +
+        `<div><label class="lbl">Virksomhed / organisation</label><input data-sa-f="name" class="inp" maxlength="120" placeholder="Firmanavn"></div>` +
+        saInfoHtml({}) +
+        `<span class="lbl">Pakke</span>${saPkgSelect(pk)}<p class="text-[10px] text-gray-500">Pakken slår de rigtige funktioner til automatisk. Du kan tilpasse dem under Moduler.</p>` +
+        `<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Brugere</label><input data-sa-f="max_int" type="number" min="1" class="inp" value="${esc(String(def.max_int || 25))}"></div><div><label class="lbl">Gæster</label><input data-sa-f="max_guest" type="number" min="0" class="inp" value="${esc(String(def.max_guest == null ? 10 : def.max_guest))}"></div></div>` +
         `<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Første admin – navn</label><input data-sa-f="admin_name" class="inp" maxlength="120"></div><div><label class="lbl">Første admin – e-mail</label><input data-sa-f="admin_email" type="email" class="inp"></div></div>` +
-        `<span class="lbl">Moduler</span><div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${saModsHtml(saSet('defaults').modules || {})}</div><span class="lbl">Egne navne (valgfrit)</span><div class="grid grid-cols-2 gap-2">${saLabsHtml({})}</div>` +
+        `<span class="lbl">Moduler</span><div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${saModsHtml(def.modules || {})}</div><span class="lbl">Egne navne (valgfrit)</span><div class="grid grid-cols-2 gap-2">${saLabsHtml({})}</div>` +
         `<button type="button" data-act="sa-create" class="w-full brand-orange text-white py-4 rounded-xl font-black">Opret kunde og send invitation</button>`;
 }
+const planOfMods = m => { const p = m && m.plan; return p === 'standard' || p === 'bygherre' || p === 'skov' ? p : 'komplet'; };
 function saCustHtml() {
     const a = S.sa.list.find(x => x.id === S.sa.sel), c = a && S.sa.companies.find(x => x.id === a.company_id); if (!c) return saBack('sa-back', 'Tilbage');
     return saBack('sa-acct-back', a.name) + `<h3 class="font-black text-white text-base">Kundeindstillinger</h3>` +
         `<div><label class="lbl">Navn</label><input data-sa-f="name" class="inp" maxlength="120" value="${esc(c.name)}"></div>` +
         `<div class="grid grid-cols-3 gap-2"><div><label class="lbl">Brugere (nu ${c.n_interne})</label><input data-sa-f="max_int" type="number" min="0" class="inp" value="${c.max_interne}"></div><div><label class="lbl">Gæster (nu ${c.n_gaest})</label><input data-sa-f="max_guest" type="number" min="0" class="inp" value="${c.max_gaest}"></div><div><label class="lbl">Prøve til</label><input data-sa-f="trial" type="date" class="inp" value="${esc(String(c.trial_ends_at || '').slice(0, 10))}"></div></div>` +
+        saCvrBoxHtml() + saInfoHtml(c.info) +
         `<span class="lbl">Tillæg på timeregistrering</span><div class="space-y-1.5">${saAllowHtml(c.id)}</div><p class="text-[10px] text-gray-500">Slås til og fra med det samme. Medarbejderne ser en kontakt pr. dag.</p>` +
-        `<span class="lbl">Pakke</span><select data-sa-f="plan" class="inp"><option value="komplet" ${['standard', 'bygherre', 'skov'].includes((c.modules || {}).plan) ? '' : 'selected'}>Udvidet (alt)</option><option value="skov" ${(c.modules || {}).plan === 'skov' ? 'selected' : ''}>Skov (afdeling, kort og kontrol)</option><option value="bygherre" ${(c.modules || {}).plan === 'bygherre' ? 'selected' : ''}>Bygherre (uden timer og løn)</option><option value="standard" ${(c.modules || {}).plan === 'standard' ? 'selected' : ''}>Standard (Timer og KS)</option></select><p class="text-[10px] text-gray-500">Standard slår Beskeder, Planlægning, Byggepladskort, Opgaver og Materialer fra – uanset modulerne nedenfor. Forsikring slår Timer fra.</p>` +
+        `<span class="lbl">Pakke</span>${saPkgSelect(planOfMods(c.modules))}<p class="text-[10px] text-gray-500">Ved skift af pakke ændres modulerne nedenfor automatisk. Standard slår Beskeder, Planlægning, Byggepladskort, Opgaver og Materialer fra. Bygherre slår Timer fra.</p>` +
         `<span class="lbl">Pris til denne kunde</span><div class="grid grid-cols-2 gap-3"><div><label class="lbl">Rabat (%)</label><input data-sa-f="discount" type="number" min="0" max="90" class="inp" value="${esc((c.modules || {}).discount_pct || '')}" placeholder="0"></div><div><label class="lbl">Aftalt pris (kr./md.)</label><input data-sa-f="agreed" type="number" min="0" max="1000000" class="inp" value="${esc((c.modules || {}).agreed_price || '')}" placeholder="Efter prisliste"></div></div><p class="text-[10px] text-gray-500">Rabatten gælder kun denne kunde. En aftalt pris erstatter prislisten, fx til Bygherre. Begge indgår i oversigtens månedlige beløb.</p>` +
         `<span class="lbl">Moduler</span><div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${saModsHtml(c.modules)}</div><span class="lbl">Egne navne (tomt = standard)</span><div class="grid grid-cols-2 gap-2">${saLabsHtml(c.labels)}</div>` +
         `<div class="border-t border-gray-800 pt-3 space-y-2"><span class="lbl">Logo (på kundens PDF\'er)</span>` + logoBoxHtml(S.sa.logo && S.sa.logo.cid === c.id ? S.sa.logo.b64 : null, 'sa-logo-file', 'sa-logo-del', 'Kunden kan selv skifte det under Indstillinger. PNG eller JPG.') + `</div>` +
         `<button type="button" data-act="sa-save" class="w-full brand-orange text-white py-4 rounded-xl font-black">Gem</button>` +
         `<div class="border-t border-gray-800 pt-3 space-y-2"><span class="lbl">Admins</span>` + ((c.admins || []).map(x => `<p class="text-xs text-gray-300">${esc(x.name)} <span class="text-gray-500">${esc(x.email || '')}${x.draft ? ' · afventer' : ''}</span></p>`).join('') || '<p class="text-xs text-gray-500">Ingen endnu.</p>') +
-        `<div class="grid grid-cols-2 gap-2"><input data-sa-f="inv_name" class="inp" maxlength="120" placeholder="Navn"><input data-sa-f="inv_email" type="email" class="inp" placeholder="E-mail"></div><button type="button" data-act="sa-invite" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-sm font-bold">Inviter admin</button></div>`;
+        `<div class="grid grid-cols-2 gap-2"><input data-sa-f="inv_name" class="inp" maxlength="120" placeholder="Navn"><input data-sa-f="inv_email" type="email" class="inp" placeholder="E-mail"></div><button type="button" data-act="sa-invite" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-sm font-bold">Inviter admin</button></div>` +
+        `<div class="border-t border-red-900/50 pt-3 space-y-2"><span class="lbl text-red-400">Slet kunde</span><p class="text-[11px] text-gray-400">Sletter ${esc(c.name)} permanent: ${c.n_interne + c.n_gaest} bruger(e) og logins, alle sager, timer, fotos, planer og indstillinger. Det kan ikke fortrydes.</p><input data-sa-f="del_confirm" class="inp" autocomplete="off" placeholder="Skriv ${esc(c.name)} for at bekræfte"><button type="button" data-act="sa-del-company" class="w-full py-3.5 rounded-xl text-sm font-black border border-red-700/50 text-red-400 bg-red-950/40"><i class="fa-solid fa-trash mr-1.5"></i>Slet kunden permanent</button></div>`;
 }
 
 /* ---- Byggepladskort for en kunde (opsætning fra superadmin) ---- */
@@ -4666,16 +3976,18 @@ function saVals() {
     if (dp > 0 && dp <= 90) modules.discount_pct = dp;
     if (ap > 0 && ap <= 1000000) modules.agreed_price = ap;
     const labels = {}; B.querySelectorAll('[data-sa-lbl]').forEach(e => { const v = e.value.trim(); if (v) labels[e.dataset.saLbl] = v.slice(0, 40); });
-    return { f, modules, labels };
+    const info = {}; B.querySelectorAll('[data-sa-f^="i_"]').forEach(e => { const v = e.value.trim(); if (v) info[e.dataset.saF.slice(2)] = v; });
+    return { f, modules, labels, info };
 }
 const saEmailOk = e => /^[^@\s<>",;]+@[^@\s<>",;]+\.[^@\s<>",;]+$/.test(e);
 async function saGo(view, extra) { Object.assign(S.sa, { view }, extra || {}); saRender(); }
 async function saOpenAcct(id) { S.sa.sel = id; S.sa.acct = null; S.sa.tab = 'kunder'; S.sa.view = 'acct'; saRender(); await saLoadAcct(); saRender(); window.scrollTo(0, 0); }
 async function saOpenThread(id) { S.sa.files = []; S.sa.selThread = id; S.sa.tab = 'indbakke'; S.sa.msgs = []; S.sa.view = 'thread'; saRender(); await saLoadThread(); saRender(); window.scrollTo(0, 0); }
 async function saCreate() {
-    const { f, modules, labels } = saVals(), email = f('admin_email').toLowerCase();
+    const { f, modules, labels, info } = saVals(), email = f('admin_email').toLowerCase();
+    if (info.cvr && !/^[0-9]{8}$/.test(info.cvr)) return toast('CVR skal være 8 cifre.');
     if (f('name').length < 2 || f('admin_name').length < 2 || !saEmailOk(email)) return toast('Udfyld navn, første admin og en gyldig e-mail.');
-    const r = await sb.rpc('sa_create_company', { p_name: f('name'), p_industry: f('industry'), p_admin_name: f('admin_name'), p_admin_email: email, p_max_int: parseInt(f('max_int'), 10) || 25, p_max_guest: parseInt(f('max_guest'), 10) || 0, p_modules: modules, p_labels: labels });
+    const r = await sb.rpc('sa_create_company', { p_name: f('name'), p_admin_name: f('admin_name'), p_admin_email: email, p_max_int: parseInt(f('max_int'), 10) || 25, p_max_guest: parseInt(f('max_guest'), 10) || 0, p_modules: modules, p_labels: labels, p_info: info });
     if (r.error) return fail(r.error);
     const nid = r.data;
     if (S.sa.fromLead && nid) {          // leadet bliver til kunden (samme kort, med historik og kontakter)
@@ -4688,8 +4000,9 @@ async function saCreate() {
 }
 async function saSave() {
     const a = S.sa.list.find(x => x.id === S.sa.sel); if (!a || !a.company_id) return;
-    const { f, modules, labels } = saVals();
-    const r = await sb.rpc('sa_update_company', { p_id: a.company_id, p_name: f('name') || null, p_max_int: parseInt(f('max_int'), 10), p_max_guest: parseInt(f('max_guest'), 10), p_modules: modules, p_labels: labels, p_trial_ends: f('trial') ? new Date(f('trial') + 'T23:59:00').toISOString() : null });
+    const { f, modules, labels, info } = saVals();
+    if (info.cvr && !/^[0-9]{8}$/.test(info.cvr)) return toast('CVR skal være 8 cifre.');
+    const r = await sb.rpc('sa_update_company', { p_id: a.company_id, p_name: f('name') || null, p_max_int: parseInt(f('max_int'), 10), p_max_guest: parseInt(f('max_guest'), 10), p_modules: modules, p_labels: labels, p_trial_ends: f('trial') ? new Date(f('trial') + 'T23:59:00').toISOString() : null, p_info: info });
     if (r.error) return fail(r.error);
     saAudit('kunde opdateret', a.name, { max_int: parseInt(f('max_int'), 10), max_guest: parseInt(f('max_guest'), 10) });
     toast('Gemt.', 'ok'); S.sa.view = 'acct'; await saReload();
@@ -4703,7 +4016,8 @@ async function saInvite() {
     saAudit('admin inviteret', a.name, { email }); await sendInviteMail(email, 'da'); await saReload(); S.sa.view = 'cust'; saRender();
 }
 async function saCvrFind() {
-    const B = $('sa-main'), q = ((B.querySelector('[data-sa-f="name"]') || {}).value || '').trim(), info = $('sa-cvr-info');
+    const B = $('sa-main'), val = n => ((B.querySelector('[data-sa-f="' + n + '"]') || {}).value || '').trim(), info = $('sa-cvr-info');
+    const q = val('cvrq') || val('i_cvr') || val('cvr') || val('name');
     if (q.length < 2) return toast('Skriv navn eller CVR først.');
     if (info) info.textContent = 'Søger…';
     try {
@@ -4715,9 +4029,22 @@ async function saCvrFind() {
         if (!j.firm) { if (info) info.textContent = 'Ingen virksomhed fundet. Prøv CVR-nummeret.'; return; }
         const m = j.firm, set = (n, v, only) => { const e = B.querySelector('[data-sa-f="' + n + '"]'); if (e && v && (!only || !e.value)) e.value = v; };
         set('name', m.name); set('cvr', m.cvr); set('c_email', m.email, true);
+        const fill = { cvr: m.cvr, address: m.address, zip: m.zip, city: m.city, phone: m.phone, email: m.email, industry: m.industry, employees: m.employees, started: m.started, contact: m.owner };
+        Object.keys(fill).forEach(k => set('i_' + k, fill[k], k === 'contact'));
         S.sa.cvrInfo = m;
-        if (info) info.textContent = [m.address && (m.address + ', ' + m.zip + ' ' + m.city), m.industry, m.employees && (m.employees + ' ansatte'), m.phone, m.active ? '' : 'OPHØRT'].filter(Boolean).join(' · ');
+        if (info) info.textContent = (m.active ? 'Fundet: ' : 'OPHØRT: ') + [m.name, m.address && (m.address + ', ' + m.zip + ' ' + m.city), m.industry, m.employees && (m.employees + ' ansatte')].filter(Boolean).join(' · ') + (m.protected ? ' · reklamebeskyttet' : '');
     } catch (e) { if (info) info.textContent = 'CVR-opslag er ikke tilgængeligt lige nu.'; }
+}
+async function saDeleteCompany() {
+    const a = S.sa.list.find(x => x.id === S.sa.sel), c = a && S.sa.companies.find(x => x.id === a.company_id); if (!c) return;
+    const typed = (($('sa-main').querySelector('[data-sa-f="del_confirm"]') || {}).value || '').trim();
+    if (typed.toLowerCase() !== String(c.name).trim().toLowerCase()) return toast('Skriv kundens navn præcis for at bekræfte sletningen.');
+    if (!confirm('Slet "' + c.name + '" permanent med alle brugere, sager, timer og fotos? Det kan ikke fortrydes.')) return;
+    const r = await sb.rpc('sa_delete_company', { p_id: c.id, p_confirm: typed });
+    if (r.error) return fail(r.error);
+    const d = r.data || {};
+    saAudit('kunde slettet', c.name, { users: d.users, projects: d.projects });
+    toast('Kunden er slettet.', 'ok'); S.sa.sel = null; S.sa.acct = null; S.sa.view = 'list'; await saReload(); saRender();
 }
 async function saLeadCreate() {
     const { f } = saVals(), email = f('c_email').toLowerCase();
@@ -5113,6 +4440,7 @@ async function saAct(act, el) {
         case 'sa-logo-del': return saLogoDel();
         case 'sa-create': return saCreate();
         case 'sa-save': return saSave();
+        case 'sa-del-company': return saDeleteCompany();
         case 'sa-al': return saToggleAllow(el);
         case 'sa-invite': return saInvite();
         case 'sa-cvr': return saCvrFind();
@@ -5196,7 +4524,6 @@ function empModalHtml(id) {
     if (admin && 'lang' in p) h += row('Sprog', `<select data-chg="staff-lang" data-user="${p.id}" class="inp" aria-label="Sprog">${Object.keys(UG_LANGS).map(l => `<option value="${l}" ${(p.lang || 'da') === l ? 'selected' : ''}>${UG_LANGS[l]}</option>`).join('')}</select>`);
     if (admin && !g && 'employee_no' in p) h += row('Medarbejdernummer (til løn)', `<input data-chg="set-eno" data-user="${p.id}" class="inp" maxlength="30" value="${esc(p.employee_no || '')}" placeholder="Valgfrit">`);
     if (admin && p.is_draft) h += `<div>${draftControls(p)}</div>`;
-    if (hasShifts() && !g) h += `<button type="button" data-act="open-person" data-user="${p.id}" class="w-full bg-gray-800 border border-gray-700 text-sky-300 py-3 rounded-xl text-sm font-bold"><i class="fa-solid fa-calendar-xmark mr-1.5"></i>Roller & friønsker</button>`;
     if (admin && !self) h += `<button type="button" data-act="toggle-active" data-user="${p.id}" data-val="${p.active ? '0' : '1'}" class="w-full py-3 rounded-xl text-sm font-black border ${p.active ? 'border-red-700/50 text-red-400 bg-red-950/40' : 'border-emerald-600/50 text-emerald-400 bg-emerald-950/40'}">${p.active ? 'Deaktivér' : 'Aktivér'}</button>`;
     return h;
 }
@@ -8242,7 +7569,7 @@ async function skovEnsure(force) {
 }
 function skShell(set) {   // Skov er sin egen app: kun afdeling, kort, kontrol og punkter (+ indstillinger)
     const on = skovOn();
-    ['home', 'overview', 'ks', 'comp', 'map', 'timer', 'cal', 'shifts', 'plan', 'materials', 'tasks', 'contacts', 'timers'].forEach(t => ['nav-' + t, 'pc-nav-' + t, 'tab-' + t, 'pc-view-' + t].forEach(id => set($(id), false)));
+    ['home', 'overview', 'ks', 'comp', 'map', 'timer', 'cal', 'plan', 'materials', 'tasks', 'contacts', 'timers'].forEach(t => ['nav-' + t, 'pc-nav-' + t, 'tab-' + t, 'pc-view-' + t].forEach(id => set($(id), false)));
     Object.keys(SK_ALIAS).forEach(k => { const v = on && k !== 'skkon' && k !== 'skpkt' && (k !== 'skover' || isManager()); set($('nav-' + k), v); set($('pc-nav-' + k), v); });
     if (on && !SK.init) { SK.init = true; SK.tab = isManager() ? 'ov' : 'afd'; }
     if (on && SK.tab === 'ov' && !isManager()) SK.tab = 'afd';
@@ -8676,8 +8003,8 @@ async function skPdf(btn) {
 
 /* ------------------------------ NAVIGATION ------------------------------ */
 /* Bundmenu: maks. 4 store faste knapper + "Mere" (ingen sidelæns rulning, så tryk aldrig tolkes som swipe) */
-const NAV_ORDER = ['home', 'ks', 'skover', 'skov', 'skmap', 'skkon', 'skpkt', 'comp', 'web', 'map', 'timer', 'cal', 'contacts', 'tasks', 'shifts', 'plan', 'materials', 'overview', 'conv'];
-const NAV_META = { web: ['fa-globe', 'Hjemmeside'], contacts: ['fa-address-book', 'Kontakt'], cal: ['fa-calendar-days', 'Kalender'], conv: ['fa-comments', 'Beskeder'], home: ['fa-house', 'Hjem'], overview: ['fa-chart-column', 'Overblik'], ks: ['fa-camera', 'KS'], comp: ['fa-gauge-high', 'Komprimering'], skover: ['fa-gauge', 'Overblik'], skov: ['fa-tree', 'Afdeling'], skmap: ['fa-map-location-dot', 'Kort'], skkon: ['fa-clipboard-check', 'Kontrol'], skpkt: ['fa-camera', 'Punkter'], map: ['fa-map', 'Kort'], timer: ['fa-clock', 'Timer'], shifts: ['fa-calendar-week', 'Vagter'], plan: ['fa-chart-gantt', 'Planlægning'], materials: ['fa-boxes-stacked', 'Materiale'], tasks: ['fa-list-check', 'Opgaver'] };
+const NAV_ORDER = ['home', 'ks', 'skover', 'skov', 'skmap', 'skkon', 'skpkt', 'comp', 'web', 'map', 'timer', 'cal', 'contacts', 'tasks', 'plan', 'materials', 'overview', 'conv'];
+const NAV_META = { web: ['fa-globe', 'Hjemmeside'], contacts: ['fa-address-book', 'Kontakt'], cal: ['fa-calendar-days', 'Kalender'], conv: ['fa-comments', 'Beskeder'], home: ['fa-house', 'Hjem'], overview: ['fa-chart-column', 'Overblik'], ks: ['fa-camera', 'KS'], comp: ['fa-gauge-high', 'Komprimering'], skover: ['fa-gauge', 'Overblik'], skov: ['fa-tree', 'Afdeling'], skmap: ['fa-map-location-dot', 'Kort'], skkon: ['fa-clipboard-check', 'Kontrol'], skpkt: ['fa-camera', 'Punkter'], map: ['fa-map', 'Kort'], timer: ['fa-clock', 'Timer'], plan: ['fa-chart-gantt', 'Planlægning'], materials: ['fa-boxes-stacked', 'Materiale'], tasks: ['fa-list-check', 'Opgaver'] };
 function navEnabled() { return NAV_ORDER.filter(t => { const e = $('nav-' + t); return e && e.style.display !== 'none'; }); }
 function navLayout() {
     const en = navEnabled(), over = en.length > 5 ? en.slice(4) : [];
@@ -8854,7 +8181,7 @@ function switchTab(tab) {
     if (skovCo() && tab !== 'skov' && tab !== 'admin' && tab !== 'conv') tab = 'skov';
     skXLeave(SK_ALIAS[tab] ? 'skov' : tab);
     S.mobTab = tab;
-    ['home', 'overview', 'ks', 'skov', 'comp', 'web', 'map', 'timer', 'shifts', 'plan', 'materials', 'tasks', 'conv', 'cal', 'contacts', 'admin'].forEach(t => {
+    ['home', 'overview', 'ks', 'skov', 'comp', 'web', 'map', 'timer', 'plan', 'materials', 'tasks', 'conv', 'cal', 'contacts', 'admin'].forEach(t => {
         const el = $('tab-' + t); if (el) el.classList.toggle('hidden', t !== tab);
         const nav = $('nav-' + t); if (nav) { nav.className = 'flex flex-col items-center flex-1 min-w-0 py-2 justify-center ' + (t === tab ? 'active-tab' : 'inactive-tab'); }
     });
@@ -8881,7 +8208,7 @@ function switchPcView(view) {
     }
     skXLeave(view);
     S.pcView = view;
-    const titles = { overview: 'Kontor Overblik', plan: 'Planlægning', shifts: 'Vagtplan', timers: 'Timer & Løngodkendelse', ks: 'Kvalitetssikring', skov: 'Skov', comp: 'Komprimering', web: 'Hjemmeside', map: 'Byggepladskort', materials: 'Materialemodtagelse', tasks: 'Opgaver & Pakkeliste', conv: 'Beskeder', cal: 'Kalender', contacts: 'Kontakt', admin: 'Hold & Indstillinger' };
+    const titles = { overview: 'Kontor Overblik', plan: 'Planlægning', timers: 'Timer & Løngodkendelse', ks: 'Kvalitetssikring', skov: 'Skov', comp: 'Komprimering', web: 'Hjemmeside', map: 'Byggepladskort', materials: 'Materialemodtagelse', tasks: 'Opgaver & Pakkeliste', conv: 'Beskeder', cal: 'Kalender', contacts: 'Kontakt', admin: 'Hold & Indstillinger' };
     Object.keys(titles).forEach(v => {
         const el = $('pc-view-' + v); if (el) el.classList.toggle('hidden', v !== view);
         const nav = $('pc-nav-' + v);
@@ -9572,42 +8899,6 @@ function parseSubtasks(text) {
     return { items };
 }
 
-function parseShift(text, projects, roles) {
-    const t0 = vDigits((text || '').toLowerCase().replace(/\s+/g, ' ').trim());
-    const res = { start: null, end: null, project_id: null, role_id: null, note: '' };
-    const times = vFindTimes(t0);
-    let t = vCut(t0, times.map(x => [x.i, x.len]));
-    (roles || []).forEach(r => {
-        const nm = String(r.name || '').toLowerCase().trim();
-        if (!res.role_id && nm && new RegExp('(?:^|\\s)' + nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=\\s|$|[,.])').test(t)) {
-            res.role_id = r.id;
-            t = t.replace(new RegExp('(?:^|\\s)' + nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=\\s|$|[,.])'), ' ');
-        }
-    });
-    if (times.length >= 2) {
-        res.start = vHm(times[0].h, times[0].m); res.end = vHm(times[1].h, times[1].m);
-        const s = times[0].h * 60 + times[0].m, e = times[1].h * 60 + times[1].m;
-        if (e <= s && e + 720 <= 1440) { const e2 = e + 720; res.end = vHm(Math.floor(e2 / 60), e2 % 60); }
-    } else if (times.length === 1) { if (times[0].pre === 'til') res.end = vHm(times[0].h, times[0].m); else res.start = vHm(times[0].h, times[0].m); }
-    let m;
-    if ((m = /(?:sag(?:snummer)?|nummer|nr\.?)\s*(\d{2,8})/.exec(t))) {
-        const p = (projects || []).find(x => String(x.case_number || '') === m[1]);
-        if (p) res.project_id = p.id;
-        t = vCut(t, [[m.index, m[0].length]]);
-    }
-    if (!res.project_id) {
-        let best = null, score = 0;
-        (projects || []).forEach(p => {
-            const words = String(p.name || '').toLowerCase().split(/[^a-zæøå0-9]+/).filter(w => w.length >= 4);
-            const sc = words.filter(w => t.indexOf(w) !== -1).length;
-            if (sc > score) { score = sc; best = p; }
-        });
-        if (best) res.project_id = best.id;
-    }
-    t = t.replace(/(?:^|\s)(?:fra|til|kl\.?|klokken|på sag|på|i)(?=\s|$)/g, ' ');
-    res.note = vCap(vClean(t)).slice(0, 500);
-    return res;
-}
 
 function parseCase(text) {
     let t = vDigits((text || '').trim().replace(/\s+/g, ' '));
@@ -9630,13 +8921,8 @@ function parseLocal(kind, text, ctx) {
         case 'subtask': return parseSubtasks(text);
         case 'tupd': return { text: String(text || '').trim() };
         case 'cupd': return { text: String(text || '').trim() };
-        case 'shift': return parseShift(text, ctx.projects, ctx.roles);
         case 'case': return parseCase(text);
-        case 'plan': return parsePlan(text, ctx.people, ctx.today);
-        case 'avail': return { clauses: parseAvailability(text, ctx.people, ctx.today || new Date(), ctx.defaultUser) };
-        case 'role': return parseRole(text);
         case 'email': return parseEmail(text);
-        case 'sick': return parseSick(text, ctx.people, ctx.today);
         case 'multi': return parseMulti(text, ctx);
     }
     return {};
@@ -9676,30 +8962,8 @@ function cleanAi(kind, d) {
             out.items = Array.isArray(d.items) ? d.items.map(x => aiStr(x, 120)).filter(x => x.length >= 2) : [];
             out.assignee_name = aiStr(d.assignee_name, 60);
             break;
-        case 'shift':
-            out.start = tm(d.start); out.end = tm(d.end); out.note = aiStr(d.note, 500);
-            out.project_number = aiStr(d.project_number, 20);
-            break;
         case 'case':
             out.number = aiStr(d.number, 20); out.name = aiStr(d.name, 120);
-            break;
-        case 'plan': case 'avail': {
-            const iso = v => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) ? v : null;
-            out.clauses = (Array.isArray(d.clauses) ? d.clauses : []).slice(0, 12).map(c => ({
-                name: aiStr(c && c.name, 40),
-                weekdays: (Array.isArray(c && c.weekdays) ? c.weekdays : []).filter(n => Number.isInteger(n) && n >= 0 && n <= 6).slice(0, 7),
-                dates: (Array.isArray(c && c.dates) ? c.dates : []).map(iso).filter(Boolean).slice(0, 31),
-                recurring: !!(c && c.recurring), note: aiStr(c && c.note, 60)
-            })).filter(c => c.name && (c.weekdays.length || c.dates.length));
-            if (kind === 'plan') {
-                out.week = (Number.isInteger(d.week) && d.week >= 1 && d.week <= 53) ? d.week : null;
-                out.replace = d.replace === true ? true : null;
-            }
-            break;
-        }
-        case 'role':
-            out.name = aiStr(d.name, 40); out.start = tm(d.start); out.end = tm(d.end);
-            out.needed = (Number.isInteger(d.needed) && d.needed >= 0 && d.needed <= 30) ? d.needed : null;
             break;
         case 'email':
             out.email = (typeof d.email === 'string' && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email.trim())) ? d.email.trim().toLowerCase().slice(0, 120) : '';
@@ -9722,12 +8986,9 @@ function mergeVoice(local, ai) {
 /* ==VOICE-PARSERS-END== */
 
 /* ==PLAN-ENGINE-START== */
-/* Vagtplan: auto-plan (kabal), friønsker og indtalings-parsere. Rene funktioner uden DOM/netværk. */
+/* Datohjælpere til indtalingsparsere. Rene funktioner uden DOM/netværk. */
 const MONTHS_DA = ['januar', 'februar', 'marts', 'april', 'maj', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'december'];
 const WD_NAMES = ['mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag', 'søndag'];
-const PLAN_REST_MIN = 11 * 60;      // mindst 11 timers hvile mellem vagter
-const PLAN_MAX_WEEK_MIN = 40 * 60;  // blød øvre grænse pr. uge
-const PLAN_MAX_DAYS = 6;            // mindst én fridag om ugen
 
 function pMin(t) { if (!t) return null; const m = /^(\d{1,2}):(\d{2})/.exec(String(t)); return m ? (+m[1]) * 60 + (+m[2]) : null; }
 function pIso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -9742,129 +9003,9 @@ function isoWeekMonday(week, today) {
 }
 function absMin(date, min, base) { return Math.round((pDate(date).getTime() - base.getTime()) / 86400000) * 1440 + min; }
 
-/* Er personen utilgængelig den dato? rules: [{user_id, weekday|null, date_from|null, date_to|null}] */
-function isUnavailable(rules, uid, date) {
-    const wd = (pDate(date).getDay() + 6) % 7;
-    return rules.some(r => r.user_id === uid && ((r.weekday != null && +r.weekday === wd) || (r.date_from && date >= r.date_from && date <= (r.date_to || r.date_from))));
-}
 
-/*
- inp = { monday:'YYYY-MM-DD', roles:[{id,name,start,end,needed,days:[0..6]}], people:[{id,name,roleIds:[]}],
-         rules:[...friønsker], existing:[{user_id,shift_date,role_id,start,end}] (hele ugen +/- 1 dag),
-         replace:boolean, maxWeekMin, restMin, maxNodes }
- -> { assignments:[{user_id,date,role_id,start,end}], unfilled:[{date,role_id,missing,reason}], stats:{perPerson}, complete:boolean }
-*/
-function autoPlan(inp) {
-    const restMin = inp.restMin != null ? inp.restMin : PLAN_REST_MIN;
-    const maxWeek = inp.maxWeekMin != null ? inp.maxWeekMin : PLAN_MAX_WEEK_MIN;
-    const maxNodes = inp.maxNodes || 40000;
-    const mon = pDate(inp.monday);
-    const dates = [0, 1, 2, 3, 4, 5, 6].map(i => pIso(pAdd(mon, i)));
-    const weekSet = new Set(dates);
-    const base = pAdd(mon, -1);
-    const roles = (inp.roles || []).filter(r => r.start && r.end);
-    const people = inp.people || [];
-    const rules = inp.rules || [];
-    const keep = inp.replace ? [] : (inp.existing || []);
-    const outsideWeek = (inp.existing || []).filter(s => !weekSet.has(s.shift_date));   // dagen før/efter bruges til hvile-reglen
-    const fixed = keep.concat(outsideWeek.filter(s => !keep.includes(s)));
 
-    /* eksisterende vagter pr. person: [{a,b,date}] i absolutte minutter */
-    const busy = {};
-    people.forEach(p => { busy[p.id] = []; });
-    const addBusy = (uid, date, s, e) => {
-        if (!busy[uid]) busy[uid] = [];
-        let end = e; if (end <= s) end += 1440;
-        busy[uid].push({ a: absMin(date, s, base), b: absMin(date, end, base), date });
-    };
-    fixed.forEach(s => { const sm = pMin(s.start), em = pMin(s.end); addBusy(s.user_id, s.shift_date, sm == null ? 0 : sm, em == null ? 1 : em); });
-    const weekMin = {}, weekDays = {};
-    people.forEach(p => {
-        weekMin[p.id] = 0; weekDays[p.id] = new Set();
-        (busy[p.id] || []).forEach(b => { if (weekSet.has(b.date)) { weekMin[p.id] += b.b - b.a; weekDays[p.id].add(b.date); } });
-    });
-
-    /* behov: kun for roller; allerede dækket af bevarede vagter trækkes fra */
-    const slots = [];
-    dates.forEach(date => {
-        const wd = (pDate(date).getDay() + 6) % 7;
-        roles.forEach(r => {
-            if (r.days && r.days.length && r.days.indexOf(wd) === -1) return;
-            const have = keep.filter(s => s.shift_date === date && s.role_id === r.id).length;
-            for (let k = have; k < (r.needed || 0); k++) slots.push({ date, role: r, s: pMin(r.start), e: pMin(r.end), id: slots.length });
-        });
-    });
-    const qualified = (p, r) => !p.roleIds || p.roleIds.length === 0 || p.roleIds.indexOf(r.id) !== -1;
-    const baseOk = (p, slot) => qualified(p, slot.role) && !isUnavailable(rules, p.id, slot.date);
-    slots.forEach(sl => { sl.cands = people.filter(p => baseOk(p, sl)); });
-    const order = slots.slice().sort((a, b) => a.cands.length - b.cands.length || a.date.localeCompare(b.date) || a.id - b.id);
-
-    const picked = [];                 // [{uid, slot}]
-    const myAssign = {};               // uid -> [{a,b,date}] kun nye
-    people.forEach(p => { myAssign[p.id] = []; });
-    const fits = (p, sl) => {
-        const aS = absMin(sl.date, sl.s, base);
-        let e = sl.e; if (e <= sl.s) e += 1440;
-        const aE = absMin(sl.date, e, base);
-        const all = (busy[p.id] || []).concat(myAssign[p.id]);
-        if (all.some(b => b.date === sl.date)) return false;                              // max én vagt pr. dag
-        if (all.some(b => (aS < b.b + restMin) && (b.a < aE + restMin))) return false;   // hvile mellem vagter
-        if (weekMin[p.id] + (aE - aS) > maxWeek) return false;
-        if (weekDays[p.id].size >= PLAN_MAX_DAYS) return false;
-        return true;
-    };
-    let best = null, nodes = 0, stop = false;
-    const score = () => {
-        const mins = people.map(p => weekMin[p.id]);
-        const mean = mins.reduce((a, b) => a + b, 0) / (mins.length || 1);
-        return mins.reduce((a, b) => a + (b - mean) * (b - mean), 0);
-    };
-    function dfs(i, missing) {
-        if (stop || nodes++ > maxNodes) return;
-        if (best && missing >= best.missing && !(missing === 0 && i === order.length)) { if (missing > best.missing || best.missing === 0) return; }
-        if (i === order.length) {
-            const sc = score();
-            if (!best || missing < best.missing || (missing === best.missing && sc < best.sc)) {
-                best = { missing, sc, picks: picked.map(x => ({ uid: x.uid, slot: x.slot })) };
-            }
-            if (missing === 0) stop = true;                              // fuld dækning: godt nok (greedy er allerede retfærdig)
-            return;
-        }
-        const sl = order[i];
-        const cands = sl.cands.filter(p => fits(p, sl))
-            .sort((a, b) => weekMin[a.id] - weekMin[b.id] || (a.roleIds || []).length - (b.roleIds || []).length || a.name.localeCompare(b.name, 'da'));
-        for (const p of cands) {
-            let e = sl.e; if (e <= sl.s) e += 1440;
-            const rec = { a: absMin(sl.date, sl.s, base), b: absMin(sl.date, e, base), date: sl.date };
-            myAssign[p.id].push(rec); weekMin[p.id] += rec.b - rec.a; weekDays[p.id].add(sl.date);
-            picked.push({ uid: p.id, slot: sl });
-            dfs(i + 1, missing);
-            picked.pop(); weekDays[p.id].delete(sl.date); weekMin[p.id] -= rec.b - rec.a; myAssign[p.id].pop();
-            if (stop || nodes > maxNodes) return;
-        }
-        dfs(i + 1, missing + 1);                                         // lad pladsen stå tom (sidste udvej)
-    }
-    dfs(0, 0);
-    const assignments = [], filled = new Set();
-    if (best) best.picks.forEach(pk => {
-        filled.add(pk.slot.id);
-        assignments.push({ user_id: pk.uid, date: pk.slot.date, role_id: pk.slot.role.id, start: pk.slot.role.start, end: pk.slot.role.end });
-    });
-    const unfilled = [];
-    slots.forEach(sl => {
-        if (filled.has(sl.id)) return;
-        const q = people.filter(p => qualified(p, sl.role));
-        const free = q.filter(p => !isUnavailable(rules, p.id, sl.date));
-        unfilled.push({ date: sl.date, role_id: sl.role.id, missing: 1,
-            reason: !q.length ? 'ingen har rollen' : (!free.length ? 'alle med rollen har fri' : 'de med rollen er optaget, har for mange timer eller mangler hvile') });
-    });
-    const perPerson = {};
-    people.forEach(p => { perPerson[p.id] = { minutes: 0, shifts: 0 }; });
-    assignments.forEach(a => { const s = pMin(a.start), e0 = pMin(a.end); let e = e0; if (e <= s) e += 1440; perPerson[a.user_id].minutes += e - s; perPerson[a.user_id].shifts++; });
-    return { assignments, unfilled, stats: { perPerson, nodes }, complete: unfilled.length === 0 };
-}
-
-/* ---------- indtalingsparsere: plan, friønsker, rolle, e-mail ---------- */
+/* ---------- indtalingsparsere: e-mail ---------- */
 function vFirstNames(people) {
     return (people || []).map(p => ({ id: p.id, first: (p.full_name || p.name || '').trim().split(/\s+/)[0].toLowerCase() })).filter(x => x.first.length >= 2);
 }
@@ -9907,69 +9048,6 @@ function vFindDays(t, today) {
     return out;
 }
 const AVAIL_TRIGGER = /(?:har\s+(?:fri|ferie)|kan\s+ikke(?:\s+arbejde)?|ønsker\s+fri|vil\s+gerne\s+have\s+fri|er\s+syg|er\s+(?:væk|fraværende)|ikke\s+tilgængelig|skal\s+have\s+fri|er\s+på\s+ferie|har\s+aldrig\s+tid)/;
-/* clauses: [{user_id, weekdays:[], dates:[], ranges:[[a,b]], recurring, note}] */
-function parseAvailability(text, people, today, defaultUser) {
-    const t0 = (text || '').toLowerCase().replace(/\s+/g, ' ').trim();
-    const names = vFirstNames(people);
-    const alt = names.map(n => n.first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
-    const parts = alt ? t0.split(new RegExp('\\s*(?:,|;|\\.\\s+(?=(?:' + alt + ')(?:s)?\\b)|\\bog\\s+(?=(?:' + alt + ')(?:s)?\\b)|\\bsamt\\s+(?=(?:' + alt + ')(?:s)?\\b))\\s*')) : [t0];
-    const clauses = [];
-    parts.forEach(part => {
-        if (!AVAIL_TRIGGER.test(part)) return;
-        let uid = null;
-        for (const n of names) { if (new RegExp('\\b' + n.first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:s)?\\b').test(part)) { uid = n.id; break; } }
-        if (!uid) uid = defaultUser || null;
-        if (!uid) return;
-        const d = vFindDays(part, today);
-        if (!d.weekdays.length && !d.dates.length && !d.ranges.length) return;
-        const note = /syg/.test(part) ? 'Syg' : (/ferie/.test(part) ? 'Ferie' : '');
-        clauses.push({ user_id: uid, weekdays: d.weekdays, dates: d.dates, ranges: d.ranges, recurring: d.recurring, note });
-    });
-    return clauses;
-}
-/* Gør klausuler til database-rækker. weekContext (mandag, 'YYYY-MM-DD') => ugedage bliver datoer i den uge, medmindre "hver/fast". */
-function clausesToRules(clauses, weekMonday, standalone) {
-    const rows = [];
-    clauses.forEach(c => {
-        c.weekdays.forEach(wd => {
-            if (c.recurring || (standalone && !weekMonday)) rows.push({ user_id: c.user_id, weekday: wd, date_from: null, date_to: null, note: c.note || null });
-            else if (weekMonday) { const d = pIso(pAdd(pDate(weekMonday), wd)); rows.push({ user_id: c.user_id, weekday: null, date_from: d, date_to: d, note: c.note || null }); }
-            else rows.push({ user_id: c.user_id, weekday: wd, date_from: null, date_to: null, note: c.note || null });
-        });
-        c.dates.forEach(d => rows.push({ user_id: c.user_id, weekday: null, date_from: d, date_to: d, note: c.note || null }));
-        c.ranges.forEach(([a, b]) => rows.push({ user_id: c.user_id, weekday: null, date_from: a, date_to: b, note: c.note || null }));
-    });
-    return rows;
-}
-function parsePlan(text, people, today) {
-    const t = (text || '').toLowerCase().replace(/\s+/g, ' ').trim();
-    const res = { week: null, rel: null, replace: false, clauses: [] };
-    let m;
-    if ((m = /\buge\s+(\d{1,2})\b/.exec(t)) && +m[1] >= 1 && +m[1] <= 53) res.week = +m[1];
-    else if (/\bnæste\s+uge\b/.test(t)) res.rel = 'next';
-    else if (/\b(?:denne|nuværende)\s+uge\b/.test(t)) res.rel = 'this';
-    else if (/\bforrige\s+uge\b/.test(t)) res.rel = 'prev';
-    if (/\b(?:ny\s+plan|fra\s+bunden|erstat|overskriv|nulstil|start\s+forfra|slet\s+(?:alle|eksisterende))\b/.test(t)) res.replace = true;
-    res.clauses = parseAvailability(text, people, today || new Date(), null);
-    return res;
-}
-function parseRole(text) {
-    let t = vDigits((text || '').toLowerCase().replace(/\s+/g, ' ').trim());
-    const res = { name: '', start: null, end: null, needed: null, days: null };
-    t = t.replace(/(?:^|\s)(?:en|et|én)\s+(?=(?:person|mand|medarbejder))/g, ' 1 ');
-    const times = vFindTimes(t);
-    t = vCut(t, times.map(x => [x.i, x.len]));
-    if (times.length >= 2) { res.start = vHm(times[0].h, times[0].m); res.end = vHm(times[1].h, times[1].m); }
-    let m;
-    if ((m = /(\d+)\s*(?:personer|person|mand|folk|medarbejdere|stk)\b/.exec(t)) || (m = /\b(?:behov|antal)\s*(?:på|:)?\s*(\d+)/.exec(t))) {
-        res.needed = Math.min(30, +m[1]); t = vCut(t, [[m.index, m[0].length]]);
-    }
-    if (/\bhverdage?\b/.test(t)) { res.days = [0, 1, 2, 3, 4]; t = t.replace(/\bhverdage?(?:ne)?\b/, ' '); }
-    else if (/\bweekend/.test(t)) { res.days = [5, 6]; t = t.replace(/\bkun\b|\bweekend\w*/g, ' '); }
-    t = t.replace(/(?:^|\s)(?:opret|ny|nyt|rolle|vagt|vagten|rollen|hedder|kaldet|som|en|et|fra|til|kl\.?|klokken|med|behov|antal|på)(?=\s|$)/g, ' ');
-    res.name = vTitleCase(vClean(t)).slice(0, 40);
-    return res;
-}
 function parseEmail(text) {
     let t = (text || '').toLowerCase().trim();
     t = t.replace(/\s*(?:snabel-?\s*a|krøllealfa|alfa-?\s*krøl|at-tegn|@)\s*/g, '@').replace(/\s+(?:punktum|prik|dot)\s+/g, '.')
@@ -10231,13 +9309,9 @@ const VOICE_CFG = {
     subtask:      { label: '', compact: true, hint: '' },
     tupd:         { label: '', compact: true, hint: '' },
     cupd:         { label: '', compact: true, hint: '' },
-    shift:        { label: 'Indtal vagt', hint: 'Sig fx: "fra 7 til 15 på sag 1001, medbring stige"' },
     case:         { label: 'Indtal sag', hint: 'Sig fx: "sag 1001 Hovedgade 12 Randers"' },
-    role:         { label: 'Indtal rolle', hint: 'Sig fx: "Bar fra 16 til 23, to personer"' },
-    avail:        { label: 'Indtal friønske', hint: 'Sig fx: "Nathja har fri onsdag" eller "Maria har ferie 24. til 28. december"' },
-    plan:         { label: 'Indtal vagtplan', hint: 'Sig fx: "Lav vagtplan for uge 48, husk Nathjas friønsker og fordel åbne- og lukkevagter"' },
     email:        { label: '', compact: true, hint: '' },
-    quick:        { label: 'Sig en kommando', hint: () => hasShifts() ? 'Sig fx: "Jeppe er syg i morgen, find en afløser"' : 'Sig fx: "Dagens timer 7 til 15 på Hovedgade, og opret KS-punkt ved køkkenet"' }
+    quick:        { label: 'Sig en kommando', hint: 'Sig fx: "Dagens timer 7 til 15 på Hovedgade, og opret KS-punkt ved køkkenet"' }
 };
 const VC = { t0: 0, tick: null, rec: null, box: null, kind: null, text: '', err: null, cancel: false, busy: false };
 const VOICE_BTN_IDLE = 'vbtn w-full bg-red-600 hover:bg-red-500 text-white py-4 rounded-xl font-black text-sm shadow-lg flex items-center justify-center space-x-2 transition active:scale-95';
@@ -10300,7 +9374,7 @@ function voiceKindOf(box) {
     if (box === 'photo-edit') { const p = S.photos.find(x => x.id === S.editPhotoId); return p && p.kind === 'ks' ? 'ks' : 'materiale'; }
     if (box === 'task-mobile' || box === 'task-pc' || box === 'task-edit') return 'task';
     if (box.indexOf('subtask:') === 0) return 'subtask';
-    if (box === 'quick') return hasShifts() ? 'sick' : 'multi';
+    if (box === 'quick') return 'multi';
     return box;
 }
 function cancelVoice() {
@@ -10419,8 +9493,7 @@ function voiceCtx() {
         people: S.profiles.filter(p => p.active),
         projects: activeProjects(),
         tasks: S.tasks || [],
-        roles: S.roles || [],
-        defaultUser: S.personUser && !$('modal-person').classList.contains('hidden') ? S.personUser : (isManager() ? null : myId())
+        defaultUser: isManager() ? null : myId()
     };
 }
 /* Valgfri AI via Edge Function 'parse-voice'. Fejler den, bruges den lokale tolkning – uden at brugeren mærker det. */
@@ -10444,19 +9517,10 @@ async function processVoice(box, kind, text) {
     try {
         const ctx = voiceCtx();
         const local = parseLocal(kind, text, ctx);
-        const localOnly = kind === 'task' || kind === 'subtask' || kind === 'tupd' || kind === 'cupd' || kind === 'sick' || kind === 'multi';   // struktur (hovedopgave/underpunkter/personer) tolkes lokalt
+        const localOnly = kind === 'task' || kind === 'subtask' || kind === 'tupd' || kind === 'cupd' || kind === 'multi';   // struktur (hovedopgave/underpunkter/personer) tolkes lokalt
         const pre = VC.pre; VC.pre = null;
         const ai = localOnly ? null : ((pre && cleanAi(kind, pre)) || await aiParse(kind, text));
         let data = localOnly ? local : mergeVoice(local, ai);
-        if (kind === 'shift' && ai && ai.project_number && !local.project_id) {
-            const p = ctx.projects.find(x => String(x.case_number || '') === ai.project_number);
-            if (p) data.project_id = p.id;
-        }
-        if ((kind === 'plan' || kind === 'avail') && ai && ai.clauses && ai.clauses.length) {
-            const nm = ctx.people.map(p => ({ id: p.id, first: firstName(p.full_name).toLowerCase() }));
-            const mapped = ai.clauses.map(c => { const hit = nm.find(x => x.first === firstName(c.name).toLowerCase()); return hit ? { user_id: hit.id, weekdays: c.weekdays, dates: c.dates, ranges: [], recurring: c.recurring, note: c.note } : null; }).filter(Boolean);
-            data.clauses = mapped.length ? mapped : local.clauses;
-        }
         await applyVoice(box, kind, data, text, !!ai);
     } catch (e) { fail(e); }
     VC.busy = false;
@@ -10478,7 +9542,6 @@ function setSelectValue(sel, v) {
 }
 async function applyVoice(box, kind, d, text, usedAi) {
     const how = usedAi ? 'AI har udfyldt' : 'Udfyldt';
-    if (kind === 'sick') return openSickCard(d);
     if (kind === 'multi') return openMultiCard(d, text);
     if (kind === 'timer') {
         if ((d.extra === true || /\bekstra|merarbejde|tillægsarbejde/i.test(text)) && !$('timer-extra').checked) { $('timer-extra').checked = true; fillTimerModal(); }
@@ -10551,46 +9614,6 @@ async function applyVoice(box, kind, d, text, usedAi) {
         if (n) toast(n === 1 ? 'Tilføjet: ' + items[0] : n + ' opgaver tilføjet.', 'ok');
         return;
     }
-    if (kind === 'shift') {
-        const got = [];
-        if (d.start) { $('shift-start').value = d.start; got.push('shift-start'); }
-        if (d.end) { $('shift-end').value = d.end; got.push('shift-end'); }
-        if (d.project_id) { $('shift-project').value = d.project_id; got.push('shift-project'); }
-        if (d.role_id) {
-            $('shift-role').value = d.role_id; got.push('shift-role');
-            const r = roleOf(d.role_id);
-            if (r && !d.start && r.start_time) { $('shift-start').value = hhmm(r.start_time); got.push('shift-start'); }
-            if (r && !d.end && r.end_time) { $('shift-end').value = hhmm(r.end_time); got.push('shift-end'); }
-        }
-        if (d.note) { $('shift-note').value = d.note; got.push('shift-note'); }
-        if (!got.length) { $('shift-note').value = vCap(text).slice(0, 500); got.push('shift-note'); }
-        toast(how + ' – tjek og tryk Gem vagt.', 'ok'); flash(got);
-        return;
-    }
-    if (kind === 'plan') {
-        await applyPlanVoice(d);
-        const extra = S.planPending.length ? ' + ' + S.planPending.length + ' friønsker' : '';
-        return toast(how + ': vagtplan for uge ' + isoWeek(shiftMonday()).week + extra + '. Tjek forslaget og tryk Anvend.', 'ok');
-    }
-    if (kind === 'avail') {
-        let rows = clausesToRules(d.clauses || [], null, true);
-        if (!isManager()) rows = rows.filter(r => r.user_id === myId());
-        rows = rows.filter(r => !S.avail.some(a => a.user_id === r.user_id && a.weekday === r.weekday && a.date_from === r.date_from && a.date_to === r.date_to));
-        if (!rows.length) return toast('Jeg fandt ingen nye fridage. Sig fx "Nathja har fri onsdag".', 'info');
-        if (await insertAvail(rows)) toast(rows.map(r => firstName(userName(r.user_id)) + ': ' + ruleText(r).toLowerCase()).join(' · '), 'ok');
-        return;
-    }
-    if (kind === 'role') {
-        const got = [];
-        if (d.name) { $('rl-name').value = d.name; got.push('rl-name'); }
-        if (d.start) { $('rl-start').value = d.start; got.push('rl-start'); }
-        const end = d.end; if (end) { $('rl-end').value = end; got.push('rl-end'); }
-        const nd = d.needed != null ? d.needed : null; if (nd != null) { $('rl-need').value = nd; got.push('rl-need'); }
-        if (d.days) setChipDays($('rl-days'), d.days);
-        if (!got.length) { $('rl-name').value = vTitleCase(text).slice(0, 40); got.push('rl-name'); }
-        toast(how + ' – tjek og tryk Tilføj rolle.', 'ok'); flash(got);
-        return;
-    }
     if (kind === 'email') {
         if (!d.email) return toast('Jeg forstod ikke e-mailadressen – skriv den selv, eller sig fx "peter snabel-a firma punktum dk".', 'info');
         $('ex-email').value = d.email; flash(['ex-email']);
@@ -10610,31 +9633,6 @@ async function applyVoice(box, kind, d, text, usedAi) {
 function renderQuick() { /* stemmekommando-knappen er fjernet fra hjemmeskærmen; rutinen bevares, så resten af kaldene er uændrede */ }
 const reEsc = x => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/* "Jeppe er syg i morgen" -> { user_id, date } */
-function parseSick(text, people, today) {
-    const t = vDigits((text || '').toLowerCase().replace(/\s+/g, ' ').trim());
-    const res = { user_id: null, date: null };
-    const base = today ? new Date(today.getTime()) : new Date(); base.setHours(12, 0, 0, 0);
-    const iso = n => { const d = new Date(base.getTime()); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
-    let best = null;
-    (people || []).forEach(pr => {
-        const full = String(pr.full_name || '').toLowerCase().trim(), fn = firstName(full);
-        [[full, 0], [fn, 1]].forEach(([nm, pen]) => {
-            if (nm.length < 2) return;
-            const m = new RegExp('(?:^|[^a-zæøå])' + reEsc(nm) + '(?:s)?(?![a-zæøå])').exec(t);
-            if (m) { const sc = m.index + pen * 1000; if (!best || sc < best.sc) best = { id: pr.id, sc }; }
-        });
-    });
-    if (best) res.user_id = best.id;
-    let m;
-    if (/(?:^|[^a-zæøå])i\s*overmorgen(?![a-zæøå])/.test(t)) res.date = iso(2);
-    else if (/(?:^|[^a-zæøå])i\s*morgen(?![a-zæøå])/.test(t)) res.date = iso(1);
-    else if (/(?:^|[^a-zæøå])i\s*går(?![a-zæøå])/.test(t)) res.date = iso(-1);
-    else if (/(?:^|[^a-zæøå])i\s*dag(?![a-zæøå])/.test(t)) res.date = iso(0);
-    else if ((m = /(?:^|[^a-zæøå])(mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)(?![a-zæøå])/.exec(t))) res.date = iso((WEEKDAYS.indexOf(m[1]) - base.getDay() + 7) % 7);
-    else res.date = iso(0);
-    return res;
-}
 
 /* "Dagens timer 7 til 15 på Hovedgade, og opret KS-punkt ved køkkenet" -> timer + KS */
 function matchProject(t, projects, tasks) {
@@ -10680,69 +9678,6 @@ function parseMulti(text, ctx) {
     const out = { date: tm.date, start: tm.start, end: tm.end, pause: tm.pause, hours: tm.hours, notes, project_id: hit.project ? hit.project.id : null, hasKs: !!m, ks: null };
     if (m) { const k = parseKs(b); out.ks = { note: [k.title, k.note].filter(Boolean).join('. '), category: k.category }; }
     return out;
-}
-
-/* ---- afløser ved sygdom ---- */
-function weekMinutesOf(uid, ds) {
-    const mon = fmtDate(mondayOf(parseDate(ds))), sun = sundayOf(mon);
-    return S.shifts.filter(x => x.user_id === uid && x.shift_date >= mon && x.shift_date <= sun).reduce((n, x) => n + shiftMinutes(x), 0);
-}
-function sickCandidates(sh) {
-    const ds = sh.shift_date;
-    const memb = sh.project_id ? S.members.filter(x => x.project_id === sh.project_id) : [];
-    return S.profiles.filter(p => p.active && p.id !== sh.user_id).filter(p => {
-        if (shiftOf(p.id, ds) || availLabel(p.id, ds)) return false;
-        if (sh.role_id) { if (!S.empRoles.some(x => x.user_id === p.id && x.role_id === sh.role_id)) return false; }
-        else if (p.role === 'admin') return false;
-        if (memb.length && !memb.some(x => x.user_id === p.id)) return false;
-        return true;
-    }).map(p => ({ p, min: weekMinutesOf(p.id, ds) })).sort((x, y) => x.min - y.min || x.p.full_name.localeCompare(y.p.full_name, 'da'));
-}
-function openSickCard(d) {
-    if (!d || !d.user_id) return toast('Jeg forstod ikke, hvem der er syg. Sig fx "Jeppe er syg i morgen".', 'info');
-    if (!isManager()) return toast('Kun leder kan melde syg og finde afløser.');
-    const sh = shiftOf(d.user_id, d.date), nm = userName(d.user_id), dd = parseDate(d.date);
-    const dl = DAYS[(dd.getDay() + 6) % 7].toLowerCase() + ' ' + dkDate(dd);
-    S.quick = { kind: 'sick', shiftId: sh ? sh.id : null, user: d.user_id, date: d.date };
-    $('qk-title').textContent = nm + ' er syg';
-    const btn = 'w-full px-4 py-4 rounded-xl text-sm font-black';
-    let h;
-    if (!sh) {
-        h = `<p class="text-sm text-gray-200 font-bold">${esc(nm)} har ingen vagt ${esc(dl)}.</p><button data-act="sick-mark" class="${btn} bg-gray-800 border border-gray-600 text-white">Meld bare syg ${esc(dl)}</button>`;
-    } else {
-        const list = sickCandidates(sh).slice(0, 4), r = sh.role_id ? roleOf(sh.role_id) : null;
-        h = `<div class="rounded-xl border border-gray-700 bg-gray-900/70 p-3"><p class="text-sm font-black text-white">${esc(nm)} · ${esc(dl)}</p><p class="text-xs text-gray-300">${hhmm(sh.start_time) || '--'}–${hhmm(sh.end_time) || '--'}${r ? ' · ' + esc(r.name) : ''}</p></div>`;
-        h += list.length ? `<p class="lbl">Bedste afløsere – ét klik</p>` + list.map(({ p, min }, i) => `<button data-act="sick-assign" data-shift="${sh.id}" data-to="${p.id}" class="${btn} ${i === 0 ? 'brand-orange text-white' : 'bg-gray-800 border border-gray-600 text-white'} flex items-center justify-between text-left"><span>${i === 0 ? '<i class="fa-solid fa-star mr-2"></i>' : ''}${esc(p.full_name)}</span><span class="text-[11px] font-bold opacity-80">${hoursOf(min)} t → ${hoursOf(min + shiftMinutes(sh))} t denne uge</span></button>`).join('')
-            : '<p class="text-xs text-amber-300 bg-amber-950/30 border border-amber-700/40 rounded-xl p-3 font-bold">Ingen kan tage vagten (rolle, friønske/ferie eller anden vagt).</p>';
-        h += `<button data-act="sick-open" data-shift="${sh.id}" class="${btn} bg-red-950/50 border border-red-700/50 text-red-200">Meld syg og gør vagten åben</button>`;
-        h += '<p class="text-[10px] text-gray-500">Afløsere: rette rolle, intet friønske/ferie, ingen anden vagt den dag – lavest ugetimer først.</p>';
-    }
-    $('qk-body').innerHTML = h;
-    show('modal-quick', true);
-}
-async function sickApply(shiftId, to) {
-    const q = S.quick || {};
-    const sh = shiftId ? S.shifts.find(x => x.id === shiftId) : null;
-    const uid = sh ? sh.user_id : q.user, ds = sh ? sh.shift_date : q.date, nm = userName(uid);
-    if (sh) {
-        let res;
-        if (to) res = await sb.from('shifts').update({ user_id: to, note: [sh.note, 'Afløser for ' + firstName(nm)].filter(Boolean).join(' · ').slice(0, 500) }).eq('id', sh.id).select().single();
-        else res = await sb.from('shifts').delete().eq('id', sh.id);
-        if (res.error) return fail(res.error);
-        if (to) mergeRow(S.shifts, res.data); else dropRow(S.shifts, { id: sh.id });
-        const sw = S.swapsReady ? swapOfShift(sh.id) : null;
-        if (sw && to) { try { await sb.rpc('cancel_swap', { p_swap: sw.id }); await loadSwaps(); } catch (e) { /* ignore */ } }
-    }
-    if (S.planReady && !availLabel(uid, ds)) {
-        const r = await sb.from('availability').insert({ company_id: S.profile.company_id, user_id: uid, date_from: ds, date_to: ds, note: 'Syg', created_by: myId() }).select().single();
-        if (!r.error) mergeRow(S.avail, r.data);
-    }
-    if (S.payReady && isAdmin()) {
-        const ab = await sb.rpc('absence_add', { p_user: uid, p_from: ds, p_to: ds, p_kind: 'syg', p_hours: null, p_note: null });
-        if (!ab.error) { const q = await sb.from('absences').select('*').eq('user_id', uid).eq('work_date', ds).maybeSingle(); if (!q.error && q.data) mergeRow(S.absences, q.data); }
-    }
-    closeModal('modal-quick'); renderAll();
-    toast(to ? firstName(nm) + ' er meldt syg – ' + firstName(userName(to)) + ' har overtaget vagten.' : firstName(nm) + ' er meldt syg' + (sh ? ' – vagten er nu åben.' : '.'), 'ok');
 }
 
 /* ---- timer + KS-punkt i ét kort ---- */
@@ -10826,35 +9761,20 @@ async function saveQuickMulti(btn) {
 document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#qk-body')) qmSync(); });
 document.addEventListener('change', e => { if (e.target.closest && e.target.closest('#qk-body')) qmSync(); });
 
-/* ------------------------------ VAGTPLAN: ROLLER, FRIØNSKER, AUTO-PLAN ------------------------------ */
-S.roles = []; S.empRoles = []; S.avail = []; S.planReady = false; S.personUser = null; S.plan = null; S.planPending = []; S.chPlan = null;
-const roleOf = id => S.roles.find(r => r.id === id);
+/* ------------------------------ Realtid for opgaver, fravær, løn m.m. ------------------------------ */
+S.chPlan = null;
 const firstName = n => String(n || '').trim().split(/\s+/)[0];
 const dk = ds => parseDate(ds).toLocaleDateString('da-DK', { day: '2-digit', month: '2-digit', year: 'numeric' });
-
-async function loadPlan() {
-    try {
-        const r = await Promise.all([
-            sb.from('shift_roles').select('*').order('sort', { ascending: true }).order('created_at', { ascending: true }),
-            sb.from('employee_roles').select('*'),
-            sb.from('availability').select('*')
-        ]);
-        const bad = r.find(x => x.error);
-        if (bad) throw bad.error;
-        S.roles = r[0].data || []; S.empRoles = r[1].data || []; S.avail = r[2].data || [];
-        S.planReady = true;
-    } catch (e) { S.planReady = false; S.roles = []; S.empRoles = []; S.avail = []; }
-}
 function subscribePlan() {
     if (S.chPlan) { try { sb.removeChannel(S.chPlan); } catch (e) { /* ignore */ } }
     const ch = sb.channel('unisjak-plan');
-    ['shift_roles', 'employee_roles', 'availability', 'task_items', 'time_clock'].concat(S.swapsReady ? ['shift_swaps'] : []).concat(S.payReady ? ['absences', 'payroll_exports', 'payroll_corrections'] : []).concat(S.tplReady ? ['task_templates'] : []).concat(S.updReady ? ['task_updates'] : []).concat(S.caseReady ? ['ks_updates'] : []).forEach(t => ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, p => { try { onPlanChange(t, p); } catch (e) { console.error(e); } }));
+    ['task_items'].concat(S.payReady ? ['absences', 'payroll_exports', 'payroll_corrections'] : []).concat(S.tplReady ? ['task_templates'] : []).concat(S.updReady ? ['task_updates'] : []).concat(S.caseReady ? ['ks_updates'] : []).forEach(t => ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, p => { try { onPlanChange(t, p); } catch (e) { console.error(e); } }));
     ch.subscribe(() => {});
     S.chPlan = ch;
 }
 function onPlanChange(t, p) {
     if (!S.started) return;
-    const key = { shift_roles: 'roles', employee_roles: 'empRoles', availability: 'avail', task_items: 'taskItems', time_clock: 'clock', shift_swaps: 'swaps', task_templates: 'templates', task_updates: 'taskUpdates', ks_updates: 'ksUpdates', absences: 'absences', payroll_exports: 'payExports', payroll_corrections: 'payCorr' }[t];
+    const key = { task_items: 'taskItems', task_templates: 'templates', task_updates: 'taskUpdates', ks_updates: 'ksUpdates', absences: 'absences', payroll_exports: 'payExports', payroll_corrections: 'payCorr' }[t];
     const row = p.new && Object.keys(p.new).length ? p.new : null;
     const old = p.old && Object.keys(p.old).length ? p.old : null;
     if (row && row.company_id && row.company_id !== S.profile.company_id) return;
@@ -10863,291 +9783,8 @@ function onPlanChange(t, p) {
     if (t === 'ks_updates' && row && S.editPhotoId === row.photo_id) { resolveCaseUrls(row.photo_id); if (row.user_id !== myId() && row.kind !== 'status') toast(userName(row.user_id) + ' har skrevet i punktet.', 'info'); }
     if (t === 'payroll_corrections') S.payCorr = S.payCorr.filter(x => !x.resolved_batch);
     if (t === 'absences' && !$('modal-absence').classList.contains('hidden')) renderAbList();
-    if (t === 'shift_swaps' && row && row.status === 'approved') { refreshShifts().then(scheduleRender).catch(() => {}); }
     scheduleRender();
 }
-function planNeedsSql() { toast('Vagtplan-funktionerne kræver, at unisjak_vagtplan.sql er kørt i Supabase.'); }
-function planPeople() {
-    return S.profiles.filter(p => p.active).map(p => ({
-        id: p.id, name: p.full_name, full_name: p.full_name,
-        roleIds: S.empRoles.filter(x => x.user_id === p.id).map(x => x.role_id)
-    }));
-}
-function ruleText(r) {
-    if (r.weekday != null) return 'Fri hver ' + WD_NAMES[r.weekday];
-    return r.date_from === r.date_to ? 'Fri ' + dk(r.date_from) : 'Fri ' + dk(r.date_from) + ' – ' + dk(r.date_to);
-}
-function chipsHtml(days, on) {
-    return [0, 1, 2, 3, 4, 5, 6].map(i => `<button type="button" data-act="chip" data-day="${i}" class="chip ${on(i) ? 'chip-on' : ''}">${DAYS_SHORT[i]}</button>`).join('');
-}
-function chipDays(container) { return [...container.querySelectorAll('.chip-on')].map(b => +b.dataset.day); }
-function setChipDays(container, days) { container.querySelectorAll('.chip').forEach(b => b.classList.toggle('chip-on', days.indexOf(+b.dataset.day) !== -1)); }
-
-/* ---------- roller (admin) ---------- */
-function swatchesHtml(sel) { return ROLE_COLORS.map(c => `<button type="button" data-act="pick-color" data-color="${c}" aria-label="Farve" class="w-8 h-8 rounded-full border-2 ${c.toLowerCase() === String(sel).toLowerCase() ? 'border-white scale-110' : 'border-transparent'}" style="background:${c}"></button>`).join(''); }
-function openRolesModal() {
-    if (!isAdmin()) return toast('Kun admin kan styre roller.');
-    if (!S.planReady) return planNeedsSql();
-    $('rl-colors').dataset.color = ROLE_COLORS[S.roles.length % ROLE_COLORS.length]; $('rl-colors').innerHTML = swatchesHtml($('rl-colors').dataset.color);
-    $('rl-days').innerHTML = chipsHtml([], () => true);
-    renderVoiceBoxes(); renderRolesList();
-    show('modal-roles', true);
-}
-function renderRolesPeople() {
-    const el = $('roles-people'); if (!el) return;
-    const people = S.profiles.filter(p => p.active).sort((a, b) => a.full_name.localeCompare(b.full_name, 'da'));
-    el.innerHTML = S.roles.length ? people.map(p => `<div class="bg-gray-900 border border-gray-800 rounded-xl p-3"><p class="text-sm font-black text-white mb-2">${esc(p.full_name)} <span class="text-[10px] text-gray-400 font-normal">${esc(roleLabel(p.role))}</span></p><div class="flex flex-wrap gap-1.5">` +
-        S.roles.map(r => { const on = S.empRoles.some(x => x.user_id === p.id && x.role_id === r.id); return `<button type="button" data-act="emp-role" data-user="${esc(p.id)}" data-role="${esc(r.id)}" class="px-3 py-2 rounded-lg border text-xs font-black" style="${on ? hexStyle(roleHex(r)) : 'background:transparent;border-color:#6b645e;color:#a8a29e'}">${on ? '✓ ' : ''}${esc(r.name)}</button>`; }).join('') + `</div></div>`).join('') : '<p class="text-xs text-gray-500 text-center py-2">Opret roller først.</p>';
-}
-function renderRolesList() {
-    const root = $('roles-list'); if (!root) return;
-    renderRolesPeople();
-    const ae = document.activeElement;
-    if (ae && root.contains(ae) && /INPUT|SELECT/.test(ae.tagName)) return;
-    root.innerHTML = S.roles.length ? S.roles.map(r => `<div data-role="${esc(r.id)}" class="bg-gray-900 border border-gray-800 rounded-xl p-3 space-y-2">` +
-        `<div class="grid grid-cols-2 gap-2"><input data-f="name" class="inp col-span-2" maxlength="40" value="${esc(r.name)}"><div data-colors data-color="${roleHex(r)}" class="col-span-2 flex flex-wrap gap-2">${swatchesHtml(roleHex(r))}</div>` +
-        `<input data-f="start" type="time" class="inp" value="${esc(hhmm(r.start_time))}"><input data-f="end" type="time" class="inp" value="${esc(hhmm(r.end_time))}">` +
-        `<div class="col-span-2 flex items-center space-x-2"><span class="lbl !mb-0">Personer pr. dag</span><input data-f="need" type="number" min="0" max="30" class="inp !w-20" value="${r.needed}"></div></div>` +
-        `<div class="flex flex-wrap gap-1.5" data-f="days">${chipsHtml(r.days || [], i => (r.days || []).indexOf(i) !== -1)}</div>` +
-        `<div class="flex gap-2"><button data-act="delete-role" data-id="${esc(r.id)}" class="bg-red-950/60 border border-red-700/50 text-red-400 px-4 py-3 rounded-xl text-sm font-bold"><i class="fa-solid fa-trash"></i></button>` +
-        `<button data-act="save-role" data-id="${esc(r.id)}" class="flex-1 bg-gray-700 hover:bg-gray-600 text-white py-3 rounded-xl text-sm font-black">Gem ændringer</button></div></div>`).join('')
-        : '<p class="text-xs text-gray-500 text-center py-3">Ingen roller endnu. Tilføj en herover – eller tryk "Foreslå standardroller".</p>';
-}
-function roleFormValues(get) {
-    return { name: get('name').value.trim(), start: get('start').value, end: get('end').value, need: parseInt(get('need').value, 10) };
-}
-async function addRole() {
-    if (!isAdmin()) return toast('Kun admin kan oprette roller.');
-    const name = $('rl-name').value.trim(), start = $('rl-start').value, end = $('rl-end').value;
-    const need = Math.max(0, Math.min(30, parseInt($('rl-need').value, 10) || 1));
-    if (!name) return toast('Skriv et navn på rollen.');
-    if (!start || !end) return toast('Vælg start- og sluttid for rollen.');
-    let days = chipDays($('rl-days')); if (!days.length) days = [0, 1, 2, 3, 4, 5, 6];
-    const { data, error } = await roleWrite({ company_id: S.profile.company_id, name, start_time: start, end_time: end, needed: need, days, sort: S.roles.length, color: $('rl-colors').dataset.color }, pl => sb.from('shift_roles').insert(pl).select().single());
-    if (error) return fail(error.code === '23505' ? { message: 'Der findes allerede en rolle med det navn.' } : error);
-    mergeRow(S.roles, data);
-    $('rl-name').value = ''; $('rl-need').value = '1';
-    renderRolesList(); toast('Rolle oprettet: ' + name, 'ok');
-}
-async function roleWrite(payload, run) {
-    const strip = pl => { const o = Object.assign({}, pl); delete o.color; return o; };
-    let res = await run(S.noRoleColor ? strip(payload) : payload);
-    if (res.error && missingCol(res.error) && /color/.test(res.error.message || '')) { S.noRoleColor = true; toast('Rollefarver kræver, at unisjak_pro.sql er kørt.', 'info'); res = await run(strip(payload)); }
-    return res;
-}
-function pickColor(el) {
-    const box = el.closest('[data-colors]') || el.parentElement; box.dataset.color = el.dataset.color;
-    box.querySelectorAll('button').forEach(b => { const on = b === el; b.classList.toggle('border-white', on); b.classList.toggle('scale-110', on); b.classList.toggle('border-transparent', !on); });
-}
-async function saveRole(id, el) {
-    const row = el.closest('[data-role]');
-    const f = n => row.querySelector('[data-f="' + n + '"]');
-    const name = f('name').value.trim(), start = f('start').value, end = f('end').value;
-    if (!name || !start || !end) return toast('Navn, start og slut skal udfyldes.');
-    let days = chipDays(f('days')); if (!days.length) days = [0, 1, 2, 3, 4, 5, 6];
-    const { data, error } = await roleWrite({ name, start_time: start, end_time: end, needed: Math.max(0, Math.min(30, parseInt(f('need').value, 10) || 0)), days, color: row.querySelector('[data-colors]').dataset.color }, pl => sb.from('shift_roles').update(pl).eq('id', id).select().single());
-    if (error) return fail(error.code === '23505' ? { message: 'Der findes allerede en rolle med det navn.' } : error);
-    mergeRow(S.roles, data); renderRolesList(); toast('Rolle gemt.', 'ok');
-}
-async function deleteRole(id) {
-    const r = roleOf(id);
-    if (!r || !confirm('Slet rollen "' + r.name + '"? Eksisterende vagter beholdes uden rolle.')) return;
-    const { error } = await sb.from('shift_roles').delete().eq('id', id);
-    if (error) return fail(error);
-    dropRow(S.roles, { id }); S.empRoles = S.empRoles.filter(x => x.role_id !== id);
-    renderRolesList(); renderPerson(); scheduleRender();
-}
-async function presetRoles() {
-    if (!isAdmin()) return toast('Kun admin kan oprette roller.');
-    const all = [0, 1, 2, 3, 4, 5, 6];
-    const presets = [['Åbne', '07:00', '15:00', 1], ['Lukke', '15:00', '23:00', 1], ['Bar', '17:00', '23:00', 1], ['Køkken', '10:00', '18:00', 2], ['Opvask', '11:00', '19:00', 1]]
-        .filter(p => !S.roles.some(r => r.name.toLowerCase() === p[0].toLowerCase()));
-    if (!presets.length) return toast('Standardrollerne findes allerede.', 'info');
-    const rows = presets.map((p, i) => ({ company_id: S.profile.company_id, name: p[0], start_time: p[1], end_time: p[2], needed: p[3], days: all, sort: S.roles.length + i }));
-    const { data, error } = await sb.from('shift_roles').insert(rows).select();
-    if (error) return fail(error);
-    (data || []).forEach(r => mergeRow(S.roles, r));
-    renderRolesList(); toast(rows.length + ' roller oprettet – ret tider og behov efter dit sted.', 'ok');
-}
-
-/* ---------- medarbejder: kan hvad + friønsker ---------- */
-function openPerson(uid) {
-    if (!S.planReady) return planNeedsSql();
-    if (!isManager() && uid !== myId()) return;
-    S.personUser = uid;
-    $('person-title').textContent = uid === myId() && !isManager() ? 'Mine friønsker' : 'Friønsker – ' + userName(uid);
-    $('pe-days').innerHTML = chipsHtml([], () => false);
-    $('pe-from').value = ''; $('pe-to').value = ''; $('pe-note').value = '';
-    show('modal-person', true);
-    renderVoiceBoxes(); renderPerson();
-}
-function renderPerson() {
-    const uid = S.personUser; if (!uid || !$('modal-person') || $('modal-person').classList.contains('hidden')) return;
-    const mine = S.empRoles.filter(x => x.user_id === uid).map(x => x.role_id);
-    const ed = isAdmin();
-    show('person-roles-wrap', S.roles.length > 0 && (ed || mine.length > 0));
-    $('person-roles-label').textContent = ed ? 'Roller (tildeles kun af admin)' : 'Roller';
-    $('person-roles').innerHTML = S.roles.filter(r => ed || mine.indexOf(r.id) !== -1).map(r => ed ? `<button type="button" data-act="toggle-emp-role" data-role="${esc(r.id)}" class="chip ${mine.indexOf(r.id) !== -1 ? 'chip-on' : ''}">${esc(r.name)}</button>` : `<span class="px-3 py-2 rounded-lg border text-xs font-black" style="${hexStyle(roleHex(r))}">${esc(r.name)}</span>`).join('');
-    const rules = S.avail.filter(a => a.user_id === uid).sort((a, b) => (a.weekday != null ? -1 : 1) - (b.weekday != null ? -1 : 1) || String(a.date_from || '').localeCompare(String(b.date_from || '')) || (a.weekday || 0) - (b.weekday || 0));
-    $('person-avail-list').innerHTML = rules.length ? rules.map(r => `<div class="flex items-center justify-between bg-gray-900 border border-gray-800 rounded-xl px-3 py-2.5"><span class="text-sm font-bold text-sky-300">${esc(ruleText(r))}${r.note ? ` <span class="text-[11px] text-gray-400 font-normal">· ${esc(r.note)}</span>` : ''}</span>` +
-        `<button data-act="del-avail" data-id="${esc(r.id)}" class="text-gray-500 hover:text-red-400 p-2"><i class="fa-solid fa-trash"></i></button></div>`).join('')
-        : '<p class="text-xs text-gray-500 text-center py-2">Ingen friønsker registreret.</p>';
-}
-async function toggleEmpRole(roleId, userId) {
-    const uid = userId || S.personUser; if (!uid) return;
-    if (!isAdmin()) return toast('Kun admin kan tildele roller.');
-    const on = S.empRoles.some(x => x.user_id === uid && x.role_id === roleId);
-    if (on) {
-        const { error } = await sb.from('employee_roles').delete().eq('user_id', uid).eq('role_id', roleId);
-        if (error) return fail(error);
-        dropRow(S.empRoles, { user_id: uid, role_id: roleId });
-    } else {
-        const { data, error } = await sb.from('employee_roles').insert({ company_id: S.profile.company_id, user_id: uid, role_id: roleId }).select().single();
-        if (error) return fail(error);
-        mergeRow(S.empRoles, data);
-    }
-    renderPerson(); renderRolesPeople(); scheduleRender();
-}
-async function insertAvail(rows) {
-    const payload = rows.map(r => ({ company_id: S.profile.company_id, user_id: r.user_id, weekday: r.weekday, date_from: r.date_from, date_to: r.date_to, note: r.note || null, created_by: myId() }));
-    const { data, error } = await sb.from('availability').insert(payload).select();
-    if (error) { fail(error); return false; }
-    (data || []).forEach(r => mergeRow(S.avail, r));
-    renderPerson(); scheduleRender();
-    return true;
-}
-async function addAvailDays() {
-    const uid = S.personUser, days = chipDays($('pe-days'));
-    if (!uid) return;
-    if (!days.length) return toast('Vælg mindst én ugedag.');
-    const note = $('pe-note').value.trim() || null;
-    const rows = days.filter(d => !S.avail.some(a => a.user_id === uid && a.weekday === d)).map(d => ({ user_id: uid, weekday: d, date_from: null, date_to: null, note }));
-    if (!rows.length) return toast('Dagene er allerede registreret.', 'info');
-    if (await insertAvail(rows)) { setChipDays($('pe-days'), []); $('pe-note').value = ''; toast('Fast fridag gemt.', 'ok'); }
-}
-async function addAvailRange() {
-    const uid = S.personUser, a = $('pe-from').value, b = $('pe-to').value || a;
-    if (!uid) return;
-    if (!a) return toast('Vælg en fra-dato.');
-    if (b < a) return toast('Til-dato skal være efter fra-dato.');
-    if (await insertAvail([{ user_id: uid, weekday: null, date_from: a, date_to: b, note: $('pe-note').value.trim() || null }])) { $('pe-from').value = ''; $('pe-to').value = ''; $('pe-note').value = ''; toast('Friønske gemt.', 'ok'); }
-}
-async function delAvail(id) {
-    const { error } = await sb.from('availability').delete().eq('id', id);
-    if (error) return fail(error);
-    dropRow(S.avail, { id }); renderPerson(); scheduleRender();
-}
-
-/* ---------- auto-plan ---------- */
-function openPlanModal(voice) {
-    if (!S.planReady) return planNeedsSql();
-    if (!isManager()) return;
-    S.plan = null; S.planPending = [];
-    $('plan-result').innerHTML = ''; show('btn-plan-apply', false);
-    $('plan-replace').checked = false;
-    renderPlanHead(); renderVoiceBoxes();
-    show('modal-plan', true);
-    if (voice === true) startVoice('plan');
-}
-function renderPlanHead() {
-    const mon = shiftMonday(), iw = isoWeek(mon);
-    $('plan-week-title').textContent = 'Uge ' + iw.week + ' · ' + dkDate(mon) + '–' + dkDate(addDays(mon, 6));
-    const roleInfo = S.roles.length ? S.roles.map(r => r.name + ' ' + hhmm(r.start_time) + '–' + hhmm(r.end_time) + ' ×' + r.needed).join('  ·  ') : '';
-    $('plan-roles-line').textContent = roleInfo || 'Ingen roller oprettet endnu.';
-}
-async function changePlanWeek(dir) {
-    await changeShiftWeek(dir);
-    S.plan = null; S.planPending = []; $('plan-result').innerHTML = ''; show('btn-plan-apply', false);
-    renderPlanHead();
-}
-async function generatePlan() {
-    if (!S.roles.length) {
-        $('plan-result').innerHTML = `<div class="bg-amber-950/50 border border-amber-500/40 text-amber-200 rounded-xl p-3 text-sm font-bold space-y-2"><p>Opret først vagt-roller (fx Åbne, Lukke, Bar), så ved planen, hvad der skal dækkes.</p>${isAdmin() ? '<button data-act="open-roles" class="bg-amber-500 text-gray-950 px-4 py-3 rounded-xl font-black text-sm">Opret roller</button>' : '<p class="font-normal text-xs">Bed en admin oprette roller under Indstillinger.</p>'}</div>`;
-        return;
-    }
-    const mon = shiftMonday(), monS = fmtDate(mon), sunS = fmtDate(addDays(mon, 6));
-    try { await ensureRange('shifts', addDays(mon, -2), addDays(mon, 8)); } catch (e) { return fail(e); }
-    const replace = $('plan-replace').checked;
-    const pendingRules = S.planPending.map((r, i) => Object.assign({ id: 'pending' + i }, r));
-    const existing = S.shifts.filter(s => s.shift_date >= fmtDate(addDays(mon, -1)) && s.shift_date <= fmtDate(addDays(mon, 7)))
-        .map(s => ({ user_id: s.user_id, shift_date: s.shift_date, role_id: s.role_id || null, start: hhmm(s.start_time), end: hhmm(s.end_time) }));
-    const res = autoPlan({
-        monday: monS,
-        roles: S.roles.map(r => ({ id: r.id, name: r.name, start: hhmm(r.start_time), end: hhmm(r.end_time), needed: r.needed, days: r.days || [] })),
-        people: planPeople(), rules: S.avail.concat(pendingRules), existing, replace
-    });
-    S.plan = { res, monday: monS, sunday: sunS, replace };
-    renderPlanPreview();
-}
-function renderPlanPreview() {
-    const P = S.plan; if (!P) return;
-    const { res } = P, people = planPeople().sort((a, b) => a.name.localeCompare(b.name, 'da'));
-    const mon = parseDate(P.monday), days = [0, 1, 2, 3, 4, 5, 6].map(i => fmtDate(addDays(mon, i)));
-    const kept = P.replace ? [] : S.shifts.filter(s => s.shift_date >= P.monday && s.shift_date <= P.sunday);
-    const cell = (uid, ds) => {
-        const a = res.assignments.find(x => x.user_id === uid && x.date === ds);
-        const k = kept.find(x => x.user_id === uid && x.shift_date === ds);
-        const un = isUnavailable(S.avail.concat(S.planPending), uid, ds);
-        if (a) { const r = roleOf(a.role_id); return `<td class="px-1 py-1.5 text-center rounded-lg bg-orange-950/50 border border-orange-500/40 text-orange-200 text-[10px] font-bold">${esc(r ? r.name : '')}<span class="block text-[9px] opacity-70">${esc(a.start)}–${esc(a.end)}</span></td>`; }
-        if (k) { const r = k.role_id ? roleOf(k.role_id) : null; return `<td class="px-1 py-1.5 text-center rounded-lg bg-gray-800 border border-gray-700 text-gray-300 text-[10px] font-bold">${esc(r ? r.name : 'Vagt')}<span class="block text-[9px] opacity-70">${esc(hhmm(k.start_time))}–${esc(hhmm(k.end_time))}</span></td>`; }
-        return `<td class="px-1 py-1.5 text-center rounded-lg ${un ? 'bg-sky-950/40 text-sky-400' : 'bg-gray-900/70 text-gray-700'} text-[10px] font-bold">${un ? 'Fri' : '–'}</td>`;
-    };
-    const total = res.assignments.length;
-    let h = `<div class="rounded-xl p-3 text-sm font-bold ${res.complete ? 'bg-emerald-950/50 border border-emerald-500/40 text-emerald-300' : 'bg-amber-950/50 border border-amber-500/40 text-amber-200'}">` +
-        (res.complete ? `Kabalen går op: ${total} vagter fordelt, alle pladser er dækket.` : `${total} vagter fordelt – ${res.unfilled.length} plads${res.unfilled.length === 1 ? '' : 'er'} kunne ikke dækkes.`) + `</div>`;
-    h += `<div class="overflow-x-auto"><table class="border-separate w-full" style="border-spacing:3px;min-width:520px"><thead><tr><th class="text-left text-[10px] uppercase text-gray-400 px-1">Navn</th>` + days.map((d, i) => `<th class="text-[10px] uppercase text-gray-400">${DAYS_SHORT[i]}<br><span class="font-normal">${dkDate(parseDate(d))}</span></th>`).join('') + `<th class="text-[10px] uppercase text-gray-400">Timer</th></tr></thead><tbody>` +
-        people.map(p => { const st = res.stats.perPerson[p.id] || { minutes: 0 };
-            return `<tr><td class="text-xs font-bold text-white px-1 truncate" style="max-width:90px">${esc(firstName(p.name))}</td>${days.map(d => cell(p.id, d)).join('')}<td class="text-center text-xs font-black text-orange-300">${hFmt(st.minutes / 60)}</td></tr>`; }).join('') + `</tbody></table></div>`;
-    if (res.unfilled.length) {
-        h += `<div class="space-y-1">` + res.unfilled.map(u => { const r = roleOf(u.role_id), d = parseDate(u.date);
-            return `<p class="text-xs text-amber-300"><i class="fa-solid fa-triangle-exclamation mr-1"></i>${DAYS_SHORT[(d.getDay() + 6) % 7]} ${dkDate(d)} · ${esc(r ? r.name : '')}: ${esc(u.reason)}</p>`; }).join('') + `</div>`;
-    }
-    if (S.planPending.length) h += `<p class="text-[11px] text-sky-300">Nye friønsker fra din indtaling gemmes sammen med planen (${S.planPending.length}).</p>`;
-    $('plan-result').innerHTML = h;
-    show('btn-plan-apply', total > 0 || (P.replace && S.shifts.some(s => s.shift_date >= P.monday && s.shift_date <= P.sunday)));
-}
-async function applyPlan(btn) {
-    const P = S.plan; if (!P) return;
-    if (P.replace && !confirm('Alle eksisterende vagter i ugen slettes og erstattes af planen. Fortsæt?')) return;
-    btn.disabled = true;
-    try {
-        if (S.planPending.length) {
-            const rows = S.planPending.filter(r => isManager() || r.user_id === myId());
-            await insertAvail(rows);
-            S.planPending = [];
-        }
-        if (P.replace) {
-            const { error } = await sb.from('shifts').delete().gte('shift_date', P.monday).lte('shift_date', P.sunday);
-            if (error) throw error;
-            S.shifts = S.shifts.filter(s => !(s.shift_date >= P.monday && s.shift_date <= P.sunday));
-        }
-        if (P.res.assignments.length) {
-            const rows = P.res.assignments.map(a => ({ company_id: S.profile.company_id, user_id: a.user_id, shift_date: a.date, role_id: a.role_id, start_time: a.start, end_time: a.end, project_id: null, note: null , ...draftFlag() }));
-            const { data, error } = await shiftWrite(rows, pl => sb.from('shifts').upsert(pl, { onConflict: 'user_id,shift_date' }).select());
-            if (error) throw error;
-            (data || []).forEach(r => mergeRow(S.shifts, r));
-        }
-        closeModal('modal-plan');
-        renderShifts();
-        toast(S.noPublish ? 'Vagtplanen er lagt ind – alle kan se den med det samme.' : 'Vagtplanen er lagt ind som kladde – tryk Udgiv, når den er klar.', 'ok');
-        S.plan = null;
-    } catch (e) { fail(e); }
-    btn.disabled = false;
-}
-async function applyPlanVoice(d) {
-    const today = new Date();
-    if (d.week) {
-        const target = isoWeekMonday(d.week, today);
-        S.shiftOffset = Math.round((target.getTime() - mondayOf(today).getTime()) / (7 * 86400000));
-    } else if (d.rel) S.shiftOffset = { next: 1, this: 0, prev: -1 }[d.rel] || 0;
-    const mon = shiftMonday();
-    try { await ensureRange('shifts', addDays(mon, -2), addDays(mon, 8)); } catch (e) { return fail(e); }
-    $('plan-replace').checked = !!d.replace;
-    S.planPending = clausesToRules(d.clauses || [], fmtDate(mon), false).filter(r => isManager() || r.user_id === myId());
-    renderPlanHead(); renderShifts();
-    await generatePlan();
-}
-function planPendingNote() { return S.planPending.length ? ' (' + S.planPending.length + ' nye friønsker)' : ''; }
 
 /* ------------------------------ UGEPLAN (HÅNDVÆRK & BYGGERI) ------------------------------ */
 const UG_LANGS = { da: 'Dansk', en: 'English', cs: 'Čeština', pl: 'Polski', ro: 'Română', lt: 'Lietuvių', uk: 'Українська' };
@@ -12147,7 +10784,7 @@ async function ugSetLang(val) {
 
 /* ------------------------------ EKSPORT (PDF + CSV + e-mail) ------------------------------ */
 const EX = { kind: null, fmt: 'pdf', busy: false, sel: null, vis: [] };
-const EX_TITLES = { safety: 'Rapport: fejl og mangler / sikkerhed', timer: 'Eksportér timer', plan: 'Print planlægning', planrapport: 'Bygherre-ugerapport', ks: 'Eksportér kvalitetssikring', materiale: 'Eksportér materialer', shifts: 'Eksportér vagtplan', extra: 'Ekstraarbejde-rapport', compact: 'Eksportér komprimeringskontrol' };
+const EX_TITLES = { safety: 'Rapport: fejl og mangler / sikkerhed', timer: 'Eksportér timer', plan: 'Print planlægning', planrapport: 'Bygherre-ugerapport', ks: 'Eksportér kvalitetssikring', materiale: 'Eksportér materialer', extra: 'Ekstraarbejde-rapport', compact: 'Eksportér komprimeringskontrol' };
 function csvSafe(v) {
     let s = String(v == null ? '' : v).replace(/[\r\n]+/g, ' ').replace(/;/g, ',');
     if (/^[=+\-@\t]/.test(s)) s = "'" + s;
@@ -12173,10 +10810,10 @@ function openExport(kind) {
         exPickRender();
     } else { EX.sel = null; show('ex-w-pick', false); }
     $('ex-title').textContent = EX_TITLES[kind] || 'Eksportér';
-    const wk = kind === 'timer' || kind === 'shifts' || kind === 'plan' || kind === 'planrapport';
+    const wk = kind === 'timer' || kind === 'plan' || kind === 'planrapport';
     show('ex-w-week', wk); show('ex-w-scope', kind === 'timer'); show('ex-w-lang', kind === 'plan'); if (kind === 'plan') $('ex-lang').value = ['da', 'en', 'cs', 'pl', 'ro', 'lt'].includes(myLang()) ? myLang() : 'en'; show('ex-w-photos', kind === 'ks' || kind === 'extra' || kind === 'safety' || kind === 'compact'); $('ex-photos').checked = kind !== 'compact'; $('ex-photos-lbl').textContent = kind === 'compact' ? 'Medtag billeder af måleren (valgfrit)' : 'Medtag fotos i rapporten'; show('ex-w-done', kind === 'extra'); show('ex-w-range', kind === 'safety'); show('ex-w-open', kind === 'safety'); if ($('ex-done')) $('ex-done').checked = false;
     if (wk) {
-        const base = kind === 'timer' ? activeMonday() : (kind === 'plan' || kind === 'planrapport') ? ugMonday() : shiftMonday(), cur = mondayOf(new Date());
+        const base = kind === 'timer' ? activeMonday() : ugMonday(), cur = mondayOf(new Date());
         let h = '';
         for (let i = -11; i <= (kind === 'timer' ? 1 : 8); i++) {
             const m = addDays(cur, i * 7);
@@ -12454,36 +11091,6 @@ async function buildExport(kind, fmt, opt) {
         doc.table([{ title: 'Modtaget', w: 74 }, { title: 'Materiale', w: 116 }, { title: 'Antal', w: 58 }, { title: 'Oplagt', w: 88 }, { title: 'Modtaget af', w: 70 }, { title: 'Bemærkninger', w: 117.28 }],
             list.map(p => [dkWhen(p.created_at), { t: p.title || p.note || 'Materiale', bold: true }, p.quantity || '', p.location || '', userName(p.user_id), p.title ? (p.note || '') : '']));
         return { bytes: doc.build(), mime: 'application/pdf', filename: 'UniSjak_Materialer_' + safeName(pr.case_number || pr.name) + '.pdf', subject };
-    }
-    if (kind === 'shifts') {
-        const mon = parseDate($('ex-week').value), wk = fmtDate(mon), sun = fmtDate(addDays(mon, 6)), week = isoWeek(mon).week;
-        await ensureRange('shifts', mon, addDays(mon, 6));
-        const people = S.profiles.filter(p => p.active).sort((a, b) => a.full_name.localeCompare(b.full_name, 'da'));
-        const sh = S.shifts.filter(s => s.shift_date >= wk && s.shift_date <= sun);
-        if (!sh.length) return { empty: 'Der er ingen vagter i den valgte uge.' };
-        const days = [0, 1, 2, 3, 4, 5, 6].map(i => fmtDate(addDays(mon, i)));
-        const mins = s => { const a = pMin(hhmm(s.start_time)), b = pMin(hhmm(s.end_time)); if (a == null || b == null) return 0; return (b <= a ? b + 1440 : b) - a; };
-        const subject = comp + ' – Vagtplan uge ' + week;
-        if (fmt === 'csv') {
-            return { bytes: enc(csvOf(['Dato', 'Dag', 'Medarbejder', 'Rolle', 'Start', 'Slut', 'Sag', 'Note'],
-                sh.slice().sort((a, b) => a.shift_date.localeCompare(b.shift_date) || userName(a.user_id).localeCompare(userName(b.user_id), 'da')).map(s => {
-                    const r = s.role_id ? roleOf(s.role_id) : null, p = s.project_id ? proj(s.project_id) : null;
-                    return [dkFull(s.shift_date), DAYS[(parseDate(s.shift_date).getDay() + 6) % 7], userName(s.user_id), r ? r.name : '', hhmm(s.start_time), hhmm(s.end_time), p ? projShort(p) : '', s.note || ''];
-                }))), mime: 'text/csv', filename: 'UniSjak_Vagtplan_Uge' + week + '.csv', subject };
-        }
-        const doc = newReport({ company: comp, title: 'Vagtplan – uge ' + week, sub: dkFull(wk) + ' – ' + dkFull(sun), sub2: '' }, true);
-        const unav = S.avail;
-        doc.table([{ title: 'Medarbejder', w: 98 }].concat(days.map((d, i) => ({ title: DAYS_SHORT[i] + ' ' + dkDate(parseDate(d)), w: 88 }))).concat([{ title: 'Timer', w: 55.89, align: 'right' }]),
-            people.map(pr => {
-                let tot = 0;
-                const cells = days.map(d => {
-                    const s = sh.find(x => x.user_id === pr.id && x.shift_date === d);
-                    if (s) { tot += mins(s); const r = s.role_id ? roleOf(s.role_id) : null; return { t: (r ? r.name + '\n' : '') + hhmm(s.start_time) + '–' + hhmm(s.end_time) + (s.note ? '\n' + s.note : ''), bold: false }; }
-                    return isUnavailable(unav, pr.id, d) ? { t: 'Fri', color: [40, 120, 190] } : { t: '', color: [160, 160, 160] };
-                });
-                return [{ t: pr.full_name, bold: true }].concat(cells).concat([{ t: tot ? hFmt(tot / 60) : '', bold: true }]);
-            }), { maxLines: 4, size: 8.5 });
-        return { bytes: doc.build(), mime: 'application/pdf', filename: 'UniSjak_Vagtplan_Uge' + week + '.pdf', subject };
     }
     if (kind === 'plan' || kind === 'planrapport') {
         const pid = S.currentProject, pr = curProj();
@@ -12832,8 +11439,8 @@ async function payAgain(id) {
     } catch (e) { fail(e); } finally { PE.busy = false; }
 }
 
-/* ---- Kalender til kunderne: møder, fravær, planlagt arbejde (og vagter i butik) ---- */
-const CC = { mode: 'week', day: ymd(new Date()), find: false, loaded: false, lo: null, hi: null, meetings: [], inv: [], abs: [], cells: [], shifts: [], zones: [], trades: [], crews: [], meta: false, form: null, people: [], err: '' };
+/* ---- Kalender til kunderne: møder, fravær, planlagt arbejde ---- */
+const CC = { mode: 'week', day: ymd(new Date()), find: false, loaded: false, lo: null, hi: null, meetings: [], inv: [], abs: [], cells: [], zones: [], trades: [], crews: [], meta: false, form: null, people: [], err: '' };
 const ccRoot = () => [...document.querySelectorAll('.cal-root')].find(r => r.offsetParent) || document.querySelector('.cal-root');
 const ccName = id => { const p = (S.profiles || []).find(x => x.id === id); return p && p.full_name ? p.full_name : ''; };
 const ccProj = id => { const p = (S.projects || []).find(x => x.id === id); return p ? p.name : ''; };
@@ -12849,24 +11456,18 @@ async function ccLoad(force) {
         sb.from('meeting_invitees').select('meeting_id,user_id').limit(5000),
         g ? none : sb.from('absences').select('id,user_id,work_date,kind,hours').gte('work_date', f).lt('work_date', t).limit(3000),
         ccPlanOn() ? sb.from('plan_cells').select('id,project_id,zone_id,work_date,trade_id,crew_id,status').gte('work_date', f).lt('work_date', t).neq('status', 'stoppet').limit(3000) : none,
-        !g && hasShifts() ? sb.from('shifts').select('id,user_id,project_id,shift_date,start_time,end_time,note,published').gte('shift_date', f).lt('shift_date', t).limit(3000) : none,
         ccPlanOn() && !CC.meta ? sb.from('plan_zones').select('id,name') : none,
         ccPlanOn() && !CC.meta ? sb.from('plan_trades').select('id,names') : none,
         ccPlanOn() && !CC.meta ? sb.from('plan_crews').select('id,name') : none
     ]);
     CC.err = r[0].error ? (r[0].error.message || 'Fejl') : '';
-    CC.meetings = r[0].data || []; CC.inv = r[1].data || []; CC.abs = r[2].data || []; CC.cells = r[3].data || []; CC.shifts = r[4].data || [];
-    if (!CC.meta) { CC.zones = r[5].data || []; CC.trades = r[6].data || []; CC.crews = r[7].data || []; CC.meta = true; }
+    CC.meetings = r[0].data || []; CC.inv = r[1].data || []; CC.abs = r[2].data || []; CC.cells = r[3].data || [];
+    if (!CC.meta) { CC.zones = r[4].data || []; CC.trades = r[5].data || []; CC.crews = r[6].data || []; CC.meta = true; }
     CC.lo = lo; CC.hi = hi; CC.loaded = true;
 }
 function ccTimed(day) {
     const out = [];
     CC.meetings.filter(m => ymd(new Date(m.starts_at)) === day).forEach(m => out.push({ s: new Date(m.starts_at), dur: m.duration_min, title: m.title, sub: m.location || ccProj(m.project_id), cls: CAL_KINDS.moede[2], act: 'cal-meeting', attrs: `data-id="${m.id}"` }));
-    CC.shifts.filter(x => x.shift_date === day && x.user_id === myId() && x.published).forEach(x => {
-        const [h1, m1] = String(x.start_time).split(':').map(Number), [h2, m2] = String(x.end_time).split(':').map(Number), s = ymdParse(day); s.setHours(h1, m1);
-        let dur = (h2 * 60 + m2) - (h1 * 60 + m1); if (dur <= 0) dur += 1440;
-        out.push({ s, dur: Math.min(dur, 720), title: 'Vagt', sub: ccProj(x.project_id), cls: 'bg-emerald-900/70 border-emerald-400 text-emerald-50' });
-    });
     return out.sort((a, b) => a.s - b.s);
 }
 function ccAllday(day) {
@@ -13093,18 +11694,7 @@ async function handleAct(act, el) {
         case 'goto-tasks': return switchTab('tasks');
         case 'timer-day': return openTimerModalForDate(parseDate(d.date));
         case 'toggle-approval': return approvedFor(d.user, d.week) ? setApprovedThrough(d.user, d.week, null) : setApprovedThrough(d.user, d.week, sundayOf(d.week));
-        case 'sick-assign': return sickApply(d.shift, d.to);
-        case 'sick-open': return sickApply(d.shift, null);
-        case 'sick-mark': return sickApply(null, null);
         case 'multi-save': return saveQuickMulti(el);
-        case 'swap-open': return openSwap(d.id);
-        case 'swap-to': return swapRequest(d.id, d.to);
-        case 'swap-offer': return swapRequest(d.id, null);
-        case 'swap-take': return swapSimple('take_swap', d.id, 'Vagten er din – venter på leder.');
-        case 'swap-decline': return swapSimple('decline_swap', d.id, 'Du sagde nej tak.');
-        case 'swap-cancel': return swapSimple('cancel_swap', d.id, 'Bytte trukket tilbage.');
-        case 'swap-approve': return swapSimple('decide_swap', d.id, { approve: true, text: 'Vagtbytte godkendt – vagten er flyttet.' });
-        case 'swap-reject': return swapSimple('decide_swap', d.id, { approve: false, text: 'Vagtbytte afvist.' });
         case 'approve-week': return setApprovedThrough(d.user, d.week, sundayOf(d.week));
         case 'pl-approve': return plApprove(d.user, d.week);
         case 'pl-reopen': return plReopen(d.user, d.week);
@@ -13118,13 +11708,6 @@ async function handleAct(act, el) {
         case 'ot-day': { otRead(); const i = +d.i, x = S.otDraft.days; S.otDraft.days = x.includes(i) ? (x.length > 1 ? x.filter(v => v !== i) : x) : x.concat(i).sort(); return otRender(); }
         case 'ot-tier-del': { otRead(); S.otDraft.tiers.splice(+d.i, 1); return otRender(); }
         case 'al-cfg': return toggleAllowType(el);
-        case 'shift-today': S.shiftOffset = 0; scheduleRender(); return;
-        case 'publish-week': return publishWeek();
-        case 'clock-in': return clockIn();
-        case 'clock-fix-in': return clockFixIn(d.shift);
-        case 'clock-fix-out': return clockFixOut(d.id);
-        case 'clock-out': return clockOut(d.id);
-        case 'clock-edit': return openClockEdit(d.id || null, d.user || null, d.shift || null);
         case 'pt-map': return ptOnDrawing(d.id);
         case 'skov-open': return skOpen(d.id);
         case 'skov-more': SK.f.n += 40; SK.sig = ''; return renderSkov();
@@ -13175,8 +11758,6 @@ async function handleAct(act, el) {
         case 'uk-assign': { if (!U.edit) return; ugSync(); const b = ukState(U.edit).b[d.t]; if (!b) return; toggleAssign(b.set, d.user); b.dirty = true; return renderUgCell(); }
         case 'task-filter': S.taskFilter = (S.taskFilter === d.f && d.f !== 'all') ? 'all' : d.f; return renderTasks();
         case 'pc-goto': switchPcView(d.view); if (d.view === 'tasks') { S.taskFilter = d.filter || 'all'; renderTasks(); } return;
-        case 'edit-shift': return isManager() ? openShiftModal(d.user, d.date) : undefined;
-        case 'copy-shifts': return copyLastWeek();
         case 'toggle-member': return toggleMember(d.project, d.user);
         case 'zone-add': return zoneAdd(d.project);
         case 'zone-del': return zoneDel(d.zone);
@@ -13208,9 +11789,6 @@ async function handleAct(act, el) {
         case 'emp-phone-save': return empPhoneSave(d.user);
         case 'save-pass': return savePass(el);
         case 'logout': return doLogout();
-        case 'plan-open': return openPlanModal();
-        case 'plan-generate': return generatePlan();
-        case 'open-roles': return openRolesModal();
         case 'open-absence': return openAbsence(d.user);
         case 'open-payexp': return openPayExport();
         case 'tabs-open': return absOpen();
@@ -13224,14 +11802,6 @@ async function handleAct(act, el) {
         case 'pe-nav': return payNavExp(Number(d.dir));
         case 'pe-dl': return payDownload(d.mark === '1');
         case 'pe-again': return payAgain(d.id);
-        case 'preset-roles': return presetRoles();
-        case 'save-role': return saveRole(d.id, el);
-        case 'delete-role': return deleteRole(d.id);
-        case 'open-person': return openPerson(d.user === 'me' ? myId() : d.user);
-        case 'toggle-emp-role': return toggleEmpRole(d.role);
-        case 'emp-role': return toggleEmpRole(d.role, d.user);
-        case 'pick-color': return pickColor(el);
-        case 'del-avail': return delAvail(d.id);
         case 'chip': el.classList.toggle('chip-on'); return;
     }
 }

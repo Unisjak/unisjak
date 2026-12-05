@@ -104,22 +104,6 @@ const FAKE_SUPABASE = `
     check(viewport.label + ': sag i vælger', (await page.inputValue(sel)) === 'p1');
     check(viewport.label + ': Live-status', /Live/.test(await page.textContent(mobile ? '#live-text' : '#pc-cloud-badge')));
 
-    // Vagtplan-gitter (admin ser alle medarbejdere)
-    if (mobile) await page.evaluate(() => switchTab('shifts')); else await page.evaluate(() => switchPcView('shifts'));
-    await page.waitForTimeout(100);
-    const gridSel = mobile ? '#m-shifts-body' : '#pc-shifts-grid';
-    const cells = await page.$$eval(gridSel + ' [data-act="edit-shift"]', els => els.length);
-    check(viewport.label + ': vagtplan-gitter har 2 x 7 felter', cells === 14, 'felter: ' + cells);
-
-    // Opret vagt via modal
-    await page.click(gridSel + ' [data-act="edit-shift"]');
-    check(viewport.label + ': vagt-modal åbner', await page.isVisible('#modal-shift'));
-    await page.click('#modal-shift button:has-text("Gem vagt")');
-    await page.waitForTimeout(100);
-    const shiftsInDb = await page.evaluate(() => window.__db.shifts.length);
-    check(viewport.label + ': vagt gemt via upsert', shiftsInDb === 1);
-    check(viewport.label + ': vagt vises i gitter', /06:00–15:30/.test(await page.textContent(gridSel)));
-
     // Realtime: en svend registrerer timer -> formand ser det uden genindlæsning
     const monday = await page.evaluate(() => fmtDate(mondayOf(new Date())));
     await page.evaluate(m => {
@@ -200,9 +184,6 @@ const FAKE_SUPABASE = `
     await page.waitForTimeout(600);
     check('SVEND: app vises', await page.isVisible('#app-root'));
     check('SVEND: rolle vises som Svend', /Svend/.test(await page.textContent('#user-role-label')));
-    await page.evaluate(() => switchTab('shifts'));
-    const hasGrid = await page.$('#m-shifts-body [data-act="edit-shift"]');
-    check('SVEND: ingen redigérbart vagt-gitter (kun egen liste)', !hasGrid);
     check('SVEND: ingen medarbejder-administration', !/Inviter medarbejder/.test(await page.innerHTML('#mobile-admin-root')));
     check('SVEND: ingen JS-fejl', errors.length === 0, errors.join(' | '));
     await ctx.close();
