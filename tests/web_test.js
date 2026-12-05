@@ -48,5 +48,7 @@ const r=await p.evaluate(async()=>{
  webTab('adresse'); document.getElementById('web-dom').value='https://www.BirnTransport.dk/'; await webDomain(); o.dom=rows.sites.domain+'/'+rows.sites.domain_status;
  // 8) knap kun for admin med modul
  openPhoto('e1'); o.btn=!document.getElementById('btn-edit-web').classList.contains('hidden'); S.company.modules={}; openPhoto('e1'); o.btnOff=!document.getElementById('btn-edit-web').classList.contains('hidden');
+ // 9) mobil: nav-knap + fane
+ S.company.modules={website:true}; const pcs=document.getElementById('pc-shell'); pcs.style.display='none'; renderChrome(); o.mNav=document.getElementById('nav-web').style.display; switchTab('web'); await new Promise(r=>setTimeout(r,250)); o.mTab=!document.getElementById('tab-web').classList.contains('hidden'); o.mRoot=document.getElementById('web-root-m').innerText.length>50; o.pcRootEmpty=document.getElementById('web-root').innerHTML===''; o.mMore=NAV_ORDER.includes('web'); S.company.modules={}; renderChrome(); o.mOff=document.getElementById('nav-web').style.display;
  return o});
 console.log(JSON.stringify(r,null,1),errs);await b.close()})()

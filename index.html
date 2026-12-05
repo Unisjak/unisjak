@@ -950,6 +950,7 @@
             <div id="tab-contacts" class="hidden"><div class="contacts-root space-y-3"></div></div>
             <div id="tab-skov" class="hidden"><div class="skov-root"></div></div>
             <div id="tab-comp" class="hidden"><div class="comp-root"></div></div>
+            <div id="tab-web" class="hidden"><div id="web-root-m"></div></div>
             <input id="skov-imp" type="file" accept=".geojson,.json,.zip,application/json,application/zip" class="hidden" onchange="skImport(this)">
             <input id="skov-file" type="file" accept=".geojson,.json,.zip,application/json,application/zip" class="hidden" onchange="skUpload(this)">
             <input id="lab-file-input" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" class="hidden" onchange="labUpload(this)">
@@ -970,6 +971,7 @@
             <button onclick="switchTab('skmap')" id="nav-skmap" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-map-location-dot text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Kort</span></button>
             <button onclick="switchTab('skkon')" id="nav-skkon" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-clipboard-check text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Kontrol</span></button>
             <button onclick="switchTab('skpkt')" id="nav-skpkt" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-camera text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Punkter</span></button>
+            <button onclick="switchTab('web')" id="nav-web" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-globe text-xl"></i><span class="text-[11px] font-bold mt-1 truncate">Hjemmeside</span></button>
             <button onclick="switchTab('comp')" id="nav-comp" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-gauge-high text-xl"></i><span class="text-[11px] font-bold mt-1 truncate">Komprimering</span></button>
             <button onclick="switchTab('map')" id="nav-map" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-map text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Kort</span></button>
             <button onclick="switchTab('timer')" id="nav-timer" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-clock text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Timer</span></button>
@@ -1607,7 +1609,8 @@ function applyIndustry() {
     if (!skovOn() && S.pcView === 'skov') switchPcView('overview');
     if (!skovOn() && S.mobTab === 'skov') switchTab('home');
     ['nav-comp', 'pc-nav-comp', 'tab-comp', 'pc-view-comp'].forEach(id => set($(id), compactOn()));
-    ['pc-nav-web', 'pc-view-web'].forEach(id => set($(id), webOn()));
+    ['nav-web', 'tab-web', 'pc-nav-web', 'pc-view-web'].forEach(id => set($(id), webOn()));
+    if (!webOn() && S.mobTab === 'web') switchTab('home');
     if (!webOn() && S.pcView === 'web') switchPcView('overview');
     if (!compactOn() && S.pcView === 'comp') switchPcView('overview');
     if (!compactOn() && S.mobTab === 'comp') switchTab('home');
@@ -6423,8 +6426,9 @@ async function webDomain() {
 }
 function webTab(t) { WB.tab = t; webRender(); }
 
+const webRoot = () => { const pc = mapPcMode(), a = $('web-root'), b = $('web-root-m'); (pc ? b : a) && ((pc ? b : a).innerHTML = ''); return pc ? a : b; };
 function webRender() {
-    const root = $('web-root'); if (!root) return;
+    const root = webRoot(); if (!root) return;
     if (!WB.loaded) { root.innerHTML = `<div class="text-gray-400 text-sm p-6">${WB.loading ? 'Henter…' : 'Åbner…'}</div>`; return; }
     if (!WB.site) {
         root.innerHTML = `<div class="max-w-xl bg-card border border-card rounded-2xl p-6 space-y-4"><div><h3 class="text-xl font-black text-white">Opret jeres hjemmeside</h3><p class="text-sm text-gray-400 mt-1">Vælg en skabelon, skriv jeres tekster og vis billeder fra jeres egne opgaver. Siden er skjult, til I selv udgiver den.</p></div>
@@ -6502,7 +6506,7 @@ async function webSendGo(p, path) {
         if (error) { await webRm(pub); throw error; }
         WB.photos.unshift(data); WB.sendBlob = null;
         $('web-send').remove(); toast('Billedet ligger nu på hjemmesiden' + (WB.site.is_active ? '.' : ' (kladde – udgiv siden for at vise den).'), 'ok');
-        if (S.pcView === 'web') { webRender(); webPreview(); }
+        if (S.pcView === 'web' || S.mobTab === 'web') { webRender(); webPreview(); }
     } catch (e) { fail(e); btn.disabled = false; }
 }
 
@@ -8624,8 +8628,8 @@ async function skPdf(btn) {
 
 /* ------------------------------ NAVIGATION ------------------------------ */
 /* Bundmenu: maks. 4 store faste knapper + "Mere" (ingen sidelæns rulning, så tryk aldrig tolkes som swipe) */
-const NAV_ORDER = ['home', 'ks', 'skover', 'skov', 'skmap', 'skkon', 'skpkt', 'comp', 'map', 'timer', 'cal', 'contacts', 'tasks', 'shifts', 'plan', 'materials', 'overview', 'conv'];
-const NAV_META = { contacts: ['fa-address-book', 'Kontakt'], cal: ['fa-calendar-days', 'Kalender'], conv: ['fa-comments', 'Beskeder'], home: ['fa-house', 'Hjem'], overview: ['fa-chart-column', 'Overblik'], ks: ['fa-camera', 'KS'], comp: ['fa-gauge-high', 'Komprimering'], skover: ['fa-gauge', 'Overblik'], skov: ['fa-tree', 'Afdeling'], skmap: ['fa-map-location-dot', 'Kort'], skkon: ['fa-clipboard-check', 'Kontrol'], skpkt: ['fa-camera', 'Punkter'], map: ['fa-map', 'Kort'], timer: ['fa-clock', 'Timer'], shifts: ['fa-calendar-week', 'Vagter'], plan: ['fa-chart-gantt', 'Planlægning'], materials: ['fa-boxes-stacked', 'Materiale'], tasks: ['fa-list-check', 'Opgaver'] };
+const NAV_ORDER = ['home', 'ks', 'skover', 'skov', 'skmap', 'skkon', 'skpkt', 'comp', 'web', 'map', 'timer', 'cal', 'contacts', 'tasks', 'shifts', 'plan', 'materials', 'overview', 'conv'];
+const NAV_META = { web: ['fa-globe', 'Hjemmeside'], contacts: ['fa-address-book', 'Kontakt'], cal: ['fa-calendar-days', 'Kalender'], conv: ['fa-comments', 'Beskeder'], home: ['fa-house', 'Hjem'], overview: ['fa-chart-column', 'Overblik'], ks: ['fa-camera', 'KS'], comp: ['fa-gauge-high', 'Komprimering'], skover: ['fa-gauge', 'Overblik'], skov: ['fa-tree', 'Afdeling'], skmap: ['fa-map-location-dot', 'Kort'], skkon: ['fa-clipboard-check', 'Kontrol'], skpkt: ['fa-camera', 'Punkter'], map: ['fa-map', 'Kort'], timer: ['fa-clock', 'Timer'], shifts: ['fa-calendar-week', 'Vagter'], plan: ['fa-chart-gantt', 'Planlægning'], materials: ['fa-boxes-stacked', 'Materiale'], tasks: ['fa-list-check', 'Opgaver'] };
 function navEnabled() { return NAV_ORDER.filter(t => { const e = $('nav-' + t); return e && e.style.display !== 'none'; }); }
 function navLayout() {
     const en = navEnabled(), over = en.length > 5 ? en.slice(4) : [];
@@ -8802,7 +8806,7 @@ function switchTab(tab) {
     if (skovCo() && tab !== 'skov' && tab !== 'admin' && tab !== 'conv') tab = 'skov';
     skXLeave(SK_ALIAS[tab] ? 'skov' : tab);
     S.mobTab = tab;
-    ['home', 'overview', 'ks', 'skov', 'comp', 'map', 'timer', 'shifts', 'plan', 'materials', 'tasks', 'conv', 'cal', 'contacts', 'admin'].forEach(t => {
+    ['home', 'overview', 'ks', 'skov', 'comp', 'web', 'map', 'timer', 'shifts', 'plan', 'materials', 'tasks', 'conv', 'cal', 'contacts', 'admin'].forEach(t => {
         const el = $('tab-' + t); if (el) el.classList.toggle('hidden', t !== tab);
         const nav = $('nav-' + t); if (nav) { nav.className = 'flex flex-col items-center flex-1 min-w-0 py-2 justify-center ' + (t === tab ? 'active-tab' : 'inactive-tab'); }
     });
@@ -8814,6 +8818,7 @@ function switchTab(tab) {
     if (tab === 'cal') ccEnter();
     if (tab === 'contacts') loadContacts();
     if (tab === 'comp') renderComp();
+    if (tab === 'web') webEnter();
     if (tab === 'skov') { skXPick(); SK.sig = ''; renderSkov(); skovEnsure(); } else skMapStop();
     if (tab === 'plan') { U.week = 0; U.day = null; ugEnsure().then(scheduleRender).catch(() => {}); }
     const c = $('app-content'); if (c) c.scrollTop = 0;
