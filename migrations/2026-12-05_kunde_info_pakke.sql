@@ -111,7 +111,6 @@ begin
   select coalesce(array_agg(id), '{}') into uids from public.profiles where company_id = p_id;
   n_users := coalesce(array_length(uids, 1), 0);
   select count(*) into n_proj from public.projects where company_id = p_id;
-  delete from storage.objects where (storage.foldername(name))[1] = p_id::text;
   delete from public.companies where id = p_id;     -- sletter sager, timer, fotos, planer m.m. via cascade
   delete from auth.users where id = any(uids);      -- logins til kundens brugere
   return jsonb_build_object('name', c.name, 'users', n_users, 'projects', n_proj);
