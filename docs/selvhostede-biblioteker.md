@@ -9,4 +9,4 @@ Opret/opdatér mappen på en computer med net:
     node scripts/vendor.mjs
     git add vendor && git commit -m "Selvhostede biblioteker" && git push
 
-Mangler: Tailwind (bruges stadig fra cdn.tailwindcss.com; kræver et build-trin med Tailwind CLI og samme farveopsætning som i index.html) og libredwg (DWG-læser, hentes kun når en DWG-fil åbnes).
+Tailwind (Play-build v3.4.17) ligger allerede i vendor/tailwind og er selvhostet. Mangler: libredwg (DWG-læser, hentes kun når en DWG-fil åbnes).

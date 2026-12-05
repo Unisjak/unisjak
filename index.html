@@ -25,7 +25,7 @@
     <meta property="og:image" content="https://unisjak.dk/og-image.png">
     <meta name="twitter:card" content="summary_large_image">
     <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": ["Organization", "LocalBusiness"], "@id": "https://unisjak.dk/#org", "name": "UniSjak", "url": "https://unisjak.dk/", "logo": "https://unisjak.dk/logo.png", "image": "https://unisjak.dk/og-image.png", "email": "morten@unisjak.dk", "telephone": "+4553381649", "founder": {"@type": "Person", "name": "Morten Kampmann Jacobsen"}, "address": {"@type": "PostalAddress", "streetAddress": "Nedre Vej 82, Albæk", "postalCode": "8930", "addressLocality": "Randers NØ", "addressCountry": "DK"}, "areaServed": {"@type": "Country", "name": "Danmark"}}, {"@type": "SoftwareApplication", "name": "UniSjak", "url": "https://unisjak.dk/", "applicationCategory": "BusinessApplication", "operatingSystem": "Web, iOS, Android", "inLanguage": "da", "description": "Slip for løse sedler og manglende KS-billeder. Registrér timer, diæter og GPS-dokumenteret kvalitetssikring på 15 sekunder. Prøv gratis i 30 dage.", "publisher": {"@id": "https://unisjak.dk/#org"}, "offers": [{"@type": "Offer", "name": "Timer og KS", "price": "199", "priceCurrency": "DKK", "description": "Pr. måned for den første medarbejder, derefter 89 kr. pr. ekstra medarbejder. 30 dages gratis prøveperiode."}, {"@type": "Offer", "name": "Udvidet", "price": "249", "priceCurrency": "DKK", "description": "Pr. måned for den første medarbejder, derefter 129 kr. pr. ekstra medarbejder. 30 dages gratis prøveperiode."}]}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Hvad koster UniSjak, og er der en prøveperiode?", "acceptedAnswer": {"@type": "Answer", "text": "Du kan prøve UniSjak gratis i 30 dage. Derefter koster pakken Timer og KS 199 kr. pr. måned for den første medarbejder og 89 kr. for hver ekstra. Pakken Udvidet har også beskeder, planlægning, byggepladskort og adgang for bygherre og tilsyn og koster 249 kr. for den første medarbejder og 129 kr. for hver ekstra. Typehusfirmaer, bygherrer og forsikringsselskaber får pakken Bygherre uden timer og løn, til en pris pr. sag. Kontakt os for et tilbud."}}, {"@type": "Question", "name": "Hvordan virker foto-KS med GPS på pladsen og ved byggesager?", "acceptedAnswer": {"@type": "Answer", "text": "Du tager billedet på telefonen, og punktet gemmes med GPS-position, fast nummer, ansvarlig og status. Noten kan indtales med stemme-til-tekst, også med handsker på. Punkterne kan placeres på jeres egen tegning, og kortet forstår danske koordinatsystemer som ETRS89 / UTM32 og DKTM. Med ét tryk samler du KS-rapporten som PDF til bygherre og tilsyn."}}, {"@type": "Question", "name": "Kan bygherre og tilsyn få adgang uden ekstra licens?", "acceptedAnswer": {"@type": "Answer", "text": "Ja. I pakken Udvidet får bygherre og tilsyn gratis adgang. De kan følge KS-punkter og tilsynsrapporter og skrive med jer i Beskeder, uden at det koster en medarbejderlicens."}}, {"@type": "Question", "name": "Hvor hurtigt kommer håndværkere og mestre i gang?", "acceptedAnswer": {"@type": "Answer", "text": "Opret virksomheden, inviter medarbejderne, og så kan de registrere timer og tage KS-billeder samme dag. Der er ingen app store: åbn unisjak.dk på telefonen og føj siden til hjemmeskærmen."}}, {"@type": "Question", "name": "Er UniSjak kun til bestemte fag?", "acceptedAnswer": {"@type": "Answer", "text": "Nej. UniSjak er bygget til hele bygge- og anlægsbranchen, fx kloak, anlæg, murer, tømrer, beton og belægning. Udenlandske sjak kan bruge appen på engelsk, tjekkisk og polsk."}}]}]}</script>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="/vendor/tailwind/tailwindcss.js" onerror="document.write('<script src=&quot;https://cdn.tailwindcss.com&quot;><\/script>')"></script>
     <script>
         /* Lyst tema: gray-skalaen og de farvede nuancer er vendt, så eksisterende klasser får lys baggrund og mørk tekst */
         (function () {
@@ -2082,10 +2082,10 @@ async function offBar() {
 }
 
 /* ---- kort og billeder til brug uden net ---- */
-async function mapOfflinePrefetch(m) {
-    if (!navigator.onLine || S.offline || (navigator.connection && navigator.connection.saveData)) return;
+async function mapOfflinePrefetch(m, force) {
+    if (!navigator.onLine || S.offline || (!force && navigator.connection && navigator.connection.saveData)) return;
     const T = m.tiles && m.tiles.base ? m.tiles : null, flag = 'unisjak_mapoff_' + m.id + '_' + (m.updated_at || m.created_at || '');
-    try { if (localStorage.getItem(flag)) return; } catch (e) { /* ignore */ }
+    try { if (!force && localStorage.getItem(flag)) return; } catch (e) { /* ignore */ }
     let paths = [], viaUrl = false;
     if (T) {
         for (let k = 0; k <= T.n; k++) {   // grove niveauer først
@@ -2102,7 +2102,8 @@ async function mapOfflinePrefetch(m) {
         }
     };
     await Promise.all([worker(), worker(), worker(), worker()]);
-    if (!fail) { try { localStorage.setItem(flag, '1'); } catch (e) { /* ignore */ } toast('Kortet er gemt til brug uden net.', 'ok'); }
+    if (!fail) { try { localStorage.setItem(flag, '1'); } catch (e) { /* ignore */ } if (!force) toast('Kortet er gemt til brug uden net.', 'ok'); }
+    return fail;
 }
 async function offWarm(paths) {   // henter de nyeste billeder i baggrunden, så de også kan ses uden net
     if (!navigator.onLine || S.offline || (navigator.connection && navigator.connection.saveData)) return;
@@ -12999,6 +13000,31 @@ function mapStartLocate() {
 
 /* ---- tegning af visningen ---- */
 const mapInp = 'inp';
+/* ---- KLAR OFFLINE (håndværk): henter alle tegninger på sagen og gemmer data, så kort og KS virker uden dækning ---- */
+const mapRdyKey = pid => 'unisjak_mapready_' + pid;
+function mapRdyGet(pid) { try { return JSON.parse(localStorage.getItem(mapRdyKey(pid)) || 'null'); } catch (e) { return null; } }
+function mapReadyInner(busy) {
+    const pid = ((mapProj() || {}).id || null), r = pid ? mapRdyGet(pid) : null;
+    if (busy) return `<p class="font-black text-white text-sm"><i class="fa-solid fa-spinner fa-spin mr-1.5 text-sky-300"></i>Gør klar uden net…</p><div class="h-2 bg-gray-800 rounded-full overflow-hidden mt-2"><div class="h-2 bg-sky-500 rounded-full" style="width:${busy.pct}%"></div></div><p class="text-xs text-gray-400 mt-1">${esc(busy.txt)}</p>`;
+    if (r) return `<div class="flex items-start gap-3"><i class="fa-solid fa-circle-check text-emerald-400 text-2xl mt-0.5"></i><div class="min-w-0 flex-1"><p class="font-black text-emerald-300">Klar uden net</p><p class="text-xs text-gray-300">Hentet ${esc(dkWhen(r.at))} · ${r.maps} ${r.maps === 1 ? 'tegning' : 'tegninger'}, ${r.pts} KS-punkter</p></div></div><button type="button" onclick="mapReady()" class="mt-2 w-full bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-rotate mr-1.5"></i>Opdatér</button>`;
+    return `<button type="button" onclick="mapReady()" class="w-full text-left flex items-center gap-3 text-white font-black"><i class="fa-solid fa-cloud-arrow-down text-sky-300 text-2xl"></i><span class="min-w-0"><span class="block">Gør klar uden net</span><span class="block text-xs font-normal text-gray-400">Henter tegninger og data, så alt virker uden dækning</span></span></button>`;
+}
+const mapReadyHtml = () => `<div id="map-rdy" class="bg-card border border-card rounded-2xl p-4">${mapReadyInner(null)}</div>`;
+async function mapReady() {
+    const pid = ((mapProj() || {}).id || null); if (!pid || MP.rdyBusy) return;
+    if (!navigator.onLine || S.offline) return toast('Du skal have net for at gøre klar. Prøv igen, når du har dækning.', 'info');
+    MP.rdyBusy = true; const box = () => $('map-rdy'), show = b => { const e = box(); if (e) e.innerHTML = mapReadyInner(b); };
+    let fail = 0;
+    try {
+        show({ pct: 5, txt: 'Henter tegninger…' }); await mapLoad(true);
+        const list = MP.list.slice();
+        for (let i = 0; i < list.length; i++) { show({ pct: 10 + Math.round(80 * i / Math.max(1, list.length)), txt: 'Tegning ' + (i + 1) + ' af ' + list.length + ': ' + list[i].name }); fail += (await mapOfflinePrefetch(list[i], true)) || 0; }
+        show({ pct: 95, txt: 'Gemmer på telefonen…' }); offSnapshot(); await new Promise(r => setTimeout(r, 1900));
+        try { localStorage.setItem(mapRdyKey(pid), JSON.stringify({ at: new Date().toISOString(), maps: list.length, pts: (S.photos || []).filter(x => x.project_id === pid).length })); } catch (e) { /* ignore */ }
+        toast(fail ? 'Klar, men ' + fail + ' filer kunne ikke hentes. Prøv Opdatér med bedre dækning.' : 'Klar. Du kan nu arbejde uden dækning.', fail ? 'info' : 'ok');
+    } catch (e) { toast('Kunne ikke gøre klar. Prøv igen.', 'error'); }
+    MP.rdyBusy = false; show(null);
+}
 function mapRender() {
     const root = mapRoot(); if (!root) return;
     const other = MP.sa ? null : $(mapPcMode() ? 'map-root' : 'pc-map-root'); if (other) other.innerHTML = '';
@@ -13023,7 +13049,7 @@ function mapRender() {
         `<div class="relative"><div id="map-canvas" class="w-full rounded-2xl border border-gray-800 overflow-hidden bg-gray-900 z-0" style="height:${hCanvas};min-height:320px"></div><div id="map-me-txt" class="absolute left-2 bottom-2 right-2 z-[500] pointer-events-none"></div></div>` +
         (setup ? `<div id="map-sheet" class="space-y-3"></div>` :
             (MP.sa ? '' : `<div class="grid grid-cols-2 gap-2"><button type="button" onclick="mapCenterMe()" class="bg-gray-800 border border-gray-700 text-gray-200 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-location-crosshairs mr-1.5"></i>Min position</button><button type="button" onclick="triggerCamera('ks')" class="brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-camera mr-1.5"></i>Ny KS her</button></div>`) +
-            `<div class="flex items-center justify-between gap-2 text-[11px] text-gray-400"><span id="map-pin-txt"></span>${mgr ? `<button type="button" onclick="mapExportCsv()" class="shrink-0 text-sky-300 font-black underline">Eksportér koordinater</button>` : ''}</div>` +
+            (MP.sa ? '' : mapReadyHtml()) +             `<div class="flex items-center justify-between gap-2 text-[11px] text-gray-400"><span id="map-pin-txt"></span>${mgr ? `<button type="button" onclick="mapExportCsv()" class="shrink-0 text-sky-300 font-black underline">Eksportér koordinater</button>` : ''}</div>` +
             (fit ? '' : `<div class="bg-amber-950/40 border border-amber-700/50 text-amber-200 rounded-xl p-3 text-xs font-bold">${mgr ? 'Kortet er ikke justeret endnu. Tryk på Opsæt for at placere tegningen på kortet.' : 'Kortet er ikke justeret endnu, så KS-punkter og din position kan ikke vises. Bed kontoret opsætte det.'}</div>`)) + `</div>`;
     mapDraw(m, fit, setup);
 }
@@ -13042,7 +13068,7 @@ function mapListHtml(mgr) {
     const fags = [...new Set(MP.list.map(x => x.fag).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'da'));
     const chip = (v, t) => `<button type="button" onclick="mapListF(${v == null ? "''" : "'" + esc(v).replace(/'/g, '&#39;') + "'"})" class="px-3 py-2 rounded-xl text-xs font-black whitespace-nowrap ${MP.f === (v || '') ? 'brand-orange text-white' : 'bg-gray-800 border border-gray-700 text-gray-200'}">${esc(t)}</button>`;
     return `<div class="space-y-3"><div class="flex items-center gap-2"><button type="button" onclick="mapView('map')" class="shrink-0 bg-gray-800 border border-gray-700 text-gray-200 px-3 py-2.5 rounded-xl text-xs font-black"><i class="fa-solid fa-map mr-1"></i>Kort</button><p class="font-black text-white flex-1 min-w-0 truncate">Tegninger (${MP.list.length})</p>${mgr ? `<button type="button" onclick="mapNew()" class="shrink-0 brand-orange text-white px-3 py-2.5 rounded-xl text-xs font-black"><i class="fa-solid fa-plus mr-1"></i>Tegning</button>` : ''}</div>` +
-        `<input id="map-q" type="search" oninput="mapListQ(this.value)" value="${esc(MP.q)}" placeholder="Søg tegning, fag eller type" class="${mapInp}">` +
+        (MP.sa ? '' : mapReadyHtml()) + `<input id="map-q" type="search" oninput="mapListQ(this.value)" value="${esc(MP.q)}" placeholder="Søg tegning, fag eller type" class="${mapInp}">` +
         (fags.length ? `<div class="flex gap-2 overflow-x-auto pb-1">${chip(null, 'Alle')}${fags.map(f => chip(f, f)).join('')}</div>` : '') +
         `<div id="map-list-items" class="space-y-2">${mapListItems(mgr)}</div></div>`;
 }
