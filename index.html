@@ -66,10 +66,10 @@
             if (window.tailwind) tailwind.config = { theme: { extend: { colors: colors } } };
         })();
     </script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="/vendor/fontawesome/css/all.min.css" onerror="this.onerror=null;this.href='https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css'">
+    <link rel="stylesheet" href="/vendor/leaflet/leaflet.css" onerror="this.onerror=null;this.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'">
+    <script src="/vendor/leaflet/leaflet.js" onerror="document.write('<script src=&quot;https://unpkg.com/leaflet@1.9.4/dist/leaflet.js&quot;><\/script>')"></script>
+    <script src="/vendor/supabase/supabase.js" onerror="document.write('<script src=&quot;https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2&quot;><\/script>')"></script>
     <style>
         body.role-loen #pc-kpis > div:not(:first-child), body.role-loen #pc-hdr-newks, body.role-loen #pc-overview-ks-list, body.role-loen #pc-map-card, body.role-loen #pc-view-overview > .col-span-5, body.role-loen #ug-ov { display: none !important; }
         body.role-loen #pc-view-overview > .col-span-7 { grid-column: span 12 / span 12; }
@@ -7683,7 +7683,7 @@ function skAfdHtml(pr) {
     const nyt = gst ? '' : `<button type="button" data-act="skov-newpt" class="w-full brand-orange text-white py-5 rounded-2xl font-black text-lg shadow flex items-center justify-center gap-2 active:scale-[.98]"><i class="fa-solid fa-camera"></i>Nyt punkt</button>`;
     const waitB = !kont && !gst && st0 === 'afsluttet' ? `<div class="bg-card border border-card rounded-2xl p-4 text-sm font-bold text-emerald-300"><i class="fa-solid fa-circle-check mr-1.5"></i>Afsluttet. Nu venter afdelingen på Naturstyrelsens kontrol.</div>` : st0 === 'kontrolleret' && !kont && !gst ? `<div class="bg-card border border-card rounded-2xl p-4 text-sm font-bold text-emerald-300"><i class="fa-solid fa-circle-check mr-1.5"></i>Kontrolleret af Naturstyrelsen.</div>` : '';
     const nextB = waitB || (nxt && !gst && (kont || st0 !== 'afsluttet') ? `<button type="button" data-act="skov-next" class="w-full bg-sky-600 text-white py-4 rounded-2xl font-black shadow active:scale-[.98]"><i class="fa-solid fa-arrow-right mr-1.5"></i>${nxt}</button>` : '');
-    return card + skEntrHtml(pr) + nextB + nyt + tiles + acts + skFeedHtml() + (skOwnP(pr.id) ? pdf : '');
+    return card + skEntrHtml(pr) + nextB + nyt + tiles + acts + skReadyHtml(pr) + skFeedHtml() + (skOwnP(pr.id) ? pdf : '');
 }
 function skFeedHtml() {   // punkter og kontroller i én liste, nyeste først
     const nums = numbering(), items = [];
@@ -7763,6 +7763,38 @@ async function skTilePrefetch() {   // grundkort for afdelingen gemmes til brug 
     await Promise.all([w(), w()]);
     if (!fail) { try { localStorage.setItem(flag, '1'); } catch (e) { /* ignore */ } toast('Kortet over afdelingen er gemt til brug uden net.', 'ok'); }
 }
+/* ---- KLAR OFFLINE: ét tryk henter data, lag og grundkort for afdelingen og viser tydeligt, at det er gemt ---- */
+const skRdyKey = pid => 'unisjak_skovready_' + pid;
+function skRdyGet(pid) { try { return JSON.parse(localStorage.getItem(skRdyKey(pid)) || 'null'); } catch (e) { return null; } }
+function skReadyHtml(pr) {
+    const r = skRdyGet(pr.id), b = SK.rdy;
+    if (b && b.busy) return `<div class="bg-card border border-card rounded-2xl p-4 space-y-2"><p class="font-black text-white text-sm"><i class="fa-solid fa-spinner fa-spin mr-1.5 text-sky-300"></i>Gør klar til skoven…</p><div class="h-2 bg-gray-800 rounded-full overflow-hidden"><div class="h-2 bg-sky-500 rounded-full" style="width:${b.pct}%"></div></div><p class="text-xs text-gray-400">${esc(b.txt)}</p></div>`;
+    if (r) return `<div class="bg-card border border-emerald-700/50 rounded-2xl p-4 space-y-2"><div class="flex items-start gap-3"><i class="fa-solid fa-circle-check text-emerald-400 text-2xl mt-0.5"></i><div class="min-w-0"><p class="font-black text-emerald-300">Klar uden net</p><p class="text-xs text-gray-300">Hentet ${esc(dkWhen(r.at))}${r.tiles ? ' · ' + r.tiles + ' kortfliser' : ''} · ${r.pts} punkter, ${r.layers} kortlag</p></div></div>` +
+        `<button type="button" data-act="skov-ready" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-rotate mr-1.5"></i>Opdatér</button></div>`;
+    return `<button type="button" data-act="skov-ready" class="w-full bg-card border border-card text-white py-4 rounded-2xl font-black text-left px-4 flex items-center gap-3 active:scale-[.98]"><i class="fa-solid fa-cloud-arrow-down text-sky-300 text-2xl"></i><span class="min-w-0"><span class="block">Gør klar til skoven</span><span class="block text-xs font-normal text-gray-400">Henter kort og data, så alt virker uden dækning</span></span></button>`;
+}
+async function skReady() {
+    const pid = skProj(); if (!pid || (SK.rdy && SK.rdy.busy)) return;
+    if (!navigator.onLine || S.offline) return toast('Du skal have net for at gøre klar. Prøv igen, når du har dækning.', 'info');
+    const step = (pct, txt) => { SK.rdy = { busy: true, pct, txt }; SK.sig = ''; renderSkov(); };
+    let tiles = 0, fail = 0;
+    try {
+        step(10, 'Henter afdelingens data og kortlag…'); await skovEnsure(true);
+        step(35, 'Gemmer grundkortet…');
+        if (SK.bounds && SK.bounds.isValid()) {
+            const b = SK.bounds.pad(.25); let list = [];
+            for (const z of [13, 14, 15, 16, 17]) { const t = skTiles(b, z); if (list.length + t.length > 300) break; list = list.concat(t); }
+            let i = 0;
+            const w = async () => { while (i < list.length) { const [z, x, y] = list[i++]; try { const r = await fetch('https://a.tile.openstreetmap.org/' + z + '/' + x + '/' + y + '.png', { mode: 'cors', credentials: 'omit' }); if (r.ok) tiles++; else fail++; } catch (e) { fail++; } if (i % 20 === 0) { SK.rdy.pct = 35 + Math.round(55 * i / list.length); SK.rdy.txt = 'Grundkort: ' + i + ' af ' + list.length; } } };
+            await Promise.all([w(), w()]);
+        }
+        step(95, 'Gemmer på telefonen…'); offSnapshot(); await new Promise(r => setTimeout(r, 1900));
+        const rec = { at: new Date().toISOString(), tiles, pts: skPoints().length, layers: skLayers().length };
+        try { localStorage.setItem(skRdyKey(pid), JSON.stringify(rec)); if (!fail) localStorage.setItem('unisjak_skovtiles_' + pid, '1'); } catch (e) { /* ignore */ }
+        SK.rdy = null; SK.sig = ''; renderSkov();
+        toast(fail ? 'Klar, men ' + fail + ' kortfliser kunne ikke hentes. Prøv Opdatér med bedre dækning.' : 'Klar. Du kan nu arbejde uden dækning.', fail ? 'info' : 'ok');
+    } catch (e) { SK.rdy = null; SK.sig = ''; renderSkov(); fail ? 0 : toast('Kunne ikke gøre klar. Prøv igen.', 'error'); }
+}
 function skExportGj() {
     const pid = skProj(), pr = proj(pid); if (!pid) return;
     const fs = []; skLayers().forEach(l => skFeatures(l).forEach(f => { if (f && f.geometry) fs.push({ type: 'Feature', properties: Object.assign({}, f.properties || {}, { lag: l.name, type: l.kind }), geometry: f.geometry }); }));
@@ -7821,7 +7853,7 @@ function skMeAt(me) {
 let skShpP = null;
 function skLoadShp() {
     if (window.shp) return Promise.resolve();
-    if (!skShpP) skShpP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://unpkg.com/shpjs@4.0.4/dist/shp.min.js'; s.onload = res; s.onerror = () => { skShpP = null; rej(new Error('Kunne ikke hente læseren til shapefiler. Prøv igen med net.')); }; document.head.appendChild(s); });
+    if (!skShpP) skShpP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = '/vendor/shpjs/shp.min.js'; s.onload = res; s.onerror = () => { if (!s.dataset.cdn) { s.dataset.cdn = '1'; const n = document.createElement('script'); n.src = 'https://unpkg.com/shpjs@4.0.4/dist/shp.min.js'; n.onload = res; n.onerror = () => { skShpP = null; rej(new Error('Kunne ikke hente læseren til shapefiler.')); }; document.head.appendChild(n); return; } skShpP = null; rej(new Error('Kunne ikke hente læseren til shapefiler. Prøv igen med net.')); }; document.head.appendChild(s); });
     return skShpP;
 }
 function skFirstCoord(c) { while (Array.isArray(c) && Array.isArray(c[0])) c = c[0]; return c; }
@@ -12063,6 +12095,7 @@ async function handleAct(act, el) {
         case 'skov-lay-del': return skLayDel(d.id);
         case 'skov-center': if (SK.me && SK.map) SK.map.setView([SK.me.lat, SK.me.lng], 18); else toast('Venter på din position…', 'info'); return;
         case 'skov-gj': skExportGj(); return;
+        case 'skov-ready': return skReady();
         case 'skov-wms': skWmsModal(); return;
         case 'skov-fit': if (SK.map && SK.bounds && SK.bounds.isValid()) SK.map.fitBounds(SK.bounds.pad(.15)); return;
         case 'comp-tab': S.compTab = d.tab; return renderComp();
@@ -13363,12 +13396,14 @@ function mapImgToCanvas(file) {
 const PDFJS_V = '3.11.174';
 function mapLoadPdfJs() {
     if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
-    return new Promise((res, rej) => {
-        const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/' + PDFJS_V + '/pdf.min.js';
-        s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/' + PDFJS_V + '/pdf.worker.min.js'; res(window.pdfjsLib); };
-        s.onerror = () => rej(new Error('Kunne ikke hente PDF-læseren. Tjek forbindelsen, eller upload tegningen som billede.'));
+    const CDN = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/' + PDFJS_V + '/';
+    const load = base => new Promise((res, rej) => {
+        const s = document.createElement('script'); s.src = base + 'pdf.min.js';
+        s.onload = () => { if (!window.pdfjsLib) return rej(new Error('pdfjs')); window.pdfjsLib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.js'; res(window.pdfjsLib); };
+        s.onerror = () => rej(new Error('pdfjs'));
         document.head.appendChild(s);
     });
+    return load('/vendor/pdfjs/').catch(() => load(CDN)).catch(() => { throw new Error('Kunne ikke hente PDF-læseren. Tjek forbindelsen, eller upload tegningen som billede.'); });
 }
 async function mapPdfToCanvas(file, page, pdoc) {
     const lib = await mapLoadPdfJs();

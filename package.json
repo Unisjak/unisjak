@@ -1,0 +1,12 @@
+{
+  "name": "unisjak",
+  "private": true,
+  "description": "UniSjak. Bibliotekerne herunder kopieres ved udgivelse til /vendor (scripts/vendor.mjs), så appen ikke henter kode fra tredjeparts servere.",
+  "dependencies": {
+    "@fortawesome/fontawesome-free": "6.4.0",
+    "@supabase/supabase-js": "2.45.4",
+    "leaflet": "1.9.4",
+    "pdfjs-dist": "3.11.174",
+    "shpjs": "4.0.4"
+  }
+}
