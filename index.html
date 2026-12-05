@@ -589,6 +589,7 @@
                     <button onclick="switchPcView('materials')" id="pc-nav-materials" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-boxes-stacked w-4 text-center"></i><span>Materialemodtagelse</span></button>
                     <button onclick="switchPcView('tasks')" id="pc-nav-tasks" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-list-check w-4 text-center"></i><span>Opgaver</span></button>
                     <button onclick="switchPcView('conv')" id="pc-nav-conv" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-comments w-4 text-center"></i><span class="flex-1 text-left">Beskeder</span><span id="pc-conv-badge" class="hidden min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-black items-center justify-center">0</span></button>
+                    <button onclick="switchPcView('web')" id="pc-nav-web" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-globe w-4 text-center"></i><span>Hjemmeside</span></button>
                     <button onclick="switchPcView('admin')" id="pc-nav-admin" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-users-gear w-4 text-center"></i><span>Hold &amp; Indstillinger</span></button>
                 </nav>
             </div>
@@ -766,6 +767,7 @@
                 </div>
 
                 <!-- HOLD & INDSTILLINGER -->
+                <div id="pc-view-web" class="hidden" style="display:none"><div id="web-root"></div></div>
                 <div id="pc-view-admin" class="hidden"><div id="pc-admin-root" data-teamroot="1" class="grid grid-cols-2 gap-6 items-start"></div></div>
             </div>
         </div>
@@ -1122,6 +1124,7 @@
                 </div>
                 <div><label class="lbl">Bemærkninger</label><textarea id="edit-note-text" maxlength="2000" placeholder="Skriv eller indtal…" class="w-full bg-gray-900 border border-gray-700 rounded-xl p-3 text-sm text-white h-20 focus:outline-none focus:border-orange-500"></textarea></div>
             </div>
+            <button id="btn-edit-web" type="button" onclick="webSendOpen()" class="hidden w-full bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-100 py-3 rounded-xl font-bold text-sm"><i class="fa-solid fa-globe mr-2"></i>Send til hjemmeside</button>
             <div class="flex space-x-2">
                 <button id="btn-edit-delete" onclick="deleteCurrentPhoto(this)" class="bg-red-950/60 hover:bg-red-900 border border-red-700/50 text-red-400 py-4 px-5 rounded-xl font-bold text-sm transition"><i class="fa-solid fa-trash"></i></button>
                 <button id="btn-edit-save" onclick="saveEditedPhoto(this)" class="flex-1 brand-orange text-white py-4 rounded-xl font-black shadow-lg">Gem ændringer</button>
@@ -1604,6 +1607,8 @@ function applyIndustry() {
     if (!skovOn() && S.pcView === 'skov') switchPcView('overview');
     if (!skovOn() && S.mobTab === 'skov') switchTab('home');
     ['nav-comp', 'pc-nav-comp', 'tab-comp', 'pc-view-comp'].forEach(id => set($(id), compactOn()));
+    ['pc-nav-web', 'pc-view-web'].forEach(id => set($(id), webOn()));
+    if (!webOn() && S.pcView === 'web') switchPcView('overview');
     if (!compactOn() && S.pcView === 'comp') switchPcView('overview');
     if (!compactOn() && S.mobTab === 'comp') switchTab('home');
     set(document.querySelector('#tab-home button[onclick*="openTimerModal"]'), tm);
@@ -3994,7 +3999,7 @@ async function empCreate() {
     } finally { btn.disabled = false; }
 }
 /* ---- Superadmin-Kontrolcenter: kunder (CRM), indbakke, kundeindstillinger (kun profiler med is_superadmin) ---- */
-const SA_MODULES = [['ks', 'KS / kvalitetssikring'], ['map', 'Byggepladskort'], ['safety', 'Sikkerhed (grøn/gul/rød)'], ['extra', 'Ekstraarbejde'], ['materials', 'Materialer'], ['time', 'Timer & stempling'], ['tasks', 'Opgaver'], ['plan', 'Planlægning'], ['conv', 'Beskeder'], ['shifts', 'Vagtplan (butik)'], ['voice', 'Indtaling (stemme)'], ['compact', 'Komprimeringskontrol (isotopmåler)']];
+const SA_MODULES = [['ks', 'KS / kvalitetssikring'], ['map', 'Byggepladskort'], ['safety', 'Sikkerhed (grøn/gul/rød)'], ['extra', 'Ekstraarbejde'], ['materials', 'Materialer'], ['time', 'Timer & stempling'], ['tasks', 'Opgaver'], ['plan', 'Planlægning'], ['conv', 'Beskeder'], ['shifts', 'Vagtplan (butik)'], ['voice', 'Indtaling (stemme)'], ['compact', 'Komprimeringskontrol (isotopmåler)'], ['website', 'Hjemmeside (tilvalg)']];
 const SA_LABELS = [['sag', 'Sag (ental)'], ['sager', 'Sager (flertal)'], ['ks', 'KS'], ['opgaver', 'Opgaver']];
 const SA_STAGES = [['lead', 'Lead'], ['kontaktet', 'Kontaktet'], ['tilbud', 'Tilbud'], ['proeve', 'Prøve'], ['aktiv', 'Aktiv'], ['inaktiv', 'Inaktiv'], ['tabt', 'Tabt']];
 const SA_SEG = [['', 'Ikke valgt'], ['enkeltmand', 'Enkeltmand'], ['entreprenor', 'Entreprenør'], ['offentlig', 'Offentlig'], ['butik', 'Butik / restaurant'], ['andet', 'Andet']];
@@ -4596,7 +4601,7 @@ async function saToggleAllow(el) {
     S.sa.al = { cid: al.cid, keys: (r.data || []).map(t => t.key) };
     toast(el.checked ? 'Slået til for kunden.' : 'Slået fra for kunden.', 'ok');
 }
-const saModsHtml = m => SA_MODULES.map(([k, t]) => `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl px-3 py-2.5 cursor-pointer"><span class="text-sm font-bold text-white">${t}</span><input type="checkbox" data-sa-mod="${k}" ${(k === 'compact' ? (m || {})[k] === true : (m || {})[k] !== false) ? 'checked' : ''} class="w-6 h-6 accent-orange-500"></label>`).join('');
+const saModsHtml = m => SA_MODULES.map(([k, t]) => `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl px-3 py-2.5 cursor-pointer"><span class="text-sm font-bold text-white">${t}</span><input type="checkbox" data-sa-mod="${k}" ${(k === 'compact' || k === 'website' ? (m || {})[k] === true : (m || {})[k] !== false) ? 'checked' : ''} class="w-6 h-6 accent-orange-500"></label>`).join('');
 const saLabsHtml = l => SA_LABELS.map(([k, t]) => `<div><label class="lbl">${t}</label><input data-sa-lbl="${k}" maxlength="40" class="inp" value="${esc((l || {})[k] || '')}" placeholder="Standard"></div>`).join('');
 function saNewHtml() {
     return saBack('sa-back', 'Tilbage') + `<h3 class="font-black text-white text-base">Ny kunde</h3>` +
@@ -4652,7 +4657,7 @@ function saMapHtml() {
 /* ---- Handlinger ---- */
 function saVals() {
     const B = $('sa-main'), f = n => { const e = B.querySelector('[data-sa-f="' + n + '"]'); return e ? e.value.trim() : ''; };
-    const modules = {}; B.querySelectorAll('[data-sa-mod]').forEach(e => { if (e.dataset.saMod === 'compact') { if (e.checked) modules.compact = true; } else if (!e.checked) modules[e.dataset.saMod] = false; });
+    const modules = {}; B.querySelectorAll('[data-sa-mod]').forEach(e => { if (e.dataset.saMod === 'compact' || e.dataset.saMod === 'website') { if (e.checked) modules[e.dataset.saMod] = true; } else if (!e.checked) modules[e.dataset.saMod] = false; });
     modules.plan = ['standard', 'bygherre', 'skov'].includes(f('plan')) ? f('plan') : 'komplet';
     const dp = Math.round(Number(f('discount'))), ap = Math.round(Number(f('agreed')));
     if (dp > 0 && dp <= 90) modules.discount_pct = dp;
@@ -6240,6 +6245,7 @@ function openPhoto(id) {
     show('edit-voice-wrap', canEdit);
     show('btn-edit-save', canEdit);
     show('btn-edit-delete', canEdit);
+    show('btn-edit-web', webOn() && p.kind === 'ks' && photoPaths(p).length > 0);
     renderVoiceBoxes();
     show('modal-edit-ks', true);
 }
@@ -6278,6 +6284,226 @@ async function saveEditedPhoto(btn) {
         renderAll();
     } catch (e) { fail(e); }
     btn.disabled = false;
+}
+
+/* ------------------------------ HJEMMESIDE (tilvalg: companies.modules.website = true) ------------------------------
+   Admin bygger kundens hjemmeside her. Siden serveres af netlify/functions/site.mjs (offentligt udsnit via website_public).
+   Billeder til siden er KOPIER i den offentlige bøtte website-photos (aldrig originalerne): genkodet i browseren (EXIF/GPS væk), tilfældigt filnavn. */
+const WEBB = 'website-photos';
+const WB = { loaded: false, loading: false, site: null, photos: [], tab: 'udseende', t: null, pt: null, saving: false };
+const webCo = () => !!(S.company && S.company.modules && typeof S.company.modules === 'object' && S.company.modules.website === true);
+const webOn = () => !!S.profile && !isGuest() && isAdmin() && webCo();
+const webPub = p => SUPABASE_URL + '/storage/v1/object/public/' + WEBB + '/' + String(p).split('/').map(encodeURIComponent).join('/');
+const webSlug = s => String(s || '').toLowerCase().replace(/æ/g, 'ae').replace(/ø/g, 'oe').replace(/å/g, 'aa').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+const webAddr = () => location.origin + '/s/' + (WB.site ? WB.site.subdomain : '');
+const WEB_CONSENT = 'Jeg bekræfter, at billedet må vises offentligt: ingen genkendelige ansigter, nummerplader, kunders adresse eller navne, eller fortrolige oplysninger.';
+const WEB_FIELDS = ['template', 'theme', 'sections', 'trade', 'headline', 'about_text', 'services', 'contact_phone', 'contact_email', 'cvr', 'city', 'logo_path', 'hero_path'];
+
+async function webLoad(force) {
+    if (WB.loading || (WB.loaded && !force) || !webOn()) return;
+    WB.loading = true;
+    try {
+        const cid = S.company.id;
+        const [a, b] = await Promise.all([
+            sb.from('company_websites').select('*').eq('company_id', cid).maybeSingle(),
+            sb.from('website_photos').select('*').eq('company_id', cid).order('published_at', { ascending: false }),
+        ]);
+        if (a.error) throw a.error; if (b.error) throw b.error;
+        WB.site = a.data || null; WB.photos = b.data || []; WB.loaded = true;
+    } catch (e) { fail(e); }
+    WB.loading = false;
+}
+async function webEnter() { webRender(); await webLoad(); webRender(); webPreview(); }
+
+async function webCreate() {
+    const sub = webSlug(($('web-sub') || {}).value || '');
+    if (!/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(sub)) return toast('Adressen skal være 3-40 tegn: små bogstaver, tal og bindestreg.');
+    const btn = $('web-create'); if (btn) btn.disabled = true;
+    try {
+        const { data, error } = await sb.from('company_websites').insert({ company_id: S.company.id, subdomain: sub, contact_email: (S.session && S.session.user && S.session.user.email) || null }).select().single();
+        if (error) throw error.code === '23505' ? new Error('Den adresse er optaget – prøv en anden.') : error;
+        WB.site = data; WB.loaded = true; toast('Hjemmesiden er oprettet som kladde.', 'ok'); webRender(); webPreview();
+    } catch (e) { fail(e); if (btn) btn.disabled = false; }
+}
+function webSet(k, v) {
+    if (!WB.site) return;
+    WB.site[k] = v; clearTimeout(WB.t); WB.t = setTimeout(webSave, 700); webPreview(true);
+    const st = $('web-saved'); if (st) st.textContent = 'Gemmer…';
+}
+function webSetNested(k, sub, v) { const o = Object.assign({}, WB.site[k] || {}); o[sub] = v; webSet(k, o); }
+async function webSave() {
+    if (!WB.site || WB.saving) { if (WB.saving) { clearTimeout(WB.t); WB.t = setTimeout(webSave, 500); } return; }
+    WB.saving = true;
+    try {
+        const pl = {}; WEB_FIELDS.forEach(k => { pl[k] = WB.site[k] === '' ? null : WB.site[k]; });
+        const { error } = await sb.from('company_websites').update(pl).eq('id', WB.site.id);
+        if (error) throw error;
+        const st = $('web-saved'); if (st) st.textContent = 'Gemt';
+    } catch (e) { fail(e); const st = $('web-saved'); if (st) st.textContent = 'Ikke gemt'; }
+    WB.saving = false;
+}
+async function webPreview(soft) {
+    clearTimeout(WB.pt);
+    WB.pt = setTimeout(async () => {
+        const f = $('web-frame'); if (!f || !WB.site) return;
+        try {
+            const tok = (await sb.auth.getSession()).data.session.access_token;
+            const body = {}; WEB_FIELDS.forEach(k => { body[k] = WB.site[k]; });
+            const r = await fetch('/.netlify/functions/site?preview=1', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+            if (!r.ok) throw new Error('preview ' + r.status);
+            f.srcdoc = await r.text();
+        } catch (e) { console.error(e); f.srcdoc = '<body style="font-family:system-ui;padding:24px;color:#444">Forhåndsvisningen kunne ikke hentes lige nu.</body>'; }
+    }, soft ? 500 : 0);
+}
+async function webImg(blob, max, type) {
+    let bmp;
+    try { bmp = await createImageBitmap(blob, { imageOrientation: 'from-image' }); }
+    catch (e) { bmp = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(blob); }); }
+    const w0 = bmp.width || bmp.naturalWidth, h0 = bmp.height || bmp.naturalHeight, k = Math.min(1, max / Math.max(w0, h0));
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w0 * k)); c.height = Math.max(1, Math.round(h0 * k));
+    const x = c.getContext('2d'); if (type === 'image/jpeg') { x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); }
+    x.drawImage(bmp, 0, 0, c.width, c.height);
+    const out = await new Promise(r => c.toBlob(r, type, .85));
+    if (!out) throw new Error('Billedet kunne ikke behandles.');
+    return out;
+}
+async function webPut(blob, max, type) {
+    const b = await webImg(blob, max, type), path = S.company.id + '/' + crypto.randomUUID() + (type === 'image/png' ? '.png' : '.jpg');
+    const up = await sb.storage.from(WEBB).upload(path, b, { contentType: type, upsert: false });
+    if (up.error) throw up.error;
+    return path;
+}
+async function webRm(path) { if (path) { try { await sb.storage.from(WEBB).remove([path]); } catch (e) { console.error(e); } } }
+async function webPickOne(el, field) {
+    const f = el.files && el.files[0]; el.value = ''; if (!f || !WB.site) return;
+    if (!/^image\//.test(f.type)) return toast('Vælg en billedfil.');
+    try {
+        const old = WB.site[field];
+        const path = await webPut(f, field === 'logo_path' ? 600 : 1800, field === 'logo_path' ? 'image/png' : 'image/jpeg');
+        WB.site[field] = path; await webSave(); await webRm(old); webRender(); webPreview();
+    } catch (e) { fail(e); }
+}
+async function webClearOne(field) { const old = WB.site[field]; WB.site[field] = null; await webSave(); await webRm(old); webRender(); webPreview(); }
+async function webUploadGallery(el) {
+    const files = [...(el.files || [])]; el.value = ''; if (!files.length || !WB.site) return;
+    if (!($('web-consent') || {}).checked) return toast('Sæt flueben ved bekræftelsen først.');
+    let n = 0;
+    for (const f of files.slice(0, 12)) {
+        try {
+            if (!/^image\//.test(f.type)) continue;
+            const path = await webPut(f, 1600, 'image/jpeg');
+            const { data, error } = await sb.from('website_photos').insert({ company_id: S.company.id, public_path: path, kind: 'upload', published_by: myId() }).select().single();
+            if (error) { await webRm(path); throw error; }
+            WB.photos.unshift(data); n++;
+        } catch (e) { fail(e); }
+    }
+    if (n) toast(n + (n === 1 ? ' billede' : ' billeder') + ' lagt på hjemmesiden.', 'ok');
+    webRender(); webPreview();
+}
+async function webPhotoCap(id, v) { const p = WB.photos.find(x => x.id === id); if (!p) return; p.caption = v.slice(0, 200); const { error } = await sb.from('website_photos').update({ caption: p.caption || null }).eq('id', id); if (error) return fail(error); webPreview(true); }
+async function webPhotoDel(id) {
+    const p = WB.photos.find(x => x.id === id); if (!p || !confirm('Fjern billedet fra hjemmesiden? Originalen i appen røres ikke.')) return;
+    const { error } = await sb.from('website_photos').delete().eq('id', id); if (error) return fail(error);
+    await webRm(p.public_path); WB.photos = WB.photos.filter(x => x.id !== id); webRender(); webPreview();
+}
+async function webPublish(on) {
+    if (!WB.site) return;
+    if (on && !confirm('Udgiv hele hjemmesiden? Den bliver synlig for alle på ' + webAddr() + ' og kan findes på Google.')) return;
+    if (!on && !confirm('Tag hjemmesiden ned? Den er derefter ikke længere synlig for andre.')) return;
+    const { error } = await sb.from('company_websites').update({ is_active: on }).eq('id', WB.site.id);
+    if (error) return fail(error);
+    WB.site.is_active = on; toast(on ? 'Hjemmesiden er udgivet.' : 'Hjemmesiden er taget ned.', 'ok'); webRender(); webPreview();
+}
+async function webDomain() {
+    const v = String(($('web-dom') || {}).value || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '');
+    if (v && !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(v)) return toast('Skriv domænet som fx birntransport.dk');
+    const { error } = await sb.from('company_websites').update({ domain: v || null, domain_status: v ? 'afventer' : 'ingen' }).eq('id', WB.site.id);
+    if (error) return fail(error.code === '23505' ? new Error('Domænet er allerede i brug.') : error);
+    WB.site.domain = v || null; WB.site.domain_status = v ? 'afventer' : 'ingen'; toast(v ? 'Domænet er gemt. Vi aktiverer det hos os.' : 'Domænet er fjernet.', 'ok'); webRender();
+}
+function webTab(t) { WB.tab = t; webRender(); }
+
+function webRender() {
+    const root = $('web-root'); if (!root) return;
+    if (!WB.loaded) { root.innerHTML = `<div class="text-gray-400 text-sm p-6">${WB.loading ? 'Henter…' : 'Åbner…'}</div>`; return; }
+    if (!WB.site) {
+        root.innerHTML = `<div class="max-w-xl bg-card border border-card rounded-2xl p-6 space-y-4"><div><h3 class="text-xl font-black text-white">Opret jeres hjemmeside</h3><p class="text-sm text-gray-400 mt-1">Vælg en skabelon, skriv jeres tekster og vis billeder fra jeres egne opgaver. Siden er skjult, til I selv udgiver den.</p></div>
+<div><label class="lbl">Adresse</label><div class="flex items-center gap-2"><span class="text-xs text-gray-400">${esc(location.origin)}/s/</span><input id="web-sub" class="inp" maxlength="40" value="${esc(webSlug(S.company.name))}"></div><p class="text-[11px] text-gray-500 mt-1">Små bogstaver, tal og bindestreg. Eget domæne kan tilføjes bagefter.</p></div>
+<button id="web-create" onclick="webCreate()" class="brand-orange text-white px-5 py-3 rounded-xl font-black">Opret kladde</button></div>`; return;
+    }
+    const s = WB.site, th = s.theme || {}, sec = Object.assign({ ydelser: true, referencer: true, om: true, kontakt: true }, s.sections || {});
+    const tabs = [['udseende', 'Udseende'], ['indhold', 'Indhold'], ['billeder', 'Billeder'], ['adresse', 'Adresse']];
+    const inp = (k, lbl, ph, max) => `<div><label class="lbl">${lbl}</label><input class="inp" maxlength="${max || 120}" placeholder="${esc(ph || '')}" value="${esc(s[k] || '')}" oninput="webSet('${k}',this.value)"></div>`;
+    let body = '';
+    if (WB.tab === 'udseende') {
+        const T = [['klassisk', 'Klassisk', 'Centreret, rolig og tryg'], ['moderne', 'Moderne', 'Store typer, runde former'], ['kompakt', 'Kompakt', 'Tæt og hurtig at overskue']];
+        body = `<div><label class="lbl">Skabelon</label><div class="grid grid-cols-3 gap-2">${T.map(([k, n, d]) => `<button type="button" onclick="webSet('template','${k}');webRender()" class="text-left rounded-xl border p-3 ${s.template === k ? 'border-orange-500 bg-orange-500/10' : 'border-gray-700 bg-gray-900'}"><span class="block text-sm font-black text-white">${n}</span><span class="block text-[11px] text-gray-400">${d}</span></button>`).join('')}</div></div>
+<div class="grid grid-cols-2 gap-3"><div><label class="lbl">Farve</label><input type="color" value="${esc(th.color || '#FF5500')}" oninput="webSetNested('theme','color',this.value)" class="w-full h-11 rounded-xl bg-gray-900 border border-gray-700 p-1"></div>
+<div><label class="lbl">Skrifttype</label><select class="inp" onchange="webSetNested('theme','font',this.value)">${[['sans', 'Moderne (sans)'], ['serif', 'Klassisk (serif)'], ['rund', 'Rund']].map(([v, n]) => `<option value="${v}" ${(th.font || 'sans') === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
+<div class="grid grid-cols-2 gap-3">${[['logo_path', 'Logo'], ['hero_path', 'Hovedbillede']].map(([f, n]) => `<div><label class="lbl">${n}</label>${s[f] ? `<div class="relative"><img src="${esc(webPub(s[f]))}" class="w-full h-24 object-contain bg-gray-900 rounded-xl border border-gray-700"><button type="button" onclick="webClearOne('${f}')" class="absolute top-1 right-1 w-7 h-7 rounded-full bg-stone-900/85 text-red-400 text-xs" aria-label="Fjern"><i class="fa-solid fa-xmark"></i></button></div>` : `<label class="flex items-center justify-center h-24 rounded-xl border border-dashed border-gray-600 text-xs text-gray-400 cursor-pointer hover:border-orange-500"><i class="fa-solid fa-plus mr-1.5"></i>Vælg billede<input type="file" accept="image/*" class="hidden" onchange="webPickOne(this,'${f}')"></label>`}</div>`).join('')}</div>
+<p class="text-[11px] text-gray-500 -mt-2">Hovedbilledet vises stort øverst. Vælg ikke et billede med genkendelige personer, uden at de har sagt ja.</p>
+<div><label class="lbl">Sektioner</label><div class="grid grid-cols-2 gap-2">${[['ydelser', 'Ydelser'], ['referencer', 'Referencer (billeder)'], ['om', 'Om os'], ['kontakt', 'Kontakt']].map(([k, n]) => `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl px-3 py-2.5 cursor-pointer"><span class="text-sm font-bold text-white">${n}</span><input type="checkbox" ${sec[k] ? 'checked' : ''} onchange="webSetNested('sections','${k}',this.checked)" class="w-5 h-5 accent-orange-500"></label>`).join('')}</div></div>`;
+    } else if (WB.tab === 'indhold') {
+        const sv = Array.isArray(s.services) ? s.services : [];
+        body = `<div class="grid grid-cols-2 gap-3">${inp('trade', 'Fag / branche', 'fx Vognmand', 80)}${inp('city', 'By / område', 'fx Randers', 80)}</div>${inp('headline', 'Overskrift', 'fx Vognmand i Randers – kørsel du kan regne med', 140)}
+<div><label class="lbl">Om os</label><textarea class="inp h-32" maxlength="3000" oninput="webSet('about_text',this.value)">${esc(s.about_text || '')}</textarea><p class="text-[11px] text-gray-500 mt-1">Første linje bruges også under overskriften. Tom linje = nyt afsnit.</p></div>
+<div><div class="flex items-center justify-between"><label class="lbl !mb-0">Ydelser</label>${sv.length < 12 ? `<button type="button" onclick="webSvAdd()" class="text-xs font-black text-orange-300"><i class="fa-solid fa-plus mr-1"></i>Tilføj</button>` : ''}</div>
+<div class="space-y-2 mt-2">${sv.map((x, i) => `<div class="bg-gray-900 border border-gray-800 rounded-xl p-2.5 space-y-1.5"><div class="flex gap-2"><input class="inp" maxlength="80" placeholder="Titel" value="${esc(x.title || '')}" oninput="webSvSet(${i},'title',this.value)"><button type="button" onclick="webSvDel(${i})" class="text-red-400 px-2" aria-label="Fjern"><i class="fa-solid fa-trash"></i></button></div><input class="inp" maxlength="300" placeholder="Kort beskrivelse" value="${esc(x.text || '')}" oninput="webSvSet(${i},'text',this.value)"></div>`).join('') || '<p class="text-xs text-gray-500">Ingen ydelser endnu.</p>'}</div></div>
+<div class="grid grid-cols-2 gap-3">${inp('contact_phone', 'Telefon', '', 40)}${inp('contact_email', 'E-mail (henvendelser sendes hertil)', '', 160)}</div>${inp('cvr', 'CVR', '', 20)}`;
+    } else if (WB.tab === 'billeder') {
+        body = `<p class="text-sm text-gray-400">Billeder fra opgaver sender du fra et KS-punkt med knappen <b class="text-white">Send til hjemmeside</b>. Her kan du også uploade billeder direkte og fjerne dem igen.</p>
+<div class="bg-gray-900 border border-gray-800 rounded-xl p-3 space-y-2"><label class="flex items-start gap-2 text-xs text-gray-300 cursor-pointer"><input id="web-consent" type="checkbox" class="w-5 h-5 mt-0.5 accent-orange-500 shrink-0"><span>${esc(WEB_CONSENT)}</span></label><label class="inline-flex items-center brand-orange text-white px-4 py-2.5 rounded-xl text-sm font-black cursor-pointer"><i class="fa-solid fa-upload mr-2"></i>Upload billeder<input type="file" accept="image/*" multiple class="hidden" onchange="webUploadGallery(this)"></label></div>
+<div class="space-y-2">${WB.photos.map(p => `<div class="flex gap-3 bg-gray-900 border border-gray-800 rounded-xl p-2"><img src="${esc(webPub(p.public_path))}" loading="lazy" class="w-20 h-20 object-cover rounded-lg shrink-0"><div class="min-w-0 flex-1"><input class="inp" maxlength="200" placeholder="Billedtekst (valgfri)" value="${esc(p.caption || '')}" onchange="webPhotoCap('${esc(p.id)}',this.value)"><p class="text-[11px] text-gray-500 mt-1">${p.category ? esc(p.category) + ' · ' : ''}${p.kind === 'upload' ? 'Uploadet' : 'Fra byggeplads'}</p></div><button type="button" onclick="webPhotoDel('${esc(p.id)}')" class="text-red-400 px-2" aria-label="Fjern"><i class="fa-solid fa-trash"></i></button></div>`).join('') || '<p class="text-xs text-gray-500">Ingen billeder på hjemmesiden endnu.</p>'}</div>`;
+    } else {
+        const st = { ingen: 'Intet eget domæne', afventer: 'Afventer – vi aktiverer det hos os', aktiv: 'Aktivt' }[s.domain_status] || '';
+        body = `<div><label class="lbl">Adresse lige nu</label><div class="bg-gray-900 border border-gray-800 rounded-xl px-3 py-2.5 text-sm text-white break-all">${esc(webAddr())}</div><p class="text-[11px] text-gray-500 mt-1">${s.is_active ? 'Siden er udgivet og kan ses af alle.' : 'Siden er en kladde og kan ikke ses af andre.'}</p></div>
+<div><label class="lbl">Eget domæne</label><div class="flex gap-2"><input id="web-dom" class="inp" maxlength="120" placeholder="fx birntransport.dk" value="${esc(s.domain || '')}"><button type="button" onclick="webDomain()" class="brand-orange text-white px-4 rounded-xl font-black text-sm shrink-0">Gem</button></div>
+<p class="text-xs text-gray-400 mt-1.5">Status: <b class="text-white">${esc(st)}</b></p><p class="text-[11px] text-gray-500 mt-1">Når du har gemt domænet, sætter vi det op hos os og skriver, hvad du skal pege din DNS på. Domænet er jeres, og I kan til enhver tid tage det med.</p></div>`;
+    }
+    root.innerHTML = `<div class="flex flex-wrap items-center gap-2 mb-4"><span class="px-2.5 py-1 rounded-lg text-[11px] font-black ${s.is_active ? 'bg-emerald-950 text-emerald-300 border border-emerald-700/60' : 'bg-amber-950 text-amber-300 border border-amber-700/60'}">${s.is_active ? 'Udgivet' : 'Kladde'}</span><span id="web-saved" class="text-xs text-gray-500"></span><span class="flex-1"></span>
+${s.is_active ? `<a href="${esc(webAddr())}" target="_blank" rel="noopener" class="bg-gray-800 text-gray-200 px-3.5 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-arrow-up-right-from-square mr-1.5"></i>Åbn siden</a><button type="button" onclick="webPublish(false)" class="bg-gray-800 text-gray-200 px-3.5 py-2 rounded-xl text-xs font-bold">Tag ned</button>` : `<button type="button" onclick="webPublish(true)" class="brand-orange text-white px-4 py-2 rounded-xl text-sm font-black">Udgiv hele hjemmesiden</button>`}</div>
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start"><div class="bg-card border border-card rounded-2xl p-4 space-y-4"><div class="flex gap-1 border-b border-gray-800 pb-2">${tabs.map(([k, n]) => `<button type="button" onclick="webTab('${k}')" class="px-3 py-1.5 rounded-lg text-xs font-black ${WB.tab === k ? 'bg-orange-500/15 text-orange-300' : 'text-gray-400 hover:text-white'}">${n}</button>`).join('')}</div>${body}</div>
+<div class="bg-white rounded-2xl overflow-hidden border border-card xl:sticky xl:top-4"><iframe id="web-frame" title="Forhåndsvisning" sandbox="allow-same-origin" class="w-full border-0" style="height:78vh"></iframe></div></div>`;
+}
+function webSvAdd() { const a = (WB.site.services || []).concat([{ title: '', text: '' }]); webSet('services', a); webRender(); }
+function webSvSet(i, k, v) { const a = (WB.site.services || []).map(x => Object.assign({}, x)); if (a[i]) { a[i][k] = v; webSet('services', a); } }
+function webSvDel(i) { const a = (WB.site.services || []).filter((_, j) => j !== i); webSet('services', a); webRender(); }
+
+/* "Send til hjemmeside" fra et KS-punkt (kun admin, kun når modulet er slået til) */
+async function webSendOpen() {
+    const p = S.photos.find(x => x.id === S.editPhotoId); if (!p || !webOn()) return;
+    await webLoad();
+    if (!WB.site) return toast('Opret først hjemmesiden under Hjemmeside.', 'info');
+    const paths = photoPaths(p), path = paths[PH.idx] || paths[0]; if (!path) return;
+    const already = WB.photos.filter(x => x.source_entry_id === p.id).length;
+    let o = $('web-send'); if (o) o.remove();
+    o = document.createElement('div'); o.id = 'web-send'; o.className = 'fixed inset-0 z-[80] bg-stone-900/90 flex items-center justify-center p-4';
+    const cat = ['Før/efter', 'Udført arbejde'];
+    o.innerHTML = `<div class="bg-gray-900 border border-gray-700 rounded-2xl p-5 max-w-md w-full space-y-3 max-h-[92vh] overflow-y-auto"><h3 class="text-lg font-black text-white">Send til hjemmeside</h3>
+<div id="web-send-img" class="rounded-xl bg-black h-48 flex items-center justify-center text-xs text-gray-500">Henter billede…</div>
+<p class="text-xs text-amber-300">Et offentligt billede kan ses af alle. Der lægges en kopi på hjemmesiden – ikke originalen, og uden GPS-oplysninger.${already ? ' ' + already + ' billede' + (already === 1 ? '' : 'r') + ' fra dette punkt ligger allerede på siden.' : ''}</p>
+<div><label class="lbl">Billedtekst (valgfri)</label><input id="web-send-cap" class="inp" maxlength="200" value="${esc(p.title || '')}"></div>
+<div><label class="lbl">Type</label><select id="web-send-cat" class="inp"><option value="">Ingen</option>${cat.map(c => `<option ${(p.category === c || (c === 'Før/efter' && p.category === 'Før/efter')) ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+<label class="flex items-start gap-2 text-xs text-gray-300 cursor-pointer"><input id="web-send-ok" type="checkbox" class="w-5 h-5 mt-0.5 accent-orange-500 shrink-0"><span>${esc(WEB_CONSENT)}</span></label>
+<div class="flex gap-2"><button type="button" onclick="document.getElementById('web-send').remove()" class="flex-1 bg-gray-800 text-gray-200 py-3 rounded-xl font-bold text-sm">Annuller</button><button id="web-send-go" type="button" class="flex-1 brand-orange text-white py-3 rounded-xl font-black text-sm">Send til hjemmeside</button></div></div>`;
+    document.body.appendChild(o);
+    $('web-send-go').onclick = () => webSendGo(p, path);
+    try { const d = await sb.storage.from(BUCKET).download(path); if (d.error) throw d.error; WB.sendBlob = d.data; $('web-send-img').innerHTML = `<img src="${URL.createObjectURL(d.data)}" class="max-h-48 object-contain">`; }
+    catch (e) { fail(e); const g = $('web-send-go'); if (g) g.disabled = true; }
+}
+async function webSendGo(p, path) {
+    if (!($('web-send-ok') || {}).checked) return toast('Sæt flueben ved bekræftelsen først.');
+    if (!WB.sendBlob) return;
+    const btn = $('web-send-go'); btn.disabled = true;
+    try {
+        const pub = await webPut(WB.sendBlob, 1600, 'image/jpeg');
+        const row = { company_id: S.company.id, source_entry_id: p.id, public_path: pub, caption: ($('web-send-cap').value || '').trim() || null, category: $('web-send-cat').value || null, kind: 'byggeplads', published_by: myId() };
+        const { data, error } = await sb.from('website_photos').insert(row).select().single();
+        if (error) { await webRm(pub); throw error; }
+        WB.photos.unshift(data); WB.sendBlob = null;
+        $('web-send').remove(); toast('Billedet ligger nu på hjemmesiden' + (WB.site.is_active ? '.' : ' (kladde – udgiv siden for at vise den).'), 'ok');
+        if (S.pcView === 'web') { webRender(); webPreview(); }
+    } catch (e) { fail(e); btn.disabled = false; }
 }
 
 /* ------------------------------ EKSTRAARBEJDE (KS-punkt + automatisk opgave) ------------------------------ */
@@ -8602,7 +8828,7 @@ function switchPcView(view) {
     }
     skXLeave(view);
     S.pcView = view;
-    const titles = { overview: 'Kontor Overblik', plan: 'Planlægning', shifts: 'Vagtplan', timers: 'Timer & Løngodkendelse', ks: 'Kvalitetssikring', skov: 'Skov', comp: 'Komprimering', map: 'Byggepladskort', materials: 'Materialemodtagelse', tasks: 'Opgaver & Pakkeliste', conv: 'Beskeder', cal: 'Kalender', contacts: 'Kontakt', admin: 'Hold & Indstillinger' };
+    const titles = { overview: 'Kontor Overblik', plan: 'Planlægning', shifts: 'Vagtplan', timers: 'Timer & Løngodkendelse', ks: 'Kvalitetssikring', skov: 'Skov', comp: 'Komprimering', web: 'Hjemmeside', map: 'Byggepladskort', materials: 'Materialemodtagelse', tasks: 'Opgaver & Pakkeliste', conv: 'Beskeder', cal: 'Kalender', contacts: 'Kontakt', admin: 'Hold & Indstillinger' };
     Object.keys(titles).forEach(v => {
         const el = $('pc-view-' + v); if (el) el.classList.toggle('hidden', v !== view);
         const nav = $('pc-nav-' + v);
@@ -8616,6 +8842,7 @@ function switchPcView(view) {
     if (view === 'cal') ccEnter();
     if (view === 'contacts') loadContacts();
     if (view === 'comp') renderComp();
+    if (view === 'web') webEnter();
     if (view === 'skov') { skXPick(); SK.sig = ''; renderSkov(); skovEnsure(); } else skMapStop();
     if (view === 'map') { if (MP.sa) mapSaReset(); mapOpen(); } else mapStopLocate();
     if (view === 'plan') { ugEnsure().then(() => isAdmin() ? ensureRange('time', ugMonday(), addDays(ugMonday(), 6)) : null).then(scheduleRender).catch(() => {}); scheduleRender(); }

@@ -21,3 +21,9 @@
   to = "/.netlify/functions/cal?t=:splat"
   status = 200
   force = true
+
+[[redirects]]
+  from = "/s/*"
+  to = "/.netlify/functions/site?p=:splat"
+  status = 200
+  force = true
