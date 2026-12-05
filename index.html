@@ -4452,21 +4452,6 @@ async function saAct(act, el) {
         case 'sa-create': return saCreate();
         case 'sa-save': return saSave();
         case 'sa-del-company': return saDeleteCompany();
-        case 'ku-new': return kuNew();
-        case 'ku-open': return kuOpen(d.id);
-        case 'ku-back': KU.edit = null; return kuRender();
-        case 'ku-kind': KU.kind = d.k || ''; return kuRender();
-        case 'ku-cvr': return kuCvr();
-        case 'ku-save': return kuSave();
-        case 'ku-del': return kuDel();
-        case 'ku-csv': return kuCsv();
-        case 'mu-add': return muAdd();
-        case 'mu-fav': { const f = MU.favs[+d.i]; if (!f) return; muRead(); MU.draft.push({ name: f.name, qty: 1, unit: f.unit || 'stk', source: 'manuel', on: true }); renderMatUse(true); const R = muRoot(), q = R && R.querySelector('[data-mu-q="' + (MU.draft.length - 1) + '"]'); if (q) { q.focus(); q.select(); } return; }
-        case 'mu-clear': MU.draft = []; MU.supplier = ''; MU.err = ''; return renderMatUse(true);
-        case 'mu-save': return muSave();
-        case 'mu-del': return muDel(d.id);
-        case 'mu-export': return muExport(d.fmt);
-        case 'mu-note': { const R = muRoot(), fi = R && R.querySelector('[data-mu="file"]'); if (fi) fi.click(); return; }
         case 'sa-al': return saToggleAllow(el);
         case 'sa-invite': return saInvite();
         case 'sa-cvr': return saCvrFind();
@@ -8098,7 +8083,7 @@ function skGroups(rows, key) {
     const m = {};
     rows.forEach(r => {
         const ks = key === 'entr' ? (r.ents.length ? r.ents : [{ name: '', ppl: 0, cid: null }]) : [{ name: r[key] || '', ppl: 0, cid: null }];
-        ks.forEach(e => { const k = e.name || 'Ikke angivet'; const g = m[k] = m[k] || { k, n: 0, ch: 0, ok: 0, open: 0, rod: 0, igang: 0, ppl: 0, inv: false, ids: [] }; g.n++; g.ch += r.nCh; g.ok += r.nOk; g.open += r.open; g.ppl += e.ppl || 0; if (e.cid) g.inv = true; g.ids.push(r.p.id); if (r.risk === 'rod') g.rod++; if (r.st === 'i_gang' || r.st === 'meldt') g.igang++; });
+        ks.forEach(e => { const k = e.name || 'Ikke angivet'; const g = m[k] = m[k] || { k, n: 0, ch: 0, ok: 0, open: 0, rod: 0, igang: 0, ppl: 0, inv: false, ids: [] }; g.n++; g.ch += r.nCh; g.ok += r.nOk; g.open += r.open; g.ppl += e.ppl || 0; if (e.cid) { g.inv = true; g.cid = e.cid; } g.ids.push(r.p.id); if (r.risk === 'rod') g.rod++; if (r.st === 'i_gang' || r.st === 'meldt') g.igang++; });
     });
     return Object.values(m).sort((a, b) => b.rod - a.rod || b.open - a.open || b.n - a.n);
 }
@@ -8122,9 +8107,10 @@ function skOvHtml() {
     if (SK.view === 'entr') return seg + skEntOvHtml(all) + toolsAll;
     return seg + tiles + filt + map + grp + `<div class="flex items-center justify-between"><p class="lbl !mb-0">Afdelinger (<span id="skov-ov-count">${rows.length}</span>)</p><p class="text-[10px] text-gray-400">Mest akutte først</p></div><div id="skov-ov-list" class="space-y-2">${skOvListHtml(rows)}</div>` + toolsAll;
 }
-function skEntOvHtml(all) {   // entreprenørerne som kunder: ét kort pr. entreprenør
+function skEntOvHtml(all) {
+    if (!KU.loaded && kuOn()) kuLoad();   // entreprenørerne som kunder: ét kort pr. entreprenør
     const gs = skGroups(all, 'entr').filter(g => g.k !== 'Ikke angivet'), none = skGroups(all, 'entr').find(g => g.k === 'Ikke angivet');
-    const card = g => `<div data-act="skov-ent" data-v="${esc(g.k)}" class="bg-card border border-card rounded-2xl p-4 cursor-pointer space-y-2"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="font-black text-white text-base truncate">${esc(g.k)}</p><p class="text-[11px] text-gray-400">${g.n} ${g.n === 1 ? 'afdeling' : 'afdelinger'}${g.inv ? ' · ' + g.ppl + ' ' + (g.ppl === 1 ? 'medarbejder' : 'medarbejdere') + ' på kode' : ''}</p></div>${g.inv ? '<span class="shrink-0 text-[10px] font-black px-2 py-1 rounded-lg bg-emerald-900/50 text-emerald-300 border border-emerald-700/50">Inviteret</span>' : ''}</div>` +
+    const card = g => `<div data-act="skov-ent" data-v="${esc(g.k)}" class="bg-card border border-card rounded-2xl p-4 cursor-pointer space-y-2"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="font-black text-white text-base truncate">${esc(g.k)}</p><p class="text-[11px] text-gray-400">${g.n} ${g.n === 1 ? 'afdeling' : 'afdelinger'}${g.inv ? ' · ' + g.ppl + ' ' + (g.ppl === 1 ? 'medarbejder' : 'medarbejdere') + ' på kode' : ''}</p></div>${g.inv ? '<span class="shrink-0 text-[10px] font-black px-2 py-1 rounded-lg bg-emerald-900/50 text-emerald-300 border border-emerald-700/50">Inviteret</span>' : ''}</div><button type="button" data-act="skov-ku" data-v="${esc(g.k)}" data-cid="${esc(g.cid || '')}" class="text-sky-300 text-xs font-black"><i class="fa-solid fa-address-card mr-1"></i>${kuMatch(g.k, g.cid) ? 'Åbn kundekort' : 'Opret kundekort'}</button>` +
         `<div class="grid grid-cols-4 gap-2 text-center"><div><p class="text-lg font-black text-white">${g.ch}</p><p class="text-[10px] text-gray-400">Kontroller</p></div><div><p class="text-lg font-black ${g.ch && g.ok / g.ch < .7 ? 'text-red-300' : 'text-emerald-300'}">${g.ch ? Math.round(100 * g.ok / g.ch) + ' %' : '–'}</p><p class="text-[10px] text-gray-400">Godkendt</p></div><div><p class="text-lg font-black text-amber-300">${g.open}</p><p class="text-[10px] text-gray-400">Åbne</p></div><div><p class="text-lg font-black ${g.rod ? 'text-red-300' : 'text-gray-500'}">${g.rod}</p><p class="text-[10px] text-gray-400">Røde</p></div></div></div>`;
     return `<div class="space-y-2">${gs.length ? gs.map(card).join('') : '<p class="text-sm text-gray-400 py-6 text-center">Ingen entreprenører endnu. Åbn en afdeling og vælg "Inviter entreprenør med kode".</p>'}${none ? `<p class="text-[11px] text-gray-500 text-center pt-1">${none.n} afdelinger uden entreprenør</p>` : ''}</div>`;
 }
@@ -8225,7 +8211,7 @@ const SK_ALIAS = { skover: 'ov', skov: 'afd', skmap: 'map', skkon: 'afd', skpkt:
 function skXLeave(tab) { if (S.skovX && !skovCo() && tab !== 'skov' && isSkovPid(S.currentProject)) { const o = (S.projects || []).find(p => !isSkovPid(p.id) && p.status !== 'afsluttet') || (S.projects || []).find(p => !isSkovPid(p.id)); if (o) changeProject(o.id); } }
 function switchTab(tab) {
     if (SK_ALIAS[tab]) { SK.tab = SK_ALIAS[tab]; tab = 'skov'; }
-    if (skovCo() && tab !== 'skov' && tab !== 'admin' && tab !== 'conv') tab = 'skov';
+    if (skovCo() && tab !== 'skov' && tab !== 'admin' && tab !== 'conv' && tab !== 'kunder') tab = 'skov';
     skXLeave(SK_ALIAS[tab] ? 'skov' : tab);
     S.mobTab = tab;
     ['home', 'overview', 'ks', 'skov', 'comp', 'web', 'map', 'timer', 'plan', 'materials', 'tasks', 'conv', 'cal', 'contacts', 'kunder', 'admin'].forEach(t => {
@@ -8249,7 +8235,7 @@ function switchTab(tab) {
 }
 function switchPcView(view) {
     if (SK_ALIAS[view]) { SK.tab = SK_ALIAS[view]; view = 'skov'; }
-    if (skovCo() && view !== 'skov' && view !== 'admin' && view !== 'conv') view = 'skov';
+    if (skovCo() && view !== 'skov' && view !== 'admin' && view !== 'conv' && view !== 'kunder') view = 'skov';
     if (view === 'admin' && S.profile && !isAdmin() && !isSub() && !isLoen()) view = 'cal';   // Hold & Indstillinger: admin (alt), projektchef (egne sager) og projektleder (egne områder)
     if (view === 'overview' && S.profile && !isGuest() && !isTimeMgr()) {   // medarbejdere får ikke kontor-overblikket
         const nav = v => { const e = $('pc-nav-' + v); return !!e && e.style.display !== 'none' && !e.classList.contains('hidden'); };
@@ -9738,15 +9724,25 @@ function parseMulti(text, ctx) {
 const KU = { rows: [], loaded: false, busy: false, q: '', kind: '', edit: null, msg: '', sel: new Set() };
 const KU_KINDS = [['kunde', 'Kunde'], ['bygherre', 'Bygherre'], ['entreprenor', 'Entreprenør'], ['leverandor', 'Leverandør'], ['andet', 'Andet']];
 const KU_F = ['name', 'kind', 'status', 'cvr', 'ean', 'address', 'zip', 'city', 'phone', 'email', 'web', 'contact_name', 'contact_title', 'contact_phone', 'contact_email', 'billing_email', 'payment_days', 'notes'];
-const kuOn = () => !!S.profile && !isGuest() && isManager() && !skovCo();
+const kuOn = () => !!S.profile && !isGuest() && isManager();
 const kuKindN = k => (KU_KINDS.find(x => x[0] === k) || [0, 'Kunde'])[1];
 const kuRoots = () => ['ku-root-m', 'ku-root-pc'].map(id => $(id)).filter(Boolean);
+const kuMatch = (name, cid) => KU.rows.find(c => (cid && c.linked_company_id === cid) || String(c.name).trim().toLowerCase() === String(name || '').trim().toLowerCase()) || null;
+function kuInvited() {   // entreprenører inviteret med kode, som endnu ikke har et kundekort
+    const m = new Map();
+    (S.sharedCos || []).filter(c => c.status === 'active').forEach(c => {
+        const nm = ((S.sharedList || []).find(x => x.project_id === c.project_id && x.role === 'owner' && x.other_company_id === c.company_id) || {}).owner_name || 'Entreprenør';
+        const e = m.get(c.company_id) || { cid: c.company_id, name: nm, n: 0 }; e.n++; m.set(c.company_id, e);
+    });
+    return [...m.values()].filter(x => !kuMatch(x.name, x.cid)).sort((a, b) => a.name.localeCompare(b.name, 'da'));
+}
 const kuProjN = id => (S.projects || []).filter(p => p.customer_id === id).length;
 async function kuLoad() {
     if (!kuOn() || KU.busy) return; KU.busy = true;
     try { const r = await sb.from('customers').select('*').order('name').limit(2000); if (r.error) throw r.error; KU.rows = r.data || []; KU.loaded = true; }
     catch (e) { KU.rows = []; KU.loaded = true; KU.msg = 'Kunderne kunne ikke hentes.'; }
     KU.busy = false; kuRender();
+    try { if (SK.view === 'entr' && skovOn()) { SK.sig = ''; renderSkov(); } } catch (e) { /* ignore */ }
 }
 function kuEnter() { if (!KU.loaded) kuLoad(); else kuRender(); }
 const kuFilt = () => {
@@ -9758,7 +9754,7 @@ function kuListHtml() {
     const rows = kuFilt();
     if (!rows.length) return `<p class="text-sm text-gray-400 py-8 text-center">${KU.rows.length ? 'Ingen kunder passer til søgningen.' : 'Ingen kunder endnu. Tryk "Ny kunde" og find virksomheden på CVR-nummer.'}</p>`;
     return rows.map(c => { const n = kuProjN(c.id), loc = [c.cvr && 'CVR ' + c.cvr, c.city].filter(Boolean).join(' · '), kon = [c.contact_name, c.contact_phone || c.phone].filter(Boolean).join(' · ');
-        return `<div data-act="ku-open" data-id="${esc(c.id)}" class="bg-card border border-card rounded-xl p-3 cursor-pointer ${c.status === 'inaktiv' ? 'opacity-50' : ''}"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="font-black text-white text-sm truncate">${esc(c.name)}</p>${loc ? `<p class="text-[11px] text-gray-400 truncate">${esc(loc)}</p>` : ''}${kon ? `<p class="text-[11px] text-gray-300 truncate"><i class="fa-solid fa-user text-gray-500 mr-1"></i>${esc(kon)}</p>` : ''}</div><div class="shrink-0 text-right space-y-1"><span class="inline-block text-[10px] font-black px-2 py-0.5 rounded-lg bg-gray-800 text-gray-300 border border-gray-700">${esc(kuKindN(c.kind))}</span>${n ? `<p class="text-[10px] text-gray-400">${n} ${n === 1 ? esc(placeW()) : esc(placeW()) + 'er'}</p>` : ''}</div></div></div>`; }).join('');
+        return `<div data-act="ku-open" data-id="${esc(c.id)}" class="bg-card border border-card rounded-xl p-3 cursor-pointer ${c.status === 'inaktiv' ? 'opacity-50' : ''}"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="font-black text-white text-sm truncate">${esc(c.name)}</p>${loc ? `<p class="text-[11px] text-gray-400 truncate">${esc(loc)}</p>` : ''}${kon ? `<p class="text-[11px] text-gray-300 truncate"><i class="fa-solid fa-user text-gray-500 mr-1"></i>${esc(kon)}</p>` : ''}</div><div class="shrink-0 text-right space-y-1"><span class="inline-block text-[10px] font-black px-2 py-0.5 rounded-lg bg-gray-800 text-gray-300 border border-gray-700">${esc(kuKindN(c.kind))}</span>${c.linked_company_id ? '<span class="block text-[10px] font-black text-emerald-300">Inviteret</span>' : ''}${n ? `<p class="text-[10px] text-gray-400">${n} ${n === 1 ? esc(placeW()) : esc(placeW()) + 'er'}</p>` : ''}</div></div></div>`; }).join('');
 }
 function kuRefreshList() { kuRoots().forEach(r => { const l = r.querySelector('.ku-list'); if (l) l.innerHTML = kuListHtml(); const c = r.querySelector('.ku-count'); if (c) c.textContent = kuFilt().length; }); }
 function kuQ(v) { KU.q = v; kuRefreshList(); }
@@ -9767,6 +9763,7 @@ function kuHomeHtml() {
     return `<div class="space-y-3"><div class="flex items-center justify-between gap-2"><h3 class="font-black text-xl text-white">Kunder <span class="text-sm text-gray-400 font-bold">(<span class="ku-count">${kuFilt().length}</span>)</span></h3><button type="button" data-act="ku-new" class="brand-orange text-white px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid fa-plus mr-1"></i>Ny kunde</button></div>` +
         `<input type="search" value="${esc(KU.q)}" oninput="kuQ(this.value)" placeholder="Søg navn, CVR, by, kontaktperson eller telefon" class="inp">` +
         `<div class="flex flex-wrap gap-1.5"><button type="button" data-act="ku-kind" data-k="" class="chip ${KU.kind === '' ? 'chip-on' : ''}">Alle (${KU.rows.length})</button>${KU_KINDS.filter(([k]) => cnt(k) || KU.kind === k).map(([k, l]) => `<button type="button" data-act="ku-kind" data-k="${k}" class="chip ${KU.kind === k ? 'chip-on' : ''}">${l} (${cnt(k)})</button>`).join('')}</div>` +
+        (() => { const inv = kuInvited(); return inv.length ? `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><p class="lbl !mb-0">Inviterede uden kundekort</p>${inv.map(x => `<div class="flex items-center justify-between gap-2"><span class="min-w-0 text-sm font-black text-white truncate">${esc(x.name)} <span class="text-[11px] text-gray-400 font-normal">· ${x.n} ${x.n === 1 ? 'afdeling' : 'afdelinger'}</span></span><button type="button" data-act="ku-inv" data-cid="${esc(x.cid)}" class="shrink-0 text-sky-300 text-xs font-black px-2 py-1">Opret kundekort</button></div>`).join('')}</div>` : ''; })() +
         (KU.msg ? `<p class="text-xs text-red-300">${esc(KU.msg)}</p>` : '') + `<div class="ku-list space-y-2">${kuListHtml()}</div>` +
         (KU.rows.length ? `<button type="button" data-act="ku-csv" class="w-full text-gray-400 text-xs font-bold py-2"><i class="fa-solid fa-file-csv mr-1"></i>Hent kundeliste (CSV)</button>` : '') + `</div>`;
 }
@@ -9831,7 +9828,7 @@ async function kuSave() {
     const dup = c.cvr && KU.rows.find(x => x.cvr === c.cvr && x.id !== c.id);
     if (dup && !confirm('Der findes allerede en kunde med dette CVR: ' + dup.name + '. Gem alligevel?')) return;
     const row = {}; KU_F.forEach(k => { const t = c[k]; row[k] = (t === undefined || t === '') ? null : t; });
-    row.name = c.name; row.kind = c.kind || 'kunde'; row.status = c.status || 'aktiv'; row.payment_days = c.payment_days ? parseInt(c.payment_days, 10) : null; row.updated_at = new Date().toISOString();
+    row.name = c.name; row.kind = c.kind || 'kunde'; row.status = c.status || 'aktiv'; row.payment_days = c.payment_days ? parseInt(c.payment_days, 10) : null; row.linked_company_id = c.linked_company_id || null; row.updated_at = new Date().toISOString();
     let saved;
     if (c.id) { const r = await sb.from('customers').update(row).eq('id', c.id).select().single(); if (r.error) return fail(r.error); saved = r.data; }
     else { row.company_id = S.profile.company_id; const r = await sb.from('customers').insert(row).select().single(); if (r.error) return fail(r.error); saved = r.data; }
@@ -12029,6 +12026,23 @@ async function handleAct(act, el) {
         case 'skov-clr': SK.f = Object.assign({}, SK.f, { status: '', distrikt: '', entr: '', risk: '', q: '', n: 40 }); SK.sig = ''; return renderSkov();
         case 'skov-view': SK.view = d.v === 'entr' ? 'entr' : 'afd'; SK.sig = ''; return renderSkov();
         case 'skov-ent': SK.f.entr = d.v; SK.f.n = 40; SK.view = 'afd'; SK.sig = ''; return renderSkov();
+        case 'skov-ku': { KU.q = ''; KU.kind = ''; const go = () => { const c = kuMatch(d.v, d.cid); if (c) kuOpen(c.id); else { kuNew(); KU.edit = { kind: 'entreprenor', status: 'aktiv', name: d.v, linked_company_id: d.cid || null }; kuRender(); } }; if (mapPcMode()) switchPcView('kunder'); else switchTab('kunder'); if (KU.loaded) go(); else kuLoad().then(go); return; }
+        case 'ku-inv': { const x = kuInvited().find(y => y.cid === d.cid); if (!x) return; KU.edit = { kind: 'entreprenor', status: 'aktiv', name: x.name, linked_company_id: x.cid }; KU.sel = new Set(); return kuRender(); }
+        case 'ku-new': return kuNew();
+        case 'ku-open': return kuOpen(d.id);
+        case 'ku-back': KU.edit = null; return kuRender();
+        case 'ku-kind': KU.kind = d.k || ''; return kuRender();
+        case 'ku-cvr': return kuCvr();
+        case 'ku-save': return kuSave();
+        case 'ku-del': return kuDel();
+        case 'ku-csv': return kuCsv();
+        case 'mu-add': return muAdd();
+        case 'mu-fav': { const f = MU.favs[+d.i]; if (!f) return; muRead(); MU.draft.push({ name: f.name, qty: 1, unit: f.unit || 'stk', source: 'manuel', on: true }); renderMatUse(true); const R = muRoot(), q = R && R.querySelector('[data-mu-q="' + (MU.draft.length - 1) + '"]'); if (q) { q.focus(); q.select(); } return; }
+        case 'mu-clear': MU.draft = []; MU.supplier = ''; MU.err = ''; return renderMatUse(true);
+        case 'mu-save': return muSave();
+        case 'mu-del': return muDel(d.id);
+        case 'mu-export': return muExport(d.fmt);
+        case 'mu-note': { const R = muRoot(), fi = R && R.querySelector('[data-mu="file"]'); if (fi) fi.click(); return; }
         case 'skov-grp': SK.f.group = d.g; SK.sig = ''; return renderSkov();
         case 'skov-flt': SK.f[d.k] = SK.f[d.k] === d.v ? '' : d.v; SK.f.n = 40; SK.sig = ''; return renderSkov();
         case 'skov-imp': return $('skov-imp').click();

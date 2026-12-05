@@ -26,3 +26,4 @@ create policy cu_delete on public.customers for delete to authenticated using (c
 grant select, insert, update, delete on public.customers to authenticated;
 alter table public.projects add column if not exists customer_id uuid references public.customers(id) on delete set null;
 create index if not exists projects_customer_idx on public.projects(customer_id);
+alter table public.customers add column if not exists linked_company_id uuid references public.companies(id) on delete set null;

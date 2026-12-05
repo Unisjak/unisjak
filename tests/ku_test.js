@@ -17,10 +17,10 @@ const r=await p.evaluate(async()=>{
  applyIndustry(); renderChrome(); o.on=kuOn(); switchPcView('kunder'); await new Promise(r=>setTimeout(r,300));
  o.navShown=document.getElementById('pc-nav-kunder').style.display!=='none';
  o.empty=/Ingen kunder endnu/.test(document.getElementById('ku-root-pc').innerText);
- kuNew(); const R=kuRoot(); const g=k=>R.querySelector('[data-ku="'+k+'"]');
+ document.querySelector('#ku-root-pc [data-act="ku-new"]').click(); await new Promise(r=>setTimeout(r,50)); o.clickNew=!!KU.edit; const R=kuRoot(); const g=k=>R.querySelector('[data-ku="'+k+'"]');
  g('name').value='Munck Havne A/S'; g('cvr').value='1234 5678'; g('city').value='Kolding'; g('contact_name').value='Lars'; g('payment_days').value='30';
  R.querySelector('[data-ku-p="p2"]').checked=true;
- await kuSave(); o.saved=db.cu.length+'/'+db.cu[0].name+'/'+db.cu[0].cvr+'/'+db.cu[0].payment_days+'/'+db.cu[0].company_id+'/'+db.cu[0].kind;
+ document.querySelector('#ku-root-pc [data-act="ku-save"]').click(); await new Promise(r=>setTimeout(r,100)); o.saved=db.cu.length+'/'+db.cu[0].name+'/'+db.cu[0].cvr+'/'+db.cu[0].payment_days+'/'+db.cu[0].company_id+'/'+db.cu[0].kind;
  o.assigned=JSON.stringify(db.pj)+'/'+S.projects[1].customer_id;
  o.listed=/Munck Havne/.test(document.getElementById('ku-root-pc').innerText)&&/1 sag/.test(document.getElementById('ku-root-pc').innerText);
  kuQ('kolding'); o.search=kuFilt().length; kuQ('xyz'); o.search2=kuFilt().length; kuQ('');
@@ -28,6 +28,10 @@ const r=await p.evaluate(async()=>{
  kuNew(); const R2=kuRoot(); R2.querySelector('[data-ku="name"]').value='Dubletten'; R2.querySelector('[data-ku="cvr"]').value='abc'; await kuSave(); o.badCvr=db.cu.length;
  KU.edit=null; let got=null; window.saveBytes=(b,m,f)=>{got=[new TextDecoder().decode(b),f]}; kuCsv(); o.csv=got&&got[0].split('\n')[1]+'|'+got[1];
  kuOpen('k1'); await kuDel(); o.deleted=db.cu.length+'/'+S.projects[1].customer_id;
+ S.sharedCos=[{project_id:'p1',company_id:'x1',status:'active'}]; S.sharedList=[{project_id:'p1',role:'owner',other_company_id:'x1',owner_name:'Birn Transport'}];
+ KU.edit=null; kuRender(); o.txt=document.getElementById('ku-root-pc').innerText.slice(0,200); o.inv=JSON.stringify(kuInvited()); o.invBlock=/inviterede uden kundekort/i.test(document.getElementById('ku-root-pc').innerText)&&/Birn Transport/.test(document.getElementById('ku-root-pc').innerText);
+ const bt=document.querySelector('[data-act="ku-inv"]'); bt.click(); await new Promise(r=>setTimeout(r,50)); o.invForm=KU.edit&&KU.edit.name+'/'+KU.edit.kind+'/'+KU.edit.linked_company_id;
+ o.dbg=JSON.stringify(KU.edit); await kuSave(); o.invSaved=db.cu.length+'/'+(db.cu[0]&&db.cu[0].linked_company_id)+'/'+kuInvited().length;
  S.profile.role='medarbejder'; o.empOff=!kuOn(); 
  return o});
 console.log(JSON.stringify(r,null,1),errs);await b.close()})()

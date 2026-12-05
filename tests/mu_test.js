@@ -16,10 +16,10 @@ const r=await p.evaluate(async()=>{
  o.parse=JSON.stringify(parseMatUse('12 stk 45x95 trykimprægneret og tre meter rør 110, bøjning 45'));
  applyIndustry(); renderChrome(); switchPcView('materials'); renderMatUse(); await new Promise(r=>setTimeout(r,400)); o.muOn=muOn(); o.pid=MU.pid;
  o.panel=!!document.querySelector('#mu-root-pc [data-mu="name"]');
- const R=muRoot(); R.querySelector('[data-mu="name"]').value='Strøer 45x95'; R.querySelector('[data-mu="qty"]').value='24,5'; muAdd();
+ const R=muRoot(); R.querySelector('[data-mu="name"]').value='Strøer 45x95'; R.querySelector('[data-mu="qty"]').value='24,5'; R.querySelector('[data-act="mu-add"]').click(); await new Promise(r=>setTimeout(r,50));
  o.draft=MU.draft.length+'/'+MU.draft[0].qty+'/'+MU.draft[0].unit;
  MU.draft.push({name:'Skruer',qty:2,unit:'pk',source:'foelgeseddel',on:false}); renderMatUse(true);
- await muSave(); await new Promise(r=>setTimeout(r,200));
+ document.querySelector('#mu-root-pc [data-act="mu-save"]').click(); await new Promise(r=>setTimeout(r,300));
  o.saved=db.mu.length+'/'+db.mu[0].name+'/'+db.mu[0].qty+'/'+db.mu[0].source+'/'+db.mu[0].company_id+'/'+db.mu[0].project_id;
  o.listed=/24,5 stk/.test(document.getElementById('mu-root-pc').innerText);
  o.favs=MU.favs.length;
