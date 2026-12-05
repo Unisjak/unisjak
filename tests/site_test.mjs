@@ -32,6 +32,6 @@ r = await post({ name: 'Per', msg: 'igen', t: 9000 }); out.second = r.status;
 r = await post({ name: 'Per', msg: 'tredje', t: 9000 }); out.limit = r.status;
 r = await site(R('/.netlify/functions/site?preview=1', { method: 'POST', body: '{}' })); out.prevNoAuth = r.status;
 r = await site(R('/.netlify/functions/site?preview=1', { method: 'POST', headers: { authorization: 'Bearer bad' }, body: '{}' })); out.prevBad = r.status;
-r = await site(R('/.netlify/functions/site?preview=1', { method: 'POST', headers: { authorization: 'Bearer good' }, body: JSON.stringify({ headline: '<script>x</script>Ny', template: 'kompakt', theme: { color: 'red;}body{display:none' }, active: true, subdomain: 'hack', services: 'ikke-liste' }) })); const ph = await r.text();
-out.preview = [r.status, !ph.includes('<script>x</script>'), ph.includes('Forhåndsvisning'), /noindex/.test(ph), !ph.includes('red;}body'), /--a:#FF5500/.test(ph)];
+r = await site(R('/.netlify/functions/site?preview=1', { method: 'POST', headers: { authorization: 'Bearer good' }, body: JSON.stringify({ headline: '<script>x</script>Ny', template: 'kompakt', theme: { color: 'red;}body{display:none' }, active: true, subdomain: 'hack', services: 'ikke-liste', extra: { sub: '<i>x</i>', faq: [{ q: 'Q?', a: 'A.' }] } }) })); const ph = await r.text();
+out.preview = [r.status, !ph.includes('<script>x</script>'), ph.includes('Forhåndsvisning'), /noindex/.test(ph), !ph.includes('red;}body'), /--a:#FF5500/.test(ph), !ph.includes('<i>x</i>'), ph.includes('FAQPage')];
 console.log(JSON.stringify(out, null, 1));

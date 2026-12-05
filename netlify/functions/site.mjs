@@ -28,7 +28,8 @@ function mergeDraft(base, b) {
   for (const [k, n] of [['trade', 80], ['headline', 140], ['about_text', 3000], ['contact_phone', 40], ['contact_email', 160], ['cvr', 20], ['city', 80], ['logo_path', 300], ['hero_path', 300]]) if (k in b) o[k] = clip(b[k], n) || null;
   if (TEMPLATES.includes(b.template)) o.template = b.template;
   if (b.theme && typeof b.theme === 'object') o.theme = { color: clip(b.theme.color, 7), font: clip(b.theme.font, 8) };
-  if (b.sections && typeof b.sections === 'object') o.sections = Object.fromEntries(['ydelser', 'referencer', 'om', 'kontakt'].map(k => [k, b.sections[k] !== false]));
+  if (b.sections && typeof b.sections === 'object') o.sections = Object.fromEntries(['ydelser', 'referencer', 'om', 'faq', 'proces', 'kontakt'].map(k => [k, b.sections[k] !== false]));
+  if (b.extra && typeof b.extra === 'object') o.extra = { sub: clip(b.extra.sub, 200), hours: clip(b.extra.hours, 120), areas: clip(b.extra.areas, 200), faq: (Array.isArray(b.extra.faq) ? b.extra.faq : []).slice(0, 10).map(f => ({ q: clip(f?.q, 150), a: clip(f?.a, 600) })) };
   if (Array.isArray(b.services)) o.services = b.services.slice(0, 12).map(s => ({ title: clip(s?.title, 80), text: clip(s?.text, 300) }));
   return o;
 }

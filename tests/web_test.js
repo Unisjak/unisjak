@@ -30,6 +30,12 @@ const r=await p.evaluate(async()=>{
  // 3) redigér -> gem
  webTab('indhold'); webSet('trade','Vognmand'); webSet('city','Randers'); await new Promise(r=>setTimeout(r,900));
  o.saved=rows.sites.trade+'/'+rows.sites.city; o.noExtra=!('subdomain' in (JSON.parse(calls.filter(c=>c[0]==='company_websites'&&c[1]==='update').pop()[2])));
+ // 3b) forslag + FAQ + ekstra-felter
+ window.confirm=()=>true; webTab('indhold'); document.getElementById('web-preset').value='murer'; webPreset(); await new Promise(r=>setTimeout(r,400));
+ o.preset=[WB.site.trade,WB.site.headline,WB.site.services.length,(WB.site.extra.faq||[]).length,/Randers/.test(WB.site.headline),/\{by\}/.test(JSON.stringify(WB.site))].join('|'); o.presetSaved=rows.sites.trade;
+ webFqAdd(); webFqSet(3,'q','Spørgsmål?'); webFqSet(3,'a','Svar.'); webSetExtra('hours','Man–fre 7–16'); await new Promise(r=>setTimeout(r,900));
+ o.extraSaved=JSON.stringify(rows.sites.extra).includes('Man–fre')&&rows.sites.extra.faq.length===4; webFqDel(3); o.fqDel=WB.site.extra.faq.length;
+ webTab('udseende'); o.fontOpts=[...document.querySelectorAll('#web-root select option')].map(x=>x.value).join(',');
  // 4) udgiv (confirm -> true)
  window.confirm=()=>true; await webPublish(true); o.pub=rows.sites.is_active; o.draftNote=document.getElementById('web-root').innerText.includes('Åbn siden');
  // 5) send fra KS-punkt

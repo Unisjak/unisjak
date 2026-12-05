@@ -1,0 +1,2 @@
+Inter is Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter), licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org).
+The files inter-*.woff and interdisplay-*.woff are subsets of Inter / Inter Display.
