@@ -11,8 +11,8 @@ const o=await p.evaluate(async()=>{
  Object.assign(sb,{from:q,rpc:async()=>({data:'batch1',error:null})}); window.ensureRange=async()=>{}; window.saveBytes=(b,m,f)=>files.push([f,m,b.length]);
  S.session={user:{id:'u1'}}; S.profile={id:'u1',role:'admin',company_id:'c1',full_name:'Test',active:true};S.company={id:'c1',name:'Birn',industry:'haandvaerk',modules:{}};
  S.projects=[{id:'p1',company_id:'c1',name:'Hovedgade',case_number:'1001',status:'aktiv'}];S.currentProject='p1'; S.payReady=true; S.payCorr=[]; S.payExports=[];
- S.approvals=[{user_id:'u2',week_start:'2026-11-30',approved_through:null},{user_id:'u2',week_start:'2026-11-16',approved_through:null}];
- S.time=[{id:'b',user_id:'u2',project_id:'p1',company_id:'c1',work_date:'2026-12-02',start_time:'06:00:00',end_time:'14:00:00',break_minutes:30,hours:7.5},{id:'a',user_id:'u2',project_id:'p1',company_id:'c1',work_date:'2026-11-18',start_time:'06:00:00',end_time:'14:00:00',break_minutes:30,hours:7.5,exported_at:'2026-11-20T10:00:00Z'}];
+ S.approvals=[{user_id:'u3',week_start:'2026-11-30',approved_through:null},{user_id:'u2',week_start:'2026-11-30',approved_through:null},{user_id:'u2',week_start:'2026-11-16',approved_through:null}];
+ S.profiles=S.profiles||[]; S.time=[{id:'c9',user_id:'u3',project_id:'p1',company_id:'c1',work_date:'2026-12-02',start_time:'06:00:00',end_time:'10:00:00',break_minutes:0,hours:4},{id:'b',user_id:'u2',project_id:'p1',company_id:'c1',work_date:'2026-12-02',start_time:'06:00:00',end_time:'14:00:00',break_minutes:30,hours:7.5},{id:'a',user_id:'u2',project_id:'p1',company_id:'c1',work_date:'2026-11-18',start_time:'06:00:00',end_time:'14:00:00',break_minutes:30,hours:7.5,exported_at:'2026-11-20T10:00:00Z'}];
  S.payOffset=0; renderPayroll();
  o.cardBtns=document.querySelectorAll('#pc-payroll [data-act="open-payexp"],#m-payroll [data-act="open-payexp"]').length;
  o.oldBtns=document.querySelectorAll('[onclick*="openPayExport"]').length;
@@ -33,6 +33,10 @@ const o=await p.evaluate(async()=>{
  $('pe-from').value='2026-12-01'; $('pe-from').dispatchEvent(new Event('change')); await wait(300); $('pe-to').value='2026-12-03'; $('pe-to').dispatchEvent(new Event('change')); await wait(500);
  o.custom=$('pe-period').textContent; o.rows=document.querySelector('#pe-body').innerText.replace(/\s+/g,' ').slice(0,120);
  click('#modal-payexp [data-act="pe-dl"][data-mark="0"]'); await wait(500); o.files2=files.slice(-1);
+ click('#modal-payexp [data-act="pe-set"][data-v="period"]'); await wait(300); click('#modal-payexp [data-act="pe-set"][data-v="month"]'); await wait(400);
+ o.boxes=document.querySelectorAll('[data-pe-u]').length; o.hdr=document.querySelector('#pe-body').innerText.replace(/\s+/g,' ').slice(0,200);
+ const bx=document.querySelectorAll('[data-pe-u]')[0]; bx.checked=false; bx.dispatchEvent(new Event('change',{bubbles:true})); await wait(500);
+ o.after=document.querySelector('#pe-body').innerText.replace(/\s+/g,' ').slice(0,90);
  S.profile.role='medarbejder'; renderPayroll(); o.empBtn=document.querySelectorAll('[data-act="open-payexp"]').length;
  return o});
 console.log(JSON.stringify(o,null,1),errs);await b.close()})()
