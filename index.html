@@ -11615,8 +11615,13 @@ async function sendTestMail() {
 S.absences = []; S.payExports = []; S.payCorr = []; S.payReady = false;
 const ABS_KINDS = { syg: 'Syg', ferie: 'Ferie', barn_syg: 'Barns sygedag', afspadsering: 'Afspadsering', andet: 'Andet' };
 const ABS_CODE = { syg: 'syg', ferie: 'ferie', barn_syg: 'barns_sygedag', afspadsering: 'afspadsering', andet: 'andet' };
-const PE = { off: -1, kind: 'syg', busy: false, range: 'period', fmt: 'csv', woff: -1, from: '', to: '', excl: new Set(), inc: { norm: true, abs: true, extra: true, allow: true }, sag: 'all', more: false, dec: ',', date: 'iso' };
-const payAT = () => PE.inc.allow ? allowTypes() : [];
+const PE = { off: -1, kind: 'syg', busy: false, range: 'period', fmt: 'csv', woff: -1, from: '', to: '', excl: new Set(), only: [], sag: 'all', more: false, dec: ',', date: 'iso' };
+const payAT = () => allowTypes();
+const PE_KINDS = { norm: 'Normale timer', extra: 'Ekstraarbejde', abs: 'Fravær', allow: 'Tillæg og diæter' };
+const peHasAllow = e => allowTypes().some(t => { const v = allowVal(e, t.key); return t.kind === 'km' ? Number(v) > 0 : !!v; });
+const peTimeOk = e => !PE.only.length || (PE.only.includes('norm') && !e.is_extra) || (PE.only.includes('extra') && !!e.is_extra) || (PE.only.includes('allow') && peHasAllow(e));
+const peAbsOk = () => !PE.only.length || PE.only.includes('abs');
+const peOnlyTag = () => PE.only.length ? PE.only.map(k => ({ norm: 'normaltid', extra: 'ekstra', abs: 'fravaer', allow: 'tillaeg' }[k])).join('-') : '';
 const hasEmpNo = () => S.profiles.some(p => 'employee_no' in p);
 const empNo = uid => { const p = S.profiles.find(x => x.id === uid); return (p && p.employee_no) || ''; };
 async function loadPay() {
@@ -11705,7 +11710,7 @@ async function absenceDelete(ids) {
 const peOpt = () => { try { return Object.assign({ dec: ',', date: 'iso' }, JSON.parse(localStorage.getItem('unisjak_payopt') || '{}')); } catch (e) { return { dec: ',', date: 'iso' }; } };
 function openPayExport() {
     if (!S.payReady) return payNeedsSql();
-    PE.off = -1; PE.excl = new Set(); PE.inc = { norm: true, abs: true, extra: true, allow: true }; PE.sag = 'all'; PE.more = false; const o = peOpt();
+    PE.off = -1; PE.excl = new Set(); PE.only = []; PE.sag = 'all'; PE.more = false; const o = peOpt();
     PE.dec = o.dec; PE.date = o.date;
     show('modal-payexp', true); payPreview();
 }
@@ -11725,8 +11730,7 @@ function peOptsRender(c) {
     const chip = (act, k, v, label, on, ico) => `<button type="button" data-act="${act}" data-k="${k}" data-v="${v}" class="chip ${on ? 'chip-on' : ''}" aria-pressed="${on}">${on && ico ? '<i class="fa-solid fa-check mr-1"></i>' : ''}${label}</button>`;
     const row = (l, h) => `<div class="flex items-start gap-2"><span class="text-[11px] text-gray-400 w-14 shrink-0 pt-2">${l}</span><div class="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">${h}</div></div>`;
     const R = [['period', 'Lønperiode'], ['month', 'Måned'], ['week', 'Uge'], ['custom', 'Valgte dage']];
-    const kinds = [['norm', 'Timer'], ['extra', 'Ekstraarbejde'], ['abs', 'Fravær']].concat(allowTypes().length ? [['allow', 'Tillæg']] : []);
-    const onlyExtra = PE.inc.extra && !PE.inc.norm && !PE.inc.abs;
+    const kinds = [['norm', 'Normale timer'], ['extra', 'Ekstraarbejde'], ['abs', 'Fravær']].concat(allowTypes().length ? [['allow', 'Tillæg og diæter']] : []);
     const projSel = `<select id="pe-sag" class="inp !py-2 text-xs w-full"><option value="all">Alle ${esc(placeW(true))}</option>${activeProjects().map(p => `<option value="${esc(p.id)}" ${PE.sag === p.id ? 'selected' : ''}>${esc(projLabel(p))}</option>`).join('')}</select>`;
     const staff = c && c.everyone.length ? `<div class="space-y-1"><div class="flex items-center justify-between"><span class="text-[11px] font-bold text-gray-300">Medarbejdere</span>${PE.excl.size ? '<button type="button" data-act="pe-all" class="text-[11px] underline text-orange-300 font-bold">Vælg alle</button>' : ''}</div>${c.everyone.map(u => { const w = c.who[u], on = !PE.excl.has(u); return `<label class="flex items-center justify-between gap-2 text-sm rounded-lg px-3 py-2 cursor-pointer ${on ? 'bg-gray-900/60' : 'bg-gray-900/20 opacity-60'}"><span class="flex items-center gap-2.5 min-w-0"><input type="checkbox" data-pe-u="${esc(u)}" ${on ? 'checked' : ''} class="w-5 h-5 shrink-0"><span class="text-white truncate">${esc(userName(u))} <span class="text-gray-500 text-xs">${empNo(u) ? '#' + esc(empNo(u)) : '(intet nr.)'}</span></span></span><span class="text-gray-300 shrink-0 text-xs">${peNum(w.h, ',')} t</span></label>`; }).join('')}</div>` : '';
     const fileSet = PE.fmt === 'pdf' ? '' : `<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Decimaltegn</label><select id="pe-dec" class="inp !py-2 text-xs"><option value="," ${PE.dec === ',' ? 'selected' : ''}>Komma: 7,5</option><option value="." ${PE.dec === '.' ? 'selected' : ''}>Punktum: 7.5</option></select></div><div><label class="lbl">Dato i filen</label><select id="pe-date" class="inp !py-2 text-xs"><option value="iso" ${PE.date === 'iso' ? 'selected' : ''}>2026-03-02</option><option value="dk" ${PE.date === 'dk' ? 'selected' : ''}>02-03-2026</option></select></div><p class="col-span-2 text-[11px] text-gray-500">Kun til lønsystemet. Skal normalt ikke ændres.</p></div>`;
@@ -11735,7 +11739,7 @@ function peOptsRender(c) {
     $('pe-opts').innerHTML =
         row('Periode', `<select id="pe-range" class="inp !py-2 text-sm w-full">${R.map(r => `<option value="${r[0]}" ${PE.range === r[0] ? 'selected' : ''}>${r[1]}</option>`).join('')}</select>`) +
         (PE.range === 'custom' ? `<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Fra</label><input type="date" id="pe-from" class="inp" value="${esc(fmtDate(peRange().a))}"></div><div><label class="lbl">Til</label><input type="date" id="pe-to" class="inp" value="${esc(fmtDate(peRange().b))}"></div></div>` : '') +
-        row('Med', kinds.map(k => chip('pe-inc', k[0], '', k[1], PE.inc[k[0]], true)).join('') + (onlyExtra ? '' : '<button type="button" data-act="pe-only" class="text-[11px] underline text-orange-300 font-bold ml-1">Kun ekstraarbejde</button>')) +
+        row('Vis', chip('pe-kind', 'k', '', 'Alt', !PE.only.length) + kinds.map(k => chip('pe-kind', 'k', k[0], k[1], PE.only.includes(k[0]))).join('')) +
         row('Format', chip('pe-set', 'fmt', 'csv', 'CSV til løn', PE.fmt === 'csv') + chip('pe-set', 'fmt', 'pdf', 'PDF-oversigt', PE.fmt === 'pdf')) +
         `<details id="pe-more" class="rounded-xl border border-gray-800 bg-gray-900/40 px-3 py-2" ${PE.more ? 'open' : ''}><summary class="text-xs font-bold text-gray-300 cursor-pointer">Flere valg${more ? ' · <span class="text-orange-300">' + esc(more) + '</span>' : ''}</summary><div class="space-y-3 mt-3"><div><label class="lbl">Sag</label>${projSel}${PE.sag !== 'all' ? `<p class="text-[11px] text-gray-500 mt-1">Fravær hører ikke til en ${esc(placeW())} og er ikke med.</p>` : ''}</div>${staff}${fileSet}</div></details>`;
     document.querySelectorAll('#modal-payexp [data-act="pe-nav"]').forEach(b => b.classList.toggle('invisible', PE.range === 'custom'));
@@ -11775,7 +11779,7 @@ async function payCompute() {
     allA0.forEach(a => { const w = who[a.user_id] = who[a.user_id] || { h: 0, ad: 0 }; w.ad++; });
     corr.forEach(x => { who[x.user_id] = who[x.user_id] || { h: 0, ad: 0 }; });
     const everyone = Object.keys(who).sort((a, b) => userName(a).localeCompare(userName(b), 'da')), keep = x => !PE.excl.has(x.user_id), K = l => l.filter(keep),
-        KT = l => K(l).filter(e => (e.is_extra ? PE.inc.extra : PE.inc.norm) && (PE.sag === 'all' || e.project_id === PE.sag)), KA = l => (PE.inc.abs && PE.sag === 'all') ? K(l) : [];
+        KT = l => K(l).filter(e => peTimeOk(e) && (PE.sag === 'all' || e.project_id === PE.sag)), KA = l => (peAbsOk() && PE.sag === 'all') ? K(l) : [];
     return { f, t, time: KT(time), abs: KA(abs), corr: K(corr), skipT: KT(skipT), skipA: KA(skipA), sent: KT(sentT).length + KA(sentA).length, allT: KT(allT0), allA: KA(allA0), everyone, who };
 }
 function payRows(c, dec, dfmt, again) {
@@ -11827,9 +11831,9 @@ async function payPreview() {
 function payFile(c, again, from, to) {
     const o = { dec: PE.dec, date: PE.date };
     try { localStorage.setItem('unisjak_payopt', JSON.stringify(o)); } catch (e) { /* ignore */ }
-    if (PE.fmt === 'pdf') return payQuickPdf(PE.range, from, to, c.time, c.abs, 'UniSjak_Loendata_' + from + '_' + to);
+    if (PE.fmt === 'pdf') return payQuickPdf(PE.range, from, to, c.time, c.abs, 'UniSjak_Loendata_' + from + '_' + to + (peOnlyTag() ? '_' + peOnlyTag() : ''));
     const csv = csvOf(payHead(), payRows(c, o.dec, o.date, again));
-    saveBytes(new TextEncoder().encode(csv), 'text/csv', 'UniSjak_Loendata_' + from + '_' + to + '.csv');
+    saveBytes(new TextEncoder().encode(csv), 'text/csv', 'UniSjak_Loendata_' + from + '_' + to + (peOnlyTag() ? '_' + peOnlyTag() : '') + '.csv');
 }
 async function payDownload(mark) {
     if (PE.busy) return; PE.busy = true;
@@ -11856,10 +11860,10 @@ async function payDownload(mark) {
 }
 function payQuickPdf(kind, f, t, time, abs, nm) {   // PDF-oversigt af godkendte timer
     const title = kind === 'month' ? 'Timer ' + new Date(f + 'T12:00:00').toLocaleDateString('da-DK', { month: 'long', year: 'numeric' }) : kind === 'week' ? 'Timer uge ' + isoWeek(parseDate(f)).week : kind === 'custom' ? 'Timer' : 'Lønperiode';
-    const doc = newReport({ company: reportCompany(), title, sub: dk(f) + ' – ' + dk(t), sub2: 'Godkendte timer · rapport pr. ' + dkFull(fmtDate(new Date())) }, false);
+    const doc = newReport({ company: reportCompany(), title, sub: dk(f) + ' – ' + dk(t), sub2: (PE.only.length ? 'Kun ' + PE.only.map(k => PE_KINDS[k].toLowerCase()).join(' + ') + ' · ' : 'Godkendte timer · ') + 'rapport pr. ' + dkFull(fmtDate(new Date())) }, false);
     const users = [...new Set(time.map(e => e.user_id).concat(abs.map(a => a.user_id)))].sort((a, b) => userName(a).localeCompare(userName(b), 'da'));
     const pn = id => { const p = proj(id); return p ? (p.case_number || p.name) : ''; }, n2 = v => hFmt(Number(v));
-    const rows = []; let grand = 0, hasAl = PE.inc.allow && time.some(e => allowTxt(e, true)); const X = r => hasAl ? r.concat(['']) : r;
+    const rows = []; let grand = 0, hasAl = time.some(e => allowTxt(e, true)); const X = r => hasAl ? r.concat(['']) : r;
     users.forEach(u => {
         const en = empNo(u), my = [].concat(time.filter(e => e.user_id === u).map(e => ({ d: e.work_date, r: [dk(e.work_date), hhmm(e.start_time), hhmm(e.end_time), String(e.break_minutes || 0), n2(e.hours), e.is_extra ? 'ekstra' : 'normal', pn(e.project_id)].concat(hasAl ? [allowTxt(e, true)] : []) })),
             abs.filter(a => a.user_id === u).map(a => ({ d: a.work_date, r: [dk(a.work_date), '', '', '', a.hours ? n2(a.hours) : 'hel dag', ABS_KINDS[a.kind] || a.kind, ''].concat(hasAl ? [''] : []) }))).sort((a, b) => a.d.localeCompare(b.d));
@@ -12260,8 +12264,7 @@ async function handleAct(act, el) {
         case 'open-payexp': return openPayExport();
         case 'pe-set': return peSet(el);
         case 'pe-all': PE.excl = new Set(); return payPreview();
-        case 'pe-inc': PE.inc[d.k] = !PE.inc[d.k]; return payPreview();
-        case 'pe-only': PE.inc = { norm: false, extra: true, abs: false, allow: PE.inc.allow }; return payPreview();
+        case 'pe-kind': { const k = d.v; PE.only = !k ? [] : PE.only.includes(k) ? PE.only.filter(x => x !== k) : PE.only.concat(k); return payPreview(); }
         case 'tabs-open': return absOpen();
         case 'tabs-close': return absClose();
         case 'tabs-kind': S.absKind = d.k; return absUiSync($('timer-date-input').value, false);
