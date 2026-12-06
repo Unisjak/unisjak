@@ -1878,7 +1878,7 @@ async function doOnboard(btn) {
    gemmes i en kø (IndexedDB) og sendes automatisk, når der er forbindelse igen. Service workeren (sw.js) gemmer appen, kortet og billederne. */
 const OFF = { db: null, busy: false, snapT: 0, warmed: new Set() };
 const OFF_SKIP = new Set(['session', 'profile', 'channel', 'live', 'wasDown', 'lastActive', 'gps', 'gpsPromise', 'gpsState', 'urls', 'started', 'resolving', 'saMode', 'sa', 'offline', 'snapAt',
-    'currentProject', 'panelProject', 'editShift', 'editPhotoId', 'editTimerId', 'timerRef', 'matRef', 'hoNew', 'safeLv', 'caseAssign', 'extraAssign', 'editSafeLv']);
+    'currentProject', 'panelProject', 'editShift', 'editPhotoId', 'editTimerId', 'timerOther', 'timerRef', 'matRef', 'hoNew', 'safeLv', 'caseAssign', 'extraAssign', 'editSafeLv']);
 const isNetErr = e => {
     if (!navigator.onLine) return true;
     const m = [e && e.message, e && e.details, e && e.name, e && e.originalError && e.originalError.message].filter(Boolean).join(' ');
@@ -2693,8 +2693,8 @@ function renderPcTimersList() {
     const list = extraList(baseT).sort((a, b) => b.work_date.localeCompare(a.work_date)).slice(0, 300);
     $('pc-full-timers-list').innerHTML = list.length ? list.map(t => {
         const d = parseDate(t.work_date), p = proj(t.project_id);
-        const locked = isDayLocked(t.user_id, t.work_date);
-        return `<div class="bg-gray-900/80 border ${t.is_extra ? 'border-violet-700/60' : 'border-gray-800'} rounded-xl p-3 flex justify-between items-center text-xs"><div class="min-w-0"><span class="font-bold text-orange-400">${esc(userName(t.user_id))}</span>` +
+        const locked = isDayLocked(t.user_id, t.work_date), canE = isManager() && (!locked || isAdmin());
+        return `<div ${canE ? `data-act="timer-edit" data-id="${t.id}"` : ''} class="${canE ? 'cursor-pointer hover:bg-gray-800/60 ' : ''}bg-gray-900/80 border ${t.is_extra ? 'border-violet-700/60' : 'border-gray-800'} rounded-xl p-3 flex justify-between items-center text-xs"><div class="min-w-0"><span class="font-bold text-orange-400">${esc(userName(t.user_id))}</span>` +
             `<span class="text-white ml-2">${d.toLocaleDateString('da-DK', { weekday: 'short', day: 'numeric', month: 'short' })}</span><span class="text-gray-400 ml-2 font-mono">${hhmm(t.start_time)} – ${hhmm(t.end_time)}</span>` +
             (p ? `<span class="ml-2 text-[10px] bg-gray-800 text-orange-300 px-1.5 py-0.5 rounded font-bold">${esc(projShort(p))}</span>` : '') +
             `<p class="text-gray-400 text-[11px] mt-0.5 truncate">${extraBadge(t)}${t.is_extra ? ' ' : ''}${esc(t.notes || '')}</p></div><div class="flex items-center space-x-3 shrink-0"><span class="font-black text-emerald-400 text-sm">${hFmt(Number(t.hours))} t</span>` +
@@ -4965,12 +4965,12 @@ async function saveNewCase(btn) {
     } catch (e) { fail(e.code === '23505' ? { message: 'Sagsnummeret findes allerede.' } : e); }
     btn.disabled = false;
 }
-function closeModal(id) { const hoBack = id === 'modal-photo-note' && S.hoNew && !CV.saving ? S.currentProject : null; if (id === 'modal-photo-note') S.hoNew = false; show(id, false); cancelVoice(); if (hoBack) bgHandover(hoBack); if (id === 'modal-photo-note' && CV.wantNew && !CV.saving) { CV.wantNew = false; const o = $('cv-form'); if (o && CV.form) { o.classList.remove('hidden'); cvFormRender(); } } }
+function closeModal(id) { if (id === 'modal-timer') S.timerOther = null; const hoBack = id === 'modal-photo-note' && S.hoNew && !CV.saving ? S.currentProject : null; if (id === 'modal-photo-note') S.hoNew = false; show(id, false); cancelVoice(); if (hoBack) bgHandover(hoBack); if (id === 'modal-photo-note' && CV.wantNew && !CV.saving) { CV.wantNew = false; const o = $('cv-form'); if (o && CV.form) { o.classList.remove('hidden'); cvFormRender(); } } }
 
 /* ------------------------------ TIMER ------------------------------ */
 function openTimerModal(voice) { openTimerModalForDate(new Date()); if (voice === true && !$('timer-start').disabled) startVoice('timer'); }
 function openTimerModalForDate(dateObj, ref) {
-    S.timerRef = ref || null;
+    S.timerRef = ref || null; S.timerOther = null;
     if (!S.currentProject) return toast(isManager() ? 'Opret først en ' + placeW() + '.' : 'Du er ikke tildelt nogen ' + placeW(true) + ' endnu.');
     $('timer-project-label').textContent = placeCap() + ': ' + projLabel(curProj());
     $('timer-date-input').value = fmtDate(dateObj);
@@ -4979,7 +4979,20 @@ function openTimerModalForDate(dateObj, ref) {
     fillTimerModal();
     show('modal-timer', true);
 }
-function onTimerDateChange() { fillTimerModal(); }
+function onTimerDateChange() { if (S.timerOther) return calcModalHours(); fillTimerModal(); }
+/* leder/admin retter andres timer fra listen "Alle timer" */
+function openTimerEdit(id) {
+    const t = S.time.find(x => x.id === id);
+    if (!t || !isManager()) return;
+    if (t.user_id === myId()) { S.timerOther = null; S.currentProject = t.project_id; return openTimerModalForDate(parseDate(t.work_date), t.extra_ref || null); }
+    S.timerOther = t; S.timerRef = t.extra_ref || null;
+    $('timer-project-label').textContent = userName(t.user_id) + ' · ' + placeCap() + ': ' + projLabel(proj(t.project_id));
+    $('timer-date-input').value = t.work_date;
+    $('timer-extra').checked = !!t.is_extra;
+    S.absMode = false; S.absKind = 'syg';
+    fillTimerModal();
+    show('modal-timer', true);
+}
 function myEntryFor(ds, extra, ref) { return S.time.find(t => t.user_id === myId() && t.work_date === ds && t.project_id === S.currentProject && !!t.is_extra === !!extra && (ref ? t.extra_ref === ref : !t.extra_ref)); }
 /* ---- ekstraarbejde ---- */
 S.extraOnly = false;
@@ -4998,12 +5011,13 @@ function putExtraBar(id, anchor, where, entries) {
 }
 function onExtraToggle() {
     const ds = $('timer-date-input').value, ext = $('timer-extra').checked;
+    if (S.timerOther) return;
     if (S.editTimerId || (ds && myEntryFor(ds, ext, S.timerRef))) fillTimerModal();
 }
 
 function fillTimerModal() {
     const ds = $('timer-date-input').value, ext = $('timer-extra').checked;
-    const ex = ds ? myEntryFor(ds, ext, S.timerRef) : null;
+    const ex = S.timerOther || (ds ? myEntryFor(ds, ext, S.timerRef) : null);
     S.editTimerId = ex ? ex.id : null;
     let st = '06:00', en = '15:30', pv = '30';
     if (ex) { st = hhmm(ex.start_time); en = hhmm(ex.end_time); pv = String(ex.break_minutes); }
@@ -5017,12 +5031,12 @@ function fillTimerModal() {
     if (![...ps.options].some(o => o.value === pv)) { const o = document.createElement('option'); o.value = pv; o.textContent = pv + ' min'; ps.appendChild(o); }
     ps.value = pv;
     $('timer-notes').value = ex ? (ex.notes || '') : '';
-    { const al = $('timer-allow'), lk = ds ? dayLockedForMe(ds) : false, h = allowFields('tal', ex, lk); al.innerHTML = h; al.classList.toggle('hidden', !h); }
+    { const al = $('timer-allow'), lk = S.timerOther ? (isDayLocked(S.timerOther.user_id, S.timerOther.work_date) && !isAdmin()) : (ds ? dayLockedForMe(ds) : false), h = allowFields('tal', ex, lk); al.innerHTML = h; al.classList.toggle('hidden', !h); }
     $('timer-extra-hint').classList.toggle('hidden', !ext);
     { const rp = S.timerRef ? S.photos.find(x => x.id === S.timerRef) : null;
       $('timer-extra-hint').innerHTML = rp ? 'Timerne knyttes til <b>' + esc(exNo(rp)) + '</b> – ' + esc(photoHead(rp, 'Ekstraarbejde').slice(0, 70)) + '.' : 'Denne registrering gemmes som <b>ekstraarbejde</b>. Skriv i beskrivelsen, hvad der er lavet ekstra, og hvem der bad om det.'; }
     calcModalHours();
-    const locked = ds ? dayLockedForMe(ds) : false;
+    const locked = S.timerOther ? (isDayLocked(S.timerOther.user_id, S.timerOther.work_date) && !isAdmin()) : (ds ? dayLockedForMe(ds) : false);
     ['timer-start', 'timer-end', 'timer-pause', 'timer-notes', 'timer-extra'].forEach(id => { $(id).disabled = locked; });
     if (S.timerRef) $('timer-extra').disabled = true;
     show('timer-locked-banner', locked);
@@ -5089,7 +5103,7 @@ function calcModalHours() {
 async function saveTimerEntry(btn) {
     const ds = $('timer-date-input').value;
     if (!ds) return toast('Vælg en dato.');
-    if (dayLockedForMe(ds)) return toast('Dagen er godkendt og låst – kun admin kan rette den.');
+    if (S.timerOther ? (isDayLocked(S.timerOther.user_id, S.timerOther.work_date) && !isAdmin()) : dayLockedForMe(ds)) return toast('Dagen er godkendt og låst – kun admin kan rette den.');
     const hours = calcModalHours();
     if (!(hours > 0) || hours > 24) return toast('Tjek start, slut og pause – timerne skal være over 0.');
     btn.disabled = true;
@@ -5102,6 +5116,7 @@ async function saveTimerEntry(btn) {
         const ext = $('timer-extra').checked;
         if (ext || S.time.some(t => 'is_extra' in t)) fields.is_extra = ext;
         if (S.timerRef) fields.extra_ref = S.timerRef;
+        if (S.timerOther) { delete fields.is_extra; delete fields.extra_ref; }
         let res;
         if (S.editTimerId) res = await sb.from('time_entries').update(fields).eq('id', S.editTimerId).select().single();
         else {
@@ -12037,6 +12052,7 @@ async function handleAct(act, el) {
         case 'extra-mat': return extraMatOpen(d.id);
         case 'extra-done': return extraDoneToggle(d.id);
         case 'goto-tasks': return switchTab('tasks');
+        case 'timer-edit': return openTimerEdit(d.id);
         case 'timer-day': return openTimerModalForDate(parseDate(d.date));
         case 'toggle-approval': return approvedFor(d.user, d.week) ? setApprovedThrough(d.user, d.week, null) : setApprovedThrough(d.user, d.week, sundayOf(d.week));
         case 'multi-save': return saveQuickMulti(el);
