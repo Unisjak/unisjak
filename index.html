@@ -252,7 +252,7 @@
                     <button onclick="lpContactOpen(event,'Jeg vil gerne have et opkald med en gennemgang på 15 minutter.')" class="px-7 py-4 rounded-2xl border-2 border-[#12233F] text-[#12233F] font-black text-base hover:bg-[#12233F] hover:text-white transition">Bed om 15 min. gennemgang</button>
                 </div>
                 <p data-noprice class="text-sm text-[#566070]">30 dage gratis. Pris efter jeres behov – kontakt os.</p>
-                <p id="lp-from-line" data-price class="text-sm text-[#566070]">Fra 199 kr. pr. måned (Timer og KS) – derefter 89 kr. pr. ekstra medarbejder.</p>
+                <p id="lp-from-line" data-price class="text-sm text-[#566070]"></p>
             </div>
 
             <div class="max-w-2xl mx-auto w-full min-w-0 order-first">
@@ -360,21 +360,21 @@
                 <div class="text-center space-y-3"><h2 class="text-3xl md:text-4xl font-black tracking-tight">Tre pakker. Vælg den, der passer til jer</h2><p class="text-[#566070] text-lg">Standard til timer og KS, Udvidet med beskeder, planlægning og meget mere, og Bygherre til typehusfirmaer og forsikring. Første 30 dage er gratis.</p></div>
                 <div class="grid md:grid-cols-2 gap-6">
                     <div class="bg-[#F7F5F1] rounded-3xl p-7 space-y-4">
-                        <div class="flex gap-2"><button type="button" id="lp-tab-standard" onclick="lpSetPack('standard')" class="flex-1 py-3 rounded-xl font-black text-sm">Standard</button><button type="button" id="lp-tab-komplet" onclick="lpSetPack('komplet')" class="flex-1 py-3 rounded-xl font-black text-sm">Udvidet</button><button type="button" id="lp-tab-bygherre" onclick="lpSetPack('bygherre')" class="flex-1 py-3 rounded-xl font-black text-sm">Bygherre</button></div><p id="lp-pack-name" class="text-xl font-black">Standard</p><p id="lp-price-line" data-price class="text-sm text-[#566070] -mt-2">199 kr. for den første medarbejder, derefter 89 kr. pr. medarbejder pr. måned</p>
+                        <div class="flex gap-2"><button type="button" id="lp-tab-standard" onclick="lpSetPack('standard')" class="flex-1 py-3 rounded-xl font-black text-sm">Standard</button><button type="button" id="lp-tab-komplet" onclick="lpSetPack('komplet')" class="flex-1 py-3 rounded-xl font-black text-sm">Udvidet</button><button type="button" id="lp-tab-bygherre" onclick="lpSetPack('bygherre')" class="flex-1 py-3 rounded-xl font-black text-sm">Bygherre</button></div><p id="lp-pack-name" class="text-xl font-black">Standard</p><p id="lp-price-line" data-price class="text-sm text-[#566070] -mt-2"></p>
                         <ul id="lp-pack-list" class="space-y-2 text-[15px]"></ul>
                     </div>
                     <div data-noprice class="bg-[#12233F] text-white rounded-3xl p-7 space-y-5"><p class="text-2xl font-black">Pris efter jeres behov</p><p class="text-[#D5DCE8] leading-relaxed">Skriv til os, så får I et tilbud, der passer til jeres pakke og antal medarbejdere. De første 30 dage er gratis, og underentreprenører er gratis på de sager, de er med på.</p><button onclick="lpGo('signup', true)" class="w-full bg-[#FF5500] text-white py-4 rounded-2xl font-black active:scale-95 hover:brightness-110 transition">Start 30 dages gratis prøve</button><button type="button" onclick="lpContactToggle()" class="w-full border-2 border-white/60 text-white py-4 rounded-2xl font-black hover:bg-white/10 transition">Kontakt os for pris</button></div>
                     <div id="lp-quote-box" data-price class="hidden bg-[#12233F] text-white rounded-3xl p-7 space-y-5 flex flex-col justify-center"><p class="text-2xl font-black">Kontakt os for tilbud</p><p class="text-[#D5DCE8] leading-relaxed">Prisen følger antal sager. Underentreprenører er gratis på de sager, de er med på. Skriv til os, så finder vi den rigtige løsning.</p><a href="mailto:hej@unisjak.dk?subject=Tilbud%20UniSjak%20Bygherre" class="block text-center w-full bg-[#FF5500] text-white py-4 rounded-2xl font-black active:scale-95 hover:brightness-110 transition">Skriv til hej@unisjak.dk</a></div>
                     <div id="lp-calc-box" data-price class="bg-[#12233F] text-white rounded-3xl p-7 space-y-5">
                         <div><div class="flex justify-between text-sm"><span class="font-bold text-[#D5DCE8]">Antal medarbejdere</span><strong id="lp-n" class="text-white text-lg">10</strong></div><input id="lp-range" type="range" min="1" max="100" value="10" oninput="lpPrice(this.value)" aria-label="Antal medarbejdere" class="w-full accent-orange-500 mt-2"></div>
-                        <div class="text-center"><span id="lp-total" class="text-5xl font-black">690</span><span class="text-[#D5DCE8] font-bold"> kr./md.</span><p id="lp-calc" class="text-xs text-[#D5DCE8] mt-1"></p></div>
+                        <div class="text-center"><span id="lp-total" class="text-5xl font-black"></span><span class="text-[#D5DCE8] font-bold"> kr./md.</span><p id="lp-calc" class="text-xs text-[#D5DCE8] mt-1"></p></div>
                         <div id="lp-ex" class="grid grid-cols-4 gap-2 text-center"></div>
                         <button onclick="lpGo('signup', true)" class="w-full bg-[#FF5500] text-white py-4 rounded-2xl font-black active:scale-95 hover:brightness-110 transition">Start 30 dages gratis prøve</button>
                     </div>
                 </div>
                 <div class="rounded-3xl border border-[#E7E3DA] p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div><p class="text-xs font-black uppercase tracking-wide text-[#566070]">Tillægsmodul</p><p class="text-lg font-black"><i class="fa-solid fa-gauge-high text-[#FF5500] mr-2"></i>Komprimeringskontrol (isotopmåler)</p><p class="text-[#566070]">Måling, krav og dokumentation for jord- og anlægsarbejde, direkte som KS. Du slår det til for de medarbejdere, der skal bruge det.</p></div>
-                    <div data-price class="md:text-right shrink-0"><p class="text-3xl font-black"><span id="lp-comp-p">99</span> kr.</p><p class="text-sm text-[#566070]">pr. måned for hver medarbejder, der har det slået til</p></div>
+                    <div data-price class="md:text-right shrink-0"><p class="text-3xl font-black"><span id="lp-comp-p"></span> kr.</p><p class="text-sm text-[#566070]">pr. måned for hver medarbejder, der har det slået til</p></div>
                 </div>
                 <div class="rounded-3xl border border-[#E7E3DA] p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div><p class="text-lg font-black">Større virksomhed med mange medarbejdere?</p><p class="text-[#566070]">Vi laver en aftale til hele virksomheden med fast pris, mængderabat og hjælp til opsætning af overenskomst, diæter og tillæg.</p></div>
@@ -12469,8 +12469,8 @@ function lpFilmSound() {
 function lpTop(e) { if (e) e.preventDefault(); const l = document.getElementById('landing-screen'); if (l) l.scrollTo({ top: 0, behavior: 'smooth' }); }
 function lpScroll(e, id) { e.preventDefault(); const el = $(id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 const LP_PACKS = {
-    standard: { name: 'Standard', tag: 'Timer og KS', p: 89, first: 199, list: ['Timeregistrering på sekunder – også med tale', 'Diæt og kørsel pr. virksomhed', 'Ugegodkendelse og løn-eksport som CSV og PDF', 'Fravær og overblik pr. medarbejder', 'KS med foto og GPS', 'Sikkerhed i grøn, gul og rød', 'Fejl og mangler med ansvarlig og status', 'Ekstraarbejde der kan faktureres', 'KS-rapport som PDF til bygherre', 'Udenlandske sjak på dansk, engelsk, tjekkisk og polsk'] },
-    komplet: { name: 'Udvidet', tag: 'Alt i Standard, plus:', p: 129, first: 249, list: ['Beskeder med kontor, bygherre og tilsyn', 'KS-punkter og tilsynsrapport med korrespondance', 'Adgang for bygherre og tilsyn (gratis)', 'Planlægning med tidsplan, zoner og fag', 'Byggepladskort med jeres egen tegning', 'Opgaver og pakkelister', 'Materialemodtagelse med foto og oplagssted'] },
+    standard: { name: 'Standard', tag: 'Timer og KS', p: 0, first: 0, list: ['Timeregistrering på sekunder – også med tale', 'Diæt og kørsel pr. virksomhed', 'Ugegodkendelse og løn-eksport som CSV og PDF', 'Fravær og overblik pr. medarbejder', 'KS med foto og GPS', 'Sikkerhed i grøn, gul og rød', 'Fejl og mangler med ansvarlig og status', 'Ekstraarbejde der kan faktureres', 'KS-rapport som PDF til bygherre', 'Udenlandske sjak på dansk, engelsk, tjekkisk og polsk'] },
+    komplet: { name: 'Udvidet', tag: 'Alt i Standard, plus:', p: 0, first: 0, list: ['Beskeder med kontor, bygherre og tilsyn', 'KS-punkter og tilsynsrapport med korrespondance', 'Adgang for bygherre og tilsyn (gratis)', 'Planlægning med tidsplan, zoner og fag', 'Byggepladskort med jeres egen tegning', 'Opgaver og pakkelister', 'Materialemodtagelse med foto og oplagssted'] },
     bygherre: { name: 'Bygherre', tag: 'Til typehusfirmaer, bygherrer og forsikring', quote: true, list: ['Overblik over alle sager på ét skærmbillede', 'Alle fag og entrepriser i samme sag', 'Alle tegninger samlet under Kort', 'Fejl og mangler med ansvarlig, frist og status', 'Bygherre kan følge med og godkende', 'Aflevering med mangelliste og samlet dokumentation', 'Underentreprenører er gratis', 'Uden timer og løn – kun det, I har brug for'] }
 };
 const LP_RULE = { min: 0, from: 0, pct: 0 };
@@ -12875,7 +12875,7 @@ async function loadGlobalSettings() {
     applyGlobalSettings();
 }
 function lpTexts() {
-    const cp = $('lp-comp-p'); if (cp) cp.textContent = String(Math.round(Number(GS.pricing && GS.pricing.c_license) || 99));
+    const cp = $('lp-comp-p'); if (cp) cp.textContent = String(Math.round(Number(GS.pricing && GS.pricing.c_license) || 0));
     const k = LP.pack || 'standard', pk = LP_PACKS[k], st = LP_PACKS.standard, a = $('lp-price-line'), b = $('lp-from-line');
     if (a) a.textContent = pk.quote ? 'Pris efter aftale. Kontakt os for et tilbud.' : pk.first + ' kr. for den første medarbejder, derefter ' + pk.p + ' kr. pr. medarbejder pr. måned' + (LP_RULE.min > 0 ? ' · mindst ' + LP_RULE.min + ' kr.' : '') + (LP_RULE.from > 0 && LP_RULE.pct > 0 ? ' · ' + LP_RULE.pct + ' % rabat fra ' + LP_RULE.from + ' medarbejdere' : '');
     if (b) b.textContent = 'Fra ' + st.first + ' kr. pr. måned (Timer og KS) – derefter ' + st.p + ' kr. pr. ekstra medarbejder.';
