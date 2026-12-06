@@ -26,6 +26,13 @@ const o=await p.evaluate(async()=>{
  click('#modal-payexp [data-act="pe-set"][data-v="pdf"]'); await wait(400); o.pdfBtns=document.querySelectorAll('#modal-payexp [data-act="pe-dl"]').length; o.csvOptsHidden=$('pe-csvopts').classList.contains('hidden');
  click('#modal-payexp [data-act="pe-dl"]'); await wait(500);
  o.files=files;
+ click('#modal-payexp [data-act="pe-set"][data-v="csv"]'); await wait(300);
+ click('#modal-payexp [data-act="pe-set"][data-v="week"]'); await wait(400); o.week=$('pe-period').textContent;
+ click('#modal-payexp [data-act="pe-nav"][data-dir="-1"]'); await wait(300); o.week2=$('pe-period').textContent;
+ click('#modal-payexp [data-act="pe-set"][data-v="custom"]'); await wait(400);
+ $('pe-from').value='2026-12-01'; $('pe-from').dispatchEvent(new Event('change')); await wait(300); $('pe-to').value='2026-12-03'; $('pe-to').dispatchEvent(new Event('change')); await wait(500);
+ o.custom=$('pe-period').textContent; o.rows=document.querySelector('#pe-body').innerText.replace(/\s+/g,' ').slice(0,120);
+ click('#modal-payexp [data-act="pe-dl"][data-mark="0"]'); await wait(500); o.files2=files.slice(-1);
  S.profile.role='medarbejder'; renderPayroll(); o.empBtn=document.querySelectorAll('[data-act="open-payexp"]').length;
  return o});
 console.log(JSON.stringify(o,null,1),errs);await b.close()})()

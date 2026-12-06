@@ -11602,7 +11602,7 @@ async function sendTestMail() {
 S.absences = []; S.payExports = []; S.payCorr = []; S.payReady = false;
 const ABS_KINDS = { syg: 'Syg', ferie: 'Ferie', barn_syg: 'Barns sygedag', afspadsering: 'Afspadsering', andet: 'Andet' };
 const ABS_CODE = { syg: 'syg', ferie: 'ferie', barn_syg: 'barns_sygedag', afspadsering: 'afspadsering', andet: 'andet' };
-const PE = { off: -1, kind: 'syg', busy: false, range: 'period', fmt: 'csv' };
+const PE = { off: -1, kind: 'syg', busy: false, range: 'period', fmt: 'csv', woff: -1, from: '', to: '' };
 const hasEmpNo = () => S.profiles.some(p => 'employee_no' in p);
 const empNo = uid => { const p = S.profiles.find(x => x.id === uid); return (p && p.employee_no) || ''; };
 async function loadPay() {
@@ -11695,21 +11695,33 @@ function openPayExport() {
     $('pe-dec').value = o.dec; $('pe-date').value = o.date;
     show('modal-payexp', true); payPreview();
 }
-function payNavExp(dir) { PE.off += dir; payPreview(); }
+function peRange() {
+    if (PE.range === 'week') { const m = addDays(mondayOf(new Date()), PE.woff * 7); return { a: m, b: addDays(m, 6) }; }
+    if (PE.range === 'custom') {
+        if (!PE.from) { PE.to = fmtDate(new Date()); PE.from = fmtDate(addDays(new Date(), -6)); }
+        let a = PE.from, b = PE.to || PE.from; if (b < a) { const x = a; a = b; b = x; }
+        return { a: parseDate(a), b: parseDate(b) };
+    }
+    const per = payPeriod(PE.off);
+    if (PE.range === 'month') return { a: new Date(per.end.getFullYear(), per.end.getMonth(), 1), b: new Date(per.end.getFullYear(), per.end.getMonth() + 1, 0) };
+    return { a: per.start, b: per.end };
+}
+function payNavExp(dir) { if (PE.range === 'custom') return; if (PE.range === 'week') PE.woff += dir; else PE.off += dir; payPreview(); }
 function peOptsRender() {
     const seg = (act, key, val, label) => `<button type="button" data-act="${act}" data-k="${key}" data-v="${val}" class="chip ${PE[key] === val ? 'chip-on' : ''}" aria-pressed="${PE[key] === val}">${label}</button>`;
     $('pe-opts').className = 'space-y-2';
-    $('pe-opts').innerHTML = `<div class="flex items-center gap-1.5"><span class="text-[11px] text-gray-400 w-14 shrink-0">Periode</span>${seg('pe-set', 'range', 'period', 'Lønperiode')}${seg('pe-set', 'range', 'month', 'Kalendermåned')}</div>` +
+    $('pe-opts').innerHTML = `<div class="flex items-center gap-1.5"><span class="text-[11px] text-gray-400 w-14 shrink-0">Periode</span><span class="flex flex-wrap gap-1.5">${seg('pe-set', 'range', 'period', 'Lønperiode')}${seg('pe-set', 'range', 'month', 'Måned')}${seg('pe-set', 'range', 'week', 'Uge')}${seg('pe-set', 'range', 'custom', 'Valgte dage')}</span></div>` +
+        (PE.range === 'custom' ? `<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Fra</label><input type="date" id="pe-from" class="inp" value="${esc(peRange() && fmtDate(peRange().a))}"></div><div><label class="lbl">Til</label><input type="date" id="pe-to" class="inp" value="${esc(fmtDate(peRange().b))}"></div></div>` : '') +
         `<div class="flex items-center gap-1.5"><span class="text-[11px] text-gray-400 w-14 shrink-0">Format</span>${seg('pe-set', 'fmt', 'csv', 'CSV til lønsystem')}${seg('pe-set', 'fmt', 'pdf', 'PDF-oversigt')}</div>`;
     show('pe-csvopts', PE.fmt !== 'pdf');
+    document.querySelectorAll('#modal-payexp [data-act="pe-nav"]').forEach(b => b.classList.toggle('invisible', PE.range === 'custom'));
+    ['pe-from', 'pe-to'].forEach(id => { const el = $(id); if (el) el.onchange = () => { PE.from = $('pe-from').value || PE.from; PE.to = $('pe-to').value || PE.to; payPreview(); }; });
 }
 function peSet(el) { PE[el.dataset.k] = el.dataset.v; payPreview(); }
 const peNum = (n, dec) => { const s = String(+Number(n).toFixed(2)); return dec === '.' ? s : s.replace('.', ','); };
 const peDate = (ds, fmt) => fmt === 'dk' ? ds.split('-').reverse().join('-') : ds;
 async function payCompute() {
-    const per = payPeriod(PE.off); let a0 = per.start, b0 = per.end;
-    if (PE.range === 'month') { a0 = new Date(b0.getFullYear(), b0.getMonth(), 1); b0 = new Date(b0.getFullYear(), b0.getMonth() + 1, 0); }
-    const f = fmtDate(a0), t = fmtDate(b0), today = fmtDate(new Date());
+    const rg = peRange(), a0 = rg.a, b0 = rg.b, f = fmtDate(a0), t = fmtDate(b0), today = fmtDate(new Date());
     await ensureRange('time', a0, b0);
     const q = await sb.from('absences').select('*').gte('work_date', f).lte('work_date', t).limit(5000);
     if (q.error) throw q.error;
@@ -11747,7 +11759,7 @@ async function payPreview() {
     try {
         const c = await payCompute(); PE.cur = c;
         const per = payPeriod(PE.off);
-        $('pe-period').textContent = (PE.range === 'month' ? new Date(c.f + 'T12:00:00').toLocaleDateString('da-DK', { month: 'long', year: 'numeric' }) + ' · ' : '') + dk(c.f) + ' – ' + dk(c.t) + (PE.range === 'month' ? '' : PE.off === 0 ? ' (nuværende)' : PE.off === -1 ? ' (sidste)' : '');
+        $('pe-period').textContent = (PE.range === 'month' ? new Date(c.f + 'T12:00:00').toLocaleDateString('da-DK', { month: 'long', year: 'numeric' }) + ' · ' : PE.range === 'week' ? 'Uge ' + isoWeek(parseDate(c.f)).week + ' · ' : '') + dk(c.f) + ' – ' + dk(c.t) + (PE.range === 'period' ? (PE.off === 0 ? ' (nuværende)' : PE.off === -1 ? ' (sidste)' : '') : '');
         peOptsRender();
         const users = [...new Set(c.time.map(e => e.user_id).concat(c.abs.map(a => a.user_id), c.corr.map(x => x.user_id)))].sort((a, b) => userName(a).localeCompare(userName(b), 'da'));
         const hrs = c.time.reduce((s, e) => s + Number(e.hours), 0);
@@ -11807,7 +11819,7 @@ async function payDownload(mark) {
     } catch (e) { fail(e); } finally { PE.busy = false; }
 }
 function payQuickPdf(kind, f, t, time, abs, nm) {   // PDF-oversigt af godkendte timer
-    const title = kind === 'month' ? 'Timer ' + new Date(f + 'T12:00:00').toLocaleDateString('da-DK', { month: 'long', year: 'numeric' }) : 'Lønperiode';
+    const title = kind === 'month' ? 'Timer ' + new Date(f + 'T12:00:00').toLocaleDateString('da-DK', { month: 'long', year: 'numeric' }) : kind === 'week' ? 'Timer uge ' + isoWeek(parseDate(f)).week : kind === 'custom' ? 'Timer' : 'Lønperiode';
     const doc = newReport({ company: reportCompany(), title, sub: dk(f) + ' – ' + dk(t), sub2: 'Godkendte timer · rapport pr. ' + dkFull(fmtDate(new Date())) }, false);
     const users = [...new Set(time.map(e => e.user_id).concat(abs.map(a => a.user_id)))].sort((a, b) => userName(a).localeCompare(userName(b), 'da'));
     const pn = id => { const p = proj(id); return p ? (p.case_number || p.name) : ''; }, n2 = v => hFmt(Number(v));
