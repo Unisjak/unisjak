@@ -3099,7 +3099,7 @@ function teamHtml() {
             if (isSharedProj(sp)) h += shareSubHtml(sp); else h += svende.length
                 ? `<p class="text-xs text-gray-400">Tryk for at tildele eller fjerne. Admin ser alle sager.</p><div class="space-y-2">` + svende.map(p => {
                     const on = S.members.some(m => m.project_id === pid && m.user_id === p.id);
-                    return `<button data-act="toggle-member" data-project="${esc(pid)}" data-user="${p.id}" class="w-full flex justify-between items-center rounded-xl p-4 border text-left active:scale-98 transition ${on ? 'bg-emerald-950/40 border-emerald-500/50' : 'bg-gray-900/80 border-gray-800'}"><span class="font-bold text-white text-sm">${esc(p.full_name)}</span><span class="text-xs font-black ${on ? 'text-emerald-400' : 'text-gray-500'}">${on ? '✓ Tildelt' : 'Ikke tildelt'}</span></button>`;
+                    return `<button data-act="toggle-member" data-project="${esc(pid)}" data-user="${p.id}" class="w-full flex justify-between items-center rounded-xl p-4 border text-left active:scale-98 transition ${on ? 'bg-emerald-950/40 border-emerald-500/50' : 'bg-gray-900/80 border-gray-800'}"><span class="min-w-0"><span class="block font-bold text-white text-sm">${esc(p.full_name)}</span>${titleOf(p) ? `<span class="block text-[11px] text-sky-300">${esc(titleOf(p))}</span>` : ''}</span><span class="text-xs font-black ${on ? 'text-emerald-400' : 'text-gray-500'}">${on ? '✓ Tildelt' : 'Ikke tildelt'}</span></button>`;
                 }).join('') + `</div>`
                 : '<p class="text-xs text-gray-500">Ingen medarbejdere endnu – inviter en ovenfor.</p>';
             if (!isSharedProj(sp) && (admin || isPL())) h += areasHtml(pid);
@@ -3178,6 +3178,8 @@ async function shareJoinDo() {
     if (r.error) return toast(r.error.message, 'err');
     show('modal-share', false); S.shareCode = null; await loadCore(); renderAll(); toast('Du er med på sagen.', 'ok');
 }
+const titleOf = p => p && p.title ? String(p.title).trim() : '';
+const withTitle = (name, p) => name + (titleOf(p) ? ' · ' + titleOf(p) : '');
 const extTitle = uid => { const p = (S.extProfiles || []).find(x => x.id === uid); return p && p.title ? String(p.title) : ''; };
 function extRows(uid) { const myc = S.profile.company_id; const ok = new Set((S.sharedCos || []).filter(c => c.status === 'active' && c.owner_company_id === myc).map(c => c.project_id + '|' + c.company_id)); return (S.sharedParts || []).filter(x => x.user_id === uid && ok.has(x.project_id + '|' + x.company_id)); }
 function extPermHtml(uid) {
@@ -3238,7 +3240,7 @@ function empBoxHtml(box) {
     let h = `<div class="${box} md:col-span-2"><div class="flex items-center justify-between gap-2"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-users text-orange-500 mr-2"></i>${pl ? 'Medarbejdere på dine sager' : ld ? 'Medarbejdere i dine områder' : 'Medarbejdere'}</h3>` +
         ((admin || pl || ld) ? `<button type="button" data-act="emp-new" class="brand-orange text-white px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid fa-user-plus mr-1.5"></i>Opret medarbejder</button>` : '') + `</div>` + lim +
         `<input data-f="emp-search" type="search" autocomplete="off" oninput="empFilter(this)" placeholder="Søg medarbejder…" aria-label="Søg medarbejder" class="inp"><div class="space-y-1.5" data-emp-list>` +
-        people.map(p => `<button type="button" data-act="emp-open" data-user="${p.id}" data-name="${esc(p.full_name.toLowerCase())}" class="emp-row w-full flex items-center justify-between gap-2 bg-gray-900/80 border border-gray-800 rounded-xl px-3.5 py-3 text-left active:scale-[.99] transition ${p.active ? '' : 'opacity-50'}"><span class="font-bold text-white text-sm min-w-0 truncate">${esc(p.full_name)}${p.id === me.id ? ' <span class="text-gray-500 font-semibold">(dig)</span>' : ''}</span><span class="shrink-0 flex items-center gap-1.5">${staffBadge(p)}${p.active ? '' : '<span class="text-[10px] text-gray-500">inaktiv</span>'}${roleBadge(p.role, p.guest_kind)}<i class="fa-solid fa-chevron-right text-gray-600 text-[10px]"></i></span></button>`).join('') +
+        people.map(p => `<button type="button" data-act="emp-open" data-user="${p.id}" data-name="${esc(p.full_name.toLowerCase())}" class="emp-row w-full flex items-center justify-between gap-2 bg-gray-900/80 border border-gray-800 rounded-xl px-3.5 py-3 text-left active:scale-[.99] transition ${p.active ? '' : 'opacity-50'}"><span class="font-bold text-white text-sm min-w-0 truncate">${esc(p.full_name)}${titleOf(p) ? ' <span class="text-sky-300 font-semibold text-xs">· ' + esc(titleOf(p)) + '</span>' : ''}${p.id === me.id ? ' <span class="text-gray-500 font-semibold">(dig)</span>' : ''}</span><span class="shrink-0 flex items-center gap-1.5">${staffBadge(p)}${p.active ? '' : '<span class="text-[10px] text-gray-500">inaktiv</span>'}${roleBadge(p.role, p.guest_kind)}<i class="fa-solid fa-chevron-right text-gray-600 text-[10px]"></i></span></button>`).join('') +
         `</div><p data-emp-none class="hidden text-xs text-gray-500 text-center py-2">Ingen medarbejdere matcher.</p>`;
     h += extPeopleHtml();
     const loose = S.invitations.filter(i => !i.profile_id && !i.accepted_at);
@@ -6322,7 +6324,7 @@ const caseWho = u => (isGuest() && u !== myId()) ? 'Kontoret' : userName(u);
 function caseChipsHtml(set, act) {
     const people = assignPeople();
     return `<button type="button" data-act="${act}" data-user="all" class="chip ${set.size === 0 ? 'chip-on' : ''}">Vælges senere</button>` +
-        people.map(p => `<button type="button" data-act="${act}" data-user="${esc(p.id)}" class="chip ${set.has(p.id) ? 'chip-on' : ''}">${esc(firstName(p.full_name))}${p.company_id !== S.profile.company_id && extCoName(p) ? ' · ' + esc(extCoName(p)) : ''}${p.role === 'gaest' ? ' (gæst)' : ''}</button>`).join('');
+        people.map(p => `<button type="button" data-act="${act}" data-user="${esc(p.id)}" class="chip ${set.has(p.id) ? 'chip-on' : ''}">${esc(withTitle(firstName(p.full_name), p))}${p.company_id !== S.profile.company_id && extCoName(p) ? ' · ' + esc(extCoName(p)) : ''}${p.role === 'gaest' ? ' (gæst)' : ''}</button>`).join('');
 }
 const caseAssignBlock = () => S.caseReady && !isTilsyn() ? `<div class="space-y-2"><span class="lbl">Ansvarlig (valgfri)</span><div class="flex flex-wrap gap-2">${caseChipsHtml(S.caseAssign, 'case-assign')}</div></div>` : '';
 async function caseAssignEdit(uid) {
@@ -6749,7 +6751,7 @@ function assignChipsHtml(set, act, extra, allLabel) {
     const allOn = people.length > 0 && people.every(p => set.has(p.id));
     return `<button type="button" data-act="${act}" ${extra} data-user="all" class="chip ${set.size === 0 ? 'chip-on' : ''}">${esc(allLabel || 'Alle')}</button>` +
         (allLabel ? `<button type="button" data-act="${act}" ${extra} data-user="__all" class="chip ${allOn ? 'chip-on' : ''}">Alle</button>` : '') +
-        people.map(p => `<button type="button" data-act="${act}" ${extra} data-user="${esc(p.id)}" class="chip ${set.has(p.id) ? 'chip-on' : ''}">${esc(firstName(p.full_name))}${p.company_id !== S.profile.company_id && extCoName(p) ? ' · ' + esc(extCoName(p)) : ''}</button>`).join('');
+        people.map(p => `<button type="button" data-act="${act}" ${extra} data-user="${esc(p.id)}" class="chip ${set.has(p.id) ? 'chip-on' : ''}">${esc(withTitle(firstName(p.full_name), p))}${p.company_id !== S.profile.company_id && extCoName(p) ? ' · ' + esc(extCoName(p)) : ''}</button>`).join('');
 }
 function toggleAssign(set, uid) {
     if (uid === 'all') return set.clear();
@@ -11095,7 +11097,7 @@ function renderUgManage() {
     } else if (U.tab === 'crews') {
         const emps = [...S.profiles.filter(p => p.active && p.role !== 'admin'), ...(S.extProfiles || []).filter(p => p.active && (S.sharedParts || []).some(x => x.user_id === p.id))];
         h += U.crews.filter(c => c.active !== false).map(c => `<div class="bg-gray-900/80 border border-gray-800 rounded-xl p-3 space-y-2"><div class="flex justify-between items-center"><span class="font-black text-white text-sm">${esc(c.name)}${c.headcount ? ' <span class="text-xs text-gray-400">×' + esc(c.headcount) + '</span>' : ''}</span><button data-act="ug-del-crew" data-id="${c.id}" class="text-red-400 p-1.5"><i class="fa-solid fa-trash"></i></button></div>` +
-            `<div class="flex flex-wrap gap-1.5">${emps.map(p => `<button type="button" data-act="ug-crew-member" data-crew="${c.id}" data-user="${p.id}" class="chip ${crewPeople(c.id).indexOf(p.id) >= 0 ? 'chip-on' : ''}">${esc(p.full_name)}${p.company_id !== S.profile.company_id && extCoName(p) ? ' · ' + esc(extCoName(p)) : ''}</button>`).join('') || '<span class="text-xs text-gray-500">Ingen medarbejdere endnu.</span>'}</div></div>`).join('') +
+            `<div class="flex flex-wrap gap-1.5">${emps.map(p => `<button type="button" data-act="ug-crew-member" data-crew="${c.id}" data-user="${p.id}" class="chip ${crewPeople(c.id).indexOf(p.id) >= 0 ? 'chip-on' : ''}">${esc(withTitle(p.full_name, p))}${p.company_id !== S.profile.company_id && extCoName(p) ? ' · ' + esc(extCoName(p)) : ''}</button>`).join('') || '<span class="text-xs text-gray-500">Ingen medarbejdere endnu.</span>'}</div></div>`).join('') +
             `<div class="bg-gray-900/80 border border-dashed border-gray-700 rounded-xl p-3 space-y-2"><div class="grid grid-cols-3 gap-2"><input data-uf="crew-name" class="inp col-span-2" placeholder="Sjak (fx Polsk sjak)"><input data-uf="crew-hc" type="number" min="0" class="inp" placeholder="Mand"></div><button data-act="ug-add-crew" class="w-full bg-gray-800 border border-gray-700 text-orange-300 py-3 rounded-xl font-black text-sm">+ Nyt sjak</button></div>`;
     } else {
         h += `<p class="text-[11px] text-gray-400">Maskiner og udstyr – én pr. linje (fx "Gravemaskine 22 t").</p><textarea data-uf="bulk" rows="4" class="inp"></textarea><button data-act="ug-add-res" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm">Tilføj</button>` +
