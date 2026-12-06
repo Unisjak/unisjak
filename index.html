@@ -11816,7 +11816,7 @@ async function payCompute() {
 }
 /* Overarbejde i løneksporten: timerne på rækken er alle timer; overarbejdet er "heraf" og lægges på sidste række i den gruppe (dag eller uge), som reglerne regner på */
 function otPcts() { const R = otRules(); if (!R) return []; const s = new Set(R.tiers.map(t => t.pct)); if (R.weekend === '50') s.add(50); if (R.weekend === '100') s.add(100); return [...s].sort((a, b) => a - b); }
-function otPerRow(rows, f, t) {
+function otPerRow(rows, f, t) {   // Map: række -> { n: normale timer, pc: { sats: timer } } – normale timer først, derefter overarbejde fra laveste sats
     const R = otRules(), map = new Map(); if (!R || !rows.length) return map;
     const grp = {};
     rows.forEach(r => {
@@ -11826,8 +11826,13 @@ function otPerRow(rows, f, t) {
     });
     Object.values(grp).forEach(g => {
         g.sort((a, b) => a.work_date.localeCompare(b.work_date) || String(a.start_time || '').localeCompare(String(b.start_time || '')));
-        const res = otCalc(g, f, t), o = res.by[g[0].user_id];
-        if (o && otSum(o) > 0.004) map.set(g[g.length - 1], o.pc);
+        const o = otCalc(g, f, t).by[g[0].user_id], pc = Object.assign({}, o ? o.pc : {}), pcts = Object.keys(pc).map(Number).sort((x, y) => x - y);
+        let nLeft = Math.max(0, g.reduce((s0, r) => s0 + (Number(r.hours) || 0), 0) - (o ? otSum(o) : 0));
+        g.forEach(r => {
+            let h = Number(r.hours) || 0; const n = Math.min(h, nLeft); nLeft -= n; h -= n; const rp = {};
+            pcts.forEach(k => { if (h > 0.0001 && pc[k] > 0) { const x = Math.min(h, pc[k]); rp[k] = x; pc[k] -= x; h -= x; } });
+            map.set(r, { n, pc: rp });
+        });
     });
     return map;
 }
@@ -11837,7 +11842,7 @@ function payRows(c, dec, dfmt, again) {
     const out = [], aT = payAT(), seenCk = {};
     const alCells = e => aT.map(t => { const v = allowVal(e, t.key); if (t.kind === 'km') return Number(v) > 0 ? peNum(v, dec) : ''; if (!v) return ''; const k = t.key + '|' + e.user_id + '|' + e.work_date; if (seenCk[k]) return ''; seenCk[k] = 1; return 'ja'; });
     const dts = c.time.map(e => e.work_date).sort(), otF = c.f || dts[0], otT = c.t || dts[dts.length - 1], otM = c.time.length ? otPerRow(c.time, otF, otT) : new Map(), otP = otPcts();
-    c.time.forEach(e => out.push({ ot: otP.map(k => { const v = (otM.get(e) || {})[k]; return v > 0.004 ? peNum(v, dec) : ''; }), a: alCells(e), u: e.user_id, d: e.work_date, r: [...nm(e.user_id), peDate(e.work_date, dfmt), hhmm(e.start_time), hhmm(e.end_time), e.break_minutes, peNum(e.hours, dec), 'normal', '', pn(e.project_id), again ? (again === 'kopi' ? 'eksport' : 'gensendt') : (e.changed_after_export ? 'rettet' : 'ny'), e.notes || ''] }));
+    c.time.forEach(e => out.push({ ot: otP.map(k => { const v = ((otM.get(e) || {}).pc || {})[k]; return v > 0.004 ? peNum(v, dec) : ''; }), a: alCells(e), u: e.user_id, d: e.work_date, r: [...nm(e.user_id), peDate(e.work_date, dfmt), hhmm(e.start_time), hhmm(e.end_time), e.break_minutes, peNum(e.hours, dec), 'normal', '', pn(e.project_id), again ? (again === 'kopi' ? 'eksport' : 'gensendt') : (e.changed_after_export ? 'rettet' : 'ny'), e.notes || ''] }));
     c.abs.forEach(a => out.push({ u: a.user_id, d: a.work_date, r: [...nm(a.user_id), peDate(a.work_date, dfmt), '', '', '', a.hours ? peNum(a.hours, dec) : '', ABS_CODE[a.kind] || a.kind, a.hours ? '' : 'ja', '', again ? (again === 'kopi' ? 'eksport' : 'gensendt') : (a.changed_after_export ? 'rettet' : 'ny'), a.note || ''] }));
     c.corr.forEach(x => out.push({ u: x.user_id, d: x.work_date, r: [...nm(x.user_id), peDate(x.work_date, dfmt), hhmm(x.start_time), hhmm(x.end_time), x.break_minutes == null ? '' : x.break_minutes, x.hours ? peNum(x.hours, dec) : '', x.source === 'absence' ? (ABS_CODE[x.kind] || x.kind) : 'normal', '', x.project_id ? pn(x.project_id) : '', 'slettet', x.note || ''] }));
     out.sort((a, b) => userName(a.u).localeCompare(userName(b.u), 'da') || a.d.localeCompare(b.d));
@@ -11913,19 +11918,24 @@ function payQuickPdf(kind, f, t, time, abs, nm) {   // PDF-oversigt af godkendte
     const doc = newReport({ company: reportCompany(), title, sub: dk(f) + ' – ' + dk(t), sub2: (PE.only.length ? 'Kun ' + PE.only.map(k => PE_KINDS[k].toLowerCase()).join(' + ') + ' · ' : 'Godkendte timer · ') + 'rapport pr. ' + dkFull(fmtDate(new Date())) }, false);
     const users = [...new Set(time.map(e => e.user_id).concat(abs.map(a => a.user_id)))].sort((a, b) => userName(a).localeCompare(userName(b), 'da'));
     const pn = id => { const p = proj(id); return p ? (p.case_number || p.name) : ''; }, n2 = v => hFmt(Number(v));
-    const rows = []; let grand = 0, hasAl = time.some(e => allowTxt(e, true)); const X = r => hasAl ? r.concat(['']) : r;
+    const R = otRules(), otP = otPcts(), otM = R ? otPerRow(time, f, t) : new Map(), hasAl = time.some(e => allowTxt(e, true));
+    const rows = [], aT = payAT(), nOt = otP.length;
+    const alSum = ts => aT.map(a => { if (a.kind === 'km') { const km = ts.reduce((s0, e) => s0 + (Number(allowVal(e, a.key)) || 0), 0); return km > 0 ? a.label.split(' / ')[0] + ' ' + String(+km.toFixed(1)).replace('.', ',') + ' km' : ''; } const days = new Set(ts.filter(e => allowVal(e, a.key)).map(e => e.work_date)).size; return days ? a.label.split(' / ')[0] + ' ' + days + (days === 1 ? ' dag' : ' dage') : ''; }).filter(Boolean).join(' · ');
+    const tot = ts => { const o = { h: 0, n: 0, pc: {} }; ts.forEach(e => { const m = otM.get(e), h = Number(e.hours) || 0; o.h += h; o.n += m ? m.n : h; if (m) otP.forEach(k => { o.pc[k] = (o.pc[k] || 0) + (m.pc[k] || 0); }); }); return o; };
+    const mk = (first, o, last) => [first, '', '', '', o ? { t: n2(o.h), bold: true } : '']  // dato, start, slut, pause, timer
+        .concat(R ? [o ? { t: n2(o.n), bold: true } : ''].concat(otP.map(k => o && o.pc[k] > 0.004 ? { t: n2(o.pc[k]), bold: true } : '')) : [], [''], [''], hasAl ? [last || ''] : []);
     users.forEach(u => {
-        const en = empNo(u), my = [].concat(time.filter(e => e.user_id === u).map(e => ({ d: e.work_date, r: [dk(e.work_date), hhmm(e.start_time), hhmm(e.end_time), String(e.break_minutes || 0), n2(e.hours), e.is_extra ? 'ekstra' : 'normal', pn(e.project_id)].concat(hasAl ? [allowTxt(e, true)] : []) })),
-            abs.filter(a => a.user_id === u).map(a => ({ d: a.work_date, r: [dk(a.work_date), '', '', '', a.hours ? n2(a.hours) : 'hel dag', ABS_KINDS[a.kind] || a.kind, ''].concat(hasAl ? [''] : []) }))).sort((a, b) => a.d.localeCompare(b.d));
-        const sum = time.filter(e => e.user_id === u).reduce((s, e) => s + Number(e.hours), 0); grand += sum;
-        rows.push(X([{ t: userName(u) + (en ? ' (nr. ' + en + ')' : ''), bold: true }, '', '', '', '', '', '']));
+        const en = empNo(u), mine = time.filter(e => e.user_id === u);
+        const my = [].concat(mine.map(e => { const m = otM.get(e), h = Number(e.hours) || 0; return { d: e.work_date, r: [dk(e.work_date), hhmm(e.start_time), hhmm(e.end_time), String(e.break_minutes || 0), n2(h)].concat(R ? [n2(m ? m.n : h)].concat(otP.map(k => m && m.pc[k] > 0.004 ? n2(m.pc[k]) : '')) : [], [e.is_extra ? 'Ekstra' : 'Arbejde', pn(e.project_id)], hasAl ? [allowTxt(e, true)] : []) }; }),
+            abs.filter(a => a.user_id === u).map(a => ({ d: a.work_date, r: [dk(a.work_date), '', '', '', a.hours ? n2(a.hours) : 'hel dag'].concat(R ? [''].concat(otP.map(() => '')) : [], [ABS_KINDS[a.kind] || a.kind, ''], hasAl ? [''] : []) }))).sort((a, b) => a.d.localeCompare(b.d));
+        rows.push([{ t: userName(u) + (en ? ' (nr. ' + en + ')' : ''), bold: true }].concat(Array(4 + (R ? 1 + nOt : 0) + 2 + (hasAl ? 1 : 0)).fill('')));
         my.forEach(x => rows.push(x.r));
-        rows.push(X([{ t: 'I alt', bold: true }, '', '', '', { t: n2(sum), bold: true }, '', '']));
-        const ou = otRules() ? otCalc(time.filter(e => e.user_id === u), f, t).by[u] : null;
-        if (ou && otSum(ou) > 0.004) rows.push(X([{ t: 'Heraf overarbejde: ' + otList(ou), bold: false }, '', '', '', '', '', '']));
+        const o = tot(mine); rows.push(mk({ t: 'I alt', bold: true }, o, { t: alSum(mine), bold: true }));
     });
-    if (users.length > 1) rows.push(X([{ t: 'Alle medarbejdere', bold: true }, '', '', '', { t: n2(grand), bold: true }, '', '']));
-    doc.table(hasAl ? [{ title: 'Dato', w: 62 }, { title: 'Start', w: 40 }, { title: 'Slut', w: 40 }, { title: 'Pause', w: 38 }, { title: 'Timer', w: 46, align: 'right' }, { title: 'Type', w: 66 }, { title: 'Sag', w: 84 }, { title: 'Tillæg', w: 114 }] : [{ title: 'Dato', w: 70 }, { title: 'Start', w: 46 }, { title: 'Slut', w: 46 }, { title: 'Pause', w: 44 }, { title: 'Timer', w: 52, align: 'right' }, { title: 'Type', w: 90 }, { title: 'Sag', w: 142 }], rows);
+    if (users.length > 1) rows.push(mk({ t: 'Alle medarbejdere', bold: true }, tot(time), ''));
+    const base = R ? [56, 33, 33, 30, 36, 40].concat(otP.map(() => 50), [48, 40]) : [62, 40, 40, 38, 46, 66, 84], used = base.reduce((x, y) => x + y, 0), cols = hasAl ? base.concat([Math.max(60, 490 - used)]) : (R ? base : base.concat([142]));
+    const titles = ['Dato', 'Start', 'Slut', 'Pause', 'Timer'].concat(R ? ['Normal'].concat(otP.map(k => 'Over ' + k + ' %')) : [], ['Type', 'Sag'], hasAl ? ['Diæt / kørsel'] : []);
+    doc.table(titles.map((ti, i) => ({ title: ti, w: cols[i], align: (i >= 4 && i <= 4 + (R ? 1 + nOt : 0)) ? 'right' : undefined })), rows);
     saveBytes(doc.build(), 'application/pdf', nm + '.pdf');
 }
 async function payAgain(id) {
