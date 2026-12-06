@@ -3213,12 +3213,32 @@ function empBoxHtml(box) {
         `<input data-f="emp-search" type="search" autocomplete="off" oninput="empFilter(this)" placeholder="Søg medarbejder…" aria-label="Søg medarbejder" class="inp"><div class="space-y-1.5" data-emp-list>` +
         people.map(p => `<button type="button" data-act="emp-open" data-user="${p.id}" data-name="${esc(p.full_name.toLowerCase())}" class="emp-row w-full flex items-center justify-between gap-2 bg-gray-900/80 border border-gray-800 rounded-xl px-3.5 py-3 text-left active:scale-[.99] transition ${p.active ? '' : 'opacity-50'}"><span class="font-bold text-white text-sm min-w-0 truncate">${esc(p.full_name)}${p.id === me.id ? ' <span class="text-gray-500 font-semibold">(dig)</span>' : ''}</span><span class="shrink-0 flex items-center gap-1.5">${staffBadge(p)}${p.active ? '' : '<span class="text-[10px] text-gray-500">inaktiv</span>'}${roleBadge(p.role, p.guest_kind)}<i class="fa-solid fa-chevron-right text-gray-600 text-[10px]"></i></span></button>`).join('') +
         `</div><p data-emp-none class="hidden text-xs text-gray-500 text-center py-2">Ingen medarbejdere matcher.</p>`;
+    h += extPeopleHtml();
     const loose = S.invitations.filter(i => !i.profile_id && !i.accepted_at);
     if (loose.length) h += `<div class="space-y-2 pt-1"><p class="text-[10px] uppercase font-bold text-gray-400">Åbne invitationer</p>` + loose.map(i =>
         `<div class="flex justify-between items-center bg-gray-900/80 border border-gray-800 rounded-xl p-3 text-xs"><div class="min-w-0"><p class="font-bold text-white truncate">${esc(i.full_name)} ${roleBadge(i.role)}</p><p class="text-gray-400 truncate">${esc(i.email)}</p></div>` +
         `<div class="flex shrink-0"><button data-act="edit-inv" data-id="${i.id}" class="text-gray-300 p-2" aria-label="Ret e-mail"><i class="fa-solid fa-pen"></i></button><button data-act="resend-inv" data-id="${i.id}" class="text-sky-300 p-2" aria-label="Send invitationsmail igen"><i class="fa-solid fa-paper-plane"></i></button><button data-act="revoke-inv" data-id="${i.id}" class="text-red-400 p-2"><i class="fa-solid fa-trash"></i></button></div></div>`).join('') + `</div>`;
     if (admin) h += `<button type="button" data-act="test-mail" class="w-full text-[11px] text-gray-500 hover:text-gray-300 py-1.5">Send testmail til mig</button>`;
     return h + `</div>`;
+}
+/* medarbejdere fra underentreprenører/entreprenører, der er valgt på mine delte sager – vises som del af gruppen */
+function extPeopleHtml() {
+    const myc = S.profile && S.profile.company_id;
+    const cos = (S.sharedCos || []).filter(c => c.status === 'active' && c.owner_company_id === myc && c.company_id !== myc);
+    if (!cos.length) return '';
+    const byCo = {};
+    cos.forEach(c => {
+        const nm = ((S.sharedList || []).find(x => x.project_id === c.project_id && x.role === 'owner' && x.other_company_id === c.company_id) || {}).owner_name || 'Virksomhed';
+        const g = byCo[c.company_id] = byCo[c.company_id] || { nm, ppl: {} };
+        (S.sharedParts || []).filter(x => x.project_id === c.project_id && x.company_id === c.company_id).forEach(x => { (g.ppl[x.user_id] = g.ppl[x.user_id] || []).push(projLabel(proj(c.project_id) || {})); });
+        if (!(S.sharedParts || []).some(x => x.project_id === c.project_id && x.company_id === c.company_id)) g.empty = true;
+    });
+    const rows = Object.values(byCo).map(g => {
+        const ids = Object.keys(g.ppl);
+        return `<div class="rounded-xl border border-sky-900/50 bg-sky-950/20 p-3 space-y-1.5"><p class="text-xs font-black text-sky-200"><i class="fa-solid fa-handshake mr-1.5"></i>${esc(g.nm)}</p>` +
+            (ids.length ? ids.map(u => `<div class="flex items-center justify-between gap-2 bg-gray-900/70 border border-gray-800 rounded-lg px-3 py-2"><span class="font-bold text-white text-sm truncate">${esc(userName(u))}</span><span class="text-[11px] text-gray-400 truncate max-w-[55%]">${esc([...new Set(g.ppl[u])].join(', '))}</span></div>`).join('') : `<p class="text-xs text-gray-500">Har ikke valgt medarbejdere endnu.</p>`) + `</div>`;
+    }).join('');
+    return `<div class="space-y-2 pt-2"><p class="text-[10px] uppercase font-bold text-gray-400">Fra andre virksomheder på dine sager</p>${rows}</div>`;
 }
 async function editInvitationEmail(id) {
     const iv = S.invitations.find(x => x.id === id); if (!iv) return;
