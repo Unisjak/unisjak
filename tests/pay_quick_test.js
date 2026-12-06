@@ -37,6 +37,10 @@ const o=await p.evaluate(async()=>{
  o.boxes=document.querySelectorAll('[data-pe-u]').length; o.hdr=document.querySelector('#pe-body').innerText.replace(/\s+/g,' ').slice(0,200);
  const bx=document.querySelectorAll('[data-pe-u]')[0]; bx.checked=false; bx.dispatchEvent(new Event('change',{bubbles:true})); await wait(500);
  o.after=document.querySelector('#pe-body').innerText.replace(/\s+/g,' ').slice(0,90);
+ o.chips=[...document.querySelectorAll('#modal-payexp [data-act="pe-inc"]')].map(x=>x.innerText.trim()); o.sagOpts=$('pe-sag').options.length;
+ click('#modal-payexp [data-act="pe-inc"][data-k="abs"]'); await wait(300); o.absOff=document.querySelector('#modal-payexp [data-act="pe-inc"][data-k="abs"]').getAttribute('aria-pressed');
+ $('pe-sag').value='p1'; $('pe-sag').dispatchEvent(new Event('change')); await wait(400); o.sagNote=/Fravær hører ikke/.test($('pe-opts').innerText);
+ PE.excl=new Set(); click('#modal-payexp [data-act="pe-set"][data-v="custom"]'); await wait(400); click('#modal-payexp [data-act="pe-set"][data-v="pdf"]'); await wait(400); click('#modal-payexp [data-act="pe-dl"]'); await wait(500); o.last=files.slice(-1); o.pdfState=PE.fmt+'/'+PE.range+'/'+PE.sag+'|'+[...document.querySelectorAll('#modal-payexp [data-act="pe-dl"]')].map(b=>b.disabled+':'+b.innerText.trim()).join(';')+'|'+$('pe-body').innerText.replace(/\s+/g,' ').slice(0,150);
  S.profile.role='medarbejder'; renderPayroll(); o.empBtn=document.querySelectorAll('[data-act="open-payexp"]').length;
  return o});
 console.log(JSON.stringify(o,null,1),errs);await b.close()})()

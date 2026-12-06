@@ -11603,7 +11603,8 @@ async function sendTestMail() {
 S.absences = []; S.payExports = []; S.payCorr = []; S.payReady = false;
 const ABS_KINDS = { syg: 'Syg', ferie: 'Ferie', barn_syg: 'Barns sygedag', afspadsering: 'Afspadsering', andet: 'Andet' };
 const ABS_CODE = { syg: 'syg', ferie: 'ferie', barn_syg: 'barns_sygedag', afspadsering: 'afspadsering', andet: 'andet' };
-const PE = { off: -1, kind: 'syg', busy: false, range: 'period', fmt: 'csv', woff: -1, from: '', to: '', excl: new Set() };
+const PE = { off: -1, kind: 'syg', busy: false, range: 'period', fmt: 'csv', woff: -1, from: '', to: '', excl: new Set(), inc: { abs: true, extra: true, allow: true }, sag: 'all' };
+const payAT = () => PE.inc.allow ? allowTypes() : [];
 const hasEmpNo = () => S.profiles.some(p => 'employee_no' in p);
 const empNo = uid => { const p = S.profiles.find(x => x.id === uid); return (p && p.employee_no) || ''; };
 async function loadPay() {
@@ -11692,7 +11693,7 @@ async function absenceDelete(ids) {
 const peOpt = () => { try { return Object.assign({ dec: ',', date: 'iso' }, JSON.parse(localStorage.getItem('unisjak_payopt') || '{}')); } catch (e) { return { dec: ',', date: 'iso' }; } };
 function openPayExport() {
     if (!S.payReady) return payNeedsSql();
-    PE.off = -1; PE.excl = new Set(); const o = peOpt();
+    PE.off = -1; PE.excl = new Set(); PE.inc = { abs: true, extra: true, allow: true }; PE.sag = 'all'; const o = peOpt();
     $('pe-dec').value = o.dec; $('pe-date').value = o.date;
     show('modal-payexp', true); payPreview();
 }
@@ -11709,13 +11710,18 @@ function peRange() {
 }
 function payNavExp(dir) { if (PE.range === 'custom') return; if (PE.range === 'week') PE.woff += dir; else PE.off += dir; payPreview(); }
 function peOptsRender() {
+    const tog = (k, label) => `<button type="button" data-act="pe-inc" data-k="${k}" class="chip ${PE.inc[k] ? 'chip-on' : ''}" aria-pressed="${PE.inc[k]}">${PE.inc[k] ? '<i class="fa-solid fa-check mr-1"></i>' : ''}${label}</button>`;
     const seg = (act, key, val, label) => `<button type="button" data-act="${act}" data-k="${key}" data-v="${val}" class="chip ${PE[key] === val ? 'chip-on' : ''}" aria-pressed="${PE[key] === val}">${label}</button>`;
     $('pe-opts').className = 'space-y-2';
     $('pe-opts').innerHTML = `<div class="flex items-center gap-1.5"><span class="text-[11px] text-gray-400 w-14 shrink-0">Periode</span><span class="flex flex-wrap gap-1.5">${seg('pe-set', 'range', 'period', 'Lønperiode')}${seg('pe-set', 'range', 'month', 'Måned')}${seg('pe-set', 'range', 'week', 'Uge')}${seg('pe-set', 'range', 'custom', 'Valgte dage')}</span></div>` +
+        `<div class="flex items-start gap-1.5"><span class="text-[11px] text-gray-400 w-14 shrink-0 pt-2">Tag med</span><span class="flex flex-wrap gap-1.5">${tog('abs', 'Fravær')}${tog('extra', 'Ekstraarbejde')}${allowTypes().length ? tog('allow', 'Tillæg og diæter') : ''}</span></div>` +
+        `<div class="flex items-center gap-1.5"><span class="text-[11px] text-gray-400 w-14 shrink-0">Sag</span><select id="pe-sag" class="inp !py-2 text-xs"><option value="all">Alle ${esc(placeW(true))}</option>${activeProjects().map(p => `<option value="${esc(p.id)}" ${PE.sag === p.id ? 'selected' : ''}>${esc(projLabel(p))}</option>`).join('')}</select></div>` +
+        (PE.sag !== 'all' ? `<p class="text-[11px] text-gray-500">Fravær hører ikke til en ${esc(placeW())} og er ikke med, når du vælger en enkelt.</p>` : '') +
         (PE.range === 'custom' ? `<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Fra</label><input type="date" id="pe-from" class="inp" value="${esc(peRange() && fmtDate(peRange().a))}"></div><div><label class="lbl">Til</label><input type="date" id="pe-to" class="inp" value="${esc(fmtDate(peRange().b))}"></div></div>` : '') +
         `<div class="flex items-center gap-1.5"><span class="text-[11px] text-gray-400 w-14 shrink-0">Format</span>${seg('pe-set', 'fmt', 'csv', 'CSV til lønsystem')}${seg('pe-set', 'fmt', 'pdf', 'PDF-oversigt')}</div>`;
     show('pe-csvopts', PE.fmt !== 'pdf');
     document.querySelectorAll('#modal-payexp [data-act="pe-nav"]').forEach(b => b.classList.toggle('invisible', PE.range === 'custom'));
+    { const sg = $('pe-sag'); if (sg) sg.onchange = () => { PE.sag = sg.value; payPreview(); }; }
     ['pe-from', 'pe-to'].forEach(id => { const el = $(id); if (el) el.onchange = () => { PE.from = $('pe-from').value || PE.from; PE.to = $('pe-to').value || PE.to; payPreview(); }; });
 }
 document.addEventListener('change', e => { const t = e.target; if (t && t.dataset && t.dataset.peU !== undefined) { if (t.checked) PE.excl.delete(t.dataset.peU); else PE.excl.add(t.dataset.peU); payPreview(); } });
@@ -11745,13 +11751,14 @@ async function payCompute() {
     allT0.forEach(e => { const w = who[e.user_id] = who[e.user_id] || { h: 0, ad: 0 }; w.h += Number(e.hours); });
     allA0.forEach(a => { const w = who[a.user_id] = who[a.user_id] || { h: 0, ad: 0 }; w.ad++; });
     corr.forEach(x => { who[x.user_id] = who[x.user_id] || { h: 0, ad: 0 }; });
-    const everyone = Object.keys(who).sort((a, b) => userName(a).localeCompare(userName(b), 'da')), keep = x => !PE.excl.has(x.user_id), K = l => l.filter(keep);
-    return { f, t, time: K(time), abs: K(abs), corr: K(corr), skipT: K(skipT), skipA: K(skipA), sent: K(sentT).length + K(sentA).length, allT: K(allT0), allA: K(allA0), everyone, who };
+    const everyone = Object.keys(who).sort((a, b) => userName(a).localeCompare(userName(b), 'da')), keep = x => !PE.excl.has(x.user_id), K = l => l.filter(keep),
+        KT = l => K(l).filter(e => (PE.inc.extra || !e.is_extra) && (PE.sag === 'all' || e.project_id === PE.sag)), KA = l => (PE.inc.abs && PE.sag === 'all') ? K(l) : [];
+    return { f, t, time: KT(time), abs: KA(abs), corr: K(corr), skipT: KT(skipT), skipA: KA(skipA), sent: KT(sentT).length + KA(sentA).length, allT: KT(allT0), allA: KA(allA0), everyone, who };
 }
 function payRows(c, dec, dfmt, again) {
     const nm = uid => [empNo(uid), userName(uid)];
     const pn = id => { const p = proj(id); return p ? (p.case_number || p.name) : ''; };
-    const out = [], aT = allowTypes(), seenCk = {};
+    const out = [], aT = payAT(), seenCk = {};
     const alCells = e => aT.map(t => { const v = allowVal(e, t.key); if (t.kind === 'km') return Number(v) > 0 ? peNum(v, dec) : ''; if (!v) return ''; const k = t.key + '|' + e.user_id + '|' + e.work_date; if (seenCk[k]) return ''; seenCk[k] = 1; return 'ja'; });
     c.time.forEach(e => out.push({ a: alCells(e), u: e.user_id, d: e.work_date, r: [...nm(e.user_id), peDate(e.work_date, dfmt), hhmm(e.start_time), hhmm(e.end_time), e.break_minutes, peNum(e.hours, dec), 'normal', '', pn(e.project_id), again ? (again === 'kopi' ? 'eksport' : 'gensendt') : (e.changed_after_export ? 'rettet' : 'ny'), e.notes || ''] }));
     c.abs.forEach(a => out.push({ u: a.user_id, d: a.work_date, r: [...nm(a.user_id), peDate(a.work_date, dfmt), '', '', '', a.hours ? peNum(a.hours, dec) : '', ABS_CODE[a.kind] || a.kind, a.hours ? '' : 'ja', '', again ? (again === 'kopi' ? 'eksport' : 'gensendt') : (a.changed_after_export ? 'rettet' : 'ny'), a.note || ''] }));
@@ -11760,7 +11767,7 @@ function payRows(c, dec, dfmt, again) {
     return out.map(o => o.r.concat(o.a || aT.map(() => '')));
 }
 const PAY_HEAD = ['Medarbejdernr', 'Navn', 'Dato', 'Start', 'Slut', 'Pause_min', 'Timer', 'Type', 'Hel_dag', 'Sag', 'Status', 'Note'];
-const payHead = () => PAY_HEAD.concat(allowTypes().map(t => t.kind === 'km' ? t.label + '_km' : t.label));
+const payHead = () => PAY_HEAD.concat(payAT().map(t => t.kind === 'km' ? t.label + '_km' : t.label));
 async function payPreview() {
     const body = $('pe-body'); body.innerHTML = '<p class="text-sm text-gray-400">Henter…</p>';
     try {
@@ -11830,17 +11837,17 @@ function payQuickPdf(kind, f, t, time, abs, nm) {   // PDF-oversigt af godkendte
     const doc = newReport({ company: reportCompany(), title, sub: dk(f) + ' – ' + dk(t), sub2: 'Godkendte timer · rapport pr. ' + dkFull(fmtDate(new Date())) }, false);
     const users = [...new Set(time.map(e => e.user_id).concat(abs.map(a => a.user_id)))].sort((a, b) => userName(a).localeCompare(userName(b), 'da'));
     const pn = id => { const p = proj(id); return p ? (p.case_number || p.name) : ''; }, n2 = v => hFmt(Number(v));
-    const rows = []; let grand = 0;
+    const rows = []; let grand = 0, hasAl = PE.inc.allow && time.some(e => allowTxt(e, true)); const X = r => hasAl ? r.concat(['']) : r;
     users.forEach(u => {
-        const en = empNo(u), my = [].concat(time.filter(e => e.user_id === u).map(e => ({ d: e.work_date, r: [dk(e.work_date), hhmm(e.start_time), hhmm(e.end_time), String(e.break_minutes || 0), n2(e.hours), 'normal', pn(e.project_id)] })),
-            abs.filter(a => a.user_id === u).map(a => ({ d: a.work_date, r: [dk(a.work_date), '', '', '', a.hours ? n2(a.hours) : 'hel dag', ABS_KINDS[a.kind] || a.kind, ''] }))).sort((a, b) => a.d.localeCompare(b.d));
+        const en = empNo(u), my = [].concat(time.filter(e => e.user_id === u).map(e => ({ d: e.work_date, r: [dk(e.work_date), hhmm(e.start_time), hhmm(e.end_time), String(e.break_minutes || 0), n2(e.hours), e.is_extra ? 'ekstra' : 'normal', pn(e.project_id)].concat(hasAl ? [allowTxt(e, true)] : []) })),
+            abs.filter(a => a.user_id === u).map(a => ({ d: a.work_date, r: [dk(a.work_date), '', '', '', a.hours ? n2(a.hours) : 'hel dag', ABS_KINDS[a.kind] || a.kind, ''].concat(hasAl ? [''] : []) }))).sort((a, b) => a.d.localeCompare(b.d));
         const sum = time.filter(e => e.user_id === u).reduce((s, e) => s + Number(e.hours), 0); grand += sum;
-        rows.push([{ t: userName(u) + (en ? ' (nr. ' + en + ')' : ''), bold: true }, '', '', '', '', '', '']);
+        rows.push(X([{ t: userName(u) + (en ? ' (nr. ' + en + ')' : ''), bold: true }, '', '', '', '', '', '']));
         my.forEach(x => rows.push(x.r));
-        rows.push([{ t: 'I alt', bold: true }, '', '', '', { t: n2(sum), bold: true }, '', '']);
+        rows.push(X([{ t: 'I alt', bold: true }, '', '', '', { t: n2(sum), bold: true }, '', '']));
     });
-    if (users.length > 1) rows.push([{ t: 'Alle medarbejdere', bold: true }, '', '', '', { t: n2(grand), bold: true }, '', '']);
-    doc.table([{ title: 'Dato', w: 70 }, { title: 'Start', w: 46 }, { title: 'Slut', w: 46 }, { title: 'Pause', w: 44 }, { title: 'Timer', w: 52, align: 'right' }, { title: 'Type', w: 90 }, { title: 'Sag', w: 142 }], rows);
+    if (users.length > 1) rows.push(X([{ t: 'Alle medarbejdere', bold: true }, '', '', '', { t: n2(grand), bold: true }, '', '']));
+    doc.table(hasAl ? [{ title: 'Dato', w: 62 }, { title: 'Start', w: 40 }, { title: 'Slut', w: 40 }, { title: 'Pause', w: 38 }, { title: 'Timer', w: 46, align: 'right' }, { title: 'Type', w: 66 }, { title: 'Sag', w: 84 }, { title: 'Tillæg', w: 114 }] : [{ title: 'Dato', w: 70 }, { title: 'Start', w: 46 }, { title: 'Slut', w: 46 }, { title: 'Pause', w: 44 }, { title: 'Timer', w: 52, align: 'right' }, { title: 'Type', w: 90 }, { title: 'Sag', w: 142 }], rows);
     saveBytes(doc.build(), 'application/pdf', nm + '.pdf');
 }
 async function payAgain(id) {
@@ -12231,6 +12238,7 @@ async function handleAct(act, el) {
         case 'open-payexp': return openPayExport();
         case 'pe-set': return peSet(el);
         case 'pe-all': PE.excl = new Set(); return payPreview();
+        case 'pe-inc': PE.inc[d.k] = !PE.inc[d.k]; return payPreview();
         case 'tabs-open': return absOpen();
         case 'tabs-close': return absClose();
         case 'tabs-kind': S.absKind = d.k; return absUiSync($('timer-date-input').value, false);
