@@ -698,7 +698,7 @@
                             <button onclick="openTimerModal()" class="bg-blue-600 hover:bg-blue-500 text-white px-3.5 py-2 rounded-xl text-xs font-bold">+ Tilføj dag</button>
                             <button onclick="otOpen()" id="ot-btn-pc" class="hidden bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 px-3.5 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-gear mr-1"></i>Indstillinger</button>
                             <button onclick="openAbsence()" class="mgr-only hidden bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 px-3.5 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-umbrella-beach mr-1"></i>Fravær</button>
-                            <button onclick="openPayExport()" class="mgr-only hidden brand-orange text-white px-3.5 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-file-invoice-dollar mr-1"></i>Løn-eksport</button>
+                            
                             <button onclick="openExport('timer')" class="mgr-only hidden bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-file-export mr-1"></i>Eksportér (PDF / CSV)</button>
                         </div>
                     </div>
@@ -875,7 +875,7 @@
                     <div id="m-approvals" class="space-y-2"></div>
                 </div>
 
-                <div class="mgr-only hidden space-y-2"><button type="button" onclick="otOpen()" id="ot-btn-m" class="hidden w-full bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-bold text-sm"><i class="fa-solid fa-gear mr-1.5 text-orange-400"></i>Indstillinger for timer</button><div class="grid grid-cols-2 gap-2"><button onclick="openAbsence()" class="bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-bold text-sm"><i class="fa-solid fa-umbrella-beach mr-1.5 text-orange-400"></i>Fravær</button><button onclick="openPayExport()" class="brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-file-invoice-dollar mr-1.5"></i>Løn-eksport</button></div></div>
+                <div class="mgr-only hidden space-y-2"><button type="button" onclick="otOpen()" id="ot-btn-m" class="hidden w-full bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-bold text-sm"><i class="fa-solid fa-gear mr-1.5 text-orange-400"></i>Indstillinger for timer</button><button onclick="openAbsence()" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-bold text-sm"><i class="fa-solid fa-umbrella-beach mr-1.5 text-orange-400"></i>Fravær</button></div>
                 <button onclick="openExport('timer')" class="mgr-only hidden w-full bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 py-3.5 rounded-xl font-bold text-sm flex items-center justify-center space-x-2"><i class="fa-solid fa-file-export text-emerald-400"></i><span>Eksportér timer (PDF / CSV)</span></button>
             </div>
 
@@ -1317,12 +1317,13 @@
     <div id="modal-payexp" class="hidden fixed inset-0 bg-stone-900/85 backdrop-blur-sm z-[57] flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="bg-card w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-card p-5 space-y-4 max-h-[94vh] overflow-y-auto">
             <div class="flex justify-between items-center border-b border-gray-800 pb-3">
-                <h3 class="font-bold text-base text-white flex items-center"><i class="fa-solid fa-file-invoice-dollar text-orange-500 mr-2"></i>Løn-eksport</h3>
+                <h3 class="font-bold text-base text-white flex items-center"><i class="fa-solid fa-file-invoice-dollar text-orange-500 mr-2"></i>Eksportér løn</h3>
                 <button onclick="closeModal('modal-payexp')" class="text-gray-400 hover:text-white p-1" aria-label="Luk"><i class="fa-solid fa-xmark text-xl"></i></button>
             </div>
             <p class="text-xs text-gray-400">Godkendte timer og fravær som ren data til lønsystemet. Overtid og tillæg regner lønsystemet selv.</p>
             <div class="flex items-center justify-between gap-2"><button type="button" data-act="pe-nav" data-dir="-1" class="w-12 h-12 rounded-xl bg-gray-800 border border-gray-700 text-white" aria-label="Forrige periode"><i class="fa-solid fa-chevron-left"></i></button><div id="pe-period" class="text-sm font-black text-white text-center"></div><button type="button" data-act="pe-nav" data-dir="1" class="w-12 h-12 rounded-xl bg-gray-800 border border-gray-700 text-white" aria-label="Næste periode"><i class="fa-solid fa-chevron-right"></i></button></div>
-            <div class="grid grid-cols-2 gap-2">
+            <div id="pe-opts" class="grid grid-cols-2 gap-2"></div>
+            <div id="pe-csvopts" class="grid grid-cols-2 gap-2">
                 <select id="pe-dec" class="inp" aria-label="Decimaltegn"><option value=",">Timer: 7,5</option><option value=".">Timer: 7.5</option></select>
                 <select id="pe-date" class="inp" aria-label="Datoformat"><option value="iso">Dato: 2026-03-02</option><option value="dk">Dato: 02-03-2026</option></select>
             </div>
@@ -3004,7 +3005,7 @@ function renderPayroll() {
         `<button data-act="pay-nav" data-dir="-1" aria-label="Forrige lønperiode" class="w-11 h-11 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-300 active:scale-95"><i class="fa-solid fa-chevron-left"></i></button>` +
         `<div class="text-center min-w-0"><p class="text-[10px] font-black uppercase text-gray-400">Lønperiode${cur ? ' · gældende' : ''}</p><p class="font-black text-white text-base">${payLbl(per.start)} – ${payLbl(per.end)} ${per.end.getFullYear()}</p>${cur ? '' : '<button data-act="pay-nav" data-dir="0" class="mt-1 text-[11px] font-bold text-orange-300 underline">Til nu</button>'}</div>` +
         `<button data-act="pay-nav" data-dir="1" aria-label="Næste lønperiode" class="w-11 h-11 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-300 active:scale-95"><i class="fa-solid fa-chevron-right"></i></button></div>` +
-        (mgr ? `<div class="flex items-center justify-end gap-1.5 mt-3 text-[11px] text-gray-400">Eksportér som<button type="button" data-act="pay-qfmt" data-fmt="csv" class="chip ${S.payQFmt === 'pdf' ? '' : 'chip-on'}">CSV</button><button type="button" data-act="pay-qfmt" data-fmt="pdf" class="chip ${S.payQFmt === 'pdf' ? 'chip-on' : ''}">PDF</button></div><div class="grid grid-cols-2 gap-2 mt-2"><button type="button" data-act="pay-quick" data-kind="period" class="bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-100 py-3 rounded-xl font-bold text-xs active:scale-95"><i class="fa-solid ${S.payQFmt === 'pdf' ? 'fa-file-pdf' : 'fa-file-csv'} mr-1.5 text-orange-400"></i>Eksportér lønperiode</button><button type="button" data-act="pay-quick" data-kind="month" class="bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-100 py-3 rounded-xl font-bold text-xs active:scale-95"><i class="fa-solid fa-calendar-days mr-1.5 text-orange-400"></i>Eksportér ${esc(per.end.toLocaleDateString('da-DK', { month: 'long' }))}</button></div>` : '') +
+        (mgr ? `<button type="button" data-act="open-payexp" class="w-full mt-3 brand-orange text-white py-3.5 rounded-xl font-black text-sm active:scale-95"><i class="fa-solid fa-file-export mr-1.5"></i>Eksportér løn</button>` : '') +
         `<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 mt-4">${tiles}</div>${table}${chart}</div>`;
     targets.forEach(el => { if (el.innerHTML !== html) el.innerHTML = html; });
 }
@@ -11601,7 +11602,7 @@ async function sendTestMail() {
 S.absences = []; S.payExports = []; S.payCorr = []; S.payReady = false;
 const ABS_KINDS = { syg: 'Syg', ferie: 'Ferie', barn_syg: 'Barns sygedag', afspadsering: 'Afspadsering', andet: 'Andet' };
 const ABS_CODE = { syg: 'syg', ferie: 'ferie', barn_syg: 'barns_sygedag', afspadsering: 'afspadsering', andet: 'andet' };
-const PE = { off: -1, kind: 'syg', busy: false };
+const PE = { off: -1, kind: 'syg', busy: false, range: 'period', fmt: 'csv' };
 const hasEmpNo = () => S.profiles.some(p => 'employee_no' in p);
 const empNo = uid => { const p = S.profiles.find(x => x.id === uid); return (p && p.employee_no) || ''; };
 async function loadPay() {
@@ -11695,11 +11696,21 @@ function openPayExport() {
     show('modal-payexp', true); payPreview();
 }
 function payNavExp(dir) { PE.off += dir; payPreview(); }
+function peOptsRender() {
+    const seg = (act, key, val, label) => `<button type="button" data-act="${act}" data-k="${key}" data-v="${val}" class="chip ${PE[key] === val ? 'chip-on' : ''}" aria-pressed="${PE[key] === val}">${label}</button>`;
+    $('pe-opts').className = 'space-y-2';
+    $('pe-opts').innerHTML = `<div class="flex items-center gap-1.5"><span class="text-[11px] text-gray-400 w-14 shrink-0">Periode</span>${seg('pe-set', 'range', 'period', 'Lønperiode')}${seg('pe-set', 'range', 'month', 'Kalendermåned')}</div>` +
+        `<div class="flex items-center gap-1.5"><span class="text-[11px] text-gray-400 w-14 shrink-0">Format</span>${seg('pe-set', 'fmt', 'csv', 'CSV til lønsystem')}${seg('pe-set', 'fmt', 'pdf', 'PDF-oversigt')}</div>`;
+    show('pe-csvopts', PE.fmt !== 'pdf');
+}
+function peSet(el) { PE[el.dataset.k] = el.dataset.v; payPreview(); }
 const peNum = (n, dec) => { const s = String(+Number(n).toFixed(2)); return dec === '.' ? s : s.replace('.', ','); };
 const peDate = (ds, fmt) => fmt === 'dk' ? ds.split('-').reverse().join('-') : ds;
 async function payCompute() {
-    const per = payPeriod(PE.off), f = fmtDate(per.start), t = fmtDate(per.end), today = fmtDate(new Date());
-    await ensureRange('time', per.start, per.end);
+    const per = payPeriod(PE.off); let a0 = per.start, b0 = per.end;
+    if (PE.range === 'month') { a0 = new Date(b0.getFullYear(), b0.getMonth(), 1); b0 = new Date(b0.getFullYear(), b0.getMonth() + 1, 0); }
+    const f = fmtDate(a0), t = fmtDate(b0), today = fmtDate(new Date());
+    await ensureRange('time', a0, b0);
     const q = await sb.from('absences').select('*').gte('work_date', f).lte('work_date', t).limit(5000);
     if (q.error) throw q.error;
     (q.data || []).forEach(x => mergeRow(S.absences, x));
@@ -11716,7 +11727,7 @@ async function payCompute() {
         else abs.push(a);
     });
     const corr = S.payCorr.filter(c => !c.resolved_batch);
-    return { f, t, time, abs, corr, skipT, skipA, sent: sentT.length + sentA.length };
+    return { f, t, time, abs, corr, skipT, skipA, sent: sentT.length + sentA.length, allT: time.concat(sentT), allA: abs.concat(sentA) };
 }
 function payRows(c, dec, dfmt, again) {
     const nm = uid => [empNo(uid), userName(uid)];
@@ -11736,7 +11747,8 @@ async function payPreview() {
     try {
         const c = await payCompute(); PE.cur = c;
         const per = payPeriod(PE.off);
-        $('pe-period').textContent = dk(c.f) + ' – ' + dk(c.t) + (PE.off === 0 ? ' (nuværende)' : PE.off === -1 ? ' (sidste)' : '');
+        $('pe-period').textContent = (PE.range === 'month' ? new Date(c.f + 'T12:00:00').toLocaleDateString('da-DK', { month: 'long', year: 'numeric' }) + ' · ' : '') + dk(c.f) + ' – ' + dk(c.t) + (PE.range === 'month' ? '' : PE.off === 0 ? ' (nuværende)' : PE.off === -1 ? ' (sidste)' : '');
+        peOptsRender();
         const users = [...new Set(c.time.map(e => e.user_id).concat(c.abs.map(a => a.user_id), c.corr.map(x => x.user_id)))].sort((a, b) => userName(a).localeCompare(userName(b), 'da'));
         const hrs = c.time.reduce((s, e) => s + Number(e.hours), 0);
         const noNo = users.filter(u => !empNo(u));
@@ -11755,8 +11767,10 @@ async function payPreview() {
             (c.sent ? `<p class="text-xs text-gray-500">${c.sent} rækker i perioden er allerede sendt og kommer ikke med igen.</p>` : '') +
             (users.length ? `<div class="space-y-1">${users.map(u => { const th = c.time.filter(e => e.user_id === u).reduce((s, e) => s + Number(e.hours), 0), ad = c.abs.filter(a => a.user_id === u).length; return `<div class="flex justify-between text-sm bg-gray-900/60 rounded-lg px-3 py-2"><span class="text-white truncate">${esc(userName(u))} <span class="text-gray-500 text-xs">${empNo(u) ? '#' + esc(empNo(u)) : '(intet nr.)'}</span></span><span class="text-gray-300 shrink-0 ml-2">${peNum(th, ',')} t${ad ? ' · ' + ad + ' fravær' : ''}</span></div>`; }).join('')}</div>` : '') +
             (total ? '' : '<p class="text-sm text-gray-400">Intet nyt at sende i denne periode.</p>') +
-            `<div class="space-y-2 pt-1"><button type="button" data-act="pe-dl" data-mark="1" ${total ? '' : 'disabled'} class="w-full brand-orange text-white py-4 rounded-xl font-black text-sm disabled:opacity-40"><i class="fa-solid fa-file-arrow-down mr-1.5"></i>Download og markér som sendt</button>` +
-            `<button type="button" data-act="pe-dl" data-mark="0" ${total ? '' : 'disabled'} class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-bold text-sm disabled:opacity-40">Kun download (markér ikke)</button></div>`;
+            (PE.fmt === 'pdf'
+                ? `<div class="space-y-2 pt-1"><button type="button" data-act="pe-dl" data-mark="0" ${c.allT.length + c.allA.length ? '' : 'disabled'} class="w-full brand-orange text-white py-4 rounded-xl font-black text-sm disabled:opacity-40"><i class="fa-solid fa-file-pdf mr-1.5"></i>Hent PDF (alle godkendte)</button><p class="text-[11px] text-gray-500 text-center">PDF er en læsbar oversigt og markerer ikke noget som sendt.</p></div>`
+                : `<div class="space-y-2 pt-1"><button type="button" data-act="pe-dl" data-mark="1" ${total ? '' : 'disabled'} class="w-full brand-orange text-white py-4 rounded-xl font-black text-sm disabled:opacity-40"><i class="fa-solid fa-file-arrow-down mr-1.5"></i>Send til løn: download nye og markér som sendt</button>` +
+                  `<button type="button" data-act="pe-dl" data-mark="0" ${c.allT.length + c.allA.length ? '' : 'disabled'} class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-bold text-sm disabled:opacity-40">Hent alle godkendte (markér ikke)</button></div>`);
         const hist = S.payExports.slice().sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 8);
         $('pe-hist').innerHTML = hist.length ? hist.map(h => `<div class="flex items-center justify-between gap-2 bg-gray-900 border border-gray-800 rounded-xl p-2.5"><div class="min-w-0 text-xs"><div class="font-bold text-white">${dkWhen(h.created_at)}</div><div class="text-gray-400">${dk(h.period_from)} – ${dk(h.period_to)} · ${h.rows_time} timer-rækker · ${h.rows_absence} fravær${h.rows_correction ? ' · ' + h.rows_correction + ' rettelser' : ''}</div></div><button type="button" data-act="pe-again" data-id="${h.id}" class="shrink-0 px-3 h-11 rounded-xl border border-gray-700 bg-gray-800 text-gray-100 text-xs font-bold">Hent igen</button></div>`).join('') : '<p class="text-xs text-gray-500">Intet er sendt endnu.</p>';
         void per;
@@ -11765,6 +11779,7 @@ async function payPreview() {
 function payFile(c, again, from, to) {
     const o = { dec: $('pe-dec').value, date: $('pe-date').value };
     try { localStorage.setItem('unisjak_payopt', JSON.stringify(o)); } catch (e) { /* ignore */ }
+    if (PE.fmt === 'pdf') return payQuickPdf(PE.range, from, to, c.time, c.abs, 'UniSjak_Loendata_' + from + '_' + to);
     const csv = csvOf(payHead(), payRows(c, o.dec, o.date, again));
     saveBytes(new TextEncoder().encode(csv), 'text/csv', 'UniSjak_Loendata_' + from + '_' + to + '.csv');
 }
@@ -11772,9 +11787,13 @@ async function payDownload(mark) {
     if (PE.busy) return; PE.busy = true;
     try {
         const c = await payCompute();
+        if (!mark) {
+            if (!(c.allT.length + c.allA.length)) return toast('Ingen godkendte timer i perioden endnu.', 'info');
+            payFile({ time: c.allT, abs: c.allA, corr: [] }, 'kopi', c.f, c.t);
+            return toast('Filen er hentet (' + c.allT.length + ' registreringer, ' + c.allA.length + ' fraværsdage). Intet er markeret som sendt.', 'ok');
+        }
         if (!(c.time.length + c.abs.length + c.corr.length)) return toast('Intet nyt at sende i perioden.', 'info');
         payFile(c, false, c.f, c.t);
-        if (!mark) return toast('Filen er hentet. Intet er markeret som sendt.', 'ok');
         const r = await sb.rpc('payroll_export_mark', { p_from: c.f, p_to: c.t, p_time: c.time.map(x => x.id), p_abs: c.abs.map(x => x.id), p_corr: c.corr.map(x => x.id), p_note: null });
         if (r.error) { toast('Filen er hentet, men kunne ikke markeres som sendt: ' + errText(r.error)); return; }
         const now = new Date().toISOString();
@@ -11787,28 +11806,7 @@ async function payDownload(mark) {
         await payPreview(); scheduleRender();
     } catch (e) { fail(e); } finally { PE.busy = false; }
 }
-/* hurtig-eksport: den viste lønperiode eller kalendermåneden – kun godkendte dage, markerer ikke noget som sendt */
-async function payQuick(kind) {
-    if (PE.busy) return; PE.busy = true;
-    try {
-        const per = payPeriod(S.payOffset); let a = per.start, b = per.end;
-        if (kind === 'month') { a = new Date(b.getFullYear(), b.getMonth(), 1); b = new Date(b.getFullYear(), b.getMonth() + 1, 0); }
-        const f = fmtDate(a), t = fmtDate(b);
-        await ensureRange('time', a, b);
-        const q = await sb.from('absences').select('*').gte('work_date', f).lte('work_date', t).limit(5000);
-        if (q.error) throw q.error;
-        (q.data || []).forEach(x => mergeRow(S.absences, x));
-        const inR = x => x.work_date >= f && x.work_date <= t;
-        const all = S.time.filter(inR), time = all.filter(e => isDayLocked(e.user_id, e.work_date)), open = all.length - time.length;
-        const abs = S.absences.filter(inR);
-        if (!(time.length + abs.length)) return toast(open ? 'Ingen godkendte timer i perioden endnu.' : 'Ingen timer i perioden.', 'info');
-        const o = peOpt(), nm = 'UniSjak_Loen_' + (kind === 'month' ? f.slice(0, 7) : f + '_' + t);
-        if (S.payQFmt === 'pdf') payQuickPdf(kind, f, t, time, abs, nm);
-        else saveBytes(new TextEncoder().encode(csvOf(payHead(), payRows({ time, abs, corr: [] }, o.dec, o.date, 'kopi'))), 'text/csv', nm + '.csv');
-        toast('Hentet: ' + time.length + ' registreringer og ' + abs.length + ' fraværsdage (' + dk(f) + ' – ' + dk(t) + ').' + (open ? ' ' + open + ' ikke-godkendte er ikke med.' : '') + ' Intet er markeret som sendt.', 'ok');
-    } catch (e) { fail(e); } finally { PE.busy = false; }
-}
-function payQuickPdf(kind, f, t, time, abs, nm) {
+function payQuickPdf(kind, f, t, time, abs, nm) {   // PDF-oversigt af godkendte timer
     const title = kind === 'month' ? 'Timer ' + new Date(f + 'T12:00:00').toLocaleDateString('da-DK', { month: 'long', year: 'numeric' }) : 'Lønperiode';
     const doc = newReport({ company: reportCompany(), title, sub: dk(f) + ' – ' + dk(t), sub2: 'Godkendte timer · rapport pr. ' + dkFull(fmtDate(new Date())) }, false);
     const users = [...new Set(time.map(e => e.user_id).concat(abs.map(a => a.user_id)))].sort((a, b) => userName(a).localeCompare(userName(b), 'da'));
@@ -12212,8 +12210,7 @@ async function handleAct(act, el) {
         case 'logout': return doLogout();
         case 'open-absence': return openAbsence(d.user);
         case 'open-payexp': return openPayExport();
-        case 'pay-quick': return payQuick(d.kind);
-        case 'pay-qfmt': S.payQFmt = d.fmt; return renderPayroll();
+        case 'pe-set': return peSet(el);
         case 'tabs-open': return absOpen();
         case 'tabs-close': return absClose();
         case 'tabs-kind': S.absKind = d.k; return absUiSync($('timer-date-input').value, false);
