@@ -2693,7 +2693,7 @@ function renderPcTimersList() {
     const list = extraList(baseT).sort((a, b) => b.work_date.localeCompare(a.work_date)).slice(0, 300);
     $('pc-full-timers-list').innerHTML = list.length ? list.map(t => {
         const d = parseDate(t.work_date), p = proj(t.project_id);
-        const locked = isDayLocked(t.user_id, t.work_date), canE = isManager() && (!locked || isAdmin());
+        const locked = isDayLocked(t.user_id, t.work_date), canE = (isManager() || t.user_id === myId()) && (!locked || isAdmin());
         return `<div ${canE ? `data-act="timer-edit" data-id="${t.id}"` : ''} class="${canE ? 'cursor-pointer hover:bg-gray-800/60 ' : ''}bg-gray-900/80 border ${t.is_extra ? 'border-violet-700/60' : 'border-gray-800'} rounded-xl p-3 flex justify-between items-center text-xs"><div class="min-w-0"><span class="font-bold text-orange-400">${esc(userName(t.user_id))}</span>` +
             `<span class="text-white ml-2">${d.toLocaleDateString('da-DK', { weekday: 'short', day: 'numeric', month: 'short' })}</span><span class="text-gray-400 ml-2 font-mono">${hhmm(t.start_time)} – ${hhmm(t.end_time)}</span>` +
             (p ? `<span class="ml-2 text-[10px] bg-gray-800 text-orange-300 px-1.5 py-0.5 rounded font-bold">${esc(projShort(p))}</span>` : '') +
@@ -4983,7 +4983,7 @@ function onTimerDateChange() { if (S.timerOther) return calcModalHours(); fillTi
 /* leder/admin retter andres timer fra listen "Alle timer" */
 function openTimerEdit(id) {
     const t = S.time.find(x => x.id === id);
-    if (!t || !isManager()) return;
+    if (!t || !(isManager() || t.user_id === myId())) return;
     if (t.user_id === myId()) { S.timerOther = null; S.currentProject = t.project_id; return openTimerModalForDate(parseDate(t.work_date), t.extra_ref || null); }
     S.timerOther = t; S.timerRef = t.extra_ref || null;
     $('timer-project-label').textContent = userName(t.user_id) + ' · ' + placeCap() + ': ' + projLabel(proj(t.project_id));
@@ -12053,7 +12053,7 @@ async function handleAct(act, el) {
         case 'extra-done': return extraDoneToggle(d.id);
         case 'goto-tasks': return switchTab('tasks');
         case 'timer-edit': return openTimerEdit(d.id);
-        case 'timer-day': return openTimerModalForDate(parseDate(d.date));
+        case 'timer-day': { const mine = S.time.filter(t => t.user_id === myId() && t.work_date === d.date); if (mine.length && !mine.some(t => t.project_id === S.currentProject)) S.currentProject = mine[0].project_id; return openTimerModalForDate(parseDate(d.date)); }
         case 'toggle-approval': return approvedFor(d.user, d.week) ? setApprovedThrough(d.user, d.week, null) : setApprovedThrough(d.user, d.week, sundayOf(d.week));
         case 'multi-save': return saveQuickMulti(el);
         case 'approve-week': return setApprovedThrough(d.user, d.week, sundayOf(d.week));

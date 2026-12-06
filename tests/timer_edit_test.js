@@ -21,5 +21,7 @@ const o=await p.evaluate(async()=>{
  // låst for ikke-admin
  S.profile.role='projektchef'; S.approvals=[{user_id:'u2',week_start:'2026-11-30',approved_through:null}]; renderPcTimersList();
  o.lockedNoEdit=!document.querySelector('#pc-full-timers-list [data-act="timer-edit"]');
+ S.profile={id:'u2',role:'medarbejder',company_id:'c1',full_name:'Emp',active:true}; S.session={user:{id:'u2'}}; S.approvals=[]; S.projects.push({id:'p2',company_id:'c1',name:'Anden',case_number:'1002',status:'aktiv'}); S.time[0].project_id='p2'; renderPcTimersList(); const r2=document.querySelector('#pc-full-timers-list [data-act="timer-edit"]'); o.empRow=!!r2; r2&&r2.click(); o.empOpen=!$('modal-timer').classList.contains('hidden')&&$('timer-start').value; o.empEnabled=!$('timer-start').disabled; closeModal('modal-timer');
+ S.approvals=[{user_id:'u2',week_start:'2026-11-30',approved_through:null}]; renderPcTimersList(); o.empLocked=!document.querySelector('#pc-full-timers-list [data-act="timer-edit"]');
  return o});
 console.log(JSON.stringify(o,null,1),errs);await b.close()})()
