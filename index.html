@@ -2317,6 +2317,7 @@ async function startApp() {
     switchTab('home');
     switchPcView('overview');
     cvReset(); cvInit().catch(() => {});
+    try { mapDeepParse(); } catch (e) { /* ignore */ }
     try { const q = new URLSearchParams(location.search), o = q.get('open'), tt = q.get('t'); if (o || tt) history.replaceState(null, '', location.pathname); if (o) setTimeout(() => pushOpen(o), 300); if (tt && /^[0-9a-f-]{36}$/i.test(tt)) setTimeout(() => cvDeep(tt), 600); } catch (e) { /* ignore */ }
 }
 
@@ -13202,6 +13203,7 @@ async function mapLoad(force) {
     if (r.error) { console.error(r.error); MP.missing = /site_maps|schema cache|relation/i.test(r.error.message || ''); MP.list = []; MP.loadedFor = pid; MP.cur = null; return; }
     MP.missing = false; MP.list = r.data || []; MP.loadedFor = pid;
     MP.cur = MP.list.some(x => x.id === keep) ? keep : (MP.list.length ? MP.list[0].id : null);
+    if (MP.deep && MP.list.some(x => x.id === MP.deep.m)) MP.cur = MP.deep.m;
     if (MP.mode !== 'view' && !mapCur()) { MP.mode = 'view'; MP.pend = null; MP.draft = null; }
 }
 async function mapSignedUrl(m) {
@@ -13423,6 +13425,7 @@ async function mapVecInit(m, T, map, el, setup) {
     const fq = $('map-find-q'); fq.oninput = () => vecFind(fq.value); fq.onfocus = () => { if (fq.value) vecFind(fq.value); };
     fq.onkeydown = ev => { if (ev.key === 'Enter') { const b = document.querySelector('#map-find-res [data-fi]'); if (b) b.click(); ev.preventDefault(); } };
     $('map-lay-toggle').onclick = () => { const p = $('map-lay'); if (p.style.display === 'none') { vecLayHtml(); p.style.display = 'block'; } else p.style.display = 'none'; };
+    if (MP.deep && MP.deep.m === m.id) mapDeepApply(map, true);
     if (!setup) map.on('click', ev => { if (MP.vec !== V || MP.mode === 'setup' || MK.tool) return; vecPick(ev.containerPoint.x, ev.containerPoint.y); });
 }
 const vecNorm = t => String(t || '').toLowerCase().replace(/\s+/g, '');
@@ -13587,6 +13590,32 @@ function mapRotStop(quiet) {
     const i = $('map-compass-i'); if (i) i.style.transform = '';
     if (map && !quiet) { try { map.invalidateSize({ animate: false }); } catch (e) { /* ignore */ } }
 }
+/* ---- Del en visning: link der åbner samme tegning, udsnit og lag hos en kollega (de skal have adgang til sagen) ---- */
+function mapShareLink() {
+    const map = MP.map, m = mapCur(); if (!map || !m) return '';
+    const c = map.getCenter(), V = MP.vec, h = V ? [...V.hidden].join('.') : '';
+    return location.origin + '/?kort=' + [m.id, Math.round(c.lng), Math.round(-c.lat), map.getZoom().toFixed(2), h, mapProjectId()].join('~');
+}
+function mapDeepParse() {
+    const raw = new URLSearchParams(location.search).get('kort'); if (!raw) return;
+    history.replaceState(null, '', location.pathname);
+    const a = raw.split('~'); if (a.length < 6 || !/^[0-9a-f-]{36}$/i.test(a[0]) || !/^[0-9a-f-]{36}$/i.test(a[5])) return;
+    MP.deep = { m: a[0], x: +a[1], y: +a[2], z: +a[3], h: a[4] ? a[4].split('.').map(Number).filter(n => Number.isInteger(n) && n >= 0) : [], p: a[5], t: Date.now() };
+    if (!S.projects.some(x => x.id === MP.deep.p)) { toast('Du har ikke adgang til den sag, linket hører til.', 'info'); MP.deep = null; return; }
+    S.currentProject = MP.deep.p; MP.loadedFor = null;
+    setTimeout(() => { if (mapPcMode()) switchPcView('map'); else switchTab('map'); }, 200);
+}
+function mapDeepApply(map, vecReady) {
+    const d = MP.deep; if (!d || !map) return;
+    if (!vecReady) { map.setView([-d.y, d.x], d.z, { animate: false }); }
+    else if (MP.vec) { d.h.forEach(i => MP.vec.hidden.add(i)); MP.vec.sched(); }
+    if (vecReady || !(mapCur() && mapCur().tiles && mapCur().tiles.feat)) MP.deep = null;
+}
+async function mapShare() {
+    const url = mapShareLink(); if (!url) return;
+    try { if (navigator.share && isTouchDevice()) { await navigator.share({ title: 'Tegning i UniSjak', url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(url); toast('Link kopieret. Send det til kollegaen.', 'ok'); } catch (e) { window.prompt('Kopiér linket:', url); }
+}
 /* ---- Måling og markering på kortet: Måle (alle), Pil / Cirkel / Tekst (admin; gemmes og ses af holdet; kommer med på print) ---- */
 const MK = { tool: null, color: '#E11D48', pts: [], list: [], layer: null, tmp: null, missing: false, text: '' };
 const MK_COL = ['#E11D48', '#2563EB', '#111827', '#EAB308', '#16A34A'];
@@ -13634,6 +13663,7 @@ function mkTemp() {
     }
 }
 function mkTool(t) {
+    if (t === 'share') return mapShare();
     if (MK.tool === t) t = null; MK.tool = t; MK.pts = []; if (MK.tmp) MK.tmp.clearLayers();
     document.querySelectorAll('#map-tools [data-mt]').forEach(b => { const on = b.dataset.mt === t; b.style.background = on ? '#FF5500' : '#fff'; b.style.color = on ? '#fff' : '#12233F'; });
     const tx = $('map-tool-text'); if (tx) tx.style.display = t === 'text' ? 'block' : 'none';
@@ -13655,7 +13685,7 @@ function mapMarksInit(m, map, el, vec) {
     const mgr = mapMgr() && !MK.missing, d = document.createElement('div'); d.id = 'map-tools';
     d.style.cssText = 'position:absolute;top:' + (vec ? 64 : 10) + 'px;left:' + (isTouchDevice() ? 10 : 56) + 'px;z-index:1000;max-width:calc(100% - 20px)';
     const bt = (k, ic, lb) => `<button type="button" data-mt="${k}" aria-label="${lb}" title="${lb}" onclick="mkTool('${k}')" style="width:46px;height:46px;border-radius:12px;background:#fff;border:2px solid rgba(0,0,0,.25);color:#12233F;font-size:18px"><i class="fa-solid ${ic}"></i></button>`;
-    d.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap">${bt('mal', 'fa-ruler', 'Måle afstand')}${mgr ? bt('arrow', 'fa-arrow-up-right-dots', 'Pil') + bt('circle', 'fa-circle-notch', 'Cirkel') + bt('text', 'fa-font', 'Tekst') + bt('del', 'fa-eraser', 'Slet markering') + `<button type="button" id="map-tool-col" aria-label="Farve" onclick="mkColor()" style="width:46px;height:46px;border-radius:12px;background:#fff;border:2px solid rgba(0,0,0,.25);color:${MK.color};font-size:22px"><i class="fa-solid fa-circle"></i></button>` : ''}</div>` +
+    d.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap">${bt('mal', 'fa-ruler', 'Måle afstand')}${bt('share', 'fa-link', 'Del visning')}${mgr ? bt('arrow', 'fa-arrow-up-right-dots', 'Pil') + bt('circle', 'fa-circle-notch', 'Cirkel') + bt('text', 'fa-font', 'Tekst') + bt('del', 'fa-eraser', 'Slet markering') + `<button type="button" id="map-tool-col" aria-label="Farve" onclick="mkColor()" style="width:46px;height:46px;border-radius:12px;background:#fff;border:2px solid rgba(0,0,0,.25);color:${MK.color};font-size:22px"><i class="fa-solid fa-circle"></i></button>` : ''}</div>` +
         `<input id="map-tool-text" maxlength="60" placeholder="Tekst på kortet" style="display:none;margin-top:6px;width:100%;box-sizing:border-box;background:#fff;border:2px solid rgba(0,0,0,.25);border-radius:10px;padding:10px 12px;font:700 15px system-ui;color:#12233F"><div id="map-tool-hint" style="display:none;margin-top:6px;background:rgba(15,23,42,.92);color:#fff;border-radius:10px;padding:8px 10px;font:700 12px system-ui"></div>`;
     par.appendChild(d); if (window.L && L.DomEvent) { L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); }
     map.on('click', mkClick); mkRedraw();
@@ -13839,6 +13869,7 @@ async function mapDraw(m, fit, setup) {
     const map = L.map(el, { crs: L.CRS.Simple, minZoom: T ? -T.n - 1 : -4, maxZoom: T ? 2 : 3, zoomSnap: 0.25, zoomAnimation: !(T && T.feat), attributionControl: false, zoomControl: !isTouchDevice(), maxBoundsViscosity: 0.6 });
     MP.map = map; if (T) { MP.tl = mapTileLayer(m, T); MP.tl.addTo(map); } else L.imageOverlay(url, bounds).addTo(map);
     map.fitBounds(bounds); map.setMaxBounds(L.latLngBounds(bounds).pad(0.6));
+    if (MP.deep && MP.deep.m === m.id) mapDeepApply(map, false);
     MP.layer = L.layerGroup().addTo(map); MP.ctrlLayer = L.layerGroup().addTo(map); MP.meLayer = L.layerGroup().addTo(map);
     MP.sig = mapPinSig(); mapPins();
     if (setup) { mapSheet(); map.on('click', ev => { MP.pend = { px: Math.round(ev.latlng.lng * 10) / 10, py: Math.round(-ev.latlng.lat * 10) / 10 }; mapCtrlMarkers(); mapSheet(); }); mapCtrlMarkers(); }
