@@ -2558,7 +2558,7 @@ function areasHtml(pid) {
     const edit = isAdmin() || isPL();
     const zs = (S.areas || []).filter(z => z.project_id === pid && z.active !== false && (edit || myLeadZones().includes(z.id))).sort((a, b) => (a.sort - b.sort) || String(a.created_at).localeCompare(String(b.created_at)));
     const leaders = S.profiles.filter(p => p.active && p.role === 'projektleder').sort((a, b) => a.full_name.localeCompare(b.full_name, 'da'));
-    const staff = S.profiles.filter(p => p.active && p.role === 'svend' && (edit ? S.members.some(m => m.project_id === pid && m.user_id === p.id) : true)).sort((a, b) => a.full_name.localeCompare(b.full_name, 'da'));
+    const staff = S.profiles.filter(p => p.active && (p.role === 'svend' || p.role === 'admin') && (edit ? S.members.some(m => m.project_id === pid && m.user_id === p.id) : true)).sort((a, b) => a.full_name.localeCompare(b.full_name, 'da'));
     let h = `<div class="space-y-2 pt-1"><p class="text-[10px] uppercase font-bold text-gray-400">Ansvarsområder (fag/zone)</p>`;
     if (!zs.length) h += `<p class="text-xs text-gray-500">${edit ? 'Ingen områder endnu. Opret fx "Jord og anlæg", "Asfalt" eller "Beton".' : 'Du er ikke tildelt et område endnu.'}</p>`;
     zs.forEach(z => {
@@ -3126,7 +3126,7 @@ function teamHtml() {
             h += '<p class="text-xs text-gray-500">Ingen sager endnu. Opret den første med "+ Ny sag".</p>';
         } else {
             h += `<select data-chg="panel-project" class="inp">${projs.map(p => `<option value="${esc(p.id)}" ${p.id === pid ? 'selected' : ''}>${esc(projLabel(p))}${p.status === 'aktiv' ? '' : ' (afsluttet)'}</option>`).join('')}</select>`;
-            const svende = S.profiles.filter(p => p.active && p.role !== 'admin' && (p.role !== 'gaest' || p.guest_kind === 'tilsyn')).sort((a, b) => a.full_name.localeCompare(b.full_name, 'da'));
+            const svende = S.profiles.filter(p => p.active && (p.role !== 'gaest' || p.guest_kind === 'tilsyn')).sort((a, b) => a.full_name.localeCompare(b.full_name, 'da'));
             if (isSharedProj(sp)) h += shareSubHtml(sp); else h += svende.length
                 ? `<p class="text-xs text-gray-400">Tryk for at tildele eller fjerne. Admin ser alle sager.</p><div class="space-y-2">` + svende.map(p => {
                     const on = S.members.some(m => m.project_id === pid && m.user_id === p.id);
@@ -11139,7 +11139,7 @@ function renderUgManage() {
                 `<div class="flex gap-2"><button data-act="ug-save-trade" data-id="${t.id}" class="flex-1 brand-orange text-white py-2.5 rounded-xl font-black text-xs">Gem</button><button data-act="ug-del-trade" data-id="${t.id}" class="px-4 bg-gray-800 border border-gray-700 text-red-400 rounded-xl text-xs font-bold">Skjul</button></div></div>`;
         }).join('') + `<div class="bg-gray-900/80 border border-dashed border-gray-700 rounded-xl p-3 space-y-2"><div class="grid grid-cols-2 gap-2">${Object.keys(UG_LANGS).map(l => `<input data-uf="nt-${l}" class="inp" placeholder="Nyt fag – ${UG_LANGS[l]}">`).join('')}</div><button data-act="ug-add-trade" class="w-full bg-gray-800 border border-gray-700 text-orange-300 py-3 rounded-xl font-black text-sm">+ Nyt fag</button></div>`;
     } else if (U.tab === 'crews') {
-        const emps = [...S.profiles.filter(p => p.active && p.role !== 'admin'), ...(S.extProfiles || []).filter(p => p.active && (S.sharedParts || []).some(x => x.user_id === p.id))];
+        const emps = [...S.profiles.filter(p => p.active), ...(S.extProfiles || []).filter(p => p.active && (S.sharedParts || []).some(x => x.user_id === p.id))];
         h += U.crews.filter(c => c.active !== false).map(c => `<div class="bg-gray-900/80 border border-gray-800 rounded-xl p-3 space-y-2"><div class="flex justify-between items-center"><span class="font-black text-white text-sm">${esc(c.name)}${c.headcount ? ' <span class="text-xs text-gray-400">×' + esc(c.headcount) + '</span>' : ''}</span><button data-act="ug-del-crew" data-id="${c.id}" class="text-red-400 p-1.5"><i class="fa-solid fa-trash"></i></button></div>` +
             `<div class="flex flex-wrap gap-1.5">${emps.map(p => `<button type="button" data-act="ug-crew-member" data-crew="${c.id}" data-user="${p.id}" class="chip ${crewPeople(c.id).indexOf(p.id) >= 0 ? 'chip-on' : ''}">${esc(withTitle(p.full_name, p))}</button>`).join('') || '<span class="text-xs text-gray-500">Ingen medarbejdere endnu.</span>'}</div></div>`).join('') +
             `<div class="bg-gray-900/80 border border-dashed border-gray-700 rounded-xl p-3 space-y-2"><div class="grid grid-cols-3 gap-2"><input data-uf="crew-name" class="inp col-span-2" placeholder="Sjak (fx Polsk sjak)"><input data-uf="crew-hc" type="number" min="0" class="inp" placeholder="Mand"></div><button data-act="ug-add-crew" class="w-full bg-gray-800 border border-gray-700 text-orange-300 py-3 rounded-xl font-black text-sm">+ Nyt sjak</button></div>`;
