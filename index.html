@@ -12500,6 +12500,29 @@ document.addEventListener('click', e => {
     const a = b.dataset.lb;
     if (a === 'close') lbClose(); else if (a === 'in') lbZoomBtn(1.6); else if (a === 'out') lbZoomBtn(1 / 1.6); else if (a === 'prev') lbShow(LB.i - 1); else if (a === 'next') lbShow(LB.i + 1);
 });
+/* Esc lukker det øverste vindue / menu (samme som at trykke på Luk eller X) */
+document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    const lb = $('lightbox'); if (lb && !lb.classList.contains('hidden')) return;   // billedvisning har sin egen Esc
+    let top = null, tz = -1;
+    document.querySelectorAll('div.fixed, section.fixed').forEach(el => {
+        if (el.id === 'boot-screen' || el.id === 'maint-screen' || el.id === 'modal-recovery' || el.classList.contains('hidden')) return;
+        const cs = getComputedStyle(el); if (cs.position !== 'fixed' || cs.display === 'none' || cs.visibility === 'hidden') return;
+        const r = el.getBoundingClientRect(); if (r.width < innerWidth * 0.9 || r.height < innerHeight * 0.9) return;
+        const z = parseInt(cs.zIndex, 10) || 0; if (z >= tz) { tz = z; top = el; }
+    });
+    if (top) {
+        const btn = top.querySelector('[aria-label="Luk"],[aria-label="Close"],[data-close],button:has(.fa-xmark),button:has(.fa-circle-xmark)');
+        if (btn) { e.preventDefault(); btn.click(); return; }
+        if (/^modal-/.test(top.id)) { e.preventDefault(); try { closeModal(top.id); } catch (x) { show(top.id, false); } return; }
+        return;
+    }
+    if (typeof PR !== 'undefined' && PR.on) { e.preventDefault(); prStop(); return; }
+    if (typeof MK !== 'undefined' && MK.tool) { e.preventDefault(); mkTool(MK.tool); return; }
+    const lay = $('map-lay'); if (lay && lay.style.display === 'block') { e.preventDefault(); lay.style.display = 'none'; return; }
+    const fr = $('map-find-res'); if (fr && fr.style.display === 'block') { e.preventDefault(); fr.style.display = 'none'; const q = $('map-find-q'); if (q) q.blur(); return; }
+    const ft = $('map-feat'); if (ft && ft.style.display === 'block') { e.preventDefault(); ft.style.display = 'none'; if (MP.vec) { MP.vec.sel = null; MP.vec.sched(); } }
+});
 document.addEventListener('keydown', e => {
     if (!$('lightbox') || $('lightbox').classList.contains('hidden')) return;
     if (e.key === 'Escape') lbClose(); else if (e.key === 'ArrowLeft' && LB.urls.length > 1) lbShow(LB.i - 1); else if (e.key === 'ArrowRight' && LB.urls.length > 1) lbShow(LB.i + 1);
