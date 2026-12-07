@@ -7088,6 +7088,7 @@ function openTaskEdit(id, cellId) {
     const vb = document.querySelector('#modal-task [data-voicebox="task-edit"]'); if (vb) vb.classList.toggle('hidden', gst);
     S.updDraft = '';
     show('modal-task', true);
+    if (dOk) { autoGrow($('tk-desc')); requestAnimationFrame(() => autoGrow($('tk-desc'))); }   // først når vinduet er synligt kan højden måles
     if (S.updReady) resolveUpdUrls(id);
     taskModalDyn();
 }
