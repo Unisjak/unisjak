@@ -4031,7 +4031,7 @@ function saCustHtml() {
         `<button type="button" data-act="sa-save" class="w-full brand-orange text-white py-4 rounded-xl font-black">Gem</button>` +
         `<div class="border-t border-gray-800 pt-3 space-y-2"><span class="lbl">Admins</span>` + ((c.admins || []).map(x => `<p class="text-xs text-gray-300">${esc(x.name)} <span class="text-gray-500">${esc(x.email || '')}${x.draft ? ' · afventer' : ''}</span></p>`).join('') || '<p class="text-xs text-gray-500">Ingen endnu.</p>') +
         `<div class="grid grid-cols-2 gap-2"><input data-sa-f="inv_name" class="inp" maxlength="120" placeholder="Navn"><input data-sa-f="inv_email" type="email" class="inp" placeholder="E-mail"></div><button type="button" data-act="sa-invite" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-sm font-bold">Inviter admin</button></div>` +
-        `<div class="border-t border-red-900/50 pt-3 space-y-2"><span class="lbl text-red-400">Slet kunde</span><p class="text-[11px] text-gray-400">Sletter ${esc(c.name)} permanent: ${c.n_interne + c.n_gaest} bruger(e) og logins, alle sager, timer, fotos, planer og indstillinger. Det kan ikke fortrydes.</p><input data-sa-f="del_confirm" class="inp" autocomplete="off" placeholder="Skriv ${esc(c.name)} for at bekræfte"><button type="button" data-act="sa-del-company" class="w-full py-3.5 rounded-xl text-sm font-black border border-red-700/50 text-red-400 bg-red-950/40"><i class="fa-solid fa-trash mr-1.5"></i>Slet kunden permanent</button></div>`;
+        `<div class="border-t border-red-900/50 pt-3 space-y-2"><span class="lbl text-red-400">Slet kunde</span><p class="text-[11px] text-gray-400">Sletter ${esc(c.name)} permanent: ${c.n_interne + c.n_gaest} bruger(e) og logins, alle sager, timer, fotos, planer og indstillinger. Det kan ikke fortrydes.</p><button type="button" data-act="sa-del-company" id="sa-del-btn" class="w-full py-3.5 rounded-xl text-sm font-black border border-red-700/50 text-red-400 bg-red-950/40"><i class="fa-solid fa-trash mr-1.5"></i>Slet kunden permanent</button></div>`;
 }
 
 /* ---- Byggepladskort for en kunde (opsætning fra superadmin) ---- */
@@ -4132,9 +4132,14 @@ async function saCvrFind() {
 }
 async function saDeleteCompany() {
     const a = S.sa.list.find(x => x.id === S.sa.sel), c = a && S.sa.companies.find(x => x.id === a.company_id); if (!c) return;
-    const typed = (($('sa-main').querySelector('[data-sa-f="del_confirm"]') || {}).value || '').trim();
-    if (typed.toLowerCase() !== String(c.name).trim().toLowerCase()) return toast('Skriv kundens navn præcis for at bekræfte sletningen.');
-    if (!confirm('Slet "' + c.name + '" permanent med alle brugere, sager, timer og fotos? Det kan ikke fortrydes.')) return;
+    const btn = $('sa-del-btn');
+    if (!S.sa.delArmed || S.sa.delArmed !== c.id) {   /* to tryk i stedet for at skrive navnet */
+        S.sa.delArmed = c.id;
+        if (btn) { btn.textContent = 'Tryk igen for at slette permanent'; btn.classList.add('!bg-red-700', '!text-white'); }
+        setTimeout(() => { if (S.sa.delArmed === c.id) { S.sa.delArmed = null; const b = $('sa-del-btn'); if (b) { b.innerHTML = '<i class="fa-solid fa-trash mr-1.5"></i>Slet kunden permanent'; b.classList.remove('!bg-red-700', '!text-white'); } } }, 6000);
+        return;
+    }
+    S.sa.delArmed = null; const typed = String(c.name).trim();
     const r = await sb.rpc('sa_delete_company', { p_id: c.id, p_confirm: typed });
     if (r.error) return fail(r.error);
     const d = r.data || {};
