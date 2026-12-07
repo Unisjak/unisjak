@@ -13785,9 +13785,15 @@ function mapMarksInit(m, map, el, vec) {
     {   // værktøjerne gemmes bag én lille knap (på mobil som standard; på pc husker den valget)
         const row = d.firstElementChild, tg = document.createElement('button'); tg.type = 'button'; tg.id = 'map-tools-toggle'; tg.setAttribute('aria-label', 'Værktøj');
         tg.style.cssText = 'width:46px;height:46px;border-radius:12px;background:#fff;border:2px solid rgba(0,0,0,.25);color:#12233F;font-size:18px;margin-bottom:6px';
-        tg.innerHTML = '<i class="fa-solid fa-screwdriver-wrench"></i>'; const KEY = 'unisjak_map_tools_open'; let want = isTouchDevice() ? false : true; try { const v = localStorage.getItem(KEY); if (v != null) want = v === '1'; } catch (e) { /* ignore */ }
+        tg.innerHTML = '<i class="fa-solid fa-screwdriver-wrench"></i>'; const KEY = 'unisjak_map_tools_open'; let want = false; try { const v = localStorage.getItem(KEY); if (v != null) want = v === '1'; } catch (e) { /* ignore */ }
         const apply = open => { row.style.display = open ? 'flex' : 'none'; tg.style.background = open ? '#12233F' : '#fff'; tg.style.color = open ? '#fff' : '#12233F'; tg.title = open ? 'Skjul værktøjer' : 'Vis værktøjer'; };
         d.insertBefore(tg, row); apply(want);
+        if (!isTouchDevice() && !MP.sa) {   // pc: knap der skjuler/viser KS-punkterne
+            const pb = document.createElement('button'); pb.type = 'button'; pb.id = 'map-pins-toggle'; pb.style.cssText = tg.style.cssText + ';margin-left:6px;font-size:13px;font-weight:900'; pb.textContent = 'KS';
+            const pa = () => { const off = mapPinsHidden(); pb.style.background = off ? '#fff' : '#12233F'; pb.style.color = off ? '#12233F' : '#fff'; pb.style.opacity = off ? '.6' : '1'; pb.title = off ? 'Vis KS-punkter' : 'Skjul KS-punkter'; }; pa();
+            pb.onclick = () => { try { localStorage.setItem('unisjak_map_pins_off', mapPinsHidden() ? '0' : '1'); } catch (e) { /* ignore */ } pa(); mapPins(); };
+            tg.insertAdjacentElement('afterend', pb); tg.style.marginRight = '0'; const wrap = document.createElement('div'); wrap.style.cssText = 'display:flex;align-items:flex-start'; d.insertBefore(wrap, row); wrap.appendChild(tg); wrap.appendChild(pb);
+        }
         tg.onclick = () => { const open = row.style.display === 'none'; if (!open && MK.tool) mkTool(MK.tool); apply(open); try { localStorage.setItem(KEY, open ? '1' : '0'); } catch (e) { /* ignore */ } };
     }
     map.on('click', mkClick); mkRedraw();
@@ -14026,12 +14032,13 @@ async function mapDraw(m, fit, setup) {
     setTimeout(() => { try { map.invalidateSize(); } catch (e) { /* ignore */ } }, 200);
 }
 function mapPinColor(p) { if (p.compaction) { const r = cpResult(p.compaction, p.compaction.req_pct); return r ? CP_RES[r].pin : '#FF5500'; } return isCasePt(p) ? (isClosed(p) ? '#16A34A' : '#DC2626') : (p.safety_level ? '#DC2626' : '#FF5500'); }
+const mapPinsHidden = () => { if (isTouchDevice() || MP.sa) return false; try { return localStorage.getItem('unisjak_map_pins_off') === '1'; } catch (e) { return false; } };
 function mapPins() {
     const m = mapCur(); if (!MP.layer || !m) return;
     MP.layer.clearLayers();
     const fit = MP.mode === 'setup' ? null : mapFitOf(m), PT = mapPts(), pts = PT.list;
     let out = 0, inn = 0;
-    if (fit) pts.forEach(p => {
+    if (fit && !mapPinsHidden()) pts.forEach(p => {
         const q = fit.toPx(p.lat, p.lng);
         if (!mapInside(m, q)) { out++; return; }
         inn++;
