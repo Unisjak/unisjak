@@ -3384,7 +3384,7 @@ async function empCreate(sms) {
     } finally { btn.disabled = false; }
 }
 /* ---- Superadmin-Kontrolcenter: kunder (CRM), indbakke, kundeindstillinger (kun profiler med is_superadmin) ---- */
-const SA_MODULES = [['ks', 'KS / kvalitetssikring'], ['map', 'Byggepladskort'], ['safety', 'Sikkerhed (grøn/gul/rød)'], ['extra', 'Ekstraarbejde'], ['materials', 'Materialer'], ['time', 'Timer & stempling'], ['tasks', 'Opgaver'], ['plan', 'Planlægning'], ['conv', 'Beskeder'], ['voice', 'Indtaling (stemme)'], ['compact', 'Komprimeringskontrol (isotopmåler)'], ['website', 'Hjemmeside (tilvalg)']];
+const SA_MODULES = [['ks', 'KS / kvalitetssikring'], ['map', 'Byggepladskort'], ['safety', 'Sikkerhed (grøn/gul/rød)'], ['extra', 'Ekstraarbejde'], ['materials', 'Materialer'], ['time', 'Timer & stempling'], ['tasks', 'Opgaver'], ['plan', 'Planlægning'], ['kunder', 'Kunder (kundekartotek)'], ['conv', 'Beskeder'], ['voice', 'Indtaling (stemme)'], ['compact', 'Komprimeringskontrol (isotopmåler)'], ['website', 'Hjemmeside (tilvalg)']];
 const SA_LABELS = [['sag', 'Sag (ental)'], ['sager', 'Sager (flertal)'], ['ks', 'KS'], ['opgaver', 'Opgaver']];
 const SA_STAGES = [['lead', 'Lead'], ['kontaktet', 'Kontaktet'], ['tilbud', 'Tilbud'], ['proeve', 'Prøve'], ['aktiv', 'Aktiv'], ['inaktiv', 'Inaktiv'], ['tabt', 'Tabt']];
 const SA_SEG = [['', 'Ikke valgt'], ['enkeltmand', 'Enkeltmand'], ['entreprenor', 'Entreprenør'], ['offentlig', 'Offentlig'], ['butik', 'Butik / restaurant'], ['andet', 'Andet']];
@@ -9867,7 +9867,7 @@ function parseMulti(text, ctx) {
 const KU = { rows: [], loaded: false, busy: false, q: '', kind: '', edit: null, msg: '', sel: new Set() };
 const KU_KINDS = [['kunde', 'Kunde'], ['bygherre', 'Bygherre'], ['entreprenor', 'Entreprenør'], ['leverandor', 'Leverandør'], ['andet', 'Andet']];
 const KU_F = ['name', 'kind', 'status', 'cvr', 'ean', 'address', 'zip', 'city', 'phone', 'email', 'web', 'contact_name', 'contact_title', 'contact_phone', 'contact_email', 'billing_email', 'payment_days', 'notes'];
-const kuOn = () => !!S.profile && !isGuest() && isManager();
+const kuOn = () => !!S.profile && !isGuest() && isManager() && modOn('kunder');
 const kuKindN = k => (KU_KINDS.find(x => x[0] === k) || [0, 'Kunde'])[1];
 const kuRoots = () => ['ku-root-m', 'ku-root-pc'].map(id => $(id)).filter(Boolean);
 const kuMatch = (name, cid) => KU.rows.find(c => (cid && c.linked_company_id === cid) || String(c.name).trim().toLowerCase() === String(name || '').trim().toLowerCase()) || null;
