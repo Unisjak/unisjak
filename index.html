@@ -2230,6 +2230,7 @@ async function loadCore() {
     S.members = r[2].data || [];
     { const allP = r[3].data || []; S.profiles = allP.filter(x => !x.company_id || x.company_id === cid); S.extProfiles = allP.filter(x => x.company_id && x.company_id !== cid); }
     S.approvals = r[4].data || [];
+    if (!isAdmin()) quietContacts();   /* kolleger til opgave-valg, også når profilerne ikke må læses direkte */
     try { const pa = await sb.from('project_approvals').select('*'); S.projApprovals = pa.error ? [] : (pa.data || []); } catch (e) { S.projApprovals = []; }
     await loadAreas();
     S.photos = (r[5].data || []).map(x => isTilsyn() ? tilsynMask(x) : x);
@@ -3155,9 +3156,14 @@ function teamHtml() {
 
 /* ---- Deling af sag (underentreprenører) ---- */
 const extCoName = p => { const x = (S.sharedList || []).find(y => y.role === 'owner' && y.other_company_id === p.company_id); return x ? x.owner_name : ''; };
+function quietContacts() {
+    if (S.contacts || S.contactsQuiet) return; S.contactsQuiet = true;
+    sb.rpc('team_contacts').then(r => { if (!r.error && r.data) { S.contacts = r.data; if (S.editTask) { const el = $('tk-assignees'); if (el) el.innerHTML = tkAssignHtml(); } } S.contactsQuiet = false; }).catch(() => { S.contactsQuiet = false; });
+}
 function assignPeople(all) {
     const ext = (S.extProfiles || []).filter(p => p.active && (S.sharedParts || []).some(x => x.user_id === p.id && (all || x.project_id === S.currentProject)));
-    return [...S.profiles.filter(p => p.active), ...ext].sort((a, b) => a.full_name.localeCompare(b.full_name, 'da'));
+    const have = new Set(S.profiles.map(p => p.id)), cols = (S.contacts || []).filter(c => !have.has(c.id) && c.role !== 'gaest').map(c => ({ id: c.id, full_name: c.full_name, role: c.role, phone: c.phone, active: true }));
+    return [...S.profiles.filter(p => p.active), ...cols, ...ext].sort((a, b) => a.full_name.localeCompare(b.full_name, 'da'));
 }
 const shareMyPeople = () => S.profiles.filter(p => p.active && p.role !== 'gaest').sort((a, b) => a.full_name.localeCompare(b.full_name, 'da'));
 function shareOwnerHtml(sp) {
