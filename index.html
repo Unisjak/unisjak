@@ -13688,7 +13688,6 @@ function mkLayerFor(k) {
         lay = L.polyline([mkLL(d.a), mkLL(d.b), mkLL(l), mkLL(d.b), mkLL(r)], { color: col, weight: 4, opacity: 0.95, lineJoin: 'round', lineCap: 'round' });
     } else if (k.kind === 'circle' && d.c && d.r > 0) lay = L.circle(mkLL(d.c), { radius: d.r, color: col, weight: 4, fill: false, opacity: 0.95 });
     else if (k.kind === 'text' && d.p) lay = L.marker(mkLL(d.p), { icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div style="transform:translate(-50%,-50%);white-space:nowrap;background:#fff;color:${esc(col)};border:2px solid ${esc(col)};border-radius:8px;padding:3px 8px;font:800 14px system-ui;box-shadow:0 1px 4px rgba(0,0,0,.3)">${esc(d.t || '')}</div>` }), keyboard: false });
-    if (lay) lay.on('click', ev => { if (MK.tool === 'del') { L.DomEvent.stopPropagation(ev); mkDelete(k.id); } });
     return lay;
 }
 function mkRedraw() {
@@ -13728,7 +13727,18 @@ function mkTool(t) {
 }
 function mkColor() { MK.color = MK_COL[(MK_COL.indexOf(MK.color) + 1) % MK_COL.length]; const b = $('map-tool-col'); if (b) b.style.color = MK.color; }
 async function mkClick(ev) {
-    if (!MK.tool || MK.tool === 'del') return; const p = [Math.round(ev.latlng.lng * 10) / 10, Math.round(-ev.latlng.lat * 10) / 10];
+    if (MK.tool === 'del') {   // slet: ram den nærmeste markering inden for ca. 30 px (let at ramme med fingeren)
+        const map = MP.map; if (!map) return; const s = Math.pow(2, map.getZoom()), tol = 30 / s, x = ev.latlng.lng, y = -ev.latlng.lat; let best = null, bd = tol;
+        for (const k of MK.list) {
+            const d = k.data || {}; let dist = null;
+            if (k.kind === 'arrow' && d.a && d.b) dist = vecSegDist(x, y, d.a[0], d.a[1], d.b[0], d.b[1]);
+            else if (k.kind === 'circle' && d.c && d.r > 0) dist = Math.abs(Math.hypot(x - d.c[0], y - d.c[1]) - d.r);
+            else if (k.kind === 'text' && d.p) dist = Math.hypot(x - d.p[0], y - d.p[1]) * 0.6;
+            if (dist != null && dist < bd) { bd = dist; best = k; }
+        }
+        if (best) mkDelete(best.id); else toast('Ingen markering her. Tryk tættere på stregen.', 'info'); return;
+    }
+    if (!MK.tool) return; const p = [Math.round(ev.latlng.lng * 10) / 10, Math.round(-ev.latlng.lat * 10) / 10];
     if (MK.tool === 'mal') { MK.pts.push(p); return mkTemp(); }
     if (MK.tool === 'text') { const t = (($('map-tool-text') || {}).value || '').trim().slice(0, 60); if (!t) return toast('Skriv teksten i feltet først.', 'info'); return mkSave('text', { p, t }); }
     MK.pts.push(p); mkTemp();
