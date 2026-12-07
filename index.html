@@ -14041,6 +14041,7 @@ function prArea() {   // det valgte udsnit, udvidet så det har papirets format 
     if (w / h < a) w = h * a; else h = w / a;
     return { x0: cx - w / 2, y0: cy - h / 2, x1: cx + w / 2, y1: cy + h / 2 };
 }
+function prSnap() { if (PR.sel) PR.sel = prArea(); }   // rammen får papirets format, så den orange ramme er præcis det, der printes
 function prScaleN(A, b, ppm) { return ppm ? ((A.x1 - A.x0) / ppm * 1000) / (b.w * 25.4 / 72) : null; }
 const prNice = n => { const st = n < 150 ? 5 : n < 600 ? 10 : n < 2000 ? 50 : 100; return Math.max(1, Math.round(n / st) * st); };
 const prLL = (x, y) => [-y, x];
@@ -14064,8 +14065,8 @@ function prHandles() {
     const ic = (c, mid) => L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], html: `<div style="width:22px;height:22px;box-sizing:border-box;border-radius:${mid ? 11 : 4}px;background:#fff;border:3px solid #FF5500;box-shadow:0 1px 4px rgba(0,0,0,.5);cursor:${c}"></div>` });
     const pts = () => [[S.x0, S.y0], [S.x1, S.y0], [S.x1, S.y1], [S.x0, S.y1]], mid = () => [(S.x0 + S.x1) / 2, (S.y0 + S.y1) / 2];
     const cs = pts().map((q, i) => { const mk = L.marker(prLL(q[0], q[1]), { draggable: true, icon: ic(i % 2 ? 'nesw-resize' : 'nwse-resize', false), zIndexOffset: 800 }).addTo(g.layer);
-        mk.on('drag', ev => { const ll = ev.target.getLatLng(), o = pts()[(i + 2) % 4], x = ll.lng, y = -ll.lat; PR.sel = { x0: Math.min(x, o[0]), x1: Math.max(x, o[0]), y0: Math.min(y, o[1]), y1: Math.max(y, o[1]) }; prUpdate(); });
-        mk.on('dragend', prHandles); return mk; });
+        mk.on('drag', ev => { const ll = ev.target.getLatLng(), o = pts()[(i + 2) % 4], bx = prBox(PR.size, prLand()), a = bx.w / bx.h; let w = Math.abs(ll.lng - o[0]), h = Math.abs(-ll.lat - o[1]); if (w / Math.max(h, 1e-9) < a) w = h * a; else h = w / a; const x = o[0] + (ll.lng >= o[0] ? w : -w), y = o[1] + (-ll.lat >= o[1] ? h : -h); PR.sel = { x0: Math.min(x, o[0]), x1: Math.max(x, o[0]), y0: Math.min(y, o[1]), y1: Math.max(y, o[1]) }; prUpdate(); });
+        mk.on('dragend', () => { prSnap(); prHandles(); prUpdate(); }); return mk; });
     const mv = L.marker(prLL(mid()[0], mid()[1]), { draggable: true, icon: ic('move', true), zIndexOffset: 800 }).addTo(g.layer); let st = null;
     mv.on('dragstart', () => { st = { x0: S.x0, x1: S.x1, y0: S.y0, y1: S.y1 }; });
     mv.on('drag', ev => { const ll = ev.target.getLatLng(), cx = (st.x0 + st.x1) / 2, cy = (st.y0 + st.y1) / 2, dx = ll.lng - cx, dy = -ll.lat - cy; PR.sel = { x0: st.x0 + dx, x1: st.x1 + dx, y0: st.y0 + dy, y1: st.y1 + dy }; prUpdate(); });
@@ -14081,7 +14082,7 @@ function prDown(ev) {
     const mv = e2 => { const b = e2.latlng; PR.sel = { x0: Math.min(a.lng, b.lng), x1: Math.max(a.lng, b.lng), y0: Math.min(-a.lat, -b.lat), y1: Math.max(-a.lat, -b.lat) }; prUpdate(); };
     const up = e2 => { map.off('mousemove', mv); map.off('mouseup', up); const S = PR.sel, z = Math.pow(2, map.getZoom());
         if (!S || (S.x1 - S.x0) * z < 12 || (S.y1 - S.y0) * z < 12) { PR.sel = null; prUpdate(); return; }
-        prDrawMode(false); prHandles(); prUpdate(); };
+        prSnap(); prDrawMode(false); prHandles(); prUpdate(); };
     map.on('mousemove', mv); map.on('mouseup', up);
 }
 function prPanelHtml() {
@@ -14098,7 +14099,7 @@ function prPanelHtml() {
         `<p class="text-[10px] text-gray-500 leading-snug">Rammen tilpasses papiret, så alt det valgte kommer med. Print i 100 % for korrekt målestok.</p>`;
 }
 function prRefresh() { const pn = $('map-print-panel'); if (pn) { pn.innerHTML = prPanelHtml(); } const bt = $('map-pdraw'); if (bt && PR.draw) { bt.style.background = '#FF5500'; bt.style.color = '#fff'; } prUpdate(); }
-function prSet(k, v) { PR[k] = v; prRefresh(); }
+function prSet(k, v) { PR[k] = v; prSnap(); prHandles(); prRefresh(); }
 function prScale(n) {
     const ppm = mapPpm(); if (!PR.sel || !ppm) return toast('Tegn først en ramme.', 'info');
     const b = prBox(PR.size, prLand()), A = prArea(), a = b.w / b.h, cx = (A.x0 + A.x1) / 2, cy = (A.y0 + A.y1) / 2, w = (b.w * 25.4 / 72 / 1000 * n) * ppm, h = w / a;
