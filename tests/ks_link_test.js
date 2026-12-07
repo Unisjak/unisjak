@@ -18,5 +18,5 @@ const o=await p.evaluate(async()=>{
  const A=vecKsLinks(MP.vec); r.assets=A.length; r.labels=A.map(a=>a.label);
  r.pins=A.map(a=>a.pins.map(x=>x.p.id+(x.sure?'':'?')));
  r.html=vecKsHtml(MP.vec,A[2].o).replace(/<[^>]+>/g,'|').replace(/\|+/g,'|').slice(0,100);
- return r;});
+ r.counts=vecKsCounts(MP.vec); r.st=A.map(vecAssetSt); const cv=document.createElement('canvas');cv.width=1000;cv.height=1000; const map={getSize:()=>({x:1000,y:1000}),getZoom:()=>0,containerPointToLatLng:a=>({lng:a[0],lat:-a[1]})}; Object.assign(MP.vec,{map,cv,tl:null}); MP.vec.ksFilter='missing'; vecDraw(); const g=cv.getContext('2d'); r.px=[Array.from(g.getImageData(700+12,700,1,1).data).slice(0,3), Array.from(g.getImageData(300+11,300,1,1).data).slice(0,3)]; return r;});
 console.log(JSON.stringify(o),errs);await b.close();})();

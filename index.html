@@ -13506,6 +13506,8 @@ function vecKsLinks(V) {
     }
     V.ksSig = sig; V.ksOk = true; return A;
 }
+const vecAssetSt = a => !a.pins.length ? 'none' : a.pins.some(x => mapPinColor(x.p) === '#DC2626') ? 'open' : 'ok';
+function vecKsCounts(V) { const c = { ok: 0, open: 0, none: 0 }; (V.assets || []).forEach(a => { c[vecAssetSt(a)]++; }); return c; }
 function vecKsHtml(V, o) {
     const A = vecKsLinks(V), a = V.assetBy && V.assetBy.get(o); if (!a) return '';
     const row = (b, t) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-top:1px solid #eee"><span style="color:#667">${b}</span><b style="text-align:right">${t}</b></div>`;
@@ -13562,6 +13564,11 @@ function vecLayHtml() {
         }; });
         p.querySelectorAll('input[data-ova]').forEach(c => { c.oninput = () => { const q = V.ov.find(z => z.id === c.dataset.ova); if (q) { q.a = +c.value / 100; V.sched(); } }; });
     }
+    if (V.assets && V.assets.length) {
+        const c = vecKsCounts(V), fl = V.ksFilter || 'all', chip = (k, t, col) => `<button type="button" data-ksf="${k}" style="padding:7px 10px;border-radius:9px;font:800 12px system-ui;border:2px solid ${col};background:${fl === k ? col : '#fff'};color:${fl === k ? '#fff' : '#12233F'}">${t}</button>`;
+        p.insertAdjacentHTML('afterbegin', `<div style="padding-bottom:8px;margin-bottom:8px;border-bottom:2px solid #cbd"><div style="font:900 13px system-ui;margin-bottom:6px">Fremdrift på brønde</div><div style="display:flex;flex-wrap:wrap;gap:6px">${chip('all', 'Med KS ' + (c.ok + c.open), '#16A34A')}${chip('open', 'Åbne ' + c.open, '#DC2626')}${chip('missing', 'Mangler KS ' + c.none, '#7C3AED')}</div><div style="font:600 11px system-ui;color:#667;margin-top:5px">Grøn: KS lavet. Rød: åbent punkt. Lilla stiplet: ingen KS endnu. Tryk igen for at vise alle.</div></div>`);
+        p.querySelectorAll('button[data-ksf]').forEach(b => { b.onclick = () => { V.ksFilter = (V.ksFilter === b.dataset.ksf) ? 'all' : b.dataset.ksf; vecLayHtml(); V.sched(); }; });
+    }
     p.querySelectorAll('input[data-vli]').forEach(c => { c.onchange = () => { const i = +c.dataset.vli; if (c.checked) V.hidden.delete(i); else V.hidden.add(i); V.sel = null; const f = $('map-feat'); if (f) f.style.display = 'none'; V.sched(); }; });
     p.querySelectorAll('button[data-vl]').forEach(b => { b.onclick = () => { if (b.dataset.vl === 'all') V.hidden.clear(); else V.L.forEach((n, i) => V.hidden.add(i)); vecLayHtml(); V.sched(); }; });
 }
@@ -13601,8 +13608,14 @@ function vecDraw() {
         g.globalAlpha = 1;
     }
     if (active && V.assets && V.ksOk) {   // brønde med KS-punkter får en grøn ring
-        g.strokeStyle = '#16A34A'; g.lineWidth = 3;
-        for (const a of V.assets) { if (!a.pins.length || a.cx < x0 || a.cx > x1 || a.cy < y0 || a.cy > y1 || V.hidden.has(a.o.li)) continue; g.beginPath(); g.arc(X(a.cx), Y(a.cy), 11, 0, 6.3); g.stroke(); }
+        const fl = V.ksFilter || 'all'; g.lineWidth = 3;
+        for (const a of V.assets) {
+            if (a.cx < x0 || a.cx > x1 || a.cy < y0 || a.cy > y1 || V.hidden.has(a.o.li)) continue; const st = vecAssetSt(a);
+            if (fl === 'missing' ? st !== 'none' : fl === 'open' ? st !== 'open' : st === 'none') continue;
+            g.strokeStyle = st === 'none' ? '#7C3AED' : st === 'open' ? '#DC2626' : '#16A34A'; g.setLineDash(st === 'none' ? [5, 4] : []);
+            g.beginPath(); g.arc(X(a.cx), Y(a.cy), st === 'none' ? 12 : 11, 0, 6.3); g.stroke();
+        }
+        g.setLineDash([]);
     }
     const o = V.sel;
     if (o) {
