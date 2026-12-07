@@ -9313,7 +9313,7 @@ class PdfDoc {
     constructor(opts) {
         opts = opts || {};
         this.landscape = !!opts.landscape;
-        this.W = this.landscape ? 841.89 : 595.28; this.H = this.landscape ? 595.28 : 841.89;
+        const PS = opts.size === 'a3' ? [841.89, 1190.55] : [595.28, 841.89]; this.W = this.landscape ? PS[1] : PS[0]; this.H = this.landscape ? PS[0] : PS[1];
         this.margin = 36; this.pages = []; this.images = []; this.cur = null;
         this.onNewPage = null;
         this.addPage();
@@ -9412,7 +9412,7 @@ class PdfDoc {
     }
     build() {
         const total = this.pages.length;
-        this.pages.forEach((pg, i) => {
+        if (!this.noFooter) this.pages.forEach((pg, i) => {
             this.cur = pg;
             this.text(this.W / 2, this.H - this.margin + 2, 'Side ' + (i + 1) + ' af ' + total + '  ·  unisjak.dk', { size: 8, color: [130, 130, 130], align: 'center' });
         });
@@ -13229,6 +13229,7 @@ function mapSync() {   // kaldes ved hver gentegning: følger sagsskift og nye K
 const mapPinSig = () => mapProjectId() + '|' + mapPts().list.map(p => p.id + ':' + p.lat + ':' + p.title + (p.raw && p.raw.updated_at || '') + p.status).join(',');
 function mapTeardown() {
     try { mapRotStop(true); } catch (e) { /* ignore */ }
+    PR.on = false;
     if (MP.map) { try { MP.map.remove(); } catch (e) { /* ignore */ } }
     MP.map = null; MP.layer = null; MP.ctrlLayer = null; MP.meLayer = null; MP.vec = null; MP.tl = null;
     if (MP.pickMap) { try { MP.pickMap.remove(); } catch (e) { /* ignore */ } MP.pickMap = null; }
@@ -13586,6 +13587,159 @@ function mapRotStop(quiet) {
     const i = $('map-compass-i'); if (i) i.style.transform = '';
     if (map && !quiet) { try { map.invalidateSize({ animate: false }); } catch (e) { /* ignore */ } }
 }
+/* ---- Print / udsnit: vælg et udsnit af tegningen, papir (A4/A3), stående/liggende og målestok → PDF med tegningsramme ---- */
+const PR_SZ = { a4: [595.28, 841.89], a3: [841.89, 1190.55] };
+const PR = { on: false, size: 'a3', land: true, title: '', busy: false };
+const PR_M = 26, PR_TB = 58;
+function prBox(sz, land) { const a = PR_SZ[sz] || PR_SZ.a4, W = land ? a[1] : a[0], H = land ? a[0] : a[1]; return { W, H, x: PR_M, y: PR_M, w: W - 2 * PR_M, h: H - 2 * PR_M - PR_TB }; }
+function mapPpm() { const V = MP.vec; if (V && V.k) return V.k; const m = mapCur(), fit = m && mapFitOf(m); return fit ? fit.ppm : null; }   // pixel pr. meter
+function prFrame() {
+    const el = $('map-canvas'), w = el.clientWidth, h = el.clientHeight, b = prBox(PR.size, PR.land), a = b.w / b.h, pn = $('map-print-panel'), ph = (pn ? pn.offsetHeight : 150) + 12;
+    const aw = w - 24, ah = Math.max(60, h - 24 - ph); let fw = aw, fh = fw / a; if (fh > ah) { fh = ah; fw = fh * a; }
+    return { x: (w - fw) / 2, y: 12 + (ah - fh) / 2, w: fw, h: fh };
+}
+function prArea() {
+    const f = prFrame(), map = MP.map, tl = map.containerPointToLatLng([f.x, f.y]), br = map.containerPointToLatLng([f.x + f.w, f.y + f.h]);
+    return { x0: tl.lng, y0: -tl.lat, x1: br.lng, y1: -br.lat };
+}
+function prScaleN(A, b, ppm) { return ppm ? ((A.x1 - A.x0) / ppm * 1000) / (b.w * 25.4 / 72) : null; }
+const prNice = n => { const st = n < 150 ? 5 : n < 600 ? 10 : n < 2000 ? 50 : 100; return Math.max(1, Math.round(n / st) * st); };
+function prUpdate() {
+    if (!PR.on) return; const fr = $('map-pframe'), f = prFrame(); if (!fr) return;
+    fr.style.cssText = 'position:absolute;z-index:900;pointer-events:none;border:2px solid #FF5500;box-shadow:0 0 0 9999px rgba(10,15,30,.5);left:' + f.x + 'px;top:' + f.y + 'px;width:' + f.w + 'px;height:' + f.h + 'px';
+    const b = prBox(PR.size, PR.land), n = prScaleN(prArea(), b, mapPpm()), t = $('map-pscale'); if (t) t.textContent = n ? 'Målestok ca. 1:' + prNice(n) : 'Målestok kendes ikke for denne tegning';
+}
+function prPanelHtml() {
+    const chip = (on, t, js) => `<button type="button" onclick="${js}" class="px-3.5 py-2.5 rounded-xl text-xs font-black whitespace-nowrap ${on ? 'brand-orange text-white' : 'bg-gray-800 border border-gray-700 text-gray-200'}">${t}</button>`;
+    const sc = mapPpm() ? [100, 200, 250, 500, 1000, 2000, 5000].map(n => chip(false, '1:' + n, 'prScale(' + n + ')')).join('') : '';
+    return `<div class="flex flex-wrap gap-2 items-center">${chip(PR.size === 'a4', 'A4', "prSet('size','a4')")}${chip(PR.size === 'a3', 'A3', "prSet('size','a3')")}<span class="w-px h-6 bg-gray-700 mx-1"></span>${chip(PR.land, 'Liggende', "prSet('land',true)")}${chip(!PR.land, 'Stående', "prSet('land',false)")}<span id="map-pscale" class="text-xs font-bold text-gray-300 ml-auto"></span></div>` +
+        (sc ? `<div class="flex gap-2 overflow-x-auto pb-0.5"><span class="text-[11px] text-gray-400 font-bold self-center shrink-0">Sæt målestok</span>${sc}</div>` : '') +
+        `<input id="map-ptitle" maxlength="80" value="${esc(PR.title)}" oninput="PR.title=this.value" placeholder="Overskrift på printet (valgfri)" class="${mapInp}">` +
+        `<div class="grid grid-cols-3 gap-2"><button type="button" onclick="prGo('save')" class="brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-file-pdf mr-1.5"></i>Hent PDF</button><button type="button" onclick="prGo('open')" class="bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-print mr-1.5"></i>Åbn / print</button><button type="button" onclick="prGo('share')" class="bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-share-nodes mr-1.5"></i>Send</button></div>` +
+        `<button type="button" onclick="prStop()" class="w-full text-gray-400 text-xs font-bold py-1.5">Annullér</button><p class="text-[10px] text-gray-500 text-center">Træk og zoom tegningen, så det du vil have med ligger i den orange ramme. Print i 100 % for korrekt målestok.</p>`;
+}
+function prRefresh() { const pn = $('map-print-panel'); if (pn) { pn.innerHTML = prPanelHtml(); } prUpdate(); }
+function prSet(k, v) { PR[k] = v; prRefresh(); }
+function prScale(n) {
+    const map = MP.map, ppm = mapPpm(), b = prBox(PR.size, PR.land); if (!map || !ppm) return;
+    const f = prFrame(), areaW = (b.w * 25.4 / 72 / 1000 * n) * ppm, z = Math.log2(f.w / areaW);
+    map.setZoomAround(L.point(f.x + f.w / 2, f.y + f.h / 2), Math.max(map.getMinZoom(), Math.min(map.getMaxZoom() + 2, z)), { animate: false }); prUpdate();
+}
+function mapPrintBtn(el) {
+    const par = el.parentNode; if (!par || $('map-print-btn')) return;
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'map-print-btn'; b.setAttribute('aria-label', 'Print udsnit');
+    b.style.cssText = 'position:absolute;right:' + ($('map-compass') ? 72 : 10) + 'px;bottom:10px;z-index:1000;height:52px;padding:0 14px;border-radius:26px;background:#fff;border:2px solid rgba(0,0,0,.25);color:#12233F;display:flex;align-items:center;gap:6px;font:900 13px system-ui';
+    b.innerHTML = '<i class="fa-solid fa-print" style="font-size:18px"></i><span>Print</span>'; b.onclick = () => { PR.on ? prStop() : prStart(); };
+    par.appendChild(b); if (window.L && L.DomEvent) L.DomEvent.disableClickPropagation(b);
+}
+function prStart() {
+    const el = $('map-canvas'), par = el && el.parentNode, map = MP.map; if (!el || !map || PR.on) return;
+    try { mapRotStop(); } catch (e) { /* ignore */ }
+    const m = mapCur(); if (!PR.title && m) PR.title = ''; PR.on = true;
+    const fr = document.createElement('div'); fr.id = 'map-pframe'; par.appendChild(fr);
+    const pn = document.createElement('div'); pn.id = 'map-print-panel'; pn.style.cssText = 'position:absolute;left:8px;right:8px;bottom:8px;z-index:1001;background:#0f172a;border:1px solid #334155;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:9px;max-height:60%;overflow:auto';
+    pn.innerHTML = prPanelHtml(); par.appendChild(pn); if (window.L && L.DomEvent) { L.DomEvent.disableClickPropagation(pn); L.DomEvent.disableScrollPropagation(pn); }
+    const bt = $('map-print-btn'); if (bt) bt.style.display = 'none'; const cb = $('map-compass'); if (cb) cb.style.display = 'none';
+    map.on('moveend zoomend resize', prUpdate); prUpdate();
+}
+function prStop() {
+    PR.on = false; const map = MP.map; if (map) map.off('moveend zoomend resize', prUpdate);
+    ['map-pframe', 'map-print-panel'].forEach(id => { const e = $(id); if (e) e.remove(); });
+    const bt = $('map-print-btn'); if (bt) bt.style.display = ''; const cb = $('map-compass'); if (cb) cb.style.display = '';
+}
+function prRgb(c) { const m = /^#?([0-9a-f]{6})$/i.exec(String(c || '')); if (!m) return [0, 0, 0]; const n = parseInt(m[1], 16), r = (n >> 16) & 255, g = (n >> 8) & 255, bl = n & 255; if (0.299 * r + 0.587 * g + 0.114 * bl > 215) return [0, 0, 0]; return [r, g, bl].map(v => +(v / 255).toFixed(3)); }
+function prVector(doc, V, A, b, sx) {
+    const H = doc.H, f = v => v.toFixed(2), X = v => b.x + (v - A.x0) * sx, Y = v => H - (b.y + (v - A.y0) * sx), ops = doc.cur.ops;
+    ops.push('q ' + f(b.x) + ' ' + f(H - b.y - b.h) + ' ' + f(b.w) + ' ' + f(b.h) + ' re W n 1 J 1 j 0.3 w');
+    const byC = new Map(), texts = [], dots = [];
+    for (const o of V.items) {
+        if (o.x1 < A.x0 || o.x0 > A.x1 || o.y1 < A.y0 || o.y0 > A.y1 || V.hidden.has(o.li)) continue;
+        if (o.t === 0) {
+            let s = ''; for (let i = 0; i < o.px.length; i++) s += f(X(o.px[i])) + ' ' + f(Y(o.py[i])) + (i ? ' l ' : ' m ');
+            s += o.z ? 'h S' : 'S'; (byC.get(o.ci) || byC.set(o.ci, []).get(o.ci)).push(s);
+        } else if (o.t === 1) { if (o.sz * sx >= 2.2 && texts.length < 9000) texts.push(o); }
+        else dots.push(o);
+    }
+    byC.forEach((arr, ci) => { const c = prRgb(V.C[ci]); ops.push(c.join(' ') + ' RG'); for (let i = 0; i < arr.length; i += 400) ops.push(arr.slice(i, i + 400).join('\n')); });
+    texts.forEach(o => { const c = prRgb(V.C[o.ci]), sz = Math.min(o.sz * sx * 0.95, 400), cs = Math.cos(o.rot), sn = Math.sin(o.rot);
+        ops.push(c.join(' ') + ' rg BT /F1 ' + f(sz) + ' Tf ' + [cs, sn, -sn, cs].map(v => v.toFixed(4)).join(' ') + ' ' + f(X(o.x)) + ' ' + f(Y(o.y)) + ' Tm ' + pdfStr(o.tx) + ' Tj ET'); });
+    dots.forEach(o => { const c = prRgb(V.C[o.ci]); ops.push(c.join(' ') + ' rg ' + f(X(o.x) - 0.6) + ' ' + f(Y(o.y) - 0.6) + ' 1.2 1.2 re f'); });
+    ops.push('Q');
+}
+async function prTileImg(T, k, x, y) {
+    const path = mapTilePath(T, k, x, y); let pr = MP.tc.get(path);
+    if (!pr) { pr = sb.storage.from(MB).download(path).then(r => { if (r.error || !r.data) throw r.error || new Error('flise'); return URL.createObjectURL(r.data); }); MP.tc.set(path, pr); pr.catch(() => { if (MP.tc.get(path) === pr) MP.tc.delete(path); }); }
+    let u; try { u = await pr; } catch (e) { return null; }
+    return await new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = u; });
+}
+async function prRaster(doc, m, A, b) {
+    const aw = A.x1 - A.x0, tw = Math.min(5200, Math.round(b.w / 72 * 200)), th = Math.round(tw * b.h / b.w), ks = tw / aw;
+    const cv = document.createElement('canvas'); cv.width = tw; cv.height = th; const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, tw, th); g.imageSmoothingQuality = 'high';
+    const T = m.tiles && m.tiles.base ? m.tiles : null; let missing = 0;
+    if (T) {
+        const k = Math.max(0, Math.min(T.n, Math.ceil(Math.log2(ks)) + T.n)), lv = Math.pow(2, k - T.n), span = (T.size || 512) / lv;
+        const x0 = Math.max(0, Math.floor(A.x0 / span)), x1 = Math.min(T.nx[k] - 1, Math.floor(A.x1 / span)), y0 = Math.max(0, Math.floor(A.y0 / span)), y1 = Math.min(T.ny[k] - 1, Math.floor(A.y1 / span)), jobs = [];
+        for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) jobs.push([tx, ty]);
+        for (let i = 0; i < jobs.length; i += 6) await Promise.all(jobs.slice(i, i + 6).map(async ([tx, ty]) => { const im = await prTileImg(T, k, tx, ty); if (!im) { missing++; return; } g.drawImage(im, (tx * span - A.x0) * ks, (ty * span - A.y0) * ks, im.width / lv * ks, im.height / lv * ks); }));
+    } else {
+        let im = null; try { const r = await sb.storage.from(MB).download(m.file_path); if (r.data) im = await createImageBitmap(r.data); } catch (e) { /* ignore */ }
+        if (!im) { try { const u = await mapSignedUrl(m), r = await fetch(u); im = await createImageBitmap(await r.blob()); } catch (e) { /* ignore */ } }
+        if (!im) throw new Error('Tegningen kunne ikke hentes til print.');
+        const sc = im.width / m.width; g.drawImage(im, A.x0 * sc, A.y0 * sc, aw * sc, (A.y1 - A.y0) * sc, 0, 0, tw, th);
+    }
+    const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.9)); if (!blob) throw new Error('Billedet kunne ikke laves.');
+    doc.image(new Uint8Array(await blob.arrayBuffer()), b.x, b.y, b.w, b.h); return missing;
+}
+function prArrow(doc, cx, cy, ang) {   // nordpil: ang = grader med uret fra "op"
+    const H = doc.H, f = v => v.toFixed(2), r = 16, a = ang * Math.PI / 180, d = [Math.sin(a), -Math.cos(a)], n = [-d[1], d[0]];
+    const P = (u, v) => [cx + d[0] * u + n[0] * v, cy + d[1] * u + n[1] * v];
+    const t = P(r, 0), l = P(-r * 0.7, -r * 0.55), rr = P(-r * 0.7, r * 0.55), mid = P(-r * 0.3, 0);
+    doc.rect(cx - r - 6, cy - r - 12, 2 * r + 12, 2 * r + 20, { fill: [255, 255, 255] });
+    doc.cur.ops.push('0 0 0 rg ' + f(t[0]) + ' ' + f(H - t[1]) + ' m ' + f(l[0]) + ' ' + f(H - l[1]) + ' l ' + f(mid[0]) + ' ' + f(H - mid[1]) + ' l ' + f(rr[0]) + ' ' + f(H - rr[1]) + ' l h f');
+    doc.text(cx, cy - r - 12 + 1, 'N', { size: 9, bold: true, align: 'center' });
+}
+function prScaleBar(doc, x, y, ppm, sx) {
+    const m1 = ppm * sx;   // pt pr. meter
+    const cand = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000]; let L = cand[0]; for (const c of cand) { if (c * m1 <= 150) L = c; }
+    const w = L * m1; if (w < 12) return;
+    doc.rect(x - 4, y - 14, w + 44, 28, { fill: [255, 255, 255] });
+    doc.rect(x, y, w / 2, 5, { fill: [0, 0, 0], stroke: [0, 0, 0], lw: 0.4 }); doc.rect(x + w / 2, y, w / 2, 5, { fill: [255, 255, 255], stroke: [0, 0, 0], lw: 0.4 });
+    doc.text(x, y - 11, '0', { size: 7, align: 'center' }); doc.text(x + w / 2, y - 11, String(L / 2).replace('.', ','), { size: 7, align: 'center' }); doc.text(x + w, y - 11, L + ' m', { size: 7, align: 'center' });
+}
+async function prBuild() {
+    const m = mapCur(), b = prBox(PR.size, PR.land), A = prArea(), ppm = mapPpm(), sx = b.w / (A.x1 - A.x0), V = MP.vec;
+    const doc = new PdfDoc({ landscape: PR.land, size: PR.size }); let missing = 0;
+    doc.noFooter = true;
+    if (V) prVector(doc, V, A, b, sx); else missing = await prRaster(doc, m, A, b);
+    try { if (typeof mapMarkPrint === 'function') mapMarkPrint(doc, A, b, sx); } catch (e) { console.error('mark', e); }
+    const fit = !V ? mapFitOf(m) : null, north = V ? 0 : (fit ? mapNorthAng(fit, m) : null);
+    if (north != null) prArrow(doc, b.x + b.w - 30, b.y + 44, north);
+    if (ppm) prScaleBar(doc, b.x + 22, b.y + b.h - 18, ppm, sx);
+    const n = prScaleN(A, b, ppm), x0 = PR_M, yT = b.y + b.h, pr = mapProj();
+    doc.rect(x0, PR_M, b.w, b.h + PR_TB, { stroke: [0, 0, 0], lw: 1 }); doc.line(x0, yT, x0 + b.w, yT, { color: [0, 0, 0], lw: 0.8 });
+    const sag = pr ? ((pr.case_number ? pr.case_number + ' – ' : '') + pr.name) : '', ttl = (PR.title || '').trim() || m.name;
+    doc.text(x0 + 8, yT + 6, 'Sag', { size: 6.5, color: [110, 110, 110] }); doc.text(x0 + 8, yT + 14, sag, { size: 10, bold: true });
+    doc.text(x0 + 8, yT + 31, ttl + (m.version ? ' · ' + m.version : ''), { size: 9 });
+    doc.text(x0 + 8, yT + 45, 'Udsnit af tegningen "' + m.name + '"', { size: 7, color: [110, 110, 110] });
+    const cx = x0 + b.w * 0.52; doc.line(cx - 8, yT, cx - 8, yT + PR_TB, { color: [0, 0, 0], lw: 0.5 });
+    doc.text(cx, yT + 6, 'Målestok', { size: 6.5, color: [110, 110, 110] }); doc.text(cx, yT + 14, n ? '1:' + prNice(n) + ' (' + PR.size.toUpperCase() + ')' : 'Ikke målfast', { size: 10, bold: true });
+    doc.text(cx, yT + 31, 'Dato', { size: 6.5, color: [110, 110, 110] }); doc.text(cx, yT + 39, new Date().toLocaleDateString('da-DK', { day: '2-digit', month: '2-digit', year: 'numeric' }), { size: 9 });
+    const cx2 = x0 + b.w * 0.72; doc.line(cx2 - 8, yT, cx2 - 8, yT + PR_TB, { color: [0, 0, 0], lw: 0.5 });
+    doc.text(cx2, yT + 6, 'Udarbejdet af', { size: 6.5, color: [110, 110, 110] }); doc.text(cx2, yT + 14, reportCompany(), { size: 9, bold: true });
+    doc.text(cx2, yT + 31, (S.profile && S.profile.full_name) || '', { size: 8 }); doc.text(cx2, yT + 45, 'Genereret af UniSjak.dk', { size: 6.5, color: [110, 110, 110] });
+    if (S.logo && S.logo.bytes) doc.image(S.logo.bytes, x0 + b.w - 88, yT + 5, 80, PR_TB - 10);
+    return { bytes: doc.build(), name: 'UniSjak_Udsnit_' + safeName(m.name) + '_' + PR.size.toUpperCase() + '.pdf', missing };
+}
+async function prGo(how) {
+    if (PR.busy || !PR.on) return; PR.busy = true; toast('Laver PDF …', 'info');
+    try {
+        const r = await prBuild(); if (r.missing) toast('Nogle dele af tegningen kunne ikke hentes (ingen forbindelse?). De er hvide på printet.', 'info');
+        const file = new File([r.bytes], r.name, { type: 'application/pdf' });
+        if (how === 'share' && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: r.name }); } catch (e) { if (!e || e.name !== 'AbortError') throw e; } }
+        else if (how === 'open') { const u = URL.createObjectURL(file); const w = window.open(u, '_blank'); if (!w) saveBytes(r.bytes, 'application/pdf', r.name); setTimeout(() => URL.revokeObjectURL(u), 60000); }
+        else { saveBytes(r.bytes, 'application/pdf', r.name); toast('PDF hentet: ' + r.name, 'ok'); }
+    } catch (e) { fail(e); } finally { PR.busy = false; }
+}
 async function mapDraw(m, fit, setup) {
     const el = $('map-canvas'); if (!el || typeof L === 'undefined') return;
     const T = m.tiles && m.tiles.base ? m.tiles : null; let url = null;
@@ -13602,6 +13756,7 @@ async function mapDraw(m, fit, setup) {
     if (MP.me) mapMe();
     if (T && T.feat) mapVecInit(m, T, map, el, setup).catch(e => console.error('vec', e));
     if (!setup && fit && isTouchDevice() && typeof DeviceOrientationEvent !== 'undefined') mapCompassBtn(el, fit);
+    if (!setup) mapPrintBtn(el);
     if (!setup && !MP.sa) setTimeout(() => { mapOfflinePrefetch(m).catch(() => {}); }, 2500);
     setTimeout(() => { try { map.invalidateSize(); } catch (e) { /* ignore */ } }, 200);
 }
