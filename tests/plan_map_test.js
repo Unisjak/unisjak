@@ -6,10 +6,12 @@ const FAKE = smoke.match(/const FAKE_SUPABASE = `([\s\S]*?)`;\n\n\(async/)[1];
 await p.route('**/*', r => { const u = r.request().url(); if (u.startsWith('file://')) return r.continue(); if (u.includes('supabase-js')) return r.fulfill({ contentType: 'application/javascript', body: FAKE }); if (u.endsWith('.js') || u.includes('tailwindcss')) return r.fulfill({ contentType: 'application/javascript', body: 'window.L=undefined;' }); return r.fulfill({ status: 200, contentType: 'text/css', body: '' }); });
 await p.goto('file:///home/claude/unisjak/index.html');await p.waitForTimeout(1500);
 const o=await p.evaluate(async()=>{
- const r={}; S.session={user:{id:'u1'}}; S.profile={id:'u1',role:'admin',company_id:'c1',active:true};
+ const r={}; window.__t=1; S.session={user:{id:'u1'}}; S.profile={id:'u1',role:'admin',company_id:'c1',active:true};
  const ln=(x0,y0,x1,y1,i)=>({t:0,li:0,ci:0,z:0,ty:0,r:0,bk:-1,i,px:new Float64Array([x0,x1]),py:new Float64Array([y0,y1]),x0:Math.min(x0,x1),x1:Math.max(x0,x1),y0:Math.min(y0,y1),y1:Math.max(y0,y1)});
  const tx=(s,x,y)=>({t:1,li:0,ci:0,ty:0,bk:-1,x,y,sz:4,rot:0,tx:s,x0:x,x1:x+20,y0:y-4,y1:y});
- const items=[ln(0,0,200,0,0),ln(200,0,400,0,1),tx('87432',10,-5),tx('87433',390,-5)];
+ const ring=(cx,cy,r)=>{const a=[],b=[];for(let i=0;i<16;i++){const q=i/16*6.283;a.push(cx+r*Math.cos(q));b.push(cy+r*Math.sin(q))}return {px:new Float64Array(a),py:new Float64Array(b)}};
+ const well=(cx,cy,i)=>Object.assign({t:0,li:0,ci:0,z:1,ty:0,r:1,bk:-1,i,x0:cx-3,x1:cx+3,y0:cy-3,y1:cy+3},ring(cx,cy,3));
+ const items=[ln(0,0,200,0,0),ln(200,0,400,0,1),tx('87432',10,-5),tx('87433',390,-5),well(600,300,4),tx('90001',606,296)];
  const ins=[]; sb.from=()=>({insert:row=>{ins.push(row);return {select:()=>({single:async()=>({data:{id:'c9',...row},error:null})})}}});
  const map={getZoom:()=>0,getSize:()=>({x:1000,y:600}),containerPointToLatLng:a=>({lng:a[0],lat:-a[1]})};
  MP.list=[{id:'m1',width:1000,height:1000,project_id:'p1'}];MP.cur='m1';S.currentProject='p1'; S.projects=[{id:'p1',name:'P'}];
@@ -22,5 +24,5 @@ const o=await p.evaluate(async()=>{
  r.row=ins[0]&&{items:ins[0].map_items,len:ins[0].map_len,pos:ins[0].map_pos,crew:ins[0].crew_id,trade:ins[0].trade_id};
  r.planSet=[...MP.vec.planSet]; r.info=vecPlanHtml(MP.vec,items[0]).replace(/<[^>]+>/g,'|').replace(/\|+/g,'|');
  const cv=document.createElement('canvas');cv.width=1000;cv.height=600; Object.assign(MP.vec,{cv,tl:null}); vecDraw(); r.drawn=true;
- return r;});
+ MP.vec.psel.clear(); MK.tool='prog'; MP.vec.assets=null; try{ progPick({latlng:{lng:601,lat:-301}}); }catch(e){ r.err=String(e.stack).slice(0,300); } r.wellSel=[...MP.vec.psel]; r.assets=(vecAssets(MP.vec)||[]).length; r.lastToast=(document.getElementById('toast')||{}).innerText; progPlanForm(); await new Promise(r=>setTimeout(r,200)); const nn=document.getElementById('pp-note'); r.wnote=nn&&nn.value; r.boxes=document.querySelectorAll('#map-planform').length; r.zones=U.zones.length; r.mp=MP.vec.psel.size; return r;});
 console.log(JSON.stringify(o),errs);await b.close();})();

@@ -13527,6 +13527,10 @@ const vecIsLine = o => o.t === 0 && !o.z && o.px.length >= 2;
 function progPick(ev) {
     const V = MP.vec; if (!V) return toast('Tegningen er ikke klar endnu.', 'info'); if (!V.psel) V.psel = new Set(); if (!V.done) V.done = new Set();
     const map = V.map, s = Math.pow(2, map.getZoom()), px = ev.latlng.lng, py = -ev.latlng.lat, tol = 28 / s, cand = [];
+    try {   // brønde først: tryk i/ved brønden eller dens nummer vælger brønden
+        const A = vecAssets(V).filter(a => !V.hidden.has(a.o.li)).map(a => ({ a, d: Math.max(0, Math.hypot(a.cx - px, a.cy - py) - Math.max(a.o.x1 - a.o.x0, a.o.y1 - a.o.y0) / 2) })).filter(c => c.d < 16 / s);
+        if (A.length) { const mn = Math.min(...A.map(c => c.d)), hit = A.filter(c => c.d <= mn + 3 / s).map(c => c.a.o.i); if (hit.every(i => V.psel.has(i))) hit.forEach(i => V.psel.delete(i)); else hit.forEach(i => V.psel.add(i)); progPanel(); V.sched(); return; }
+    } catch (e) { /* ignore */ }
     for (const o of V.items) {
         if (o.t !== 0 || o.px.length < 2 || V.hidden.has(o.li) || px < o.x0 - tol || px > o.x1 + tol || py < o.y0 - tol || py > o.y1 + tol) continue;
         let d = 1e18; for (let i = 1; i < o.px.length; i++) d = Math.min(d, vecSegDist(px, py, o.px[i - 1], o.py[i - 1], o.px[i], o.py[i]));
@@ -13571,12 +13575,13 @@ function progPanel() {
     const V = MP.vec, el = $('map-canvas'), par = el && el.parentNode; let pn = $('map-prog');
     if (MK.tool !== 'prog' || !V || !V.psel) { if (pn) pn.remove(); if (V && V.psel && V.psel.size) { V.psel.clear(); V.sched(); } return; }
     if (!pn) { pn = document.createElement('div'); pn.id = 'map-prog'; pn.style.cssText = 'position:absolute;left:8px;right:8px;bottom:8px;z-index:1001;background:#0f172a;border:1px solid #334155;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;max-width:440px'; par.appendChild(pn); if (window.L && L.DomEvent) { L.DomEvent.disableClickPropagation(pn); L.DomEvent.disableScrollPropagation(pn); } }
-    let sel = 0, nd = 0, tot = 0; V.psel.forEach(i => { const o = V.items[i]; if (!o) return; sel += vecLen(V, o); if (V.done.has(i)) nd++; });
+    let sel = 0, nd = 0, tot = 0; V.psel.forEach(i => { const o = V.items[i]; if (!o) return; if (vecIsLine(o)) sel += vecLen(V, o); if (V.done.has(i)) nd++; });
     V.items.forEach(o => { if (V.done.has(o.i) && vecIsLine(o)) tot += vecLen(V, o); });
+    let nw = 0; V.psel.forEach(i => { const o = V.items[i]; if (o && o.z) nw++; });
     const n = V.psel.size, allDone = n > 0 && nd === n, fm = v => Math.round(v).toLocaleString('da-DK') + ' m';
     const b = (t, js, c, grow) => `<button type="button" onclick="${js}" style="flex:${grow ? 2 : 1};padding:12px 10px;border-radius:10px;font:800 14px system-ui;color:#fff;background:${c}">${t}</button>`;
     const whole = V.pwhole !== false;
-    pn.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div style="font:700 13px system-ui;color:#e2e8f0">${n ? fm(sel) + ' valgt' + (nd && !allDone ? ' (' + nd + ' allerede lavet)' : allDone ? ' · allerede lavet' : '') : 'Tryk på en ledning'}<span style="color:#94a3b8;font-weight:600"> · lavet i alt ${fm(tot)}</span></div>` +
+    pn.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div style="font:700 13px system-ui;color:#e2e8f0">${n ? (sel >= 1 ? fm(sel) : '') + (nw ? (sel >= 1 ? ' + ' : '') + nw + (nw === 1 ? ' brønd' : ' brønde') : '') + ' valgt' + (nd && !allDone ? ' (' + nd + ' allerede lavet)' : allDone ? ' · allerede lavet' : '') : 'Tryk på en ledning'}<span style="color:#94a3b8;font-weight:600"> · lavet i alt ${fm(tot)}</span></div>` +
         `<button type="button" onclick="MP.vec.pwhole=MP.vec.pwhole===false;progPanel()" style="padding:6px 9px;border-radius:8px;font:700 11px system-ui;background:${whole ? '#334155' : '#1e293b'};color:#e2e8f0;border:1px solid #475569;white-space:nowrap">${whole ? '✓ ' : ''}Hele strækningen</button></div>` +
         (n ? `<div style="display:flex;gap:6px">${allDone ? '' : b('Markér lavet', 'progSave(true)', '#EA580C', true)}${nd ? b('Fjern lavet', 'progSave(false)', allDone ? '#B91C1C' : '#475569', allDone) : ''}${hasPlan() ? b('Planlæg', 'progPlanForm()', '#0369A1') : ''}${b('Fortryd', 'MP.vec.psel.clear();progPanel();MP.vec.sched()', '#334155')}</div>` : '');
 }
@@ -13606,9 +13611,10 @@ function progPlanForm() {
         const zones = U.zones.filter(z => z.project_id === mapProjectId() && z.active !== false), trades = U.trades.filter(t => t.active !== false), crews = U.crews.filter(c => c.active !== false);
         if (!zones.length || !trades.length) return toast('Opret først en etape og fag under Planlægning.', 'info');
         let len = 0, x0 = 1e18, x1 = -1e18, y0 = 1e18, y1 = -1e18; const items = [...V.psel], labs = [];
-        items.forEach(i => { const o = V.items[i]; if (!o) return; len += vecLen(V, o); x0 = Math.min(x0, o.x0); x1 = Math.max(x1, o.x1); y0 = Math.min(y0, o.y0); y1 = Math.max(y1, o.y1); });
+        items.forEach(i => { const o = V.items[i]; if (!o) return; if (vecIsLine(o)) len += vecLen(V, o); x0 = Math.min(x0, o.x0); x1 = Math.max(x1, o.x1); y0 = Math.min(y0, o.y0); y1 = Math.max(y1, o.y1); });
         V.items.forEach(o => { if (o.t === 1 && VEC_NUM.test(o.tx) && o.x >= x0 - 30 && o.x <= x1 + 30 && o.y >= y0 - 30 && o.y <= y1 + 30) labs.push(VEC_NUM.exec(o.tx)[0]); });
-        const uniq = [...new Set(labs)], title = 'Ledning' + (uniq.length >= 2 ? ' ' + uniq[0] + '–' + uniq[uniq.length - 1] : '') + ', ' + Math.round(len) + ' m';
+        if (len < 1) { try { vecAssets(V); const own = items.map(i => V.assetBy.get(V.items[i])).filter(a => a && a.label).map(a => a.label); if (own.length) labs.splice(0, labs.length, ...own); } catch (e) { /* ignore */ } }
+        const uniq = [...new Set(labs)], wells = items.filter(i => V.items[i] && V.items[i].z).length, title = len < 1 && wells ? 'Brønd' + (uniq.length ? ' ' + uniq.slice(0, 4).join(', ') : wells > 1 ? 'e (' + wells + ')' : '') : 'Ledning' + (uniq.length >= 2 ? ' ' + uniq[0] + '–' + uniq[uniq.length - 1] : '') + ', ' + Math.round(len) + ' m' + (wells ? ' + ' + wells + (wells === 1 ? ' brønd' : ' brønde') : '');
         let d = new Date(); do { d = addDays(d, 1); } while (d.getDay() === 0 || d.getDay() === 6);
         const box = document.createElement('div'); box.id = 'map-planform'; box.style.cssText = 'position:absolute;left:8px;right:8px;bottom:8px;z-index:1002;max-width:440px;background:#0f172a;border:1px solid #334155;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;color:#e2e8f0';
         const sel = (id, opts) => `<select id="${id}" class="inp">${opts}</select>`;
