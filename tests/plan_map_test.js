@@ -1,0 +1,26 @@
+const { chromium } = require('/opt/node22/lib/node_modules/playwright');
+const fs = require('fs');
+const smoke = fs.readFileSync(__dirname + '/smoke.js', 'utf8');
+const FAKE = smoke.match(/const FAKE_SUPABASE = `([\s\S]*?)`;\n\n\(async/)[1];
+(async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
+await p.route('**/*', r => { const u = r.request().url(); if (u.startsWith('file://')) return r.continue(); if (u.includes('supabase-js')) return r.fulfill({ contentType: 'application/javascript', body: FAKE }); if (u.endsWith('.js') || u.includes('tailwindcss')) return r.fulfill({ contentType: 'application/javascript', body: 'window.L=undefined;' }); return r.fulfill({ status: 200, contentType: 'text/css', body: '' }); });
+await p.goto('file:///home/claude/unisjak/index.html');await p.waitForTimeout(1500);
+const o=await p.evaluate(async()=>{
+ const r={}; S.session={user:{id:'u1'}}; S.profile={id:'u1',role:'admin',company_id:'c1',active:true};
+ const ln=(x0,y0,x1,y1,i)=>({t:0,li:0,ci:0,z:0,ty:0,r:0,bk:-1,i,px:new Float64Array([x0,x1]),py:new Float64Array([y0,y1]),x0:Math.min(x0,x1),x1:Math.max(x0,x1),y0:Math.min(y0,y1),y1:Math.max(y0,y1)});
+ const tx=(s,x,y)=>({t:1,li:0,ci:0,ty:0,bk:-1,x,y,sz:4,rot:0,tx:s,x0:x,x1:x+20,y0:y-4,y1:y});
+ const items=[ln(0,0,200,0,0),ln(200,0,400,0,1),tx('87432',10,-5),tx('87433',390,-5)];
+ const ins=[]; sb.from=()=>({insert:row=>{ins.push(row);return {select:()=>({single:async()=>({data:{id:'c9',...row},error:null})})}}});
+ const map={getZoom:()=>0,getSize:()=>({x:1000,y:600}),containerPointToLatLng:a=>({lng:a[0],lat:-a[1]})};
+ MP.list=[{id:'m1',width:1000,height:1000,project_id:'p1'}];MP.cur='m1';S.currentProject='p1'; S.projects=[{id:'p1',name:'P'}];
+ MP.vec={items,L:['x'],C:['#000'],T:[''],B:[],k:2,H:1000,W:1000,ox:0,oy:0,hidden:new Set(),map,sched(){},done:new Set(),psel:new Set([0,1]),plan:[],planSet:new Set(),assets:[],assetBy:new Map()};
+ U.ready=true; U.zones=[{id:'z1',project_id:'p1',name:'Etape 1',active:true}]; U.trades=[{id:'t1',names:{da:'Kloak'},icon:'🔧',active:true}]; U.crews=[{id:'k1',name:'Jans sjak',active:true}]; U.cells=[];
+ const par=document.createElement('div');const el=document.createElement('div');el.id='map-canvas';par.appendChild(el);document.body.appendChild(par);
+ progPlanForm(); await new Promise(r=>setTimeout(r,100));
+ r.form=!!document.getElementById('pp-zone'); r.note=document.getElementById('pp-note').value;
+ document.getElementById('pp-crew').value='k1'; document.getElementById('pp-ok').click(); await new Promise(r=>setTimeout(r,100));
+ r.row=ins[0]&&{items:ins[0].map_items,len:ins[0].map_len,pos:ins[0].map_pos,crew:ins[0].crew_id,trade:ins[0].trade_id};
+ r.planSet=[...MP.vec.planSet]; r.info=vecPlanHtml(MP.vec,items[0]).replace(/<[^>]+>/g,'|').replace(/\|+/g,'|');
+ const cv=document.createElement('canvas');cv.width=1000;cv.height=600; Object.assign(MP.vec,{cv,tl:null}); vecDraw(); r.drawn=true;
+ return r;});
+console.log(JSON.stringify(o),errs);await b.close();})();

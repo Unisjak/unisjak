@@ -10961,6 +10961,8 @@ function renderUgCell() {
     h += ukHtml(e);
     h += `<button type="button" data-act="ug-save" class="w-full brand-orange text-white py-4 rounded-xl font-black text-base">${e.id ? 'Gem' : 'Læg på planen'}</button>`;
     if (e.id) {
+        const mc = U.cells.find(c => c.id === e.id);
+        if (mc && mc.map_id) h += `<button type="button" data-act="ug-onmap" class="w-full bg-sky-900/60 border border-sky-700 text-sky-100 py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-map mr-1.5"></i>Se på kortet${mc.map_len ? ' (' + Math.round(mc.map_len) + ' m)' : ''}</button>`;
         h += `<div class="grid grid-cols-2 gap-2">` +
             `<button type="button" data-act="ug-fill" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-xs font-bold">Kopiér til resten af ugen</button>` +
             `<button type="button" data-act="ug-shift1" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-xs font-bold">Skub 1 dag (etapen, herfra)</button>` +
@@ -12226,6 +12228,7 @@ async function handleAct(act, el) {
         case 'ug-pick-res': { ugSync(); const e = U.edit, i = e.res.indexOf(d.id); if (i >= 0) e.res.splice(i, 1); else e.res.push(d.id); return renderUgCell(); }
         case 'ug-save': return ugSave();
         case 'ug-fill': return ugFill();
+        case 'ug-onmap': return ugShowOnMap();
         case 'ug-shift1': return ugShift1();
         case 'ug-stopopen': { ugSync(); U.edit.stopOpen = true; return renderUgCell(); }
         case 'ug-stop': return ugStop(d.r);
@@ -13438,7 +13441,7 @@ async function mapVecInit(m, T, map, el, setup) {
     const cv = document.createElement('canvas'); cv.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;z-index:399'; el.appendChild(cv);
     const V = MP.vec = Object.assign(F, { map, cv, W: m.width, tl: MP.tl, hidden: new Set(), sel: null, raf: 0, last: null });
     const sched = () => { if (V.raf) return; V.raf = requestAnimationFrame(() => { V.raf = 0; if (MP.vec === V) try { vecDraw(); } catch (e) { console.error('vecDraw', e); } }); };
-    V.sched = sched; map.on('move zoom resize moveend zoomend viewreset', sched); try { vecKsLinks(V); } catch (e) { console.error('ks', e); } vecProgLoad(V, m); sched(); try { mapPins(); } catch (e) { /* ignore */ }
+    V.sched = sched; map.on('move zoom resize moveend zoomend viewreset', sched); try { vecKsLinks(V); } catch (e) { console.error('ks', e); } vecProgLoad(V, m); vecPlanLoad(V, m); sched(); try { mapPins(); } catch (e) { /* ignore */ }
     const box = (id, css) => { const d = document.createElement('div'); d.id = id; d.style.cssText = css; (el.parentNode || el).appendChild(d); if (window.L && L.DomEvent) { L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); } return d; };
     const lb = box('map-lay-btn', 'position:absolute;top:10px;right:10px;z-index:1000');
     lb.innerHTML = '<button type="button" id="map-lay-toggle" style="background:#fff;border:2px solid rgba(0,0,0,.25);border-radius:10px;padding:10px 14px;font:800 13px system-ui;color:#12233F">Lag</button>';
@@ -13575,7 +13578,56 @@ function progPanel() {
     const whole = V.pwhole !== false;
     pn.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div style="font:700 13px system-ui;color:#e2e8f0">${n ? fm(sel) + ' valgt' + (nd && !allDone ? ' (' + nd + ' allerede lavet)' : allDone ? ' · allerede lavet' : '') : 'Tryk på en ledning'}<span style="color:#94a3b8;font-weight:600"> · lavet i alt ${fm(tot)}</span></div>` +
         `<button type="button" onclick="MP.vec.pwhole=MP.vec.pwhole===false;progPanel()" style="padding:6px 9px;border-radius:8px;font:700 11px system-ui;background:${whole ? '#334155' : '#1e293b'};color:#e2e8f0;border:1px solid #475569;white-space:nowrap">${whole ? '✓ ' : ''}Hele strækningen</button></div>` +
-        (n ? `<div style="display:flex;gap:6px">${allDone ? '' : b('Markér lavet', 'progSave(true)', '#EA580C', true)}${nd ? b('Fjern lavet', 'progSave(false)', allDone ? '#B91C1C' : '#475569', allDone) : ''}${b('Fortryd', 'MP.vec.psel.clear();progPanel();MP.vec.sched()', '#334155')}</div>` : '');
+        (n ? `<div style="display:flex;gap:6px">${allDone ? '' : b('Markér lavet', 'progSave(true)', '#EA580C', true)}${nd ? b('Fjern lavet', 'progSave(false)', allDone ? '#B91C1C' : '#475569', allDone) : ''}${hasPlan() ? b('Planlæg', 'progPlanForm()', '#0369A1') : ''}${b('Fortryd', 'MP.vec.psel.clear();progPanel();MP.vec.sched()', '#334155')}</div>` : '');
+}
+/* ---- Planlægning fra kortet: strækninger knyttes til en plancelle (etape + fag + dag) ---- */
+function ugShowOnMap(cellId) {
+    const id = cellId || (U.edit && U.edit.id), c = U.cells.find(x => x.id === id); if (!c || !c.map_id) return;
+    const pos = c.map_pos || {}; closeModal('modal-ucell');
+    MP.deep = { m: c.map_id, x: +pos.x || 0, y: +pos.y || 0, z: -1, h: [], p: c.project_id, t: Date.now() };
+    S.currentProject = c.project_id; MP.loadedFor = null; MP.cur = c.map_id;
+    if (mapPcMode()) switchPcView('map'); else switchTab('map');
+}
+async function vecPlanLoad(V, m) {
+    V.plan = []; V.planSet = new Set(); const today = fmtDate(addDays(new Date(), -1));
+    try { const r = await sb.from('plan_cells').select('id,work_date,trade_id,crew_id,note,status,map_items,map_len,map_pos,zone_id').eq('map_id', m.id).gte('work_date', today).limit(2000); if (!r.error) V.plan = r.data || []; } catch (e) { /* ignore */ }
+    V.plan.forEach(c => (c.map_items || []).forEach(i => V.planSet.add(i))); V.sched && V.sched();
+}
+const prDk = d => { const t = parseDate(d); return DAYS_SHORT[(t.getDay() + 6) % 7] + ' ' + t.getDate() + '/' + (t.getMonth() + 1); };
+function vecPlanHtml(V, o) {
+    const cs = (V.plan || []).filter(c => (c.map_items || []).includes(o.i)); if (!cs.length) return '';
+    const row = (a, b) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-top:1px solid #eee"><span style="color:#667">${a}</span><b style="text-align:right">${b}</b></div>`;
+    return cs.map(c => row('Planlagt', esc(prDk(c.work_date) + ' · ' + tradeName(tradeOf(c.trade_id)) + (c.crew_id && crewOf(c.crew_id) ? ' · ' + crewOf(c.crew_id).name : ''))) + (c.note ? row('Note', esc(c.note)) : '')).join('');
+}
+function progPlanForm() {
+    const V = MP.vec, m = mapCur(); if (!V || !V.psel || !V.psel.size || !m) return;
+    const go = async () => {
+        if (!U.ready) { try { await loadUg(); } catch (e) { /* ignore */ } }
+        const zones = U.zones.filter(z => z.project_id === mapProjectId() && z.active !== false), trades = U.trades.filter(t => t.active !== false), crews = U.crews.filter(c => c.active !== false);
+        if (!zones.length || !trades.length) return toast('Opret først en etape og fag under Planlægning.', 'info');
+        let len = 0, x0 = 1e18, x1 = -1e18, y0 = 1e18, y1 = -1e18; const items = [...V.psel], labs = [];
+        items.forEach(i => { const o = V.items[i]; if (!o) return; len += vecLen(V, o); x0 = Math.min(x0, o.x0); x1 = Math.max(x1, o.x1); y0 = Math.min(y0, o.y0); y1 = Math.max(y1, o.y1); });
+        V.items.forEach(o => { if (o.t === 1 && VEC_NUM.test(o.tx) && o.x >= x0 - 30 && o.x <= x1 + 30 && o.y >= y0 - 30 && o.y <= y1 + 30) labs.push(VEC_NUM.exec(o.tx)[0]); });
+        const uniq = [...new Set(labs)], title = 'Ledning' + (uniq.length >= 2 ? ' ' + uniq[0] + '–' + uniq[uniq.length - 1] : '') + ', ' + Math.round(len) + ' m';
+        let d = new Date(); do { d = addDays(d, 1); } while (d.getDay() === 0 || d.getDay() === 6);
+        const box = document.createElement('div'); box.id = 'map-planform'; box.style.cssText = 'position:absolute;left:8px;right:8px;bottom:8px;z-index:1002;max-width:440px;background:#0f172a;border:1px solid #334155;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;color:#e2e8f0';
+        const sel = (id, opts) => `<select id="${id}" class="inp">${opts}</select>`;
+        box.innerHTML = `<div style="font:800 14px system-ui">Planlæg strækning</div><div style="font:600 12px system-ui;color:#94a3b8">${esc(title)}</div>` +
+            sel('pp-zone', zones.map(z => `<option value="${z.id}">${esc(z.name)}</option>`).join('')) + sel('pp-trade', trades.map(t => `<option value="${t.id}">${esc((t.icon || '') + ' ' + tradeName(t))}</option>`).join('')) +
+            `<input id="pp-date" type="date" class="inp" value="${fmtDate(d)}">` + sel('pp-crew', '<option value="">Intet sjak</option>' + crews.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')) +
+            `<input id="pp-note" maxlength="140" class="inp" value="${esc(title)}" placeholder="Note">` +
+            `<div style="display:flex;gap:6px"><button type="button" id="pp-ok" style="flex:2;padding:12px;border-radius:10px;font:800 14px system-ui;color:#fff;background:#EA580C">Læg på planen</button><button type="button" id="pp-x" style="flex:1;padding:12px;border-radius:10px;font:800 14px system-ui;color:#fff;background:#334155">Annullér</button></div>`;
+        const par = $('map-canvas').parentNode; par.appendChild(box); if (window.L && L.DomEvent) { L.DomEvent.disableClickPropagation(box); L.DomEvent.disableScrollPropagation(box); }
+        $('pp-x').onclick = () => box.remove();
+        $('pp-ok').onclick = async () => {
+            const date = $('pp-date').value; if (!date) return toast('Vælg en dato.', 'info');
+            const row = { company_id: S.profile.company_id, project_id: mapProjectId(), zone_id: $('pp-zone').value, work_date: date, trade_id: $('pp-trade').value, crew_id: $('pp-crew').value || null, note: ($('pp-note').value || '').trim().slice(0, 140) || null, created_by: myId(), map_id: m.id, map_items: items, map_len: Math.round(len * 10) / 10, map_pos: { x: Math.round((x0 + x1) / 2), y: Math.round((y0 + y1) / 2) } };
+            if (U.cells.some(c => c.zone_id === row.zone_id && c.work_date === row.work_date && c.trade_id === row.trade_id)) return toast('Det fag er allerede på planen den dag i den etape. Vælg en anden dag eller et andet fag.', 'info');
+            const r = await sb.from('plan_cells').insert(row).select().single(); if (r.error) return fail(r.error);
+            mergeRow(U.cells, r.data); V.plan.push(r.data); (r.data.map_items || []).forEach(i => V.planSet.add(i)); V.psel.clear(); box.remove(); progPanel(); V.sched(); toast('Lagt på planen: ' + prDk(date), 'ok'); try { scheduleRender(); } catch (e) { /* ignore */ }
+        };
+    };
+    go();
 }
 const vecNorm = t => String(t || '').toLowerCase().replace(/\s+/g, '');
 function vecFind(q) {
@@ -13650,12 +13702,18 @@ function vecDraw() {
             }
             if (o.t === 0) {
                 const dn = V.done && V.done.has(o.i), ps = V.psel && V.psel.has(o.i);
-                g.strokeStyle = ps ? '#FACC15' : dn ? '#FF5500' : V.C[o.ci]; if (dn || ps) g.lineWidth = 4.5;
-                g.beginPath(); for (let i = 0; i < o.px.length; i++) { const a = X(o.px[i]), b = Y(o.py[i]); if (i) g.lineTo(a, b); else g.moveTo(a, b); } if (o.z) g.closePath(); g.stroke(); if (dn || ps) g.lineWidth = 1.3;
+                const pl = !dn && !ps && V.planSet && V.planSet.has(o.i);
+                g.strokeStyle = ps ? '#FACC15' : dn ? '#FF5500' : pl ? '#0284C7' : V.C[o.ci]; if (dn || ps || pl) g.lineWidth = 4.5; if (pl) g.setLineDash([9, 6]);
+                g.beginPath(); for (let i = 0; i < o.px.length; i++) { const a = X(o.px[i]), b = Y(o.py[i]); if (i) g.lineTo(a, b); else g.moveTo(a, b); } if (o.z) g.closePath(); g.stroke(); if (dn || ps || pl) g.lineWidth = 1.3; if (pl) g.setLineDash([]);
             }
             else if (o.t === 1) { const fs = o.sz * s; if (fs < 6 || fs > 300 || nt > 3500) continue; nt++; g.save(); g.translate(X(o.x), Y(o.y)); g.rotate(-o.rot); g.fillStyle = V.C[o.ci]; g.font = fs + 'px sans-serif'; g.fillText(o.tx, 0, 0); g.restore(); }
             else { g.fillStyle = V.C[o.ci]; g.beginPath(); g.arc(X(o.x), Y(o.y), 2.4, 0, 6.3); g.fill(); }
         }
+    }
+    if (active && V.plan && V.plan.length && z >= -3) {   // planlagte strækninger: dato og fag ved strækningen
+        g.font = '700 12px system-ui'; g.textBaseline = 'middle';
+        for (const c of V.plan) { const p = c.map_pos; if (!p || p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1) continue; const t = prDk(c.work_date) + ' ' + tradeName(tradeOf(c.trade_id)), w = g.measureText(t).width + 12, px = X(p.x), py = Y(p.y); g.fillStyle = '#0284C7'; g.fillRect(px - w / 2, py - 11, w, 22); g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(t, px, py); }
+        g.textAlign = 'start'; g.textBaseline = 'alphabetic';
     }
     for (const O of ovOn) {   // tegning lagt ovenpå (samme koordinatsystem, regnet om via Øst/Nord)
         const F = O.F, r = V.k / F.k, bx = (F.ox - V.ox) * V.k, by = V.H - (F.oy - V.oy) * V.k - F.H * r;
@@ -13709,7 +13767,7 @@ function vecInfoHtml(o, px, py) {
     const near = []; for (const t of V.items) { if (t.t !== 1 || V.hidden.has(t.li) || t === o) continue; const d = Math.hypot(t.x - px, t.y - py) / k; if (d <= 6) near.push([d, t]); }
     near.sort((a, b) => a[0] - b[0]);
     if (near.length) h += row('Tekster i nærheden', near.slice(0, 5).map(a => esc(a[1].tx) + ' <span style="color:#889;font-weight:400">(' + a[0].toFixed(1).replace('.', ',') + ' m)</span>').join('<br>'));
-    h += vecKsHtml(V, o);
+    h += vecKsHtml(V, o); h += vecPlanHtml(V, o);
     const E = V.ox + px / k, N = V.oy + (V.H - py) / k;
     h += row('Øst / Nord' + (V.crs ? ' (' + esc((GEO.NAMES[V.crs] || V.crs).replace('ETRS89 / ', '')) + ')' : ''), dk(E) + '<br>' + dk(N));
     h += `<div style="font-size:11px;color:#889;margin-top:6px">Lagnavn og tegning kommer fra DWG-filen. Mål og diameter er aflæst fra tegnede elementer.</div>`;
