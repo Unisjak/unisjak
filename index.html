@@ -13256,6 +13256,7 @@ function mapTeardown() {
     try { mapRotStop(true); } catch (e) { /* ignore */ }
     PR.on = false; MK.tool = null; MK.layer = null; MK.tmp = null;
     if (MP.map) { try { MP.map.remove(); } catch (e) { /* ignore */ } }
+    { const pp = $('map-prog'); if (pp) pp.remove(); }
     MP.map = null; MP.layer = null; MP.ctrlLayer = null; MP.meLayer = null; MP.vec = null; MP.tl = null;
     if (MP.pickMap) { try { MP.pickMap.remove(); } catch (e) { /* ignore */ } MP.pickMap = null; }
     const pk = $('map-pick'); if (pk) pk.remove();
@@ -13417,7 +13418,7 @@ const VEC_TY = { LINE: 'Linje', LWPOLYLINE: 'Polylinje', POLYLINE: 'Polylinje', 
 function vecParse(j) {
     const k = j.k, H = j.H, items = [];
     for (const it of j.I) {
-        const o = { t: it[0], li: it[1], ci: it[2] };
+        const o = { t: it[0], li: it[1], ci: it[2], i: items.length };
         if (o.t === 0) {
             o.z = it[3]; o.ty = it[4]; o.r = it[5] / 100; o.bk = it[6]; const a = it[7], n = a.length / 2; o.px = new Float64Array(n); o.py = new Float64Array(n);
             let x0 = 1e300, x1 = -1e300, y0 = 1e300, y1 = -1e300;
@@ -13437,7 +13438,7 @@ async function mapVecInit(m, T, map, el, setup) {
     const cv = document.createElement('canvas'); cv.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;z-index:399'; el.appendChild(cv);
     const V = MP.vec = Object.assign(F, { map, cv, W: m.width, tl: MP.tl, hidden: new Set(), sel: null, raf: 0, last: null });
     const sched = () => { if (V.raf) return; V.raf = requestAnimationFrame(() => { V.raf = 0; if (MP.vec === V) try { vecDraw(); } catch (e) { console.error('vecDraw', e); } }); };
-    V.sched = sched; map.on('move zoom resize moveend zoomend viewreset', sched); try { vecKsLinks(V); } catch (e) { console.error('ks', e); } sched(); try { mapPins(); } catch (e) { /* ignore */ }
+    V.sched = sched; map.on('move zoom resize moveend zoomend viewreset', sched); try { vecKsLinks(V); } catch (e) { console.error('ks', e); } vecProgLoad(V, m); sched(); try { mapPins(); } catch (e) { /* ignore */ }
     const box = (id, css) => { const d = document.createElement('div'); d.id = id; d.style.cssText = css; (el.parentNode || el).appendChild(d); if (window.L && L.DomEvent) { L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); } return d; };
     const lb = box('map-lay-btn', 'position:absolute;top:10px;right:10px;z-index:1000');
     lb.innerHTML = '<button type="button" id="map-lay-toggle" style="background:#fff;border:2px solid rgba(0,0,0,.25);border-radius:10px;padding:10px 14px;font:800 13px system-ui;color:#12233F">Lag</button>';
@@ -13506,13 +13507,68 @@ function vecKsLinks(V) {
     }
     V.ksSig = sig; V.ksOk = true; return A;
 }
-const vecAssetSt = a => !a.pins.length ? 'none' : a.pins.some(x => mapPinColor(x.p) === '#DC2626') ? 'open' : 'ok';
-function vecKsCounts(V) { const c = { ok: 0, open: 0, none: 0 }; (V.assets || []).forEach(a => { c[vecAssetSt(a)]++; }); return c; }
 function vecKsHtml(V, o) {
     const A = vecKsLinks(V), a = V.assetBy && V.assetBy.get(o); if (!a) return '';
     const row = (b, t) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-top:1px solid #eee"><span style="color:#667">${b}</span><b style="text-align:right">${t}</b></div>`;
     if (!a.pins.length) return row('KS', '<span style="font-weight:600;color:#889">Ingen punkter endnu</span>');
     return row('KS-punkter her', a.pins.length) + a.pins.map(x => `<button type="button" onclick="openPhoto('${x.p.id}')" style="display:block;width:100%;text-align:left;padding:8px 0;border-top:1px solid #eee;background:none;font:700 13px system-ui;color:#12233F">#${x.p.num || ''} ${esc(x.p.title || x.p.cat || 'KS')}${x.sure ? '' : ' <span style="color:#B45309;font-weight:600">(usikker)</span>'}<span style="display:block;font:500 11px system-ui;color:#889">${x.p.at ? new Date(x.p.at).toLocaleString('da-DK', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</span></button>`).join('');
+}
+/* ---- Fremdrift: admin vælger linjer (eller hele strækningen mellem brønde) og markerer dem som lavet ---- */
+async function vecProgLoad(V, m) {
+    V.done = new Set(); V.psel = new Set();
+    try { const r = await sb.from('site_map_progress').select('item').eq('map_id', m.id).limit(20000); if (!r.error) (r.data || []).forEach(x => V.done.add(x.item)); else V.progMissing = /site_map_progress|schema cache|relation/i.test(r.error.message || ''); } catch (e) { /* ignore */ }
+    V.sched && V.sched();
+}
+const vecLen = (V, o) => { let l = 0; for (let i = 1; i < o.px.length; i++) l += Math.hypot(o.px[i] - o.px[i - 1], o.py[i] - o.py[i - 1]); return l / (V.k || 1); };
+const vecIsLine = o => o.t === 0 && !o.z && o.px.length >= 2;
+function progPick(ev) {
+    const V = MP.vec; if (!V || !V.psel) return; const map = V.map, s = Math.pow(2, map.getZoom()), px = ev.latlng.lng, py = -ev.latlng.lat, tol = 18 / s; let best = null, bd = tol;
+    for (const o of V.items) {
+        if (!vecIsLine(o) || V.hidden.has(o.li) || px < o.x0 - tol || px > o.x1 + tol || py < o.y0 - tol || py > o.y1 + tol) continue;
+        for (let i = 1; i < o.px.length; i++) { const d = vecSegDist(px, py, o.px[i - 1], o.py[i - 1], o.px[i], o.py[i]); if (d < bd) { bd = d; best = o; } }
+    }
+    if (!best) return; if (V.psel.has(best.i)) V.psel.delete(best.i); else V.psel.add(best.i);
+    progPanel(); V.sched();
+}
+function progNodes(V) {   // endepunkter af åbne linjer, til at følge en strækning fra brønd til brønd
+    if (V.pnodes) return V.pnodes; const c = Math.max(0.3 * V.k, 0.5), N = new Map(), key = (x, y) => Math.round(x / c) + ',' + Math.round(y / c);
+    for (const o of V.items) { if (!vecIsLine(o)) continue; const n = o.px.length; [[o.px[0], o.py[0]], [o.px[n - 1], o.py[n - 1]]].forEach(([x, y], e) => { const k = key(x, y); (N.get(k) || N.set(k, []).get(k)).push({ o, e, x, y }); }); }
+    V.pnodes = { N, key, c }; return V.pnodes;
+}
+function progExpand() {
+    const V = MP.vec; if (!V || !V.psel.size) return; const { N, key, c } = progNodes(V), A = vecAssets(V), k = V.k, byI = new Map(V.items.map(o => [o.i, o])), stop = (x, y) => A.some(a => Math.abs(a.cx - x) < 1.6 * k && Math.abs(a.cy - y) < 1.6 * k);
+    const q = [...V.psel]; let guard = 0;
+    while (q.length && guard++ < 20000) {
+        const o = byI.get(q.pop()); if (!o) continue; const n = o.px.length;
+        for (const [x, y] of [[o.px[0], o.py[0]], [o.px[n - 1], o.py[n - 1]]]) {
+            const bx = Math.round(x / c), by = Math.round(y / c), near = [];
+            for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const e of (N.get((bx + dx) + ',' + (by + dy)) || [])) if (Math.hypot(e.x - x, e.y - y) <= c * 1.2) near.push(e);
+            const others = near.filter(e => e.o !== o && e.o.li === o.li);
+            if (others.length !== 1 || near.filter(e => e.o !== o).length !== 1 || stop(x, y)) continue;   // kryds eller brønd: stop
+            const nx = others[0].o; if (!V.psel.has(nx.i)) { V.psel.add(nx.i); q.push(nx.i); }
+        }
+    }
+    progPanel(); V.sched();
+}
+async function progSave(done) {
+    const V = MP.vec, m = mapCur(); if (!V || !m || !V.psel.size) return; const items = [...V.psel];
+    try {
+        if (done) { const rows = items.filter(i => !V.done.has(i)).map(i => ({ company_id: mapCompanyId(), project_id: mapProjectId(), map_id: m.id, item: i })); for (let a = 0; a < rows.length; a += 500) { const r = await sb.from('site_map_progress').insert(rows.slice(a, a + 500)); if (r.error) throw r.error; } items.forEach(i => V.done.add(i)); }
+        else { for (let a = 0; a < items.length; a += 200) { const r = await sb.from('site_map_progress').delete().eq('map_id', m.id).in('item', items.slice(a, a + 200)); if (r.error) throw r.error; } items.forEach(i => V.done.delete(i)); }
+        toast(done ? 'Markeret som lavet.' : 'Markeringen er fjernet.', 'ok'); V.psel.clear(); progPanel(); V.sched();
+    } catch (e) { fail(e); }
+}
+function progPanel() {
+    const V = MP.vec, el = $('map-canvas'), par = el && el.parentNode; let pn = $('map-prog');
+    if (MK.tool !== 'prog' || !V || !V.psel) { if (pn) pn.remove(); if (V && V.psel && V.psel.size) { V.psel.clear(); V.sched(); } return; }
+    if (!pn) { pn = document.createElement('div'); pn.id = 'map-prog'; pn.style.cssText = 'position:absolute;left:8px;right:8px;bottom:8px;z-index:1001;background:#0f172a;border:1px solid #334155;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;max-width:520px'; par.appendChild(pn); if (window.L && L.DomEvent) { L.DomEvent.disableClickPropagation(pn); L.DomEvent.disableScrollPropagation(pn); } }
+    let sel = 0, doneSel = 0, tot = 0; V.psel.forEach(i => { const o = V.items[i]; if (!o) return; const l = vecLen(V, o); sel += l; if (V.done.has(i)) doneSel += l; });
+    V.items.forEach(o => { if (V.done.has(o.i) && vecIsLine(o)) tot += vecLen(V, o); });
+    const b = (t, js, c, dis) => `<button type="button" onclick="${js}" ${dis ? 'disabled' : ''} style="flex:1;padding:11px 8px;border-radius:10px;font:800 13px system-ui;color:#fff;background:${c};opacity:${dis ? '.4' : '1'}">${t}</button>`;
+    const n = V.psel.size, fm = v => Math.round(v).toLocaleString('da-DK') + ' m';
+    pn.innerHTML = `<div style="font:700 13px system-ui;color:#e2e8f0">${n ? n + ' linjer valgt, ' + fm(sel) : 'Tryk på de linjer, der er lavet'} <span style="color:#94a3b8;font-weight:600">· lavet i alt ${fm(tot)}</span></div>` +
+        `<div style="display:flex;gap:6px">${b('Hele strækningen', 'progExpand()', '#475569', !n)}${b('Ryd valg', 'MP.vec.psel.clear();progPanel();MP.vec.sched()', '#475569', !n)}</div>` +
+        `<div style="display:flex;gap:6px">${b('Markér lavet', 'progSave(true)', '#16A34A', !n)}${b('Fjern lavet', 'progSave(false)', '#B91C1C', !n)}</div>`;
 }
 const vecNorm = t => String(t || '').toLowerCase().replace(/\s+/g, '');
 function vecFind(q) {
@@ -13564,11 +13620,6 @@ function vecLayHtml() {
         }; });
         p.querySelectorAll('input[data-ova]').forEach(c => { c.oninput = () => { const q = V.ov.find(z => z.id === c.dataset.ova); if (q) { q.a = +c.value / 100; V.sched(); } }; });
     }
-    if (V.assets && V.assets.length) {
-        const c = vecKsCounts(V), fl = V.ksFilter || 'all', chip = (k, t, col) => `<button type="button" data-ksf="${k}" style="padding:7px 10px;border-radius:9px;font:800 12px system-ui;border:2px solid ${col};background:${fl === k ? col : '#fff'};color:${fl === k ? '#fff' : '#12233F'}">${t}</button>`;
-        p.insertAdjacentHTML('afterbegin', `<div style="padding-bottom:8px;margin-bottom:8px;border-bottom:2px solid #cbd"><div style="font:900 13px system-ui;margin-bottom:6px">Fremdrift på brønde</div><div style="display:flex;flex-wrap:wrap;gap:6px">${chip('all', 'Med KS ' + (c.ok + c.open), '#16A34A')}${chip('open', 'Åbne ' + c.open, '#DC2626')}${chip('missing', 'Mangler KS ' + c.none, '#7C3AED')}</div><div style="font:600 11px system-ui;color:#667;margin-top:5px">Grøn: KS lavet. Rød: åbent punkt. Lilla stiplet: ingen KS endnu. Tryk igen for at vise alle.</div></div>`);
-        p.querySelectorAll('button[data-ksf]').forEach(b => { b.onclick = () => { V.ksFilter = (V.ksFilter === b.dataset.ksf) ? 'all' : b.dataset.ksf; vecLayHtml(); V.sched(); }; });
-    }
     p.querySelectorAll('input[data-vli]').forEach(c => { c.onchange = () => { const i = +c.dataset.vli; if (c.checked) V.hidden.delete(i); else V.hidden.add(i); V.sel = null; const f = $('map-feat'); if (f) f.style.display = 'none'; V.sched(); }; });
     p.querySelectorAll('button[data-vl]').forEach(b => { b.onclick = () => { if (b.dataset.vl === 'all') V.hidden.clear(); else V.L.forEach((n, i) => V.hidden.add(i)); vecLayHtml(); V.sched(); }; });
 }
@@ -13590,7 +13641,11 @@ function vecDraw() {
                 const cx = Math.round(X(o.x) / 34), cy = Math.round(Y(o.y) / 12), key = cx * 100003 + cy; if (occ.has(key) || nt > 1500) continue; occ.add(key); nt++;
                 g.save(); g.translate(X(o.x), Y(o.y)); g.rotate(-o.rot); g.fillStyle = V.C[o.ci]; g.font = '8px sans-serif'; g.fillText(o.tx, 0, 0); g.restore(); continue;
             }
-            if (o.t === 0) { g.strokeStyle = V.C[o.ci]; g.beginPath(); for (let i = 0; i < o.px.length; i++) { const a = X(o.px[i]), b = Y(o.py[i]); if (i) g.lineTo(a, b); else g.moveTo(a, b); } if (o.z) g.closePath(); g.stroke(); }
+            if (o.t === 0) {
+                const dn = V.done && V.done.has(o.i), ps = V.psel && V.psel.has(o.i);
+                g.strokeStyle = ps ? '#FF5500' : dn ? '#16A34A' : V.C[o.ci]; if (dn || ps) g.lineWidth = 4;
+                g.beginPath(); for (let i = 0; i < o.px.length; i++) { const a = X(o.px[i]), b = Y(o.py[i]); if (i) g.lineTo(a, b); else g.moveTo(a, b); } if (o.z) g.closePath(); g.stroke(); if (dn || ps) g.lineWidth = 1.3;
+            }
             else if (o.t === 1) { const fs = o.sz * s; if (fs < 6 || fs > 300 || nt > 3500) continue; nt++; g.save(); g.translate(X(o.x), Y(o.y)); g.rotate(-o.rot); g.fillStyle = V.C[o.ci]; g.font = fs + 'px sans-serif'; g.fillText(o.tx, 0, 0); g.restore(); }
             else { g.fillStyle = V.C[o.ci]; g.beginPath(); g.arc(X(o.x), Y(o.y), 2.4, 0, 6.3); g.fill(); }
         }
@@ -13608,14 +13663,8 @@ function vecDraw() {
         g.globalAlpha = 1;
     }
     if (active && V.assets && V.ksOk) {   // brønde med KS-punkter får en grøn ring
-        const fl = V.ksFilter || 'all'; g.lineWidth = 3;
-        for (const a of V.assets) {
-            if (a.cx < x0 || a.cx > x1 || a.cy < y0 || a.cy > y1 || V.hidden.has(a.o.li)) continue; const st = vecAssetSt(a);
-            if (fl === 'missing' ? st !== 'none' : fl === 'open' ? st !== 'open' : st === 'none') continue;
-            g.strokeStyle = st === 'none' ? '#7C3AED' : st === 'open' ? '#DC2626' : '#16A34A'; g.setLineDash(st === 'none' ? [5, 4] : []);
-            g.beginPath(); g.arc(X(a.cx), Y(a.cy), st === 'none' ? 12 : 11, 0, 6.3); g.stroke();
-        }
-        g.setLineDash([]);
+        g.strokeStyle = '#16A34A'; g.lineWidth = 3;
+        for (const a of V.assets) { if (!a.pins.length || a.cx < x0 || a.cx > x1 || a.cy < y0 || a.cy > y1 || V.hidden.has(a.o.li)) continue; g.beginPath(); g.arc(X(a.cx), Y(a.cy), 11, 0, 6.3); g.stroke(); }
     }
     const o = V.sel;
     if (o) {
@@ -13804,11 +13853,13 @@ function mkTool(t) {
     if (MK.tool === t) t = null; MK.tool = t; MK.pts = []; if (MK.tmp) MK.tmp.clearLayers();
     document.querySelectorAll('#map-tools [data-mt]').forEach(b => { const on = b.dataset.mt === t; b.style.background = on ? '#FF5500' : '#fff'; b.style.color = on ? '#fff' : '#12233F'; });
     const tx = $('map-tool-text'); if (tx) tx.style.display = t === 'text' ? 'block' : 'none';
-    mkHint({ mal: 'Tryk på tegningen for at sætte målepunkter.', arrow: 'Tryk hvor pilen starter, og derefter hvor den peger hen.', circle: 'Tryk i midten, og derefter på cirklens kant.', text: 'Skriv teksten ovenfor, og tryk på tegningen, hvor den skal stå.', del: 'Tryk på en markering for at slette den.' }[t] || '');
+    mkHint({ prog: 'Tryk på ledningen for at vælge den. Tryk på "Hele strækningen" for at tage alt til næste brønd eller kryds.', mal: 'Tryk på tegningen for at sætte målepunkter.', arrow: 'Tryk hvor pilen starter, og derefter hvor den peger hen.', circle: 'Tryk i midten, og derefter på cirklens kant.', text: 'Skriv teksten ovenfor, og tryk på tegningen, hvor den skal stå.', del: 'Tryk på en markering for at slette den.' }[t] || '');
     if (MP.map) MP.map.getContainer().style.cursor = t ? 'crosshair' : '';
+    progPanel();
 }
 function mkColor() { MK.color = MK_COL[(MK_COL.indexOf(MK.color) + 1) % MK_COL.length]; const b = $('map-tool-col'); if (b) b.style.color = MK.color; }
 async function mkClick(ev) {
+    if (MK.tool === 'prog') return progPick(ev);
     if (MK.tool === 'del') {   // slet: ram den nærmeste markering inden for ca. 30 px (let at ramme med fingeren)
         const map = MP.map; if (!map) return; const s = Math.pow(2, map.getZoom()), tol = 30 / s, x = ev.latlng.lng, y = -ev.latlng.lat; let best = null, bd = tol;
         for (const k of MK.list) {
@@ -13833,7 +13884,7 @@ function mapMarksInit(m, map, el, vec) {
     const mgr = mapMgr() && !MK.missing, d = document.createElement('div'); d.id = 'map-tools';
     d.style.cssText = 'position:absolute;top:' + (vec ? 64 : 10) + 'px;left:' + (isTouchDevice() ? 10 : 56) + 'px;z-index:1000;max-width:calc(100% - 20px)';
     const bt = (k, ic, lb) => `<button type="button" data-mt="${k}" aria-label="${lb}" title="${lb}" onclick="mkTool('${k}')" style="width:46px;height:46px;border-radius:12px;background:#fff;border:2px solid rgba(0,0,0,.25);color:#12233F;font-size:18px"><i class="fa-solid ${ic}"></i></button>`;
-    d.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap">${bt('mal', 'fa-ruler', 'Måle afstand')}${bt('share', 'fa-link', 'Del visning')}${mgr ? bt('arrow', 'fa-arrow-up-right-dots', 'Pil') + bt('circle', 'fa-circle-notch', 'Cirkel') + bt('text', 'fa-font', 'Tekst') + bt('del', 'fa-eraser', 'Slet markering') + `<button type="button" id="map-tool-col" aria-label="Farve" onclick="mkColor()" style="width:46px;height:46px;border-radius:12px;background:#fff;border:2px solid rgba(0,0,0,.25);color:${MK.color};font-size:22px"><i class="fa-solid fa-circle"></i></button>` : ''}</div>` +
+    d.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap">${bt('mal', 'fa-ruler', 'Måle afstand')}${bt('share', 'fa-link', 'Del visning')}${mgr && vec ? bt('prog', 'fa-road', 'Fremdrift: markér lavede strækninger') : ''}${mgr ? bt('arrow', 'fa-arrow-up-right-dots', 'Pil') + bt('circle', 'fa-circle-notch', 'Cirkel') + bt('text', 'fa-font', 'Tekst') + bt('del', 'fa-eraser', 'Slet markering') + `<button type="button" id="map-tool-col" aria-label="Farve" onclick="mkColor()" style="width:46px;height:46px;border-radius:12px;background:#fff;border:2px solid rgba(0,0,0,.25);color:${MK.color};font-size:22px"><i class="fa-solid fa-circle"></i></button>` : ''}</div>` +
         `<input id="map-tool-text" maxlength="60" placeholder="Tekst på kortet" style="display:none;margin-top:6px;width:100%;box-sizing:border-box;background:#fff;border:2px solid rgba(0,0,0,.25);border-radius:10px;padding:10px 12px;font:700 15px system-ui;color:#12233F"><div id="map-tool-hint" style="display:none;margin-top:6px;background:rgba(15,23,42,.92);color:#fff;border-radius:10px;padding:8px 10px;font:700 12px system-ui"></div>`;
     par.appendChild(d); if (window.L && L.DomEvent) { L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); }
     {   // værktøjerne gemmes bag én lille knap (på mobil som standard; på pc husker den valget)
@@ -13978,11 +14029,11 @@ function prVector(doc, V, A, b, sx) {
         if (o.x1 < A.x0 || o.x0 > A.x1 || o.y1 < A.y0 || o.y0 > A.y1 || V.hidden.has(o.li)) continue;
         if (o.t === 0) {
             let s = ''; for (let i = 0; i < o.px.length; i++) s += f(X(o.px[i])) + ' ' + f(Y(o.py[i])) + (i ? ' l ' : ' m ');
-            s += o.z ? 'h S' : 'S'; (byC.get(o.ci) || byC.set(o.ci, []).get(o.ci)).push(s);
+            s += o.z ? 'h S' : 'S'; const ck = V.done && V.done.has(o.i) ? -1 : o.ci; (byC.get(ck) || byC.set(ck, []).get(ck)).push(s);
         } else if (o.t === 1) { if (o.sz * sx >= 1.5 && texts.length < 12000) texts.push(o); }
         else dots.push(o);
     }
-    byC.forEach((arr, ci) => { const c = prRgb(V.C[ci]); ops.push(c.join(' ') + ' RG'); for (let i = 0; i < arr.length; i += 400) ops.push(arr.slice(i, i + 400).join('\n')); });
+    byC.forEach((arr, ci) => { const c = ci === -1 ? [0.086, 0.639, 0.29] : prRgb(V.C[ci]); ops.push(c.join(' ') + ' RG'); for (let i = 0; i < arr.length; i += 400) ops.push(arr.slice(i, i + 400).join('\n')); });
     texts.forEach(o => { const c = prRgb(V.C[o.ci]), sz = Math.min(o.sz * sx * 0.95, 400), cs = Math.cos(o.rot), sn = Math.sin(o.rot);
         ops.push(c.join(' ') + ' rg BT /F1 ' + f(sz) + ' Tf ' + [cs, sn, -sn, cs].map(v => v.toFixed(4)).join(' ') + ' ' + f(X(o.x)) + ' ' + f(Y(o.y)) + ' Tm ' + pdfStr(o.tx) + ' Tj ET'); });
     dots.forEach(o => { const c = prRgb(V.C[o.ci]); ops.push(c.join(' ') + ' rg ' + f(X(o.x) - 0.6) + ' ' + f(Y(o.y) - 0.6) + ' 1.2 1.2 re f'); });
