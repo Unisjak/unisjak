@@ -1492,12 +1492,12 @@ function applyIndustry() {
     { const tb = $('ks-tilsyn-bar'); if (tb) tb.classList.toggle('hidden', !(ks && isTilsyn())); }
     const kpiCard = $('pc-kpi-ks').parentElement;
     set(kpiCard, ks);
-    kpiCard.parentElement.classList.toggle('grid-cols-4', ks);
-    kpiCard.parentElement.classList.toggle('grid-cols-3', !ks);
+    { const hc = $('pc-kpi-hours') && $('pc-kpi-hours').closest('[role=button]'); set(hc, tm); const n = 2 + (ks ? 1 : 0) + (tm ? 1 : 0); kpiCard.parentElement.classList.toggle('grid-cols-4', n === 4); kpiCard.parentElement.classList.toggle('grid-cols-3', n === 3); kpiCard.parentElement.classList.toggle('grid-cols-2', n === 2); }
     set($('pc-map-card').parentElement, ks);
     set($('pc-map-card'), hasMap());
     const tableCard = $('pc-week-table-body').closest('div[class*="col-span-"]');
-    if (tableCard) { tableCard.classList.toggle('col-span-7', ks); tableCard.classList.toggle('col-span-12', !ks); }
+    if (tableCard) { tableCard.classList.toggle('col-span-7', ks); tableCard.classList.toggle('col-span-12', !ks); tableCard.style.display = tm ? '' : 'none'; }   // uden timer-modul: ingen ugeoversigt, kortet fylder i stedet
+    { const kc = $('pc-map-card').parentElement; kc.classList.toggle('col-span-5', tm); kc.classList.toggle('col-span-12', !tm); const ls = $('pc-overview-ks-list'); if (ls) { ls.classList.toggle('max-h-48', tm); ls.classList.toggle('overflow-y-auto', tm); ls.classList.toggle('grid', !tm); ls.classList.toggle('grid-cols-2', !tm); ls.classList.toggle('gap-2', !tm); } }
     if (!ks && S.pcView === 'ks') switchPcView('overview');
     if (!mat && S.pcView === 'materials') switchPcView('overview');
     if (!ks && (S.mobTab === 'ks')) switchTab('home');
@@ -2835,7 +2835,7 @@ function renderPhotos() {
         `<div class="p-3.5 space-y-1"><p class="text-xs font-bold text-white line-clamp-2">${esc(photoHead(p, 'Ingen beskrivelse'))}</p>${photoMeta(p, 'orange')}<span class="text-[10px] text-gray-500">${whenLabel(p.created_at)}</span>${gpsBlock(p)}</div></div>`
     ).join('') : '<p class="col-span-3 text-xs text-gray-500 py-8 text-center">Ingen KS-punkter endnu.</p>';
 
-    $('pc-overview-ks-list').innerHTML = ks.length ? ks.slice(0, 4).map(p =>
+    $('pc-overview-ks-list').innerHTML = ks.length ? ks.slice(0, myOn('time') ? 4 : 8).map(p =>
         `<div data-act="open-photo" data-id="${p.id}" class="flex items-center space-x-3 bg-gray-900/70 p-2 rounded-xl border border-gray-800 cursor-pointer hover:border-orange-500/50">${photoThumb(p, 'w-10 h-10 rounded-lg object-cover shrink-0', 'fa-clipboard-check', 'orange')}` +
         `<div class="flex-1 min-w-0"><p class="text-xs font-bold text-white truncate">#${nums[p.id]} (${esc(userName(p.user_id))}): ${esc(photoHead(p, 'Uden tekst'))}</p><span class="text-[10px] text-gray-500">${whenLabel(p.created_at)}</span></div></div>`
     ).join('') : '<p class="text-xs text-gray-500 text-center py-3">Ingen KS-punkter endnu.</p>';
