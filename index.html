@@ -4729,7 +4729,7 @@ function staffBadge(p) {
 }
 function draftControls(p) {
     const inv = openInviteOf(p.id);
-    return `<div class="mt-2 space-y-2"><div class="flex gap-2"><input data-f="dr-email-${p.id}" type="text" inputmode="email" autocapitalize="none" class="inp flex-1" placeholder="Telefon eller e-mail" value="${esc(inv ? showId(inv.email) : '')}">` +
+    return `<div class="mt-2 space-y-2"><div class="flex gap-2"><input data-f="dr-email-${p.id}" type="text" inputmode="email" autocapitalize="none" class="inp flex-1" placeholder="Telefon eller e-mail" value="${esc(inv ? showId(inv.email) : (p.phone || ''))}">` +
         `<button data-act="draft-invite" data-user="${p.id}" class="brand-orange text-white px-4 rounded-xl font-black text-sm">${inv ? 'Send igen' : 'Inviter'}</button></div>` +
         `<button data-act="draft-sms" data-user="${p.id}" class="w-full bg-emerald-700 text-white py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-comment-sms mr-2"></i>Send invitation på SMS</button>` +
         `<button data-act="draft-delete" data-user="${p.id}" class="w-full bg-gray-900 border border-gray-700 text-red-400 py-2 rounded-xl text-xs font-bold">Fjern kladde</button></div>`;
