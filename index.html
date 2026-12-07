@@ -7008,6 +7008,7 @@ function taskModalDyn() {
         (t.done ? `<button type="button" data-act="tk-reopen" class="bg-gray-800 border border-gray-600 text-gray-100 py-3.5 rounded-xl text-sm font-black"><i class="fa-solid fa-rotate-left mr-1.5"></i>Genåbn opgave</button>`
             : `<button type="button" data-act="tk-finish" class="bg-emerald-950/60 border-2 border-emerald-500 text-emerald-300 py-3.5 rounded-xl text-sm font-black"><i class="fa-solid fa-check mr-1.5"></i>${isGuest() ? 'Markér som udført' : 'Afslut opgave'}</button>`) +
         (isGuest() ? '' : `<button type="button" data-act="tk-delete" class="${E.delArm ? 'bg-red-600 text-white' : 'bg-gray-900 border border-red-900/70 text-red-400'} py-3.5 rounded-xl text-sm font-black"><i class="fa-solid fa-trash mr-1.5"></i>${E.delArm ? 'Tryk igen for at slette' : 'Slet opgave'}</button>`) + `</div>`;
+    if (!isGuest()) h += `<button type="button" data-act="tk-gem" class="w-full bg-emerald-600 text-white py-4 rounded-xl text-base font-black"><i class="fa-solid fa-floppy-disk mr-2"></i>Gem</button>`;
     $('tk-foot').innerHTML = h;
     renderVoiceBoxes();
 }
@@ -12357,6 +12358,7 @@ async function handleAct(act, el) {
         case 'del-item': return delItem(d.id);
         case 'task-assign': { const set = S.taskAssign[d.src]; if (!set) return; toggleAssign(set, d.user); return renderTasks(); }
         case 'edit-assign': { if (!S.editTask) return; toggleAssign(S.editTask.set, d.user); $('tk-assignees').innerHTML = tkAssignHtml(); return tkSave(); }
+        case 'tk-gem': { if (S.editTask) { try { if ($('tk-items').value.trim()) await tkAddItem(); await tkSave(); await tkSaveDesc(); } catch (e) { return fail(e); } } closeModal('modal-task'); toast('Gemt', 'ok'); return; }
         case 'tk-finish': case 'tk-reopen': case 'tk-delete': return taskModalAct(act);
         case 'task-new': return openNewTask();
         case 'tk-upd-photo': { const f = $('tk-upd-file'); if (f) { f.value = ''; f.click(); } return; }
