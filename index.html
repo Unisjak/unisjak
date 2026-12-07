@@ -2118,7 +2118,7 @@ async function offWarm(paths) {   // henter de nyeste billeder i baggrunden, så
     const worker = async () => { while (i < todo.length) { const p = todo[i++]; OFF.warmed.add(p); try { await fetch(S.urls[p].url); } catch (e) { /* ignore */ } } };
     await Promise.all([worker(), worker(), worker()]);
 }
-window.addEventListener('online', () => { offGoOnline(); });
+window.addEventListener('online', () => { offGoOnline(); try { mapAutoSoon(4000); } catch (e) { /* */ } });
 window.addEventListener('offline', () => { offBar(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { offBar(); if (navigator.onLine && !S.offline) outboxFlush(); } else offSnapshot(); });
 setInterval(() => { if (S.started && navigator.onLine && !S.offline) { outboxFlush(); offSnapshot(); } }, 30000);
@@ -2271,7 +2271,7 @@ async function startApp() {
         ensureRange('time', addDays(mon, -84), addDays(mon, 34))
     ]);
     pickInitialProject();
-    S.started = true; applyGlobalSettings();
+    S.started = true; applyGlobalSettings(); try { mapAutoSoon(7000); } catch (e) { /* */ }
     try {
         if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then(async reg => {
             if (reg.active) reg.active.postMessage({ type: 'cache-shell' });   // sørg for, at siden ligger klar til brug uden net
@@ -2628,6 +2628,7 @@ function changeProject(val) {
     if (!val || !proj(val)) return;
     S.currentProject = val;
     try { localStorage.setItem('unisjak_project', val); } catch (e) {}
+    try { mapAutoSoon(5000); } catch (e) { /* */ }
     const c = mapCenter();
     [mobileMap, pcMap].forEach(m => { if (m) m.setView([c.lat, c.lng], 16); });
     lastMapSig = '';
@@ -13185,9 +13186,20 @@ function mapReadyInner(busy) {
     return `<button type="button" onclick="mapReady()" class="w-full text-left flex items-center gap-3 text-white font-black"><i class="fa-solid fa-cloud-arrow-down text-sky-300 text-2xl"></i><span class="min-w-0"><span class="block">Gør klar uden net</span><span class="block text-xs font-normal text-gray-400">Henter tegninger og data, så alt virker uden dækning</span></span></button>`;
 }
 const mapReadyHtml = () => `<div id="map-rdy" class="bg-card border border-card rounded-2xl p-4">${mapReadyInner(null)}</div>`;
-async function mapReady() {
+/* Automatisk klar-uden-net: hentes stille i baggrunden, når appen starter eller får net igen – højst hver 12. time pr. sag, ikke på langsomt net eller datasparer */
+async function mapAutoReady() {
+    try {
+        if (MP.rdyBusy || !S.started || MP.sa || !hasMap()) return;
+        const pr = curProj(); if (!pr || !navigator.onLine || S.offline) return;
+        const cn = navigator.connection || {}; if (cn.saveData || /^(slow-2g|2g|3g)$/.test(cn.effectiveType || '')) return;
+        const r = mapRdyGet(pr.id); if (r && Date.now() - new Date(r.at).getTime() < 12 * 3600e3) return;
+        await mapReady(true);
+    } catch (e) { /* stille */ }
+}
+const mapAutoSoon = ms => { clearTimeout(mapAutoSoon.t); mapAutoSoon.t = setTimeout(mapAutoReady, ms || 6000); };
+async function mapReady(silent) {
     const pid = ((mapProj() || {}).id || null); if (!pid || MP.rdyBusy) return;
-    if (!navigator.onLine || S.offline) return toast('Du skal have net for at gøre klar. Prøv igen, når du har dækning.', 'info');
+    if (!navigator.onLine || S.offline) return silent ? undefined : toast('Du skal have net for at gøre klar. Prøv igen, når du har dækning.', 'info');
     MP.rdyBusy = true; const box = () => $('map-rdy'), show = b => { const e = box(); if (e) e.innerHTML = mapReadyInner(b); };
     let fail = 0;
     try {
@@ -13196,8 +13208,8 @@ async function mapReady() {
         for (let i = 0; i < list.length; i++) { show({ pct: 10 + Math.round(80 * i / Math.max(1, list.length)), txt: 'Tegning ' + (i + 1) + ' af ' + list.length + ': ' + list[i].name }); fail += (await mapOfflinePrefetch(list[i], true)) || 0; }
         show({ pct: 95, txt: 'Gemmer på telefonen…' }); offSnapshot(); await new Promise(r => setTimeout(r, 1900));
         try { localStorage.setItem(mapRdyKey(pid), JSON.stringify({ at: new Date().toISOString(), maps: list.length, pts: (S.photos || []).filter(x => x.project_id === pid).length })); } catch (e) { /* ignore */ }
-        toast(fail ? 'Klar, men ' + fail + ' filer kunne ikke hentes. Prøv Opdatér med bedre dækning.' : 'Klar. Du kan nu arbejde uden dækning.', fail ? 'info' : 'ok');
-    } catch (e) { toast('Kunne ikke gøre klar. Prøv igen.', 'error'); }
+        if (!silent || fail) toast(fail ? 'Klar, men ' + fail + ' filer kunne ikke hentes. Prøv Opdatér med bedre dækning.' : 'Klar. Du kan nu arbejde uden dækning.', fail ? 'info' : 'ok');
+    } catch (e) { if (!silent) toast('Kunne ikke gøre klar. Prøv igen.', 'error'); }
     MP.rdyBusy = false; show(null);
 }
 function mapRender() {
