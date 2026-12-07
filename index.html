@@ -447,7 +447,7 @@
             <div id="auth-msg" class="hidden text-sm font-bold rounded-xl p-3"></div>
 
             <div id="auth-form-login" class="space-y-4">
-                <div><label class="lbl">E-mail eller telefonnummer</label><input type="text" inputmode="email" autocapitalize="none" id="login-email" autocomplete="username" placeholder="din@email.dk eller 12 34 56 78" class="inp"></div>
+                <div><label class="lbl">E-mail eller telefonnummer</label><input type="text" inputmode="email" autocapitalize="none" id="login-email" autocomplete="username" placeholder="din@email.dk eller telefonnummer" class="inp"></div>
                 <div><label class="lbl">Adgangskode</label><input type="password" id="login-password" autocomplete="current-password" placeholder="••••••••" class="inp" onkeydown="if(event.key==='Enter') doLogin(document.getElementById('btn-login'))"></div>
                 <button id="btn-login" onclick="doLogin(this)" class="w-full brand-orange text-white py-4 rounded-xl font-black text-base shadow-lg active:scale-98 transition">Log ind</button>
                 <button onclick="doForgot()" class="w-full text-xs text-gray-400 hover:text-white underline py-1">Glemt adgangskode?</button>
@@ -1247,7 +1247,7 @@
             <div id="emp-n-rolewrap"><span class="lbl">Rolle</span><div id="emp-n-roles" class="grid grid-cols-3 gap-2"></div></div>
             <div id="emp-n-projwrap" class="hidden"><span class="lbl">Sager (vælg mindst én)</span><div id="emp-n-projs" class="space-y-2"></div></div>
             <p id="emp-n-guesthint" class="hidden text-xs text-violet-300 bg-violet-950/30 border border-violet-800/50 rounded-xl p-3">Gæstebrugere er til eksterne samarbejdspartnere. De ser kun opgaver, de er tildelt, og kan dokumentere arbejdet med billeder, kommentar og status.</p>
-            <div><label class="lbl">E-mail eller telefonnummer (valgfri)</label><input id="emp-n-email" type="text" inputmode="email" autocapitalize="none" class="inp" autocomplete="off" placeholder="navn@firma.dk eller 12 34 56 78"></div>
+            <div><label class="lbl">E-mail eller telefonnummer (valgfri)</label><input id="emp-n-email" type="text" inputmode="email" autocapitalize="none" class="inp" autocomplete="off" placeholder="navn@firma.dk eller telefonnummer"></div>
             <div><label class="lbl">Sprog</label><select id="emp-n-lang" class="inp"></select></div>
             <p id="emp-n-limit" class="text-xs font-bold text-amber-300"></p>
             <button type="button" id="emp-n-save" data-act="emp-create" class="w-full brand-orange text-white py-4 rounded-xl font-black text-base">Opret</button>
