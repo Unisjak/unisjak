@@ -1,0 +1,22 @@
+const { chromium } = require('/opt/node22/lib/node_modules/playwright');
+const fs = require('fs');
+const smoke = fs.readFileSync(__dirname + '/smoke.js', 'utf8');
+const FAKE = smoke.match(/const FAKE_SUPABASE = `([\s\S]*?)`;\n\n\(async/)[1];
+(async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
+await p.route('**/*', r => { const u = r.request().url(); if (u.startsWith('file://')) return r.continue(); if (u.includes('supabase-js')) return r.fulfill({ contentType: 'application/javascript', body: FAKE }); if (u.endsWith('.js') || u.includes('tailwindcss')) return r.fulfill({ contentType: 'application/javascript', body: 'window.L=undefined;' }); return r.fulfill({ status: 200, contentType: 'text/css', body: '' }); });
+await p.goto('file:///home/claude/unisjak/index.html');await p.waitForTimeout(1500);
+const o=await p.evaluate(async()=>{
+ const r={}; const ring=(cx,cy,rad)=>{const n=24,a=[];for(let i=0;i<n;i++){const t=i/n*6.283;a.push(cx+rad*Math.cos(t),cy+rad*Math.sin(t))}return a};
+ const mkC=(cx,cy)=>({t:0,li:0,ci:0,z:1,ty:0,r:1,bk:-1,px:new Float64Array(ring(cx,cy,2).filter((v,i)=>i%2==0)),py:new Float64Array(ring(cx,cy,2).filter((v,i)=>i%2==1)),x0:cx-2,x1:cx+2,y0:cy-2,y1:cy+2});
+ const tx=(s,x,y)=>({t:1,li:0,ci:0,ty:0,bk:-1,x,y,sz:4,rot:0,tx:s,x0:x,x1:x+20,y0:y-4,y1:y});
+ const items=[mkC(300,300),tx('85004',300,292),mkC(310,300),tx('85005',310,292),mkC(700,700),tx('85100',708,696)];
+ MP.vec={items,L:['TA_G_RGN_BronT'],C:['#000'],T:['CIRCLE'],B:[],k:2,H:1000,W:1000,ox:0,oy:0,hidden:new Set(),sched(){},map:{},ksOk:false};
+ const ctrl=[[0,0,55.5045,9.5],[1000,0,55.5045,9.507924],[1000,1000,55.5,9.507924],[0,1000,55.5,9.5]].map(a=>({px:a[0],py:a[1],lat:a[2],lng:a[3]}));
+ MP.list=[{id:'m1',name:'x',width:1000,height:1000,tiles:null,ctrl}]; MP.cur='m1'; S.currentProject='p1';
+ const fit=mapFitOf(mapCur()); const L1=fit.toLL(700,700), L2=fit.toLL(305,300);
+ MP.sa={pts:[{id:'a',lat:L1.lat,lng:L1.lng,title:'Rør',note:'',category:'ks'},{id:'b',lat:L2.lat,lng:L2.lng,title:'Tæt på to',note:'',category:'ks'},{id:'c',lat:L2.lat,lng:L2.lng,title:'Brønd 85005 ok',note:'',category:'ks'}]};
+ const A=vecKsLinks(MP.vec); r.assets=A.length; r.labels=A.map(a=>a.label);
+ r.pins=A.map(a=>a.pins.map(x=>x.p.id+(x.sure?'':'?')));
+ r.html=vecKsHtml(MP.vec,A[2].o).replace(/<[^>]+>/g,'|').replace(/\|+/g,'|').slice(0,100);
+ return r;});
+console.log(JSON.stringify(o),errs);await b.close();})();

@@ -13437,7 +13437,7 @@ async function mapVecInit(m, T, map, el, setup) {
     const cv = document.createElement('canvas'); cv.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;z-index:399'; el.appendChild(cv);
     const V = MP.vec = Object.assign(F, { map, cv, W: m.width, tl: MP.tl, hidden: new Set(), sel: null, raf: 0, last: null });
     const sched = () => { if (V.raf) return; V.raf = requestAnimationFrame(() => { V.raf = 0; if (MP.vec === V) try { vecDraw(); } catch (e) { console.error('vecDraw', e); } }); };
-    V.sched = sched; map.on('move zoom resize moveend zoomend viewreset', sched); sched();
+    V.sched = sched; map.on('move zoom resize moveend zoomend viewreset', sched); try { vecKsLinks(V); } catch (e) { console.error('ks', e); } sched(); try { mapPins(); } catch (e) { /* ignore */ }
     const box = (id, css) => { const d = document.createElement('div'); d.id = id; d.style.cssText = css; (el.parentNode || el).appendChild(d); if (window.L && L.DomEvent) { L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); } return d; };
     const lb = box('map-lay-btn', 'position:absolute;top:10px;right:10px;z-index:1000');
     lb.innerHTML = '<button type="button" id="map-lay-toggle" style="background:#fff;border:2px solid rgba(0,0,0,.25);border-radius:10px;padding:10px 14px;font:800 13px system-ui;color:#12233F">Lag</button>';
@@ -13475,6 +13475,42 @@ async function mapTxtInit(m, map, el) {
     };
     q.oninput = run; q.onfocus = () => { if (q.value) run(); };
     q.onkeydown = ev => { if (ev.key === 'Enter') { const b = res.querySelector('[data-fi]'); if (b) b.click(); ev.preventDefault(); } };
+}
+/* ---- Brøndkort: kobler KS-punkter til brønde i tegningen (nummer i teksten først, ellers nærmeste ud fra GPS) ---- */
+const VEC_NUM = /\d{4,6}/;
+function vecAssets(V) {
+    if (V.assets) return V.assets;
+    const k = V.k || 1, texts = V.items.filter(o => o.t === 1 && VEC_NUM.test(o.tx)), A = [];
+    for (const o of V.items) {
+        if (o.t !== 0 || !o.z || !(o.r > 0 || /br[øo]nd|bron/i.test(V.L[o.li] || ''))) continue;
+        const cx = (o.x0 + o.x1) / 2, cy = (o.y0 + o.y1) / 2; let best = null, bd = 5 * k;
+        for (const t of texts) { if (Math.abs(t.x - cx) > bd || Math.abs(t.y - cy) > bd) continue; const d = Math.hypot(t.x - cx, t.y - cy); if (d < bd) { bd = d; best = t; } }
+        A.push({ o, cx, cy, label: best ? (VEC_NUM.exec(best.tx) || [''])[0] : '', tx: best, pins: [] });
+    }
+    V.assetBy = new Map(); A.forEach(a => { V.assetBy.set(a.o, a); if (a.tx) V.assetBy.set(a.tx, a); });
+    V.assets = A; return A;
+}
+function vecKsLinks(V) {
+    const m = mapCur(), fit = m && mapFitOf(m), sig = mapPinSig(); if (!fit) return [];
+    if (V.ksSig === sig && V.ksOk) return V.assets || [];
+    const A = vecAssets(V); A.forEach(a => { a.pins = []; }); const k = V.k || 1, tol = 6 * k, amb = 2 * k;
+    for (const p of mapPts().list) {
+        const txt = (p.title || '') + ' ' + (p.note || ''), nums = txt.match(/\d{4,6}/g) || []; let done = false;
+        for (const a of A) if (a.label && nums.includes(a.label)) { a.pins.push({ p, sure: true }); done = true; }
+        if (done) continue;
+        const q = fit.toPx(p.lat, p.lng), c = [];
+        for (const a of A) { const d = Math.hypot(a.cx - q.px, a.cy - q.py); if (d <= tol) c.push({ a, d }); }
+        c.sort((x, y) => x.d - y.d); if (!c.length) continue;
+        const sure = !c[1] || c[1].d - c[0].d >= amb;
+        c.filter(z => z.d - c[0].d < amb).forEach(z => z.a.pins.push({ p, sure, d: z.d / k }));
+    }
+    V.ksSig = sig; V.ksOk = true; return A;
+}
+function vecKsHtml(V, o) {
+    const A = vecKsLinks(V), a = V.assetBy && V.assetBy.get(o); if (!a) return '';
+    const row = (b, t) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-top:1px solid #eee"><span style="color:#667">${b}</span><b style="text-align:right">${t}</b></div>`;
+    if (!a.pins.length) return row('KS', '<span style="font-weight:600;color:#889">Ingen punkter endnu</span>');
+    return row('KS-punkter her', a.pins.length) + a.pins.map(x => `<button type="button" onclick="openPhoto('${x.p.id}')" style="display:block;width:100%;text-align:left;padding:8px 0;border-top:1px solid #eee;background:none;font:700 13px system-ui;color:#12233F">#${x.p.num || ''} ${esc(x.p.title || x.p.cat || 'KS')}${x.sure ? '' : ' <span style="color:#B45309;font-weight:600">(usikker)</span>'}<span style="display:block;font:500 11px system-ui;color:#889">${x.p.at ? new Date(x.p.at).toLocaleString('da-DK', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</span></button>`).join('');
 }
 const vecNorm = t => String(t || '').toLowerCase().replace(/\s+/g, '');
 function vecFind(q) {
@@ -13564,6 +13600,10 @@ function vecDraw() {
         }
         g.globalAlpha = 1;
     }
+    if (active && V.assets && V.ksOk) {   // brønde med KS-punkter får en grøn ring
+        g.strokeStyle = '#16A34A'; g.lineWidth = 3;
+        for (const a of V.assets) { if (!a.pins.length || a.cx < x0 || a.cx > x1 || a.cy < y0 || a.cy > y1 || V.hidden.has(a.o.li)) continue; g.beginPath(); g.arc(X(a.cx), Y(a.cy), 11, 0, 6.3); g.stroke(); }
+    }
     const o = V.sel;
     if (o) {
         g.strokeStyle = '#FF5500'; g.fillStyle = '#FF5500'; g.lineWidth = 4; g.lineJoin = 'round'; g.lineCap = 'round';
@@ -13604,6 +13644,7 @@ function vecInfoHtml(o, px, py) {
     const near = []; for (const t of V.items) { if (t.t !== 1 || V.hidden.has(t.li) || t === o) continue; const d = Math.hypot(t.x - px, t.y - py) / k; if (d <= 6) near.push([d, t]); }
     near.sort((a, b) => a[0] - b[0]);
     if (near.length) h += row('Tekster i nærheden', near.slice(0, 5).map(a => esc(a[1].tx) + ' <span style="color:#889;font-weight:400">(' + a[0].toFixed(1).replace('.', ',') + ' m)</span>').join('<br>'));
+    h += vecKsHtml(V, o);
     const E = V.ox + px / k, N = V.oy + (V.H - py) / k;
     h += row('Øst / Nord' + (V.crs ? ' (' + esc((GEO.NAMES[V.crs] || V.crs).replace('ETRS89 / ', '')) + ')' : ''), dk(E) + '<br>' + dk(N));
     h += `<div style="font-size:11px;color:#889;margin-top:6px">Lagnavn og tegning kommer fra DWG-filen. Mål og diameter er aflæst fra tegnede elementer.</div>`;
@@ -14035,6 +14076,7 @@ function mapPinColor(p) { if (p.compaction) { const r = cpResult(p.compaction, p
 const mapPinsHidden = () => { if (isTouchDevice() || MP.sa) return false; try { return localStorage.getItem('unisjak_map_pins_off') === '1'; } catch (e) { return false; } };
 function mapPins() {
     const m = mapCur(); if (!MP.layer || !m) return;
+    if (MP.vec) { try { vecKsLinks(MP.vec); MP.vec.sched(); } catch (e) { /* ignore */ } }
     MP.layer.clearLayers();
     const fit = MP.mode === 'setup' ? null : mapFitOf(m), PT = mapPts(), pts = PT.list;
     let out = 0, inn = 0;
@@ -14044,7 +14086,8 @@ function mapPins() {
         inn++;
         const ic = L.divIcon({ className: '', iconSize: [28, 28], iconAnchor: [14, 14], html: `<div style="width:28px;height:28px;border-radius:50%;background:${p.color};color:#fff;border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font:900 11px/1 system-ui">${esc(String(p.num || ''))}</div>` });
         const mk = L.marker([-q.py, q.px], { icon: ic, keyboard: false }).addTo(MP.layer);
-        mk.bindTooltip(esc((p.title || p.cat || 'KS') + ''), { direction: 'top', offset: [0, -12] });
+        const VA = MP.vec && MP.vec.assets && MP.vec.ksOk ? MP.vec.assets.find(a => a.label && a.pins.some(x => x.p.id === p.id && x.sure)) : null;
+        mk.bindTooltip(esc((p.title || p.cat || 'KS') + '') + (VA ? ' · brønd ' + esc(VA.label) : ''), { direction: 'top', offset: [0, -12] });
         if (!MP.sa) mk.on('click', () => openPhoto(p.id));
     });
     if (MP.focus) {
