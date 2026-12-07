@@ -19,7 +19,7 @@ const o=await p.evaluate(async()=>{
  U.ready=true; U.zones=[{id:'z1',project_id:'p1',name:'Etape 1',active:true}]; U.trades=[{id:'t1',names:{da:'Kloak'},icon:'🔧',active:true}]; U.crews=[{id:'k1',name:'Jans sjak',active:true}]; U.cells=[];
  const par=document.createElement('div');const el=document.createElement('div');el.id='map-canvas';par.appendChild(el);document.body.appendChild(par);
  progPlanForm(); await new Promise(r=>setTimeout(r,100));
- r.form=!!document.getElementById('pp-zone'); r.note=document.getElementById('pp-note').value;
+ r.form=!document.getElementById('pp-zone')&&!!document.getElementById('pp-trade'); r.note=document.getElementById('pp-note').value;
  document.getElementById('pp-crew').value='k1'; document.getElementById('pp-ok').click(); await new Promise(r=>setTimeout(r,100));
  r.tb=tb.join(',');r.upd=JSON.stringify(upd);r.task=ins[1]&&ins[1].text;r.row=ins[0]&&{items:ins[0].map_items,len:ins[0].map_len,pos:ins[0].map_pos,crew:ins[0].crew_id,trade:ins[0].trade_id};
  r.planSet=[...MP.vec.planSet]; r.info=vecPlanHtml(MP.vec,items[0]).replace(/<[^>]+>/g,'|').replace(/\|+/g,'|');
