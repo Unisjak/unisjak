@@ -13428,6 +13428,31 @@ async function mapVecInit(m, T, map, el, setup) {
     if (MP.deep && MP.deep.m === m.id) mapDeepApply(map, true);
     if (!setup) map.on('click', ev => { if (MP.vec !== V || MP.mode === 'setup' || MK.tool) return; vecPick(ev.containerPoint.x, ev.containerPoint.y); });
 }
+/* Søgning i PDF-tegninger (tekst hentet ved upload) */
+async function mapTxtInit(m, map, el) {
+    let items; try { const r = await sb.storage.from(MB).download(m.search_path); if (r.error) throw r.error; items = JSON.parse(await r.data.text()); } catch (e) { return; }
+    if (MP.map !== map || !items.length) return;
+    const box = document.createElement('div'); box.id = 'map-find'; box.style.cssText = 'position:absolute;top:10px;left:' + (isTouchDevice() ? 10 : 56) + 'px;right:96px;z-index:1000;max-width:420px';
+    box.innerHTML = '<input id="map-find-q" type="search" inputmode="search" autocomplete="off" autocapitalize="none" enterkeyhint="search" placeholder="Find brønd, nummer eller tekst" style="width:100%;box-sizing:border-box;background:#fff;border:2px solid rgba(0,0,0,.25);border-radius:10px;padding:11px 12px;font:700 15px system-ui;color:#12233F"><div id="map-find-res" style="display:none;margin-top:6px;background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.3);max-height:46vh;overflow:auto"></div>';
+    (el.parentNode || el).appendChild(box); if (window.L && L.DomEvent) { L.DomEvent.disableClickPropagation(box); L.DomEvent.disableScrollPropagation(box); }
+    const q = $('map-find-q'), res = $('map-find-res'); let hits = [], mk = null;
+    const run = () => {
+        const n = vecNorm(q.value); if (n.length < 2) { res.style.display = 'none'; res.innerHTML = ''; return; }
+        const seen = new Set(); hits = [];
+        for (const it of items) { const t = vecNorm(it[0]), i = t.indexOf(n); if (i < 0) continue; const k = t + '|' + Math.round(it[1] * 500) + '|' + Math.round(it[2] * 500); if (seen.has(k)) continue; seen.add(k); hits.push({ it, rank: t === n ? 0 : i === 0 ? 1 : 2 }); }
+        hits.sort((a, b) => a.rank - b.rank || a.it[0].length - b.it[0].length); hits = hits.slice(0, 25);
+        res.innerHTML = hits.length ? hits.map((h, i) => `<button type="button" data-fi="${i}" style="display:block;width:100%;text-align:left;padding:12px 14px;border-top:${i ? '1px solid #eee' : '0'};background:none;font:700 14px system-ui;color:#12233F;word-break:break-word">${esc(h.it[0])}</button>`).join('')
+            : '<div style="padding:12px 14px;font:700 13px system-ui;color:#556">Ingen tekst fundet. Står nummeret kun som tegnet figur, kan det ikke søges.</div>';
+        res.style.display = 'block';
+        res.querySelectorAll('[data-fi]').forEach(b => { b.onclick = () => {
+            const it = hits[+b.dataset.fi].it, lat = -it[2] * m.height, lng = it[1] * m.width; res.style.display = 'none'; q.blur();
+            map.setView([lat, lng], Math.min(map.getMaxZoom(), Math.max(map.getZoom(), 0)), { animate: false });
+            if (mk) map.removeLayer(mk); mk = L.circleMarker([lat, lng], { radius: 22, color: '#FF5500', weight: 4, fillOpacity: 0.12 }).addTo(map);
+        }; });
+    };
+    q.oninput = run; q.onfocus = () => { if (q.value) run(); };
+    q.onkeydown = ev => { if (ev.key === 'Enter') { const b = res.querySelector('[data-fi]'); if (b) b.click(); ev.preventDefault(); } };
+}
 const vecNorm = t => String(t || '').toLowerCase().replace(/\s+/g, '');
 function vecFind(q) {
     const V = MP.vec, res = $('map-find-res'); if (!V || !res) return;
@@ -13876,6 +13901,7 @@ async function mapDraw(m, fit, setup) {
     else if (fit) { MP.firstFix = true; mapStartLocate(); }
     if (MP.me) mapMe();
     if (T && T.feat) mapVecInit(m, T, map, el, setup).catch(e => console.error('vec', e));
+    else if (m.search_path && !setup) mapTxtInit(m, map, el).catch(e => console.error('txt', e));
     if (!setup && fit && isTouchDevice() && typeof DeviceOrientationEvent !== 'undefined') mapCompassBtn(el, fit);
     if (!setup && !MP.sa) { mapMarksLoad(m).then(() => { if (MP.map === map) { mapMarksInit(m, map, el, !!(T && T.feat)); } }).catch(() => {}); }
     if (!setup) mapPrintBtn(el);
@@ -14120,9 +14146,22 @@ function mapTilePool(done) {
         async flush() { await Promise.all([...pend]); if (err) throw err; }
     };
 }
+/* PDF-tekst til søgning: position som brøkdel af siden (0-1), så det passer uanset opløsning */
+async function mapPdfText(pg) {
+    try {
+        const v = pg.getViewport({ scale: 1 }), tc = await pg.getTextContent(), out = [];
+        for (const it of tc.items) {
+            const t = String(it.str || '').trim(); if (!t || !it.transform) continue;
+            const p = v.convertToViewportPoint(it.transform[4] + (it.width || 0) / 2, it.transform[5] + (it.height || 0) / 2);
+            out.push([t, Math.round(p[0] / v.width * 1e5) / 1e5, Math.round(p[1] / v.height * 1e5) / 1e5, Math.round(Math.max(it.height || 0, 1) / Math.max(v.width, v.height) * 1e5) / 1e5]);
+            if (out.length >= 40000) break;
+        }
+        return out;
+    } catch (e) { return []; }
+}
 async function mapUploadOne(file, isPdf, doc, page, name, prog, vec) {
     const id = crypto.randomUUID(), base = mapCompanyId() + '/' + mapProjectId() + '/' + id + '/', done = [];
-    let previewPath = null;
+    let previewPath = null, searchPath = null;
     try {
         let tiled = false, W = 0, H = 0, bandFn = null, preview = null, bmp = null, pg = null, sc0 = 1;
         if (vec) { tiled = true; W = vec.W; H = vec.H; bandFn = vec.band; }
@@ -14144,6 +14183,16 @@ async function mapUploadOne(file, isPdf, doc, page, name, prog, vec) {
                 bandFn = async (k, sc, Wk, ty, th) => { const c = document.createElement('canvas'); c.width = Wk; c.height = th; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.fillStyle = '#fff'; g.fillRect(0, 0, Wk, th); const sy = ty * MAP_TILE / sc; g.drawImage(bmp, 0, sy, W, Math.min(H - sy, th / sc), 0, 0, Wk, th); return c; };
             } else if (probe && probe.close) probe.close();
         }
+        if (isPdf && !vec) {
+            try {
+                const items = await mapPdfText(pg || await doc.getPage(page));
+                if (items.length) {
+                    searchPath = base + 'search.json';
+                    const su = await sb.storage.from(MB).upload(searchPath, new Blob([JSON.stringify(items)], { type: 'application/json' }), { contentType: 'application/json', upsert: true });
+                    if (su.error) searchPath = null; else done.push(searchPath);
+                }
+            } catch (e) { searchPath = null; }
+        }
         if (!tiled) {
             const canvas = isPdf ? await mapPdfToCanvas(file, page, doc) : await mapImgToCanvas(file);
             const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.86));
@@ -14151,7 +14200,7 @@ async function mapUploadOne(file, isPdf, doc, page, name, prog, vec) {
             if (blob.size > 14 * 1024 * 1024) throw new Error('Tegningen er for stor.');
             previewPath = mapCompanyId() + '/' + mapProjectId() + '/' + id + '.jpg';
             const up = await sb.storage.from(MB).upload(previewPath, blob, { contentType: 'image/jpeg', upsert: false }); if (up.error) throw up.error;
-            const r = await sb.from('site_maps').insert({ id, company_id: mapCompanyId(), project_id: mapProjectId(), name, file_path: previewPath, width: canvas.width, height: canvas.height }).select().single();
+            const r = await sb.from('site_maps').insert({ id, company_id: mapCompanyId(), project_id: mapProjectId(), name, file_path: previewPath, width: canvas.width, height: canvas.height, ...(searchPath ? { search_path: searchPath } : {}) }).select().single();
             if (r.error) throw r.error; return r.data;
         }
         const meta = mapTileMeta(W, H, base), total = mapTilePaths(meta).length, pool = mapTilePool(done); let n = 0;
@@ -14163,7 +14212,7 @@ async function mapUploadOne(file, isPdf, doc, page, name, prog, vec) {
         const pb = await new Promise(r => pc.toBlob(r, 'image/jpeg', 0.82)); if (!pb) throw new Error('Kunne ikke lave billedet.');
         previewPath = base + 'preview.jpg';
         const up = await sb.storage.from(MB).upload(previewPath, pb, { contentType: 'image/jpeg', upsert: true }); if (up.error) throw up.error;
-        const r = await sb.from('site_maps').insert({ id, company_id: mapCompanyId(), project_id: mapProjectId(), name, file_path: previewPath, width: W, height: H, tiles: meta, ...(vec && vec.crs ? { crs: vec.crs, ctrl: vec.ctrl } : {}) }).select().single();
+        const r = await sb.from('site_maps').insert({ id, company_id: mapCompanyId(), project_id: mapProjectId(), name, file_path: previewPath, width: W, height: H, tiles: meta, ...(searchPath ? { search_path: searchPath } : {}), ...(vec && vec.crs ? { crs: vec.crs, ctrl: vec.ctrl } : {}) }).select().single();
         if (r.error) throw r.error; if (bmp && bmp.close) bmp.close(); return r.data;
     } catch (e) {
         const rm = done.concat(previewPath ? [previewPath] : []); for (let i = 0; i < rm.length; i += 100) { try { await sb.storage.from(MB).remove(rm.slice(i, i + 100)); } catch (x) { /* ignore */ } }
