@@ -13643,7 +13643,7 @@ function vecDraw() {
             }
             if (o.t === 0) {
                 const dn = V.done && V.done.has(o.i), ps = V.psel && V.psel.has(o.i);
-                g.strokeStyle = ps ? '#FF5500' : dn ? '#16A34A' : V.C[o.ci]; if (dn || ps) g.lineWidth = 4;
+                g.strokeStyle = ps ? '#FACC15' : dn ? '#FF5500' : V.C[o.ci]; if (dn || ps) g.lineWidth = 4.5;
                 g.beginPath(); for (let i = 0; i < o.px.length; i++) { const a = X(o.px[i]), b = Y(o.py[i]); if (i) g.lineTo(a, b); else g.moveTo(a, b); } if (o.z) g.closePath(); g.stroke(); if (dn || ps) g.lineWidth = 1.3;
             }
             else if (o.t === 1) { const fs = o.sz * s; if (fs < 6 || fs > 300 || nt > 3500) continue; nt++; g.save(); g.translate(X(o.x), Y(o.y)); g.rotate(-o.rot); g.fillStyle = V.C[o.ci]; g.font = fs + 'px sans-serif'; g.fillText(o.tx, 0, 0); g.restore(); }
@@ -13849,7 +13849,7 @@ function mkTool(t) {
     if (MK.tool === t) t = null; MK.tool = t; MK.pts = []; if (MK.tmp) MK.tmp.clearLayers();
     document.querySelectorAll('#map-tools [data-mt]').forEach(b => { const on = b.dataset.mt === t; b.style.background = on ? '#FF5500' : '#fff'; b.style.color = on ? '#fff' : '#12233F'; });
     const tx = $('map-tool-text'); if (tx) tx.style.display = t === 'text' ? 'block' : 'none';
-    mkHint({ prog: 'Tryk på ledningen for at vælge den. Tryk på "Hele strækningen" for at tage alt til næste brønd eller kryds.', mal: 'Tryk på tegningen for at sætte målepunkter.', arrow: 'Tryk hvor pilen starter, og derefter hvor den peger hen.', circle: 'Tryk i midten, og derefter på cirklens kant.', text: 'Skriv teksten ovenfor, og tryk på tegningen, hvor den skal stå.', del: 'Tryk på en markering for at slette den.' }[t] || '');
+    mkHint({ prog: 'Tryk på ledningen for at vælge den (bliver gul). Lavede strækninger bliver orange. Tryk på "Hele strækningen" for at tage alt til næste brønd eller kryds.', mal: 'Tryk på tegningen for at sætte målepunkter.', arrow: 'Tryk hvor pilen starter, og derefter hvor den peger hen.', circle: 'Tryk i midten, og derefter på cirklens kant.', text: 'Skriv teksten ovenfor, og tryk på tegningen, hvor den skal stå.', del: 'Tryk på en markering for at slette den.' }[t] || '');
     if (MP.map) MP.map.getContainer().style.cursor = t ? 'crosshair' : '';
     progPanel();
 }
@@ -14029,7 +14029,7 @@ function prVector(doc, V, A, b, sx) {
         } else if (o.t === 1) { if (o.sz * sx >= 1.5 && texts.length < 12000) texts.push(o); }
         else dots.push(o);
     }
-    byC.forEach((arr, ci) => { const c = ci === -1 ? [0.086, 0.639, 0.29] : prRgb(V.C[ci]); ops.push(c.join(' ') + ' RG'); for (let i = 0; i < arr.length; i += 400) ops.push(arr.slice(i, i + 400).join('\n')); });
+    byC.forEach((arr, ci) => { const c = ci === -1 ? [1, 0.333, 0] : prRgb(V.C[ci]); ops.push(c.join(' ') + ' RG'); for (let i = 0; i < arr.length; i += 400) ops.push(arr.slice(i, i + 400).join('\n')); });
     texts.forEach(o => { const c = prRgb(V.C[o.ci]), sz = Math.min(o.sz * sx * 0.95, 400), cs = Math.cos(o.rot), sn = Math.sin(o.rot);
         ops.push(c.join(' ') + ' rg BT /F1 ' + f(sz) + ' Tf ' + [cs, sn, -sn, cs].map(v => v.toFixed(4)).join(' ') + ' ' + f(X(o.x)) + ' ' + f(Y(o.y)) + ' Tm ' + pdfStr(o.tx) + ' Tj ET'); });
     dots.forEach(o => { const c = prRgb(V.C[o.ci]); ops.push(c.join(' ') + ' rg ' + f(X(o.x) - 0.6) + ' ' + f(Y(o.y) - 0.6) + ' 1.2 1.2 re f'); });
