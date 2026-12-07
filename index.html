@@ -13416,8 +13416,38 @@ async function mapVecInit(m, T, map, el, setup) {
     lb.innerHTML = '<button type="button" id="map-lay-toggle" style="background:#fff;border:2px solid rgba(0,0,0,.25);border-radius:10px;padding:10px 14px;font:800 13px system-ui;color:#12233F">Lag</button>';
     box('map-lay', 'position:absolute;top:56px;right:10px;z-index:1000;background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.3);padding:10px;max-height:60%;overflow:auto;display:none;min-width:240px;max-width:85%');
     box('map-feat', 'position:absolute;left:8px;right:8px;bottom:8px;z-index:1000;background:#fff;border-radius:14px;box-shadow:0 2px 12px rgba(0,0,0,.35);padding:12px 14px;display:none;max-height:55%;overflow:auto;font:13px/1.45 system-ui;color:#12233F');
+    const fb = box('map-find', 'position:absolute;top:10px;left:' + (isTouchDevice() ? 10 : 56) + 'px;right:96px;z-index:1000;max-width:420px');
+    fb.innerHTML = '<input id="map-find-q" type="search" inputmode="search" autocomplete="off" autocapitalize="none" enterkeyhint="search" placeholder="Find brønd, nummer eller tekst" style="width:100%;box-sizing:border-box;background:#fff;border:2px solid rgba(0,0,0,.25);border-radius:10px;padding:11px 12px;font:700 15px system-ui;color:#12233F"><div id="map-find-res" style="display:none;margin-top:6px;background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.3);max-height:46vh;overflow:auto"></div>';
+    const fq = $('map-find-q'); fq.oninput = () => vecFind(fq.value); fq.onfocus = () => { if (fq.value) vecFind(fq.value); };
+    fq.onkeydown = ev => { if (ev.key === 'Enter') { const b = document.querySelector('#map-find-res [data-fi]'); if (b) b.click(); ev.preventDefault(); } };
     $('map-lay-toggle').onclick = () => { const p = $('map-lay'); if (p.style.display === 'none') { vecLayHtml(); p.style.display = 'block'; } else p.style.display = 'none'; };
     if (!setup) map.on('click', ev => { if (MP.vec !== V || MP.mode === 'setup') return; vecPick(ev.containerPoint.x, ev.containerPoint.y); });
+}
+const vecNorm = t => String(t || '').toLowerCase().replace(/\s+/g, '');
+function vecFind(q) {
+    const V = MP.vec, res = $('map-find-res'); if (!V || !res) return;
+    const n = vecNorm(q); if (n.length < 2) { res.style.display = 'none'; res.innerHTML = ''; return; }
+    const hits = [], seen = new Set();
+    for (const o of V.items) {
+        if (o.t !== 1) continue; const t = vecNorm(o.tx), i = t.indexOf(n); if (i < 0) continue;
+        const key = t + '|' + Math.round(o.x) + '|' + Math.round(o.y); if (seen.has(key)) continue; seen.add(key);
+        hits.push({ o, rank: t === n ? 0 : i === 0 ? 1 : 2 });
+    }
+    hits.sort((a, b) => a.rank - b.rank || a.o.tx.length - b.o.tx.length);
+    V.hits = hits.slice(0, 25);
+    res.innerHTML = V.hits.length ? V.hits.map((h, i) => `<button type="button" data-fi="${i}" style="display:block;width:100%;text-align:left;padding:12px 14px;border-top:${i ? '1px solid #eee' : '0'};background:none;font:700 14px system-ui;color:#12233F"><span style="word-break:break-word">${esc(h.o.tx)}</span><span style="display:block;font:12px system-ui;color:#778">${esc(vecHint(V.L[h.o.li]) || V.L[h.o.li])}</span></button>`).join('') + (hits.length > 25 ? `<div style="padding:8px 14px;font:12px system-ui;color:#778">Viser de første 25 af ${hits.length}. Skriv mere for at snævre ind.</div>` : '')
+        : '<div style="padding:12px 14px;font:700 13px system-ui;color:#556">Ingen tekst fundet. Står nummeret kun som tegnet figur, kan det ikke søges.</div>';
+    res.style.display = 'block';
+    res.querySelectorAll('[data-fi]').forEach(b => { b.onclick = () => vecGoto(V.hits[+b.dataset.fi].o); });
+}
+function vecGoto(o) {
+    const V = MP.vec; if (!V) return; const res = $('map-find-res'); if (res) res.style.display = 'none';
+    const q = $('map-find-q'); if (q) q.blur();
+    V.hidden.delete(o.li);
+    const map = V.map, z = Math.min(map.getMaxZoom(), Math.max(map.getZoom(), Math.log2(16 / Math.max(o.sz, 0.01))));
+    map.setView([-o.y, o.x], z, { animate: false });
+    V.sel = o; V.sched();
+    const f = $('map-feat'); if (f) { f.innerHTML = vecInfoHtml(o, o.x, o.y); f.style.display = 'block'; const c = $('map-feat-x'); if (c) c.onclick = () => { V.sel = null; f.style.display = 'none'; V.sched(); }; }
 }
 function vecLayHtml() {
     const V = MP.vec, p = $('map-lay'); if (!V || !p) return;
