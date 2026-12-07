@@ -13522,12 +13522,16 @@ async function vecProgLoad(V, m) {
 const vecLen = (V, o) => { let l = 0; for (let i = 1; i < o.px.length; i++) l += Math.hypot(o.px[i] - o.px[i - 1], o.py[i] - o.py[i - 1]); return l / (V.k || 1); };
 const vecIsLine = o => o.t === 0 && !o.z && o.px.length >= 2;
 function progPick(ev) {
-    const V = MP.vec; if (!V || !V.psel) return; const map = V.map, s = Math.pow(2, map.getZoom()), px = ev.latlng.lng, py = -ev.latlng.lat, tol = 18 / s; let best = null, bd = tol;
+    const V = MP.vec; if (!V) return toast('Tegningen er ikke klar endnu.', 'info'); if (!V.psel) V.psel = new Set(); if (!V.done) V.done = new Set();
+    const map = V.map, s = Math.pow(2, map.getZoom()), px = ev.latlng.lng, py = -ev.latlng.lat, tol = 28 / s; let best = null, bd = tol;
     for (const o of V.items) {
-        if (!vecIsLine(o) || V.hidden.has(o.li) || px < o.x0 - tol || px > o.x1 + tol || py < o.y0 - tol || py > o.y1 + tol) continue;
-        for (let i = 1; i < o.px.length; i++) { const d = vecSegDist(px, py, o.px[i - 1], o.py[i - 1], o.px[i], o.py[i]); if (d < bd) { bd = d; best = o; } }
+        if (o.t !== 0 || o.px.length < 2 || V.hidden.has(o.li) || px < o.x0 - tol || px > o.x1 + tol || py < o.y0 - tol || py > o.y1 + tol) continue;
+        let d = 1e18; for (let i = 1; i < o.px.length; i++) d = Math.min(d, vecSegDist(px, py, o.px[i - 1], o.py[i - 1], o.px[i], o.py[i]));
+        if (o.z) { d = Math.min(d, vecSegDist(px, py, o.px[o.px.length - 1], o.py[o.px.length - 1], o.px[0], o.py[0])); if (px >= o.x0 && px <= o.x1 && py >= o.y0 && py <= o.y1 && o.x1 - o.x0 < 8 / 1 * (V.k || 1)) d = Math.min(d, 0); }   // små brønde: tryk i/ved cirklen
+        if (d < bd) { bd = d; best = o; }
     }
-    if (!best) return; if (V.psel.has(best.i)) V.psel.delete(best.i); else V.psel.add(best.i);
+    if (!best) return toast('Ingen linje her. Tryk tættere på linjen, eller zoom lidt ind.', 'info');
+    if (V.psel.has(best.i)) V.psel.delete(best.i); else V.psel.add(best.i);
     progPanel(); V.sched();
 }
 function progNodes(V) {   // endepunkter af åbne linjer, til at følge en strækning fra brønd til brønd
