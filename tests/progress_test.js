@@ -15,7 +15,7 @@ const o=await p.evaluate(async()=>{
  MP.vec={items,L:['x'],C:['#000'],T:[''],B:[],k:2,H:1000,W:1000,ox:0,oy:0,hidden:new Set(),map,sched(){},done:new Set(),psel:new Set(),assets:[],assetBy:new Map()};
  const par=document.createElement('div');const el=document.createElement('div');el.id='map-canvas';par.appendChild(el);document.body.appendChild(par);
  MK.tool='prog';
- progPick({latlng:{lng:100,lat:-3}}); r.sel1=[...MP.vec.psel];
+ MP.vec.pwhole=false; progPick({latlng:{lng:100,lat:-3}}); r.sel1=[...MP.vec.psel]; MP.vec.pwhole=true;
  progExpand(); r.exp=[...MP.vec.psel].sort();   // 0,1 (stopper ved krydset ved x=400... linje1 ender ved 400 hvor 2 og 3 mødes)
  await progSave(true); r.ins=ins.map(x=>x.item); r.done=[...MP.vec.done];
  progPick({latlng:{lng:100,lat:-3}}); await progSave(false); r.dels=dels; r.done2=[...MP.vec.done];

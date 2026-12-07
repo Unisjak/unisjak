@@ -13532,7 +13532,7 @@ function progPick(ev) {
     }
     if (!cand.length) return toast('Ingen linje her. Tryk tættere på linjen, eller zoom lidt ind.', 'info');
     const mn = Math.min(...cand.map(c => c.d)), hit = cand.filter(c => c.d <= mn + 3 / s).map(c => c.o.i);   // ligger flere linjer oven i hinanden, vælges de alle
-    if (hit.every(i => V.psel.has(i))) hit.forEach(i => V.psel.delete(i)); else hit.forEach(i => V.psel.add(i));
+    if (hit.every(i => V.psel.has(i))) hit.forEach(i => V.psel.delete(i)); else { hit.forEach(i => V.psel.add(i)); if (V.pwhole !== false) progExpand(true); }
     progPanel(); V.sched();
 }
 function progNodes(V) {   // endepunkter af åbne linjer, til at følge en strækning fra brønd til brønd
@@ -13540,7 +13540,7 @@ function progNodes(V) {   // endepunkter af åbne linjer, til at følge en stræ
     for (const o of V.items) { if (!vecIsLine(o)) continue; const n = o.px.length; [[o.px[0], o.py[0]], [o.px[n - 1], o.py[n - 1]]].forEach(([x, y], e) => { const k = key(x, y); (N.get(k) || N.set(k, []).get(k)).push({ o, e, x, y }); }); }
     V.pnodes = { N, key, c }; return V.pnodes;
 }
-function progExpand() {
+function progExpand(quiet) {
     const V = MP.vec; if (!V || !V.psel.size) return; const { N, key, c } = progNodes(V), A = vecAssets(V), k = V.k, byI = new Map(V.items.map(o => [o.i, o])), stop = (x, y) => A.some(a => Math.abs(a.cx - x) < 1.6 * k && Math.abs(a.cy - y) < 1.6 * k);
     const q = [...V.psel]; let guard = 0;
     while (q.length && guard++ < 20000) {
@@ -13554,7 +13554,7 @@ function progExpand() {
             others.forEach(e => { if (!V.psel.has(e.o.i)) { V.psel.add(e.o.i); q.push(e.o.i); } });
         }
     }
-    progPanel(); V.sched();
+    if (!quiet) { progPanel(); V.sched(); }
 }
 async function progSave(done) {
     const V = MP.vec, m = mapCur(); if (!V || !m || !V.psel.size) return; const items = [...V.psel];
@@ -13567,14 +13567,15 @@ async function progSave(done) {
 function progPanel() {
     const V = MP.vec, el = $('map-canvas'), par = el && el.parentNode; let pn = $('map-prog');
     if (MK.tool !== 'prog' || !V || !V.psel) { if (pn) pn.remove(); if (V && V.psel && V.psel.size) { V.psel.clear(); V.sched(); } return; }
-    if (!pn) { pn = document.createElement('div'); pn.id = 'map-prog'; pn.style.cssText = 'position:absolute;left:8px;right:8px;bottom:8px;z-index:1001;background:#0f172a;border:1px solid #334155;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;max-width:520px'; par.appendChild(pn); if (window.L && L.DomEvent) { L.DomEvent.disableClickPropagation(pn); L.DomEvent.disableScrollPropagation(pn); } }
-    let sel = 0, doneSel = 0, tot = 0; V.psel.forEach(i => { const o = V.items[i]; if (!o) return; const l = vecLen(V, o); sel += l; if (V.done.has(i)) doneSel += l; });
+    if (!pn) { pn = document.createElement('div'); pn.id = 'map-prog'; pn.style.cssText = 'position:absolute;left:8px;right:8px;bottom:8px;z-index:1001;background:#0f172a;border:1px solid #334155;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;max-width:440px'; par.appendChild(pn); if (window.L && L.DomEvent) { L.DomEvent.disableClickPropagation(pn); L.DomEvent.disableScrollPropagation(pn); } }
+    let sel = 0, nd = 0, tot = 0; V.psel.forEach(i => { const o = V.items[i]; if (!o) return; sel += vecLen(V, o); if (V.done.has(i)) nd++; });
     V.items.forEach(o => { if (V.done.has(o.i) && vecIsLine(o)) tot += vecLen(V, o); });
-    const b = (t, js, c, dis) => `<button type="button" onclick="${js}" ${dis ? 'disabled' : ''} style="flex:1;padding:11px 8px;border-radius:10px;font:800 13px system-ui;color:#fff;background:${c};opacity:${dis ? '.4' : '1'}">${t}</button>`;
-    const n = V.psel.size, fm = v => Math.round(v).toLocaleString('da-DK') + ' m';
-    pn.innerHTML = `<div style="font:700 13px system-ui;color:#e2e8f0">${n ? n + ' linjer valgt, ' + fm(sel) : 'Tryk på de linjer, der er lavet'} <span style="color:#94a3b8;font-weight:600">· lavet i alt ${fm(tot)}</span></div>` +
-        `<div style="display:flex;gap:6px">${b('Hele strækningen', 'progExpand()', '#475569', !n)}${b('Ryd valg', 'MP.vec.psel.clear();progPanel();MP.vec.sched()', '#475569', !n)}</div>` +
-        `<div style="display:flex;gap:6px">${b('Markér lavet', 'progSave(true)', '#16A34A', !n)}${b('Fjern lavet', 'progSave(false)', '#B91C1C', !n)}</div>`;
+    const n = V.psel.size, allDone = n > 0 && nd === n, fm = v => Math.round(v).toLocaleString('da-DK') + ' m';
+    const b = (t, js, c, grow) => `<button type="button" onclick="${js}" style="flex:${grow ? 2 : 1};padding:12px 10px;border-radius:10px;font:800 14px system-ui;color:#fff;background:${c}">${t}</button>`;
+    const whole = V.pwhole !== false;
+    pn.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div style="font:700 13px system-ui;color:#e2e8f0">${n ? fm(sel) + ' valgt' + (nd && !allDone ? ' (' + nd + ' allerede lavet)' : allDone ? ' · allerede lavet' : '') : 'Tryk på en ledning'}<span style="color:#94a3b8;font-weight:600"> · lavet i alt ${fm(tot)}</span></div>` +
+        `<button type="button" onclick="MP.vec.pwhole=MP.vec.pwhole===false;progPanel()" style="padding:6px 9px;border-radius:8px;font:700 11px system-ui;background:${whole ? '#334155' : '#1e293b'};color:#e2e8f0;border:1px solid #475569;white-space:nowrap">${whole ? '✓ ' : ''}Hele strækningen</button></div>` +
+        (n ? `<div style="display:flex;gap:6px">${allDone ? '' : b('Markér lavet', 'progSave(true)', '#EA580C', true)}${nd ? b('Fjern lavet', 'progSave(false)', allDone ? '#B91C1C' : '#475569', allDone) : ''}${b('Fortryd', 'MP.vec.psel.clear();progPanel();MP.vec.sched()', '#334155')}</div>` : '');
 }
 const vecNorm = t => String(t || '').toLowerCase().replace(/\s+/g, '');
 function vecFind(q) {
@@ -13892,7 +13893,7 @@ function mapMarksInit(m, map, el, vec) {
     {   // værktøjerne gemmes bag én lille knap (på mobil som standard; på pc husker den valget)
         const row = d.firstElementChild, tg = document.createElement('button'); tg.type = 'button'; tg.id = 'map-tools-toggle'; tg.setAttribute('aria-label', 'Værktøj');
         tg.style.cssText = 'width:46px;height:46px;border-radius:12px;background:#fff;border:2px solid rgba(0,0,0,.25);color:#12233F;font-size:18px;margin-bottom:6px';
-        tg.innerHTML = '<i class="fa-solid fa-screwdriver-wrench"></i>'; const KEY = 'unisjak_map_tools_open'; let want = false; try { const v = localStorage.getItem(KEY); if (v != null) want = v === '1'; } catch (e) { /* ignore */ }
+        tg.innerHTML = '<i class="fa-solid fa-screwdriver-wrench"></i>'; let want = false;
         const apply = open => { row.style.display = open ? 'flex' : 'none'; tg.style.background = open ? '#12233F' : '#fff'; tg.style.color = open ? '#fff' : '#12233F'; tg.title = open ? 'Skjul værktøjer' : 'Vis værktøjer'; };
         d.insertBefore(tg, row); apply(want);
         if (!isTouchDevice() && !MP.sa) {   // pc: knap der skjuler/viser KS-punkterne
@@ -13901,7 +13902,7 @@ function mapMarksInit(m, map, el, vec) {
             pb.onclick = () => { try { localStorage.setItem('unisjak_map_pins_off', mapPinsHidden() ? '0' : '1'); } catch (e) { /* ignore */ } pa(); mapPins(); };
             tg.insertAdjacentElement('afterend', pb); tg.style.marginRight = '0'; const wrap = document.createElement('div'); wrap.style.cssText = 'display:flex;align-items:flex-start'; d.insertBefore(wrap, row); wrap.appendChild(tg); wrap.appendChild(pb);
         }
-        tg.onclick = () => { const open = row.style.display === 'none'; if (!open && MK.tool) mkTool(MK.tool); apply(open); try { localStorage.setItem(KEY, open ? '1' : '0'); } catch (e) { /* ignore */ } };
+        tg.onclick = () => { const open = row.style.display === 'none'; if (!open && MK.tool) mkTool(MK.tool); apply(open); };
     }
     map.on('click', mkClick); mkRedraw();
 }
