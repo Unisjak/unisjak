@@ -13229,7 +13229,7 @@ function mapSync() {   // kaldes ved hver gentegning: følger sagsskift og nye K
 const mapPinSig = () => mapProjectId() + '|' + mapPts().list.map(p => p.id + ':' + p.lat + ':' + p.title + (p.raw && p.raw.updated_at || '') + p.status).join(',');
 function mapTeardown() {
     try { mapRotStop(true); } catch (e) { /* ignore */ }
-    PR.on = false;
+    PR.on = false; MK.tool = null; MK.layer = null; MK.tmp = null;
     if (MP.map) { try { MP.map.remove(); } catch (e) { /* ignore */ } }
     MP.map = null; MP.layer = null; MP.ctrlLayer = null; MP.meLayer = null; MP.vec = null; MP.tl = null;
     if (MP.pickMap) { try { MP.pickMap.remove(); } catch (e) { /* ignore */ } MP.pickMap = null; }
@@ -13423,7 +13423,7 @@ async function mapVecInit(m, T, map, el, setup) {
     const fq = $('map-find-q'); fq.oninput = () => vecFind(fq.value); fq.onfocus = () => { if (fq.value) vecFind(fq.value); };
     fq.onkeydown = ev => { if (ev.key === 'Enter') { const b = document.querySelector('#map-find-res [data-fi]'); if (b) b.click(); ev.preventDefault(); } };
     $('map-lay-toggle').onclick = () => { const p = $('map-lay'); if (p.style.display === 'none') { vecLayHtml(); p.style.display = 'block'; } else p.style.display = 'none'; };
-    if (!setup) map.on('click', ev => { if (MP.vec !== V || MP.mode === 'setup') return; vecPick(ev.containerPoint.x, ev.containerPoint.y); });
+    if (!setup) map.on('click', ev => { if (MP.vec !== V || MP.mode === 'setup' || MK.tool) return; vecPick(ev.containerPoint.x, ev.containerPoint.y); });
 }
 const vecNorm = t => String(t || '').toLowerCase().replace(/\s+/g, '');
 function vecFind(q) {
@@ -13587,6 +13587,96 @@ function mapRotStop(quiet) {
     const i = $('map-compass-i'); if (i) i.style.transform = '';
     if (map && !quiet) { try { map.invalidateSize({ animate: false }); } catch (e) { /* ignore */ } }
 }
+/* ---- Måling og markering på kortet: Måle (alle), Pil / Cirkel / Tekst (admin; gemmes og ses af holdet; kommer med på print) ---- */
+const MK = { tool: null, color: '#E11D48', pts: [], list: [], layer: null, tmp: null, missing: false, text: '' };
+const MK_COL = ['#E11D48', '#2563EB', '#111827', '#EAB308', '#16A34A'];
+const mkLL = p => [-p[1], p[0]];
+async function mapMarksLoad(m) {
+    MK.list = []; MK.missing = false;
+    try { const r = await sb.from('site_map_marks').select('*').eq('map_id', m.id).order('created_at'); if (r.error) { MK.missing = /site_map_marks|schema cache|relation/i.test(r.error.message || ''); return; } MK.list = r.data || []; } catch (e) { /* ignore */ }
+}
+function mkLayerFor(k) {
+    const d = k.data || {}, col = k.color || '#E11D48'; let lay = null;
+    if (k.kind === 'arrow' && d.a && d.b) {
+        const dx = d.b[0] - d.a[0], dy = d.b[1] - d.a[1], len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, h = len * 0.17;
+        const l = [d.b[0] - ux * h - uy * h * 0.5, d.b[1] - uy * h + ux * h * 0.5], r = [d.b[0] - ux * h + uy * h * 0.5, d.b[1] - uy * h - ux * h * 0.5];
+        lay = L.polyline([mkLL(d.a), mkLL(d.b), mkLL(l), mkLL(d.b), mkLL(r)], { color: col, weight: 4, opacity: 0.95, lineJoin: 'round', lineCap: 'round' });
+    } else if (k.kind === 'circle' && d.c && d.r > 0) lay = L.circle(mkLL(d.c), { radius: d.r, color: col, weight: 4, fill: false, opacity: 0.95 });
+    else if (k.kind === 'text' && d.p) lay = L.marker(mkLL(d.p), { icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div style="transform:translate(-50%,-50%);white-space:nowrap;background:#fff;color:${esc(col)};border:2px solid ${esc(col)};border-radius:8px;padding:3px 8px;font:800 14px system-ui;box-shadow:0 1px 4px rgba(0,0,0,.3)">${esc(d.t || '')}</div>` }), keyboard: false });
+    if (lay) lay.on('click', ev => { if (MK.tool === 'del') { L.DomEvent.stopPropagation(ev); mkDelete(k.id); } });
+    return lay;
+}
+function mkRedraw() {
+    if (!MK.layer) return; MK.layer.clearLayers();
+    MK.list.forEach(k => { const l = mkLayerFor(k); if (l) l.addTo(MK.layer); });
+}
+async function mkDelete(id) {
+    const r = await sb.from('site_map_marks').delete().eq('id', id); if (r.error) return fail(r.error);
+    MK.list = MK.list.filter(x => x.id !== id); mkRedraw(); toast('Markeringen er slettet.', 'ok');
+}
+async function mkSave(kind, data) {
+    const m = mapCur(); if (!m) return;
+    const r = await sb.from('site_map_marks').insert({ company_id: mapCompanyId(), project_id: mapProjectId(), map_id: m.id, kind, data, color: MK.color }).select().single();
+    if (r.error) return fail(r.error); MK.list.push(r.data); mkRedraw();
+}
+const mkM = (a, b) => { const ppm = mapPpm(); return ppm ? Math.hypot(b[0] - a[0], b[1] - a[1]) / ppm : null; };
+const mkFmt = v => v >= 1000 ? (v / 1000).toLocaleString('da-DK', { maximumFractionDigits: 2 }) + ' km' : v.toLocaleString('da-DK', { maximumFractionDigits: v < 10 ? 2 : 1 }) + ' m';
+function mkHint(t) { const e = $('map-tool-hint'); if (e) { e.textContent = t || ''; e.style.display = t ? 'block' : 'none'; } }
+function mkTemp() {
+    if (!MK.tmp) return; MK.tmp.clearLayers(); const P = MK.pts; if (!P.length) return;
+    const col = MK.tool === 'mal' ? '#FF5500' : MK.color;
+    if (MK.tool === 'mal') {
+        L.polyline(P.map(mkLL), { color: col, weight: 4, dashArray: '8 6' }).addTo(MK.tmp);
+        let sum = 0; P.forEach((p, i) => { L.circleMarker(mkLL(p), { radius: 5, color: '#fff', weight: 2, fillColor: col, fillOpacity: 1 }).addTo(MK.tmp); if (i) { const d = mkM(P[i - 1], p); if (d != null) { sum += d; const mid = [(P[i - 1][0] + p[0]) / 2, (P[i - 1][1] + p[1]) / 2]; L.marker(mkLL(mid), { icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div style="transform:translate(-50%,-130%);white-space:nowrap;background:#fff;border-radius:6px;padding:1px 6px;font:800 12px system-ui;color:#12233F;box-shadow:0 1px 3px rgba(0,0,0,.35)">${mkFmt(d)}</div>` }), interactive: false }).addTo(MK.tmp); } } });
+        mkHint(P.length > 1 && mapPpm() ? 'Samlet længde: ' + mkFmt(sum) + '. Tryk videre, eller tryk Måle for at rydde.' : mapPpm() ? 'Tryk på næste punkt.' : 'Tegningen er ikke målfast, så der kan ikke måles i meter.');
+    } else if (P.length === 1) {
+        L.circleMarker(mkLL(P[0]), { radius: 6, color: '#fff', weight: 2, fillColor: col, fillOpacity: 1 }).addTo(MK.tmp);
+    }
+}
+function mkTool(t) {
+    if (MK.tool === t) t = null; MK.tool = t; MK.pts = []; if (MK.tmp) MK.tmp.clearLayers();
+    document.querySelectorAll('#map-tools [data-mt]').forEach(b => { const on = b.dataset.mt === t; b.style.background = on ? '#FF5500' : '#fff'; b.style.color = on ? '#fff' : '#12233F'; });
+    const tx = $('map-tool-text'); if (tx) tx.style.display = t === 'text' ? 'block' : 'none';
+    mkHint({ mal: 'Tryk på tegningen for at sætte målepunkter.', arrow: 'Tryk hvor pilen starter, og derefter hvor den peger hen.', circle: 'Tryk i midten, og derefter på cirklens kant.', text: 'Skriv teksten ovenfor, og tryk på tegningen, hvor den skal stå.', del: 'Tryk på en markering for at slette den.' }[t] || '');
+    if (MP.map) MP.map.getContainer().style.cursor = t ? 'crosshair' : '';
+}
+function mkColor() { MK.color = MK_COL[(MK_COL.indexOf(MK.color) + 1) % MK_COL.length]; const b = $('map-tool-col'); if (b) b.style.color = MK.color; }
+async function mkClick(ev) {
+    if (!MK.tool || MK.tool === 'del') return; const p = [Math.round(ev.latlng.lng * 10) / 10, Math.round(-ev.latlng.lat * 10) / 10];
+    if (MK.tool === 'mal') { MK.pts.push(p); return mkTemp(); }
+    if (MK.tool === 'text') { const t = (($('map-tool-text') || {}).value || '').trim().slice(0, 60); if (!t) return toast('Skriv teksten i feltet først.', 'info'); return mkSave('text', { p, t }); }
+    MK.pts.push(p); mkTemp();
+    if (MK.pts.length === 2) { const [a, b] = MK.pts; MK.pts = []; if (MK.tmp) MK.tmp.clearLayers(); if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1) return;
+        await (MK.tool === 'arrow' ? mkSave('arrow', { a, b }) : mkSave('circle', { c: a, r: Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) * 10) / 10 })); }
+}
+function mapMarksInit(m, map, el, vec) {
+    const par = el.parentNode; if (!par) return; MK.tool = null; MK.pts = [];
+    MK.layer = L.layerGroup().addTo(map); MK.tmp = L.layerGroup().addTo(map);
+    const mgr = mapMgr() && !MK.missing, d = document.createElement('div'); d.id = 'map-tools';
+    d.style.cssText = 'position:absolute;top:' + (vec ? 64 : 10) + 'px;left:' + (isTouchDevice() ? 10 : 56) + 'px;z-index:1000;max-width:calc(100% - 20px)';
+    const bt = (k, ic, lb) => `<button type="button" data-mt="${k}" aria-label="${lb}" title="${lb}" onclick="mkTool('${k}')" style="width:46px;height:46px;border-radius:12px;background:#fff;border:2px solid rgba(0,0,0,.25);color:#12233F;font-size:18px"><i class="fa-solid ${ic}"></i></button>`;
+    d.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap">${bt('mal', 'fa-ruler', 'Måle afstand')}${mgr ? bt('arrow', 'fa-arrow-up-right-dots', 'Pil') + bt('circle', 'fa-circle-notch', 'Cirkel') + bt('text', 'fa-font', 'Tekst') + bt('del', 'fa-eraser', 'Slet markering') + `<button type="button" id="map-tool-col" aria-label="Farve" onclick="mkColor()" style="width:46px;height:46px;border-radius:12px;background:#fff;border:2px solid rgba(0,0,0,.25);color:${MK.color};font-size:22px"><i class="fa-solid fa-circle"></i></button>` : ''}</div>` +
+        `<input id="map-tool-text" maxlength="60" placeholder="Tekst på kortet" style="display:none;margin-top:6px;width:100%;box-sizing:border-box;background:#fff;border:2px solid rgba(0,0,0,.25);border-radius:10px;padding:10px 12px;font:700 15px system-ui;color:#12233F"><div id="map-tool-hint" style="display:none;margin-top:6px;background:rgba(15,23,42,.92);color:#fff;border-radius:10px;padding:8px 10px;font:700 12px system-ui"></div>`;
+    par.appendChild(d); if (window.L && L.DomEvent) { L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); }
+    map.on('click', mkClick); mkRedraw();
+}
+function mapMarkPrint(doc, A, b, sx) {
+    const H = doc.H, f = v => v.toFixed(2), X = v => b.x + (v - A.x0) * sx, Y = v => H - (b.y + (v - A.y0) * sx), ops = doc.cur.ops;
+    const rgb = c => { const m = /^#?([0-9a-f]{6})$/i.exec(c || ''); const n = m ? parseInt(m[1], 16) : 0xE11D48; return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => (v / 255).toFixed(3)).join(' '); };
+    ops.push('q ' + f(b.x) + ' ' + f(H - b.y - b.h) + ' ' + f(b.w) + ' ' + f(b.h) + ' re W n 1 J 1 j');
+    MK.list.forEach(k => { const d = k.data || {}, c = rgb(k.color);
+        if (k.kind === 'arrow' && d.a && d.b) {
+            const dx = d.b[0] - d.a[0], dy = d.b[1] - d.a[1], len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, h = len * 0.17, l = [d.b[0] - ux * h - uy * h * 0.5, d.b[1] - uy * h + ux * h * 0.5], r = [d.b[0] - ux * h + uy * h * 0.5, d.b[1] - uy * h - ux * h * 0.5];
+            ops.push(c + ' RG 1.6 w ' + f(X(d.a[0])) + ' ' + f(Y(d.a[1])) + ' m ' + f(X(d.b[0])) + ' ' + f(Y(d.b[1])) + ' l ' + f(X(l[0])) + ' ' + f(Y(l[1])) + ' l ' + f(X(d.b[0])) + ' ' + f(Y(d.b[1])) + ' l ' + f(X(r[0])) + ' ' + f(Y(r[1])) + ' l S');
+        } else if (k.kind === 'circle' && d.c && d.r > 0) {
+            const cx = X(d.c[0]), cy = Y(d.c[1]), r = d.r * sx, q = 0.5523 * r;
+            ops.push(c + ' RG 1.6 w ' + f(cx + r) + ' ' + f(cy) + ' m ' + f(cx + r) + ' ' + f(cy + q) + ' ' + f(cx + q) + ' ' + f(cy + r) + ' ' + f(cx) + ' ' + f(cy + r) + ' c ' + f(cx - q) + ' ' + f(cy + r) + ' ' + f(cx - r) + ' ' + f(cy + q) + ' ' + f(cx - r) + ' ' + f(cy) + ' c ' + f(cx - r) + ' ' + f(cy - q) + ' ' + f(cx - q) + ' ' + f(cy - r) + ' ' + f(cx) + ' ' + f(cy - r) + ' c ' + f(cx + q) + ' ' + f(cy - r) + ' ' + f(cx + r) + ' ' + f(cy - q) + ' ' + f(cx + r) + ' ' + f(cy) + ' c S');
+        } else if (k.kind === 'text' && d.p) {
+            const w = pdfTextW(d.t || '', 9, true) + 8, px = X(d.p[0]) - w / 2, py = Y(d.p[1]);
+            ops.push('1 1 1 rg ' + c + ' RG 1 w ' + f(px) + ' ' + f(py - 7) + ' ' + f(w) + ' 14 re B ' + c + ' rg BT /F2 9 Tf ' + f(px + 4) + ' ' + f(py - 3) + ' Td ' + pdfStr(d.t || '') + ' Tj ET');
+        } });
+    ops.push('Q');
+}
 /* ---- Print / udsnit: vælg et udsnit af tegningen, papir (A4/A3), stående/liggende og målestok → PDF med tegningsramme ---- */
 const PR_SZ = { a4: [595.28, 841.89], a3: [841.89, 1190.55] };
 const PR = { on: false, size: 'a3', land: true, title: '', busy: false };
@@ -13639,13 +13729,13 @@ function prStart() {
     const fr = document.createElement('div'); fr.id = 'map-pframe'; par.appendChild(fr);
     const pn = document.createElement('div'); pn.id = 'map-print-panel'; pn.style.cssText = 'position:absolute;left:8px;right:8px;bottom:8px;z-index:1001;background:#0f172a;border:1px solid #334155;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:9px;max-height:60%;overflow:auto';
     pn.innerHTML = prPanelHtml(); par.appendChild(pn); if (window.L && L.DomEvent) { L.DomEvent.disableClickPropagation(pn); L.DomEvent.disableScrollPropagation(pn); }
-    const bt = $('map-print-btn'); if (bt) bt.style.display = 'none'; const cb = $('map-compass'); if (cb) cb.style.display = 'none';
+    const bt = $('map-print-btn'); if (bt) bt.style.display = 'none'; const cb = $('map-compass'); if (cb) cb.style.display = 'none'; const tl = $('map-tools'); if (tl) tl.style.display = 'none';
     map.on('moveend zoomend resize', prUpdate); prUpdate();
 }
 function prStop() {
     PR.on = false; const map = MP.map; if (map) map.off('moveend zoomend resize', prUpdate);
     ['map-pframe', 'map-print-panel'].forEach(id => { const e = $(id); if (e) e.remove(); });
-    const bt = $('map-print-btn'); if (bt) bt.style.display = ''; const cb = $('map-compass'); if (cb) cb.style.display = '';
+    const bt = $('map-print-btn'); if (bt) bt.style.display = ''; const cb = $('map-compass'); if (cb) cb.style.display = ''; const tl = $('map-tools'); if (tl) tl.style.display = '';
 }
 function prRgb(c) { const m = /^#?([0-9a-f]{6})$/i.exec(String(c || '')); if (!m) return [0, 0, 0]; const n = parseInt(m[1], 16), r = (n >> 16) & 255, g = (n >> 8) & 255, bl = n & 255; if (0.299 * r + 0.587 * g + 0.114 * bl > 215) return [0, 0, 0]; return [r, g, bl].map(v => +(v / 255).toFixed(3)); }
 function prVector(doc, V, A, b, sx) {
@@ -13756,6 +13846,7 @@ async function mapDraw(m, fit, setup) {
     if (MP.me) mapMe();
     if (T && T.feat) mapVecInit(m, T, map, el, setup).catch(e => console.error('vec', e));
     if (!setup && fit && isTouchDevice() && typeof DeviceOrientationEvent !== 'undefined') mapCompassBtn(el, fit);
+    if (!setup && !MP.sa) { mapMarksLoad(m).then(() => { if (MP.map === map) { mapMarksInit(m, map, el, !!(T && T.feat)); } }).catch(() => {}); }
     if (!setup) mapPrintBtn(el);
     if (!setup && !MP.sa) setTimeout(() => { mapOfflinePrefetch(m).catch(() => {}); }, 2500);
     setTimeout(() => { try { map.invalidateSize(); } catch (e) { /* ignore */ } }, 200);
