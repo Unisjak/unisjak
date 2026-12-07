@@ -12,7 +12,7 @@ const o=await p.evaluate(async()=>{
  const ring=(cx,cy,r)=>{const a=[],b=[];for(let i=0;i<16;i++){const q=i/16*6.283;a.push(cx+r*Math.cos(q));b.push(cy+r*Math.sin(q))}return {px:new Float64Array(a),py:new Float64Array(b)}};
  const well=(cx,cy,i)=>Object.assign({t:0,li:0,ci:0,z:1,ty:0,r:1,bk:-1,i,x0:cx-3,x1:cx+3,y0:cy-3,y1:cy+3},ring(cx,cy,3));
  const items=[ln(0,0,200,0,0),ln(200,0,400,0,1),tx('87432',10,-5),tx('87433',390,-5),well(600,300,4),tx('90001',606,296)];
- const ins=[]; sb.from=()=>({insert:row=>{ins.push(row);return {select:()=>({single:async()=>({data:{id:'c9',...row},error:null})})}}});
+ const ins=[],tb=[],upd=[]; sb.from=t=>({insert:row=>{ins.push(row);tb.push(t);return {select:()=>({single:async()=>({data:{id:t+'9',...row},error:null})})}},update:v=>({eq:()=>({select:()=>({single:async()=>{upd.push(v);return {data:{id:'plan_cells9',...v},error:null}}})})})});
  const map={getZoom:()=>0,getSize:()=>({x:1000,y:600}),containerPointToLatLng:a=>({lng:a[0],lat:-a[1]})};
  MP.list=[{id:'m1',width:1000,height:1000,project_id:'p1'}];MP.cur='m1';S.currentProject='p1'; S.projects=[{id:'p1',name:'P'}];
  MP.vec={items,L:['x'],C:['#000'],T:[''],B:[],k:2,H:1000,W:1000,ox:0,oy:0,hidden:new Set(),map,sched(){},done:new Set(),psel:new Set([0,1]),plan:[],planSet:new Set(),assets:[],assetBy:new Map()};
@@ -21,7 +21,7 @@ const o=await p.evaluate(async()=>{
  progPlanForm(); await new Promise(r=>setTimeout(r,100));
  r.form=!!document.getElementById('pp-zone'); r.note=document.getElementById('pp-note').value;
  document.getElementById('pp-crew').value='k1'; document.getElementById('pp-ok').click(); await new Promise(r=>setTimeout(r,100));
- r.row=ins[0]&&{items:ins[0].map_items,len:ins[0].map_len,pos:ins[0].map_pos,crew:ins[0].crew_id,trade:ins[0].trade_id};
+ r.tb=tb.join(',');r.upd=JSON.stringify(upd);r.task=ins[1]&&ins[1].text;r.row=ins[0]&&{items:ins[0].map_items,len:ins[0].map_len,pos:ins[0].map_pos,crew:ins[0].crew_id,trade:ins[0].trade_id};
  r.planSet=[...MP.vec.planSet]; r.info=vecPlanHtml(MP.vec,items[0]).replace(/<[^>]+>/g,'|').replace(/\|+/g,'|');
  const cv=document.createElement('canvas');cv.width=1000;cv.height=600; Object.assign(MP.vec,{cv,tl:null}); vecDraw(); r.drawn=true;
  MP.vec.psel.clear(); MK.tool='prog'; MP.vec.assets=null; try{ progPick({latlng:{lng:601,lat:-301}}); }catch(e){ r.err=String(e.stack).slice(0,300); } r.wellSel=[...MP.vec.psel]; r.assets=(vecAssets(MP.vec)||[]).length; r.lastToast=(document.getElementById('toast')||{}).innerText; progPlanForm(); await new Promise(r=>setTimeout(r,200)); const nn=document.getElementById('pp-note'); r.wnote=nn&&nn.value; r.boxes=document.querySelectorAll('#map-planform').length; r.zones=U.zones.length; r.mp=MP.vec.psel.size; return r;});

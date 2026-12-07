@@ -13608,29 +13608,62 @@ function progPlanForm() {
     const V = MP.vec, m = mapCur(); if (!V || !V.psel || !V.psel.size || !m) return;
     const go = async () => {
         if (!U.ready) { try { await loadUg(); } catch (e) { /* ignore */ } }
-        const zones = U.zones.filter(z => z.project_id === mapProjectId() && z.active !== false), trades = U.trades.filter(t => t.active !== false), crews = U.crews.filter(c => c.active !== false);
-        if (!zones.length || !trades.length) return toast('Opret først en etape og fag under Planlægning.', 'info');
+        const pid = mapProjectId();
+        if (!U.trades.filter(t => t.active !== false).length) { try { await ugSeed(); } catch (e) { /* ignore */ } }   // standard-fag oprettes, hvis der ingen er
+        const zones = U.zones.filter(z => z.project_id === pid && z.active !== false), trades = U.trades.filter(t => t.active !== false), crews = U.crews.filter(c => c.active !== false);
+        if (!trades.length) return toast('Kunne ikke hente fag til planlægningen. Prøv igen.', 'info');
         let len = 0, x0 = 1e18, x1 = -1e18, y0 = 1e18, y1 = -1e18; const items = [...V.psel], labs = [];
         items.forEach(i => { const o = V.items[i]; if (!o) return; if (vecIsLine(o)) len += vecLen(V, o); x0 = Math.min(x0, o.x0); x1 = Math.max(x1, o.x1); y0 = Math.min(y0, o.y0); y1 = Math.max(y1, o.y1); });
         V.items.forEach(o => { if (o.t === 1 && VEC_NUM.test(o.tx) && o.x >= x0 - 30 && o.x <= x1 + 30 && o.y >= y0 - 30 && o.y <= y1 + 30) labs.push(VEC_NUM.exec(o.tx)[0]); });
         if (len < 1) { try { vecAssets(V); const own = items.map(i => V.assetBy.get(V.items[i])).filter(a => a && a.label).map(a => a.label); if (own.length) labs.splice(0, labs.length, ...own); } catch (e) { /* ignore */ } }
         const uniq = [...new Set(labs)], wells = items.filter(i => V.items[i] && V.items[i].z).length, title = len < 1 && wells ? 'Brønd' + (uniq.length ? ' ' + uniq.slice(0, 4).join(', ') : wells > 1 ? 'e (' + wells + ')' : '') : 'Ledning' + (uniq.length >= 2 ? ' ' + uniq[0] + '–' + uniq[uniq.length - 1] : '') + ', ' + Math.round(len) + ' m' + (wells ? ' + ' + wells + (wells === 1 ? ' brønd' : ' brønde') : '');
         let d = new Date(); do { d = addDays(d, 1); } while (d.getDay() === 0 || d.getDay() === 6);
-        const box = document.createElement('div'); box.id = 'map-planform'; box.style.cssText = 'position:absolute;left:8px;right:8px;bottom:8px;z-index:1002;max-width:440px;background:#0f172a;border:1px solid #334155;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;color:#e2e8f0';
-        const sel = (id, opts) => `<select id="${id}" class="inp">${opts}</select>`;
-        box.innerHTML = `<div style="font:800 14px system-ui">Planlæg strækning</div><div style="font:600 12px system-ui;color:#94a3b8">${esc(title)}</div>` +
-            sel('pp-zone', zones.map(z => `<option value="${z.id}">${esc(z.name)}</option>`).join('')) + sel('pp-trade', trades.map(t => `<option value="${t.id}">${esc((t.icon || '') + ' ' + tradeName(t))}</option>`).join('')) +
-            `<input id="pp-date" type="date" class="inp" value="${fmtDate(d)}">` + sel('pp-crew', '<option value="">Intet sjak</option>' + crews.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')) +
-            `<input id="pp-note" maxlength="140" class="inp" value="${esc(title)}" placeholder="Note">` +
-            `<div style="display:flex;gap:6px"><button type="button" id="pp-ok" style="flex:2;padding:12px;border-radius:10px;font:800 14px system-ui;color:#fff;background:#EA580C">Læg på planen</button><button type="button" id="pp-x" style="flex:1;padding:12px;border-radius:10px;font:800 14px system-ui;color:#fff;background:#334155">Annullér</button></div>`;
+        const who = new Set(), people = assignPeople();
+        const box = document.createElement('div'); box.id = 'map-planform'; box.style.cssText = 'position:absolute;left:8px;right:8px;bottom:8px;z-index:1002;max-width:460px;max-height:calc(100% - 16px);overflow:auto;background:#0f172a;border:1px solid #334155;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;color:#e2e8f0';
+        const sel = (id, opts) => `<select id="${id}" class="inp">${opts}</select>`, lab = t => `<div style="font:700 11px system-ui;color:#94a3b8;margin-bottom:-4px">${t}</div>`;
+        box.innerHTML = `<div style="font:800 14px system-ui">Planlæg og opret opgave</div><div style="font:600 12px system-ui;color:#94a3b8">${esc(title)}</div>` +
+            lab('Etape') + sel('pp-zone', zones.map(z => `<option value="${z.id}">${esc(z.name)}</option>`).join('') + '<option value="__new">+ Ny etape …</option>') +
+            `<input id="pp-zname" maxlength="80" class="inp" placeholder="Navn på ny etape" value="${zones.length ? '' : 'Etape 1'}" style="display:${zones.length ? 'none' : 'block'}">` +
+            lab('Fag') + sel('pp-trade', trades.map(t => `<option value="${t.id}">${esc((t.icon || '') + ' ' + tradeName(t))}</option>`).join('')) +
+            lab('Dag') + `<input id="pp-date" type="date" class="inp" value="${fmtDate(d)}">` +
+            (crews.length ? lab('Sjak') + sel('pp-crew', '<option value="">Intet sjak</option>' + crews.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')) : '') +
+            lab('Note') + `<input id="pp-note" maxlength="140" class="inp" value="${esc(title)}">` +
+            `<label style="display:flex;align-items:center;gap:8px;font:700 13px system-ui"><input id="pp-task" type="checkbox" checked style="width:20px;height:20px"> Opret også en opgave</label>` +
+            `<div id="pp-who" style="display:flex;flex-wrap:wrap;gap:6px"></div>` +
+            `<div style="display:flex;gap:6px"><button type="button" id="pp-ok" style="flex:2;padding:12px;border-radius:10px;font:800 14px system-ui;color:#fff;background:#EA580C">Opret</button><button type="button" id="pp-x" style="flex:1;padding:12px;border-radius:10px;font:800 14px system-ui;color:#fff;background:#334155">Annullér</button></div>`;
         const par = $('map-canvas').parentNode; par.appendChild(box); if (window.L && L.DomEvent) { L.DomEvent.disableClickPropagation(box); L.DomEvent.disableScrollPropagation(box); }
+        if (!zones.length) $('pp-zone').value = '__new';
+        $('pp-zone').onchange = () => { $('pp-zname').style.display = $('pp-zone').value === '__new' ? 'block' : 'none'; };
+        const chips = () => { const w = $('pp-who'); if (!w) return; const on = $('pp-task').checked; w.style.display = on ? 'flex' : 'none'; w.innerHTML = '<div style="width:100%;font:700 11px system-ui;color:#94a3b8">Hvem skal løse den? (tom = alle)</div>' + people.map(p => `<button type="button" data-w="${esc(p.id)}" style="padding:7px 10px;border-radius:9px;font:700 12px system-ui;border:1px solid #475569;background:${who.has(p.id) ? '#EA580C' : '#1e293b'};color:#fff">${esc(withTitle(firstName(p.full_name), p))}</button>`).join(''); w.querySelectorAll('[data-w]').forEach(b => { b.onclick = () => { const i = b.dataset.w; if (who.has(i)) who.delete(i); else who.add(i); chips(); }; }); };
+        $('pp-task').onchange = chips; chips();
         $('pp-x').onclick = () => box.remove();
         $('pp-ok').onclick = async () => {
             const date = $('pp-date').value; if (!date) return toast('Vælg en dato.', 'info');
-            const row = { company_id: S.profile.company_id, project_id: mapProjectId(), zone_id: $('pp-zone').value, work_date: date, trade_id: $('pp-trade').value, crew_id: $('pp-crew').value || null, note: ($('pp-note').value || '').trim().slice(0, 140) || null, created_by: myId(), map_id: m.id, map_items: items, map_len: Math.round(len * 10) / 10, map_pos: { x: Math.round((x0 + x1) / 2), y: Math.round((y0 + y1) / 2) } };
-            if (U.cells.some(c => c.zone_id === row.zone_id && c.work_date === row.work_date && c.trade_id === row.trade_id)) return toast('Det fag er allerede på planen den dag i den etape. Vælg en anden dag eller et andet fag.', 'info');
-            const r = await sb.from('plan_cells').insert(row).select().single(); if (r.error) return fail(r.error);
-            mergeRow(U.cells, r.data); V.plan.push(r.data); (r.data.map_items || []).forEach(i => V.planSet.add(i)); V.psel.clear(); box.remove(); progPanel(); V.sched(); toast('Lagt på planen: ' + prDk(date), 'ok'); try { scheduleRender(); } catch (e) { /* ignore */ }
+            const btn = $('pp-ok'); btn.disabled = true;
+            try {
+                let zid = $('pp-zone').value;
+                if (zid === '__new') {
+                    const name = ($('pp-zname').value || '').trim().slice(0, 80); if (name.length < 2) { btn.disabled = false; return toast('Skriv et navn på etapen.', 'info'); }
+                    const sort = Math.max(0, ...U.zones.filter(z => z.project_id === pid).map(z => Number(z.sort) || 0)) + 1;
+                    const zr = await sb.from('plan_zones').insert({ company_id: S.profile.company_id, project_id: pid, name, sort }).select().single(); if (zr.error) throw zr.error;
+                    mergeRow(U.zones, zr.data); try { (S.areas = S.areas || []).push(zr.data); } catch (e) { /* ignore */ } zid = zr.data.id;
+                }
+                const note = ($('pp-note').value || '').trim().slice(0, 140) || null, tid = $('pp-trade').value;
+                if (U.cells.some(c => c.zone_id === zid && c.work_date === date && c.trade_id === tid)) { btn.disabled = false; return toast('Det fag er allerede på planen den dag i den etape. Vælg en anden dag eller et andet fag.', 'info'); }
+                const row = { company_id: S.profile.company_id, project_id: pid, zone_id: zid, work_date: date, trade_id: tid, crew_id: ($('pp-crew') || {}).value || null, note, created_by: myId(), map_id: m.id, map_items: items, map_len: Math.round(len * 10) / 10, map_pos: { x: Math.round((x0 + x1) / 2), y: Math.round((y0 + y1) / 2) } };
+                const r = await sb.from('plan_cells').insert(row).select().single(); if (r.error) throw r.error;
+                let cell = r.data, tk = null;
+                if ($('pp-task').checked) {
+                    const as = [...who], trow = { company_id: S.profile.company_id, project_id: pid, text: (note || title).slice(0, 500), assigned_to: as[0] || null, created_by: myId(), zone_id: zid };
+                    if (!S.noAssignees) trow.assignees = as;
+                    let tr = await sb.from('tasks').insert(trow).select().single();
+                    if (tr.error && missingCol(tr.error)) { S.noAssignees = true; delete trow.assignees; tr = await sb.from('tasks').insert(trow).select().single(); }
+                    if (tr.error) throw tr.error; tk = tr.data; mergeRow(S.tasks, tk);
+                    const ur = await sb.from('plan_cells').update({ task_id: tk.id }).eq('id', cell.id).select().single(); if (ur.error) throw ur.error; cell = ur.data;
+                }
+                mergeRow(U.cells, cell); V.plan.push(cell); (cell.map_items || []).forEach(i => V.planSet.add(i)); V.psel.clear(); box.remove(); progPanel(); V.sched();
+                toast('Planlagt ' + prDk(date) + (tk ? ' og opgave oprettet' : ''), 'ok'); try { scheduleRender(); renderTasks(); } catch (e) { /* ignore */ }
+            } catch (e) { btn.disabled = false; fail(e); }
         };
     };
     go();
