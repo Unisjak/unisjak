@@ -2076,13 +2076,13 @@ async function offBar() {
     let el = $('off-bar');
     if (!el) {
         el = document.createElement('div'); el.id = 'off-bar'; el.setAttribute('role', 'status');
-        el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 4px);z-index:9500;padding:5px 14px;border-radius:999px;font:700 12px/1.3 system-ui,sans-serif;color:#fff;display:none;max-width:92vw;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.35)';
+        el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 150px);z-index:9500;padding:5px 14px;border-radius:999px;font:700 12px/1.3 system-ui,sans-serif;color:#fff;display:none;max-width:92vw;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.35)';
         el.addEventListener('click', outboxTap); document.body.appendChild(el);
     }
     const items = (await offAll('outbox')).filter(i => i.uid === S.profile.id), n = items.length, f = items.filter(i => i.failed).length, off = S.offline || !navigator.onLine;
     let txt = '', bg = '';
     if (f) { txt = f + (f === 1 ? ' ændring kunne ikke sendes – tryk' : ' ændringer kunne ikke sendes – tryk'); bg = '#B91C1C'; }
-    else if (off) { txt = 'Offline' + (n ? ' · ' + n + (n === 1 ? ' venter' : ' venter') : ' · alt gemmes på telefonen'); bg = '#B45309'; }
+    else if (off) { txt = n ? 'Offline · ' + n + ' venter på at blive sendt' : ''; bg = '#B45309'; }   // ren offline vises i toppen ved projektet, så boblen ikke dækker menuen
     else if (n) { txt = n + (n === 1 ? ' ændring sendes…' : ' ændringer sendes…'); bg = '#0369A1'; }
     el.textContent = txt; el.style.background = bg; el.style.display = txt ? 'block' : 'none';
 }
@@ -2326,7 +2326,7 @@ function setLive(st) {
     const [txt, cls, dot] = map[st] || map.wait;
     const b = $('pc-cloud-badge'); if (b) { b.textContent = txt; b.className = 'text-[10px] px-2 py-0.5 rounded font-mono font-bold ' + cls; }
     const d = $('live-dot'); if (d) d.className = 'w-2.5 h-2.5 rounded-full ' + dot;
-    const t = $('live-text'); if (t) t.textContent = txt;
+    const t = $('live-text'); if (t) t.textContent = st === 'off' ? 'Offline · alt gemmes på telefonen' : txt;
 }
 
 function subscribeRealtime() {
