@@ -9,8 +9,8 @@ await p.goto('file:///home/claude/unisjak/index.html');await p.waitForTimeout(15
 const o=await p.evaluate(async()=>{
  const r={}; window.pdfjsLib={getDocument:()=>({promise:Promise.resolve({numPages:2,getPage:async()=>({getViewport:({scale})=>({width:595*scale,height:842*scale}),render:()=>({promise:Promise.resolve()})}),destroy(){}})})};
  await pdfView(new Uint8Array([37,80,68,70]),'Test.pdf'); await new Promise(r=>setTimeout(r,300));
- r.open=!!document.getElementById('pdfview'); r.pages=document.querySelectorAll('#pv-pages>div').length; r.z0=document.getElementById('pv-z').textContent;
- document.getElementById('pv-in').click(); await new Promise(r=>setTimeout(r,100)); r.z1=document.getElementById('pv-z').textContent;
- r.canv=document.querySelectorAll('#pv-pages canvas').length;
- document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); r.closed=!document.getElementById('pdfview'); return r;});
+ r.open=!!PV&&PV.D.getElementById('pdfview'); r.pages=PV.D.querySelectorAll('#pv-pages>div').length; r.z0=PV.D.getElementById('pv-z').textContent;
+ PV.D.getElementById('pv-in').click(); await new Promise(r=>setTimeout(r,100)); r.z1=PV.D.getElementById('pv-z').textContent;
+ r.canv=PV.D.querySelectorAll('#pv-pages canvas').length;
+ r.pop=PV&&PV.W!==window; PV.D.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); r.closed=!PV; return r;});
 console.log(JSON.stringify(o),errs);await b.close();})();
