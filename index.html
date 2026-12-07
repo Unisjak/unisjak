@@ -11681,12 +11681,16 @@ async function sendInviteMail(email, lang, quiet) {
     return r;
 }
 function inviteSmsText(iv) {
-    const co = (S.company && S.company.name) || 'din arbejdsplads', fn = String(iv.full_name || '').trim().split(/\s+/)[0];
-    return (fn ? 'Hej ' + fn + '! ' : 'Hej! ') + 'Du er inviteret til ' + co + ' i UniSjak. Tryk på linket, vælg en adgangskode, og du er inde (ingen mail at bekræfte)' + (isPhoneId(iv.email) ? ' – bagefter logger du ind med dit telefonnummer og din kode' : '') + ': ' + location.origin + '/?inv=' + iv.id;
+    const co = (S.company && S.company.name) || 'din arbejdsplads', fn = String(iv.full_name || '').trim().split(/\s+/)[0], ph = isPhoneId(iv.email);
+    return (fn ? 'Hej ' + fn + '!' : 'Hej!') + '\nDu er inviteret til ' + co + ' i UniSjak.\n\n1. Tryk på linket\n2. Vælg en adgangskode\nSå er du inde. Ingen mail at bekræfte.\n\n' + location.origin + '/?inv=' + iv.id +
+        (ph ? '\n\nNæste gang logger du ind med dit telefonnummer og din kode.' : '');
 }
 async function smsInvite(id) {
     const iv = S.invitations.find(x => x.id === id); if (!iv) return;
-    const text = inviteSmsText(iv);
+    const text = inviteSmsText(iv), pr = S.profiles.find(x => x.id === iv.profile_id);
+    let num = isPhoneId(iv.email) ? '+' + String(iv.email).split('@')[0] : String((pr && pr.phone) || '').replace(/[^\d+]/g, '');
+    if (num && !num.startsWith('+') && num.length === 8) num = '+45' + num;
+    if (num && /^\+\d{8,15}$/.test(num)) { location.href = 'sms:' + num + '?&body=' + encodeURIComponent(text); return; }
     try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
     location.href = 'sms:?&body=' + encodeURIComponent(text);
 }
