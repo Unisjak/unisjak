@@ -14213,13 +14213,75 @@ async function prBuild() {
     if (S.logo && S.logo.bytes) doc.image(S.logo.bytes, x0 + b.w - 88, yT + 5, 80, PR_TB - 10);
     return { bytes: doc.build(), name: 'UniSjak_Udsnit_' + safeName(m.name) + '_' + PR.size.toUpperCase() + '.pdf', missing };
 }
+/* ---- egen PDF-fremviser (bruger pdf.js) ---- */
+let PV = null;
+function pdfViewClose() {
+    if (!PV) return; const v = PV; PV = null;
+    document.removeEventListener('keydown', v.key, true); if (v.io) v.io.disconnect(); try { v.doc.destroy(); } catch (e) { /* ignore */ } v.el.remove(); document.body.style.overflow = v.ov;
+}
+async function pdfView(bytes, name) {
+    if (PV) pdfViewClose();
+    let lib, doc; const raw = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    try { lib = await mapLoadPdfJs(); doc = await lib.getDocument({ data: raw.slice() }).promise; }
+    catch (e) { saveBytes(raw, 'application/pdf', name || 'dokument.pdf'); return toast('PDF-læseren kunne ikke åbnes, så filen er hentet i stedet.', 'info'); }
+    const el = document.createElement('div'); el.id = 'pdfview'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'PDF');
+    el.style.cssText = 'position:fixed;inset:0;z-index:3000;background:#1f2937;display:flex;flex-direction:column;font-family:system-ui';
+    const bs = 'min-width:46px;height:46px;padding:0 14px;border-radius:10px;border:0;background:#374151;color:#fff;font:800 15px system-ui;white-space:nowrap';
+    const btn = (id, ic, t) => `<button type="button" id="${id}" aria-label="${t}" title="${t}" style="${bs}"><i class="fa-solid ${ic}"></i></button>`;
+    el.innerHTML = `<div style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:#111827;flex-wrap:wrap"><b style="color:#fff;font:800 14px system-ui;flex:1 1 160px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(name || 'PDF')}</b>` +
+        `<span id="pv-pg" style="color:#cbd5e1;font:700 14px system-ui;min-width:56px;text-align:center"></span>${btn('pv-out', 'fa-minus', 'Zoom ud')}<span id="pv-z" style="color:#cbd5e1;font:700 14px system-ui;min-width:48px;text-align:center"></span>${btn('pv-in', 'fa-plus', 'Zoom ind')}` +
+        `<button type="button" id="pv-fit" style="${bs}">Tilpas</button>${btn('pv-dl', 'fa-download', 'Hent PDF')}${btn('pv-pr', 'fa-print', 'Print')}<button type="button" id="pv-x" aria-label="Luk" title="Luk (Esc)" style="${bs};background:#dc2626"><i class="fa-solid fa-xmark"></i></button></div>` +
+        `<div id="pv-sc" style="flex:1;overflow:auto;padding:16px;cursor:grab;-webkit-overflow-scrolling:touch"><div id="pv-pages" style="display:flex;flex-direction:column;align-items:center;gap:14px;width:max-content;min-width:100%"></div></div>`;
+    document.body.appendChild(el);
+    const v = PV = { el, doc, scale: 1, ov: document.body.style.overflow, io: null, tok: 0 };
+    document.body.style.overflow = 'hidden';
+    const sc = el.querySelector('#pv-sc'), host = el.querySelector('#pv-pages'), q = id => el.querySelector('#' + id);
+    v.key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); pdfViewClose(); } else if (e.key === '+' || e.key === '=') { e.preventDefault(); zoom(1.25); } else if (e.key === '-') { e.preventDefault(); zoom(0.8); } };
+    document.addEventListener('keydown', v.key, true);
+    const p1 = await doc.getPage(1), vp1 = p1.getViewport({ scale: 1 });
+    const fitScale = () => { const w = sc.clientWidth - 32, h = sc.clientHeight - 32; return doc.numPages === 1 ? Math.min(w / vp1.width, h / vp1.height) : w / vp1.width; };
+    const draw = async () => {
+        const tok = ++v.tok; if (v.io) v.io.disconnect(); host.innerHTML = '';
+        const dpr = Math.min(window.devicePixelRatio || 1, 2), pages = [];
+        for (let n = 1; n <= doc.numPages; n++) {
+            const w = document.createElement('div'); w.dataset.n = n; w.style.cssText = 'background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.5);width:' + Math.round(vp1.width * v.scale) + 'px;height:' + Math.round(vp1.height * v.scale) + 'px;flex:none'; host.appendChild(w); pages.push(w);
+        }
+        q('pv-z').textContent = Math.round(v.scale * 100 / (96 / 72) / 1) + ' %';
+        v.io = new IntersectionObserver(async es => {
+            for (const en of es) {
+                if (!en.isIntersecting || en.target.dataset.done) continue; en.target.dataset.done = '1';
+                try {
+                    const pg = await doc.getPage(+en.target.dataset.n); if (tok !== v.tok) return; const vp = pg.getViewport({ scale: v.scale });
+                    const c = document.createElement('canvas'); c.width = Math.round(vp.width * dpr); c.height = Math.round(vp.height * dpr); c.style.cssText = 'width:100%;height:100%;display:block';
+                    en.target.style.width = Math.round(vp.width) + 'px'; en.target.style.height = Math.round(vp.height) + 'px'; en.target.appendChild(c);
+                    await pg.render({ canvasContext: c.getContext('2d'), viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null }).promise;
+                } catch (e) { /* ignore */ }
+            }
+        }, { root: sc, rootMargin: '800px' });
+        pages.forEach(w => v.io.observe(w)); upPg();
+    };
+    const upPg = () => { const r = sc.getBoundingClientRect(); let cur = 1; host.childNodes.forEach(w => { const b = w.getBoundingClientRect(); if (b.top < r.top + r.height * 0.4) cur = +w.dataset.n; }); q('pv-pg').textContent = doc.numPages > 1 ? cur + ' / ' + doc.numPages : ''; };
+    const zoom = f => { const ctr = { x: (sc.scrollLeft + sc.clientWidth / 2) / (sc.scrollWidth || 1), y: (sc.scrollTop + sc.clientHeight / 2) / (sc.scrollHeight || 1) }; v.scale = Math.max(0.2, Math.min(8, v.scale * f)); draw(); sc.scrollLeft = ctr.x * sc.scrollWidth - sc.clientWidth / 2; sc.scrollTop = ctr.y * sc.scrollHeight - sc.clientHeight / 2; };
+    v.zoom = zoom; v.draw = draw;
+    q('pv-in').onclick = () => zoom(1.25); q('pv-out').onclick = () => zoom(0.8); q('pv-x').onclick = pdfViewClose;
+    q('pv-fit').onclick = () => { v.scale = fitScale(); draw(); sc.scrollLeft = 0; sc.scrollTop = 0; };
+    q('pv-dl').onclick = () => { saveBytes(raw, 'application/pdf', name || 'dokument.pdf'); toast('PDF hentet', 'ok'); };
+    q('pv-pr').onclick = () => { const u = URL.createObjectURL(new Blob([raw], { type: 'application/pdf' })), f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0'; f.src = u; f.onload = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { saveBytes(raw, 'application/pdf', name || 'dokument.pdf'); } setTimeout(() => { f.remove(); URL.revokeObjectURL(u); }, 60000); }; document.body.appendChild(f); };
+    sc.addEventListener('scroll', upPg, { passive: true });
+    sc.addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); zoom(e.deltaY < 0 ? 1.15 : 0.87); } }, { passive: false });
+    let dr = null;
+    sc.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button !== 0) return; dr = { x: e.clientX, y: e.clientY, l: sc.scrollLeft, t: sc.scrollTop }; sc.style.cursor = 'grabbing'; sc.setPointerCapture(e.pointerId); });
+    sc.addEventListener('pointermove', e => { if (dr) { sc.scrollLeft = dr.l - (e.clientX - dr.x); sc.scrollTop = dr.t - (e.clientY - dr.y); } });
+    const end = () => { dr = null; sc.style.cursor = 'grab'; }; sc.addEventListener('pointerup', end); sc.addEventListener('pointercancel', end);
+    v.scale = fitScale(); draw();
+}
 async function prGo(how) {
     if (PR.busy || !PR.on) return; if (!PR.sel) return toast('Tegn først en ramme over det, du vil printe.', 'info'); PR.busy = true; toast('Laver PDF …', 'info');
     try {
         const r = await prBuild(); if (r.missing) toast('Nogle dele af tegningen kunne ikke hentes (ingen forbindelse?). De er hvide på printet.', 'info');
         const file = new File([r.bytes], r.name, { type: 'application/pdf' });
         if (how === 'share' && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: r.name }); } catch (e) { if (!e || e.name !== 'AbortError') throw e; } }
-        else if (how === 'open') { const u = URL.createObjectURL(file); const w = window.open(u, '_blank'); if (!w) saveBytes(r.bytes, 'application/pdf', r.name); setTimeout(() => URL.revokeObjectURL(u), 60000); }
+        else if (how === 'open') { await pdfView(r.bytes, r.name); }
         else { saveBytes(r.bytes, 'application/pdf', r.name); toast('PDF hentet: ' + r.name, 'ok'); }
     } catch (e) { fail(e); } finally { PR.busy = false; }
 }
