@@ -13782,11 +13782,13 @@ function mapMarksInit(m, map, el, vec) {
     d.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap">${bt('mal', 'fa-ruler', 'Måle afstand')}${bt('share', 'fa-link', 'Del visning')}${mgr ? bt('arrow', 'fa-arrow-up-right-dots', 'Pil') + bt('circle', 'fa-circle-notch', 'Cirkel') + bt('text', 'fa-font', 'Tekst') + bt('del', 'fa-eraser', 'Slet markering') + `<button type="button" id="map-tool-col" aria-label="Farve" onclick="mkColor()" style="width:46px;height:46px;border-radius:12px;background:#fff;border:2px solid rgba(0,0,0,.25);color:${MK.color};font-size:22px"><i class="fa-solid fa-circle"></i></button>` : ''}</div>` +
         `<input id="map-tool-text" maxlength="60" placeholder="Tekst på kortet" style="display:none;margin-top:6px;width:100%;box-sizing:border-box;background:#fff;border:2px solid rgba(0,0,0,.25);border-radius:10px;padding:10px 12px;font:700 15px system-ui;color:#12233F"><div id="map-tool-hint" style="display:none;margin-top:6px;background:rgba(15,23,42,.92);color:#fff;border-radius:10px;padding:8px 10px;font:700 12px system-ui"></div>`;
     par.appendChild(d); if (window.L && L.DomEvent) { L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); }
-    if (isTouchDevice()) {   // på mobil: værktøjerne gemmes bag én lille knap, så kortet fylder
+    {   // værktøjerne gemmes bag én lille knap (på mobil som standard; på pc husker den valget)
         const row = d.firstElementChild, tg = document.createElement('button'); tg.type = 'button'; tg.id = 'map-tools-toggle'; tg.setAttribute('aria-label', 'Værktøj');
         tg.style.cssText = 'width:46px;height:46px;border-radius:12px;background:#fff;border:2px solid rgba(0,0,0,.25);color:#12233F;font-size:18px;margin-bottom:6px';
-        tg.innerHTML = '<i class="fa-solid fa-screwdriver-wrench"></i>'; row.style.display = 'none'; d.insertBefore(tg, row);
-        tg.onclick = () => { const open = row.style.display === 'none'; if (!open && MK.tool) mkTool(MK.tool); row.style.display = open ? 'flex' : 'none'; };
+        tg.innerHTML = '<i class="fa-solid fa-screwdriver-wrench"></i>'; const KEY = 'unisjak_map_tools_open'; let want = isTouchDevice() ? false : true; try { const v = localStorage.getItem(KEY); if (v != null) want = v === '1'; } catch (e) { /* ignore */ }
+        const apply = open => { row.style.display = open ? 'flex' : 'none'; tg.style.background = open ? '#12233F' : '#fff'; tg.style.color = open ? '#fff' : '#12233F'; tg.title = open ? 'Skjul værktøjer' : 'Vis værktøjer'; };
+        d.insertBefore(tg, row); apply(want);
+        tg.onclick = () => { const open = row.style.display === 'none'; if (!open && MK.tool) mkTool(MK.tool); apply(open); try { localStorage.setItem(KEY, open ? '1' : '0'); } catch (e) { /* ignore */ } };
     }
     map.on('click', mkClick); mkRedraw();
 }
