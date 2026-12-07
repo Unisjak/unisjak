@@ -17,7 +17,7 @@ const o=await p.evaluate(async()=>{
  MP.map=map; MP.vec={items,L:['TA_G_RGN_BronT'],C:['#000000','#0000ff'],T:[''],B:[],k:2,H:1000,ox:0,oy:0,hidden:new Set(),map,sel:null,sched(){}};
  MP.list=[{id:'m1',name:'Situationsplan kloak',version:'Rev. B',width:1000,height:700,tiles:null}]; MP.cur='m1'; S.currentProject='p1'; S.projects=[{id:'p1',name:'E45 Kolding',case_number:'1234'}];
  MK.list=[{id:'a',kind:'arrow',color:'#E11D48',data:{a:[200,150],b:[330,235]}},{id:'b',kind:'circle',color:'#2563EB',data:{c:[500,300],r:60}},{id:'c',kind:'text',color:'#16A34A',data:{p:[250,330],t:'Grav her – Ø1000'}}];
- PR.on=true; PR.title='Til Jan'; PR.size='a3'; PR.land=true;
+ PR.on=true; PR.title='Til Jan'; PR.size='a3'; PR.land=true; PR.sel={x0:100,y0:50,x1:700,y1:450};
  const r=await prBuild(); let s=''; for(const b of r.bytes) s+=String.fromCharCode(b);
  return {len:r.bytes.length,name:r.name,head:s.slice(0,8),has:{ma:/Måle|M\\345le/.test(s),ttl:/Til Jan/.test(s),a3:/1190\.55/.test(s)},b64:btoa(s)}});
 require('fs').writeFileSync('/tmp/print_marks.pdf',Buffer.from(o.b64,'base64')); delete o.b64; console.log(JSON.stringify(o),errs);await b.close()})()

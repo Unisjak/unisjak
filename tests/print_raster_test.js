@@ -16,7 +16,7 @@ const o=await p.evaluate(async()=>{
  const map={getZoom:()=>0,getMinZoom:()=>-4,getMaxZoom:()=>2,on(){},off(){},containerPointToLatLng:a=>({lng:a[0]*1.0,lat:-a[1]*1.0}),setZoomAround(){},getSize:()=>({x:1000,y:700})};
  MP.map=map; MP.vec={items,L:['TA_G_RGN_BronT'],C:['#000000','#0000ff'],T:[''],B:[],k:2,H:1000,ox:0,oy:0,hidden:new Set(),map,sel:null,sched(){}};
  MP.list=[{id:'m1',name:'Situationsplan kloak',version:'Rev. B',width:1000,height:700,tiles:null}]; MP.cur='m1'; S.currentProject='p1'; S.projects=[{id:'p1',name:'E45 Kolding',case_number:'1234'}];
- PR.on=true; PR.title=''; PR.size='a4'; PR.land=false; MP.vec=null;
+ PR.on=true; PR.title=''; PR.size='a4'; PR.land=false; PR.sel={x0:100,y0:50,x1:700,y1:450}; MP.vec=null;
  const c=document.createElement('canvas'); c.width=1000;c.height=700; const g=c.getContext('2d'); g.fillStyle='#8cf'; g.fillRect(0,0,1000,700); g.fillStyle='#000'; g.fillRect(400,300,200,100);
  const blob=await new Promise(r=>c.toBlob(r,'image/png'));
  sb.storage={from:()=>({download:async()=>({data:blob,error:null})})};

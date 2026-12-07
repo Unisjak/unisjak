@@ -13426,7 +13426,7 @@ async function mapVecInit(m, T, map, el, setup) {
     fq.onkeydown = ev => { if (ev.key === 'Enter') { const b = document.querySelector('#map-find-res [data-fi]'); if (b) b.click(); ev.preventDefault(); } };
     $('map-lay-toggle').onclick = () => { const p = $('map-lay'); if (p.style.display === 'none') { vecLayHtml(); p.style.display = 'block'; } else p.style.display = 'none'; };
     if (MP.deep && MP.deep.m === m.id) mapDeepApply(map, true);
-    if (!setup) map.on('click', ev => { if (MP.vec !== V || MP.mode === 'setup' || MK.tool) return; vecPick(ev.containerPoint.x, ev.containerPoint.y); });
+    if (!setup) map.on('click', ev => { if (MP.vec !== V || MP.mode === 'setup' || MK.tool || PR.on) return; vecPick(ev.containerPoint.x, ev.containerPoint.y); });
 }
 /* Søgning i PDF-tegninger (tekst hentet ved upload) */
 async function mapTxtInit(m, map, el) {
@@ -13781,41 +13781,79 @@ function mapMarkPrint(doc, A, b, sx) {
 }
 /* ---- Print / udsnit: vælg et udsnit af tegningen, papir (A4/A3), stående/liggende og målestok → PDF med tegningsramme ---- */
 const PR_SZ = { a4: [595.28, 841.89], a3: [841.89, 1190.55] };
-const PR = { on: false, size: 'a3', land: true, title: '', busy: false };
+const PR = { on: false, size: 'a3', land: null, title: '', busy: false, sel: null, draw: false, grp: null, hs: [] };
 const PR_M = 26, PR_TB = 58;
+const prLand = () => PR.land != null ? PR.land : (!PR.sel || (PR.sel.x1 - PR.sel.x0) >= (PR.sel.y1 - PR.sel.y0));
 function prBox(sz, land) { const a = PR_SZ[sz] || PR_SZ.a4, W = land ? a[1] : a[0], H = land ? a[0] : a[1]; return { W, H, x: PR_M, y: PR_M, w: W - 2 * PR_M, h: H - 2 * PR_M - PR_TB }; }
 function mapPpm() { const V = MP.vec; if (V && V.k) return V.k; const m = mapCur(), fit = m && mapFitOf(m); return fit ? fit.ppm : null; }   // pixel pr. meter
-function prFrame() {
-    const el = $('map-canvas'), w = el.clientWidth, h = el.clientHeight, b = prBox(PR.size, PR.land), a = b.w / b.h, pn = $('map-print-panel'), ph = (pn ? pn.offsetHeight : 150) + 12;
-    const aw = w - 24, ah = Math.max(60, h - 24 - ph); let fw = aw, fh = fw / a; if (fh > ah) { fh = ah; fw = fh * a; }
-    return { x: (w - fw) / 2, y: 12 + (ah - fh) / 2, w: fw, h: fh };
-}
-function prArea() {
-    const f = prFrame(), map = MP.map, tl = map.containerPointToLatLng([f.x, f.y]), br = map.containerPointToLatLng([f.x + f.w, f.y + f.h]);
-    return { x0: tl.lng, y0: -tl.lat, x1: br.lng, y1: -br.lat };
+function prArea() {   // det valgte udsnit, udvidet så det har papirets format (alt det valgte kommer med)
+    const S = PR.sel, bx = prBox(PR.size, prLand()), a = bx.w / bx.h; let w = S.x1 - S.x0, h = S.y1 - S.y0; const cx = (S.x0 + S.x1) / 2, cy = (S.y0 + S.y1) / 2;
+    if (w / h < a) w = h * a; else h = w / a;
+    return { x0: cx - w / 2, y0: cy - h / 2, x1: cx + w / 2, y1: cy + h / 2 };
 }
 function prScaleN(A, b, ppm) { return ppm ? ((A.x1 - A.x0) / ppm * 1000) / (b.w * 25.4 / 72) : null; }
 const prNice = n => { const st = n < 150 ? 5 : n < 600 ? 10 : n < 2000 ? 50 : 100; return Math.max(1, Math.round(n / st) * st); };
+const prLL = (x, y) => [-y, x];
+function prShape() {
+    const g = PR.grp; if (!g) return; const S = PR.sel;
+    if (!S) { g.dim.setLatLngs([]); g.frm.setBounds([[0, 0], [0, 0]]); g.sel.setBounds([[0, 0], [0, 0]]); } else {
+        const A = prArea(), big = 1e7;
+        g.dim.setLatLngs([[[big, -big], [big, big], [-big, big], [-big, -big]], [prLL(A.x0, A.y0), prLL(A.x1, A.y0), prLL(A.x1, A.y1), prLL(A.x0, A.y1)]]);
+        g.frm.setBounds([prLL(A.x0, A.y0), prLL(A.x1, A.y1)]); g.sel.setBounds([prLL(S.x0, S.y0), prLL(S.x1, S.y1)]);
+    }
+}
 function prUpdate() {
-    if (!PR.on) return; const fr = $('map-pframe'), f = prFrame(); if (!fr) return;
-    fr.style.cssText = 'position:absolute;z-index:900;pointer-events:none;border:2px solid #FF5500;box-shadow:0 0 0 9999px rgba(10,15,30,.5);left:' + f.x + 'px;top:' + f.y + 'px;width:' + f.w + 'px;height:' + f.h + 'px';
-    const b = prBox(PR.size, PR.land), n = prScaleN(prArea(), b, mapPpm()), t = $('map-pscale'); if (t) t.textContent = n ? 'Målestok ca. 1:' + prNice(n) : 'Målestok kendes ikke for denne tegning';
+    if (!PR.on) return; prShape();
+    const t = $('map-pscale'), hint = $('map-phint'), has = !!PR.sel;
+    if (t) { if (!has) t.textContent = ''; else { const b = prBox(PR.size, prLand()), n = prScaleN(prArea(), b, mapPpm()); t.textContent = n ? 'Målestok ca. 1:' + prNice(n) : 'Målestok kendes ikke'; } }
+    if (hint) hint.textContent = PR.draw ? 'Hold musen nede og træk en ramme over det, du vil printe.' : has ? 'Træk i firkanterne for at ændre rammen, eller i midten for at flytte den. Den orange ramme er det, der kommer på papiret.' : 'Tryk på "Tegn ny ramme", og træk en ramme over det, du vil printe.';
+    ['map-pgo'].forEach(id => { const e = $(id); if (e) e.style.opacity = has ? '1' : '.4'; });
+}
+function prHandles() {
+    const g = PR.grp; if (!g) return; PR.hs.forEach(h => g.layer.removeLayer(h)); PR.hs = []; const S = PR.sel; if (!S) return; const map = MP.map;
+    const ic = (c, mid) => L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], html: `<div style="width:22px;height:22px;box-sizing:border-box;border-radius:${mid ? 11 : 4}px;background:#fff;border:3px solid #FF5500;box-shadow:0 1px 4px rgba(0,0,0,.5);cursor:${c}"></div>` });
+    const pts = () => [[S.x0, S.y0], [S.x1, S.y0], [S.x1, S.y1], [S.x0, S.y1]], mid = () => [(S.x0 + S.x1) / 2, (S.y0 + S.y1) / 2];
+    const cs = pts().map((q, i) => { const mk = L.marker(prLL(q[0], q[1]), { draggable: true, icon: ic(i % 2 ? 'nesw-resize' : 'nwse-resize', false), zIndexOffset: 800 }).addTo(g.layer);
+        mk.on('drag', ev => { const ll = ev.target.getLatLng(), o = pts()[(i + 2) % 4], x = ll.lng, y = -ll.lat; PR.sel = { x0: Math.min(x, o[0]), x1: Math.max(x, o[0]), y0: Math.min(y, o[1]), y1: Math.max(y, o[1]) }; prUpdate(); });
+        mk.on('dragend', prHandles); return mk; });
+    const mv = L.marker(prLL(mid()[0], mid()[1]), { draggable: true, icon: ic('move', true), zIndexOffset: 800 }).addTo(g.layer); let st = null;
+    mv.on('dragstart', () => { st = { x0: S.x0, x1: S.x1, y0: S.y0, y1: S.y1 }; });
+    mv.on('drag', ev => { const ll = ev.target.getLatLng(), cx = (st.x0 + st.x1) / 2, cy = (st.y0 + st.y1) / 2, dx = ll.lng - cx, dy = -ll.lat - cy; PR.sel = { x0: st.x0 + dx, x1: st.x1 + dx, y0: st.y0 + dy, y1: st.y1 + dy }; prUpdate(); });
+    mv.on('dragend', prHandles); PR.hs = cs.concat([mv]);
+}
+function prDrawMode(on) {
+    const map = MP.map; if (!map) return; PR.draw = on; const c = map.getContainer();
+    map.off('mousedown', prDown); if (on) { map.dragging.disable(); c.style.cursor = 'crosshair'; map.on('mousedown', prDown); } else { map.dragging.enable(); c.style.cursor = ''; }
+    const bt = $('map-pdraw'); if (bt) { bt.style.background = on ? '#FF5500' : ''; bt.style.color = on ? '#fff' : ''; } prUpdate();
+}
+function prDown(ev) {
+    const map = MP.map, a = ev.latlng; PR.hs.forEach(h => PR.grp.layer.removeLayer(h)); PR.hs = [];
+    const mv = e2 => { const b = e2.latlng; PR.sel = { x0: Math.min(a.lng, b.lng), x1: Math.max(a.lng, b.lng), y0: Math.min(-a.lat, -b.lat), y1: Math.max(-a.lat, -b.lat) }; prUpdate(); };
+    const up = e2 => { map.off('mousemove', mv); map.off('mouseup', up); const S = PR.sel, z = Math.pow(2, map.getZoom());
+        if (!S || (S.x1 - S.x0) * z < 12 || (S.y1 - S.y0) * z < 12) { PR.sel = null; prUpdate(); return; }
+        prDrawMode(false); prHandles(); prUpdate(); };
+    map.on('mousemove', mv); map.on('mouseup', up);
 }
 function prPanelHtml() {
-    const chip = (on, t, js) => `<button type="button" onclick="${js}" class="px-3.5 py-2.5 rounded-xl text-xs font-black whitespace-nowrap ${on ? 'brand-orange text-white' : 'bg-gray-800 border border-gray-700 text-gray-200'}">${t}</button>`;
-    const sc = mapPpm() ? [100, 200, 250, 500, 1000, 2000, 5000].map(n => chip(false, '1:' + n, 'prScale(' + n + ')')).join('') : '';
-    return `<div class="flex flex-wrap gap-2 items-center">${chip(PR.size === 'a4', 'A4', "prSet('size','a4')")}${chip(PR.size === 'a3', 'A3', "prSet('size','a3')")}<span class="w-px h-6 bg-gray-700 mx-1"></span>${chip(PR.land, 'Liggende', "prSet('land',true)")}${chip(!PR.land, 'Stående', "prSet('land',false)")}<span id="map-pscale" class="text-xs font-bold text-gray-300 ml-auto"></span></div>` +
-        (sc ? `<div class="flex gap-2 overflow-x-auto pb-0.5"><span class="text-[11px] text-gray-400 font-bold self-center shrink-0">Sæt målestok</span>${sc}</div>` : '') +
-        `<input id="map-ptitle" maxlength="80" value="${esc(PR.title)}" oninput="PR.title=this.value" placeholder="Overskrift på printet (valgfri)" class="${mapInp}">` +
-        `<div class="grid grid-cols-3 gap-2"><button type="button" onclick="prGo('save')" class="brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-file-pdf mr-1.5"></i>Hent PDF</button><button type="button" onclick="prGo('open')" class="bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-print mr-1.5"></i>Åbn / print</button><button type="button" onclick="prGo('share')" class="bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-share-nodes mr-1.5"></i>Send</button></div>` +
-        `<button type="button" onclick="prStop()" class="w-full text-gray-400 text-xs font-bold py-1.5">Annullér</button><p class="text-[10px] text-gray-500 text-center">Træk og zoom tegningen, så det du vil have med ligger i den orange ramme. Print i 100 % for korrekt målestok.</p>`;
+    const chip = (on, t, js, id) => `<button type="button" ${id ? 'id="' + id + '"' : ''} onclick="${js}" class="px-3 py-2 rounded-xl text-xs font-black whitespace-nowrap ${on ? 'brand-orange text-white' : 'bg-gray-800 border border-gray-700 text-gray-200'}">${t}</button>`;
+    const sc = mapPpm() ? [100, 200, 250, 500, 1000, 2000].map(n => chip(false, '1:' + n, 'prScale(' + n + ')')).join('') : '';
+    return `<div class="flex items-center justify-between"><b class="text-sm text-white">Print udsnit</b><button type="button" onclick="prStop()" class="text-gray-400 text-xs font-bold px-2 py-1">Luk</button></div>` +
+        `<button type="button" id="map-pdraw" onclick="prDrawMode(!PR.draw)" class="w-full py-3 rounded-xl font-black text-sm border border-gray-600 text-gray-100"><i class="fa-solid fa-vector-square mr-1.5"></i>Tegn ny ramme</button>` +
+        `<p id="map-phint" class="text-[11px] text-gray-300 leading-snug"></p>` +
+        `<div class="flex flex-wrap gap-1.5 items-center">${chip(PR.size === 'a4', 'A4', "prSet('size','a4')")}${chip(PR.size === 'a3', 'A3', "prSet('size','a3')")}<span class="w-px h-6 bg-gray-700 mx-0.5"></span>${chip(PR.land == null, 'Auto', "prSet('land',null)")}${chip(PR.land === true, 'Liggende', "prSet('land',true)")}${chip(PR.land === false, 'Stående', "prSet('land',false)")}</div>` +
+        `<div id="map-pscale" class="text-xs font-black text-orange-300"></div>` +
+        (sc ? `<div class="flex flex-wrap gap-1.5 items-center"><span class="text-[11px] text-gray-400 font-bold w-full">Eller vælg en målestok</span>${sc}</div>` : '') +
+        `<input id="map-ptitle" maxlength="80" value="${esc(PR.title)}" oninput="PR.title=this.value" placeholder="Overskrift (valgfri)" class="${mapInp}">` +
+        `<div id="map-pgo" class="flex flex-col gap-2"><button type="button" onclick="prGo('save')" class="brand-orange text-white py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-file-pdf mr-1.5"></i>Hent PDF</button><div class="grid grid-cols-2 gap-2"><button type="button" onclick="prGo('open')" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-print mr-1.5"></i>Åbn / print</button><button type="button" onclick="prGo('share')" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-share-nodes mr-1.5"></i>Send</button></div></div>` +
+        `<p class="text-[10px] text-gray-500 leading-snug">Rammen tilpasses papiret, så alt det valgte kommer med. Print i 100 % for korrekt målestok.</p>`;
 }
-function prRefresh() { const pn = $('map-print-panel'); if (pn) { pn.innerHTML = prPanelHtml(); } prUpdate(); }
+function prRefresh() { const pn = $('map-print-panel'); if (pn) { pn.innerHTML = prPanelHtml(); } const bt = $('map-pdraw'); if (bt && PR.draw) { bt.style.background = '#FF5500'; bt.style.color = '#fff'; } prUpdate(); }
 function prSet(k, v) { PR[k] = v; prRefresh(); }
 function prScale(n) {
-    const map = MP.map, ppm = mapPpm(), b = prBox(PR.size, PR.land); if (!map || !ppm) return;
-    const f = prFrame(), areaW = (b.w * 25.4 / 72 / 1000 * n) * ppm, z = Math.log2(f.w / areaW);
-    map.setZoomAround(L.point(f.x + f.w / 2, f.y + f.h / 2), Math.max(map.getMinZoom(), Math.min(map.getMaxZoom() + 2, z)), { animate: false }); prUpdate();
+    const ppm = mapPpm(); if (!PR.sel || !ppm) return toast('Tegn først en ramme.', 'info');
+    const b = prBox(PR.size, prLand()), A = prArea(), a = b.w / b.h, cx = (A.x0 + A.x1) / 2, cy = (A.y0 + A.y1) / 2, w = (b.w * 25.4 / 72 / 1000 * n) * ppm, h = w / a;
+    PR.sel = { x0: cx - w / 2, x1: cx + w / 2, y0: cy - h / 2, y1: cy + h / 2 }; prHandles(); prUpdate();
+    try { MP.map.fitBounds([prLL(PR.sel.x0, PR.sel.y0), prLL(PR.sel.x1, PR.sel.y1)], { padding: [60, 60], animate: false }); } catch (e) { /* ignore */ }
 }
 function mapPrintBtn(el) {
     const par = el.parentNode; if (!par || $('map-print-btn') || isTouchDevice()) return;   // print er til pc
@@ -13824,20 +13862,22 @@ function mapPrintBtn(el) {
     b.innerHTML = '<i class="fa-solid fa-print" style="font-size:18px"></i><span>Print</span>'; b.onclick = () => { PR.on ? prStop() : prStart(); };
     par.appendChild(b); if (window.L && L.DomEvent) L.DomEvent.disableClickPropagation(b);
 }
+const PR_HIDE = ['map-print-btn', 'map-compass', 'map-tools', 'map-lay-btn', 'map-lay', 'map-find', 'map-feat'];
 function prStart() {
     const el = $('map-canvas'), par = el && el.parentNode, map = MP.map; if (!el || !map || PR.on) return;
     try { mapRotStop(); } catch (e) { /* ignore */ }
-    const m = mapCur(); if (!PR.title && m) PR.title = ''; PR.on = true;
-    const fr = document.createElement('div'); fr.id = 'map-pframe'; par.appendChild(fr);
-    const pn = document.createElement('div'); pn.id = 'map-print-panel'; pn.style.cssText = 'position:absolute;left:8px;right:8px;bottom:8px;z-index:1001;background:#0f172a;border:1px solid #334155;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:9px;max-height:60%;overflow:auto';
+    PR.on = true; PR.sel = null; PR.hs = [];
+    const layer = L.layerGroup().addTo(map);
+    PR.grp = { layer, dim: L.polygon([], { stroke: false, fillColor: '#0a0f1e', fillOpacity: 0.5, interactive: false }).addTo(layer), frm: L.rectangle([[0, 0], [0, 0]], { color: '#FF5500', weight: 3, fill: false, interactive: false }).addTo(layer), sel: L.rectangle([[0, 0], [0, 0]], { color: '#fff', weight: 1.5, dashArray: '6 5', fill: false, interactive: false }).addTo(layer) };
+    const pn = document.createElement('div'); pn.id = 'map-print-panel'; pn.style.cssText = 'position:absolute;right:8px;top:8px;width:300px;max-width:calc(100% - 16px);z-index:1001;background:#0f172a;border:1px solid #334155;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:9px;max-height:calc(100% - 16px);overflow:auto';
     pn.innerHTML = prPanelHtml(); par.appendChild(pn); if (window.L && L.DomEvent) { L.DomEvent.disableClickPropagation(pn); L.DomEvent.disableScrollPropagation(pn); }
-    const bt = $('map-print-btn'); if (bt) bt.style.display = 'none'; const cb = $('map-compass'); if (cb) cb.style.display = 'none'; const tl = $('map-tools'); if (tl) tl.style.display = 'none';
-    map.on('moveend zoomend resize', prUpdate); prUpdate();
+    PR_HIDE.forEach(id => { const e = $(id); if (e) e.style.display = 'none'; });
+    map.on('zoomend', prUpdate); prDrawMode(true);
 }
 function prStop() {
-    PR.on = false; const map = MP.map; if (map) map.off('moveend zoomend resize', prUpdate);
-    ['map-pframe', 'map-print-panel'].forEach(id => { const e = $(id); if (e) e.remove(); });
-    const bt = $('map-print-btn'); if (bt) bt.style.display = ''; const cb = $('map-compass'); if (cb) cb.style.display = ''; const tl = $('map-tools'); if (tl) tl.style.display = '';
+    const map = MP.map; if (map) { try { prDrawMode(false); } catch (e) { /* ignore */ } map.off('zoomend', prUpdate); if (PR.grp) map.removeLayer(PR.grp.layer); }
+    PR.on = false; PR.grp = null; PR.hs = []; PR.sel = null; const pn = $('map-print-panel'); if (pn) pn.remove();
+    PR_HIDE.forEach(id => { const e = $(id); if (e) e.style.display = id === 'map-lay' || id === 'map-feat' ? 'none' : ''; });
 }
 function prRgb(c) { const m = /^#?([0-9a-f]{6})$/i.exec(String(c || '')); if (!m) return [0, 0, 0]; const n = parseInt(m[1], 16), r = (n >> 16) & 255, g = (n >> 8) & 255, bl = n & 255; if (0.299 * r + 0.587 * g + 0.114 * bl > 215) return [0, 0, 0]; return [r, g, bl].map(v => +(v / 255).toFixed(3)); }
 function prVector(doc, V, A, b, sx) {
@@ -13899,8 +13939,8 @@ function prScaleBar(doc, x, y, ppm, sx) {
     doc.text(x, y - 11, '0', { size: 7, align: 'center' }); doc.text(x + w / 2, y - 11, String(L / 2).replace('.', ','), { size: 7, align: 'center' }); doc.text(x + w, y - 11, L + ' m', { size: 7, align: 'center' });
 }
 async function prBuild() {
-    const m = mapCur(), b = prBox(PR.size, PR.land), A = prArea(), ppm = mapPpm(), sx = b.w / (A.x1 - A.x0), V = MP.vec;
-    const doc = new PdfDoc({ landscape: PR.land, size: PR.size }); let missing = 0;
+    const m = mapCur(), b = prBox(PR.size, prLand()), A = prArea(), ppm = mapPpm(), sx = b.w / (A.x1 - A.x0), V = MP.vec;
+    const doc = new PdfDoc({ landscape: prLand(), size: PR.size }); let missing = 0;
     doc.noFooter = true;
     if (V) prVector(doc, V, A, b, sx); else missing = await prRaster(doc, m, A, b);
     try { if (typeof mapMarkPrint === 'function') mapMarkPrint(doc, A, b, sx); } catch (e) { console.error('mark', e); }
@@ -13923,7 +13963,7 @@ async function prBuild() {
     return { bytes: doc.build(), name: 'UniSjak_Udsnit_' + safeName(m.name) + '_' + PR.size.toUpperCase() + '.pdf', missing };
 }
 async function prGo(how) {
-    if (PR.busy || !PR.on) return; PR.busy = true; toast('Laver PDF …', 'info');
+    if (PR.busy || !PR.on) return; if (!PR.sel) return toast('Tegn først en ramme over det, du vil printe.', 'info'); PR.busy = true; toast('Laver PDF …', 'info');
     try {
         const r = await prBuild(); if (r.missing) toast('Nogle dele af tegningen kunne ikke hentes (ingen forbindelse?). De er hvide på printet.', 'info');
         const file = new File([r.bytes], r.name, { type: 'application/pdf' });
