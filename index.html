@@ -11681,9 +11681,10 @@ async function sendInviteMail(email, lang, quiet) {
     return r;
 }
 function inviteSmsText(iv) {
-    const co = (S.company && S.company.name) || 'din arbejdsplads', fn = String(iv.full_name || '').trim().split(/\s+/)[0], ph = isPhoneId(iv.email);
-    return (fn ? 'Hej ' + fn + '!' : 'Hej!') + '\nDu er inviteret til ' + co + ' i UniSjak.\n\n1. Tryk på linket\n2. Vælg en adgangskode\nSå er du inde. Ingen mail at bekræfte.\n\n' + location.origin + '/?inv=' + iv.id +
-        (ph ? '\n\nNæste gang logger du ind med dit telefonnummer og din kode.' : '');
+    const co = (S.company && S.company.name) || 'din arbejdsplads', fn = String(iv.full_name || '').trim().split(/\s+/)[0], ph = isPhoneId(iv.email), me = String((S.profile && S.profile.full_name) || '').trim();
+    /* linket står sidst, så iMessage/SMS viser det som et pænt link-kort */
+    return (fn ? 'Hej ' + fn + ',' : 'Hej,') + '\n\nDu er inviteret til ' + co + ' i UniSjak.\n\n1. Tryk på linket\n2. Vælg en adgangskode\nSå er du inde. Ingen mail at bekræfte.' +
+        (ph ? '\n\nNæste gang logger du ind med dit telefonnummer og din kode.' : '') + (me ? '\n\nVenlig hilsen\n' + me : '') + '\n\n' + location.origin + '/?inv=' + iv.id;
 }
 async function smsInvite(id) {
     const iv = S.invitations.find(x => x.id === id); if (!iv) return;
