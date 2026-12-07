@@ -1251,6 +1251,8 @@
             <div><label class="lbl">Sprog</label><select id="emp-n-lang" class="inp"></select></div>
             <p id="emp-n-limit" class="text-xs font-bold text-amber-300"></p>
             <button type="button" id="emp-n-save" data-act="emp-create" class="w-full brand-orange text-white py-4 rounded-xl font-black text-base">Opret</button>
+            <button type="button" id="emp-n-sms" data-act="emp-create-sms" class="w-full bg-emerald-700 text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-comment-sms mr-2"></i>Opret og send invitation på SMS</button>
+            <p class="text-[11px] text-gray-400 -mt-1">Til SMS skal du skrive en e-mail ovenfor. Den bruges kun som login, og personen behøver ikke åbne den.</p>
         </div>
     </div>
     <div id="modal-emp" class="hidden fixed inset-0 bg-stone-900/85 backdrop-blur-sm z-[56] flex items-end sm:items-center justify-center p-0 sm:p-4">
@@ -3331,9 +3333,10 @@ function empNewRole(r) {
     gh.textContent = r === 'tilsyn' ? 'Bygherre/tilsyn ser kun de punkter og opdateringer, du som admin deler eller tildeler. Kan oprette fejl og mangler og sikkerhed, godkende eller afvise udbedring og se byggepladskortet.' : 'Gæstebrugere er til eksterne samarbejdspartnere. De ser kun opgaver, de er tildelt, og kan dokumentere arbejdet med billeder, kommentar og status.';
     show('emp-n-guesthint', r === 'gaest' || r === 'tilsyn');
 }
-async function empCreate() {
+async function empCreate(sms) {
     const name = $('emp-n-name').value.trim(), email = $('emp-n-email').value.trim().toLowerCase(), role = S.empNewRole, lang = $('emp-n-lang').value || 'da';
     if (name.length < 2) return toast('Skriv et navn (mindst 2 tegn).');
+    if (sms && !email) return toast('Skriv en e-mail til personen. Den bruges som login, og personen behøver ikke åbne den.');
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('Skriv en gyldig e-mailadresse – eller lad feltet stå tomt.');
     const lm = limitMsg(role); if (lm) { $('emp-n-limit').textContent = lm; return toast(lm); }
     if (!draftsReady()) return toast('Kør den nyeste unisjak_pro.sql i Supabase først.');
@@ -3356,7 +3359,7 @@ async function empCreate() {
         const prof = await sb.from('profiles').select('*').eq('id', r.data).maybeSingle();
         if (!prof.error && prof.data) mergeRow(S.profiles, prof.data);
         closeModal('modal-emp-new');
-        if (email) await draftInvite(r.data, email);
+        if (email) await draftInvite(r.data, email, sms);
         else toast(name + ' er oprettet' + ((role === 'gaest' || role === 'tilsyn') ? '. Tilføj en e-mail under indstillinger, når ' + (role === 'tilsyn' ? 'bygherren/tilsynet' : 'gæsten') + ' skal have adgang. Husk at tilknytte de rigtige sager under Sager & hold.' : ' og kan bruges med det samme.'), 'ok');
         renderTeam(); scheduleRender();
     } finally { btn.disabled = false; }
@@ -4707,9 +4710,10 @@ function draftControls(p) {
     const inv = openInviteOf(p.id);
     return `<div class="mt-2 space-y-2"><div class="flex gap-2"><input data-f="dr-email-${p.id}" type="email" class="inp flex-1" placeholder="E-mail til invitation" value="${esc(inv ? inv.email : '')}">` +
         `<button data-act="draft-invite" data-user="${p.id}" class="brand-orange text-white px-4 rounded-xl font-black text-sm">${inv ? 'Send igen' : 'Inviter'}</button></div>` +
+        `<button data-act="draft-sms" data-user="${p.id}" class="w-full bg-emerald-700 text-white py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-comment-sms mr-2"></i>Send invitation på SMS</button>` +
         `<button data-act="draft-delete" data-user="${p.id}" class="w-full bg-gray-900 border border-gray-700 text-red-400 py-2 rounded-xl text-xs font-bold">Fjern kladde</button></div>`;
 }
-async function draftInvite(id, email) {
+async function draftInvite(id, email, sms) {
     email = String(email || '').trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('Skriv en gyldig e-mailadresse.');
     const r = await sb.rpc('invite_draft_employee', { p_profile: id, p_email: email });
@@ -4718,6 +4722,7 @@ async function draftInvite(id, email) {
     if (!inv.error) S.invitations = inv.data || [];
     renderTeam();
     const pr = S.profiles.find(x => x.id === id);
+    if (sms) { const iv = openInviteOf(id); return iv ? smsInvite(iv.id) : toast('Invitationen kunne ikke oprettes.'); }
     await sendInviteMail(email, (pr && pr.lang) || 'da');
 }
 async function draftCreate(el) {
@@ -12141,10 +12146,12 @@ async function handleAct(act, el) {
         case 'draft-create': return draftCreate(el);
         case 'emp-new': return openEmpNew();
         case 'emp-n-role': return empNewRole(d.r);
+        case 'emp-create-sms': return empCreate(true);
         case 'emp-create': return empCreate();
         case 'emp-open': return openEmp(d.user);
         case 'emp-name-save': return empNameSave(d.user);
         case 'emp-email-save': return empEmailSave(d.user);
+        case 'draft-sms': { const root = el.closest('[data-teamroot], #modal-emp'); const inp = root.querySelector('[data-f="dr-email-' + d.user + '"]'); return draftInvite(d.user, inp ? inp.value : '', true); }
         case 'draft-invite': { const root = el.closest('[data-teamroot], #modal-emp'); const inp = root.querySelector('[data-f="dr-email-' + d.user + '"]'); return draftInvite(d.user, inp ? inp.value : ''); }
         case 'draft-delete': return draftDelete(d.user);
         case 'ug-wk': return ugWeek(Number(d.dir));
