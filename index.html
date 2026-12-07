@@ -13523,15 +13523,16 @@ const vecLen = (V, o) => { let l = 0; for (let i = 1; i < o.px.length; i++) l +=
 const vecIsLine = o => o.t === 0 && !o.z && o.px.length >= 2;
 function progPick(ev) {
     const V = MP.vec; if (!V) return toast('Tegningen er ikke klar endnu.', 'info'); if (!V.psel) V.psel = new Set(); if (!V.done) V.done = new Set();
-    const map = V.map, s = Math.pow(2, map.getZoom()), px = ev.latlng.lng, py = -ev.latlng.lat, tol = 28 / s; let best = null, bd = tol;
+    const map = V.map, s = Math.pow(2, map.getZoom()), px = ev.latlng.lng, py = -ev.latlng.lat, tol = 28 / s, cand = [];
     for (const o of V.items) {
         if (o.t !== 0 || o.px.length < 2 || V.hidden.has(o.li) || px < o.x0 - tol || px > o.x1 + tol || py < o.y0 - tol || py > o.y1 + tol) continue;
         let d = 1e18; for (let i = 1; i < o.px.length; i++) d = Math.min(d, vecSegDist(px, py, o.px[i - 1], o.py[i - 1], o.px[i], o.py[i]));
         if (o.z) { d = Math.min(d, vecSegDist(px, py, o.px[o.px.length - 1], o.py[o.px.length - 1], o.px[0], o.py[0])); if (px >= o.x0 && px <= o.x1 && py >= o.y0 && py <= o.y1 && o.x1 - o.x0 < 8 / 1 * (V.k || 1)) d = Math.min(d, 0); }   // små brønde: tryk i/ved cirklen
-        if (d < bd) { bd = d; best = o; }
+        if (d < tol) cand.push({ o, d });
     }
-    if (!best) return toast('Ingen linje her. Tryk tættere på linjen, eller zoom lidt ind.', 'info');
-    if (V.psel.has(best.i)) V.psel.delete(best.i); else V.psel.add(best.i);
+    if (!cand.length) return toast('Ingen linje her. Tryk tættere på linjen, eller zoom lidt ind.', 'info');
+    const mn = Math.min(...cand.map(c => c.d)), hit = cand.filter(c => c.d <= mn + 3 / s).map(c => c.o.i);   // ligger flere linjer oven i hinanden, vælges de alle
+    if (hit.every(i => V.psel.has(i))) hit.forEach(i => V.psel.delete(i)); else hit.forEach(i => V.psel.add(i));
     progPanel(); V.sched();
 }
 function progNodes(V) {   // endepunkter af åbne linjer, til at følge en strækning fra brønd til brønd
@@ -13547,9 +13548,10 @@ function progExpand() {
         for (const [x, y] of [[o.px[0], o.py[0]], [o.px[n - 1], o.py[n - 1]]]) {
             const bx = Math.round(x / c), by = Math.round(y / c), near = [];
             for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const e of (N.get((bx + dx) + ',' + (by + dy)) || [])) if (Math.hypot(e.x - x, e.y - y) <= c * 1.2) near.push(e);
-            const others = near.filter(e => e.o !== o && e.o.li === o.li);
-            if (others.length !== 1 || near.filter(e => e.o !== o).length !== 1 || stop(x, y)) continue;   // kryds eller brønd: stop
-            const nx = others[0].o; if (!V.psel.has(nx.i)) { V.psel.add(nx.i); q.push(nx.i); }
+            const far = e => { const m = e.o.px.length; return e.e === 0 ? key(e.o.px[m - 1], e.o.py[m - 1]) : key(e.o.px[0], e.o.py[0]); };
+            const oFar = key(...(Math.hypot(x - o.px[0], y - o.py[0]) < Math.hypot(x - o.px[n - 1], y - o.py[n - 1]) ? [o.px[n - 1], o.py[n - 1]] : [o.px[0], o.py[0]])), nb = near.filter(e => e.o !== o && far(e) !== oFar), dirs = new Set(nb.map(far)), others = nb.filter(e => e.o.li === o.li);
+            if (dirs.size !== 1 || !others.length || stop(x, y)) continue;   // kryds eller brønd: stop (dobbeltlinjer oven i hinanden tæller som én)
+            others.forEach(e => { if (!V.psel.has(e.o.i)) { V.psel.add(e.o.i); q.push(e.o.i); } });
         }
     }
     progPanel(); V.sched();
@@ -13559,7 +13561,7 @@ async function progSave(done) {
     try {
         if (done) { const rows = items.filter(i => !V.done.has(i)).map(i => ({ company_id: mapCompanyId(), project_id: mapProjectId(), map_id: m.id, item: i })); for (let a = 0; a < rows.length; a += 500) { const r = await sb.from('site_map_progress').insert(rows.slice(a, a + 500)); if (r.error) throw r.error; } items.forEach(i => V.done.add(i)); }
         else { for (let a = 0; a < items.length; a += 200) { const r = await sb.from('site_map_progress').delete().eq('map_id', m.id).in('item', items.slice(a, a + 200)); if (r.error) throw r.error; } items.forEach(i => V.done.delete(i)); }
-        toast(done ? 'Markeret som lavet.' : 'Markeringen er fjernet.', 'ok'); V.psel.clear(); progPanel(); V.sched();
+        toast(done ? 'Markeret som lavet.' : 'Fjernet fra lavet.', 'ok'); V.psel.clear(); progPanel(); V.sched();
     } catch (e) { fail(e); }
 }
 function progPanel() {

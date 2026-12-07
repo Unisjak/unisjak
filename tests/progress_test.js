@@ -8,7 +8,7 @@ await p.goto('file:///home/claude/unisjak/index.html');await p.waitForTimeout(15
 const o=await p.evaluate(async()=>{
  const r={}; S.session={user:{id:'u1'}}; S.profile={id:'u1',role:'admin',company_id:'c1',active:true};
  const ln=(x0,y0,x1,y1,i)=>({t:0,li:0,ci:0,z:0,ty:0,r:0,bk:-1,i,px:new Float64Array([x0,x1]),py:new Float64Array([y0,y1]),x0:Math.min(x0,x1),x1:Math.max(x0,x1),y0:Math.min(y0,y1),y1:Math.max(y0,y1)});
- const items=[ln(0,0,200,0,0),ln(200,0,400,0,1),ln(400,0,600,0,2),ln(400,0,400,300,3),ln(600,0,800,0,4)];
+ const items=[ln(0,0,200,0,5),ln(0,0,200,0,0),ln(200,0,400,0,1),ln(400,0,600,0,2),ln(400,0,400,300,3),ln(600,0,800,0,4)];
  const ins=[],dels=[]; sb.from=()=>({insert:async rows=>{ins.push(...rows);return {error:null}},delete:()=>({eq:()=>({in:async(c,a)=>{dels.push(...a);return {error:null}}})})});
  const map={getZoom:()=>0,getSize:()=>({x:1000,y:600}),containerPointToLatLng:a=>({lng:a[0],lat:-a[1]})};
  MP.list=[{id:'m1',width:1000,height:1000}];MP.cur='m1';S.currentProject='p1';
