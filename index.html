@@ -1762,6 +1762,19 @@ async function doSignup(btn) {
     if (password.length < 8) return authMsg('Adgangskoden skal være mindst 8 tegn.');
     if (company && !$('su-industry').value) return authMsg('Vælg branche – den kan ikke ændres bagefter.');
     btn.disabled = true; authMsg('');
+    if (INV.ok && INV.id) {
+        let ok = false, st = 0;
+        try { const r = await fetch('/.netlify/functions/invite-signup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ inv: INV.id, password, name }) }); st = r.status; ok = r.ok; } catch (e) { st = 0; }
+        if (ok) {
+            const li = await sb.auth.signInWithPassword({ email, password });
+            btn.disabled = false; $('su-pass').value = '';
+            if (li.error) return authMsg('Kontoen er oprettet. Log ind med ' + email + ' og din adgangskode.');
+            return;
+        }
+        if (st === 409) { btn.disabled = false; return authMsg('Der findes allerede en konto med den e-mail. Log ind i stedet.'); }
+        if (st === 404) { btn.disabled = false; return authMsg('Invitationen er udløbet eller brugt. Bed din chef sende en ny.'); }
+        /* ellers: faldt tilbage til almindelig tilmelding med e-mailbekræftelse */
+    }
     const { data, error } = await sb.auth.signUp({
         email, password,
         options: { emailRedirectTo: window.location.origin, data: { full_name: name, company_name: company || null, industry: $('su-industry').value ? normIndustry($('su-industry').value) : null, plan: (function () { try { return localStorage.getItem('unisjak_plan') || null; } catch (e) { return null; } })() } }
@@ -3250,7 +3263,7 @@ function empBoxHtml(box) {
     const loose = S.invitations.filter(i => !i.profile_id && !i.accepted_at);
     if (loose.length) h += `<div class="space-y-2 pt-1"><p class="text-[10px] uppercase font-bold text-gray-400">Åbne invitationer</p>` + loose.map(i =>
         `<div class="flex justify-between items-center bg-gray-900/80 border border-gray-800 rounded-xl p-3 text-xs"><div class="min-w-0"><p class="font-bold text-white truncate">${esc(i.full_name)} ${roleBadge(i.role)}</p><p class="text-gray-400 truncate">${esc(i.email)}</p></div>` +
-        `<div class="flex shrink-0"><button data-act="edit-inv" data-id="${i.id}" class="text-gray-300 p-2" aria-label="Ret e-mail"><i class="fa-solid fa-pen"></i></button><button data-act="resend-inv" data-id="${i.id}" class="text-sky-300 p-2" aria-label="Send invitationsmail igen"><i class="fa-solid fa-paper-plane"></i></button><button data-act="revoke-inv" data-id="${i.id}" class="text-red-400 p-2"><i class="fa-solid fa-trash"></i></button></div></div>`).join('') + `</div>`;
+        `<div class="flex shrink-0"><button data-act="edit-inv" data-id="${i.id}" class="text-gray-300 p-2" aria-label="Ret e-mail"><i class="fa-solid fa-pen"></i></button><button data-act="sms-inv" data-id="${i.id}" class="text-emerald-300 p-2" aria-label="Send invitation på SMS"><i class="fa-solid fa-comment-sms"></i></button><button data-act="resend-inv" data-id="${i.id}" class="text-sky-300 p-2" aria-label="Send invitationsmail igen"><i class="fa-solid fa-paper-plane"></i></button><button data-act="revoke-inv" data-id="${i.id}" class="text-red-400 p-2"><i class="fa-solid fa-trash"></i></button></div></div>`).join('') + `</div>`;
     if (admin) h += `<button type="button" data-act="test-mail" class="w-full text-[11px] text-gray-500 hover:text-gray-300 py-1.5">Send testmail til mig</button>`;
     return h + `</div>`;
 }
@@ -11639,6 +11652,16 @@ async function sendInviteMail(email, lang, quiet) {
     if (!quiet) toast(r.ok ? 'Invitationsmail sendt til ' + email + '.' : 'Invitationen er oprettet, men mailen blev ikke sendt: ' + mailErr(r) + ' Bed personen oprette en konto med ' + email + '.', r.ok ? 'ok' : 'info');
     return r;
 }
+function inviteSmsText(iv) {
+    const co = (S.company && S.company.name) || 'din arbejdsplads', fn = String(iv.full_name || '').trim().split(/\s+/)[0];
+    return (fn ? 'Hej ' + fn + '! ' : 'Hej! ') + 'Du er inviteret til ' + co + ' i UniSjak. Tryk på linket, vælg en adgangskode, og du er inde (ingen mail at bekræfte): ' + location.origin + '/?inv=' + iv.id;
+}
+async function smsInvite(id) {
+    const iv = S.invitations.find(x => x.id === id); if (!iv) return;
+    const text = inviteSmsText(iv);
+    try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+    location.href = 'sms:?&body=' + encodeURIComponent(text);
+}
 async function sendTestMail() {
     const r = await sendMail({ action: 'test', lang: myLang() });
     toast(r.ok ? 'Testmail sendt til ' + (r.to || 'din e-mail') + '. Tjek din indbakke (og spam).' : mailErr(r), r.ok ? 'ok' : 'info');
@@ -12319,6 +12342,7 @@ async function handleAct(act, el) {
         case 'ex-pick-all': (EX.vis || []).forEach(id => EX.sel.add(id)); return exPickRender();
         case 'ex-pick-none': EX.sel.clear(); return exPickRender();
         case 'test-mail': return sendTestMail();
+        case 'sms-inv': return smsInvite(d.id);
         case 'resend-inv': { const iv = S.invitations.find(x => x.id === d.id); return iv ? sendInviteMail(iv.email, invLangStore(iv.email)) : null; }
         case 'save-name': return saveName(el);
         case 'save-phone': return savePhone(el);
