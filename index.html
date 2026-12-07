@@ -13662,10 +13662,6 @@ function vecDraw() {
         }
         g.globalAlpha = 1;
     }
-    if (active && V.assets && V.ksOk) {   // brønde med KS-punkter får en grøn ring
-        g.strokeStyle = '#16A34A'; g.lineWidth = 3;
-        for (const a of V.assets) { if (!a.pins.length || a.cx < x0 || a.cx > x1 || a.cy < y0 || a.cy > y1 || V.hidden.has(a.o.li)) continue; g.beginPath(); g.arc(X(a.cx), Y(a.cy), 11, 0, 6.3); g.stroke(); }
-    }
     const o = V.sel;
     if (o) {
         g.strokeStyle = '#FF5500'; g.fillStyle = '#FF5500'; g.lineWidth = 4; g.lineJoin = 'round'; g.lineCap = 'round';
