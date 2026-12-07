@@ -13228,6 +13228,7 @@ function mapSync() {   // kaldes ved hver gentegning: følger sagsskift og nye K
 }
 const mapPinSig = () => mapProjectId() + '|' + mapPts().list.map(p => p.id + ':' + p.lat + ':' + p.title + (p.raw && p.raw.updated_at || '') + p.status).join(',');
 function mapTeardown() {
+    try { mapRotStop(true); } catch (e) { /* ignore */ }
     if (MP.map) { try { MP.map.remove(); } catch (e) { /* ignore */ } }
     MP.map = null; MP.layer = null; MP.ctrlLayer = null; MP.meLayer = null; MP.vec = null; MP.tl = null;
     if (MP.pickMap) { try { MP.pickMap.remove(); } catch (e) { /* ignore */ } MP.pickMap = null; }
@@ -13411,7 +13412,7 @@ async function mapVecInit(m, T, map, el, setup) {
     const V = MP.vec = Object.assign(F, { map, cv, W: m.width, tl: MP.tl, hidden: new Set(), sel: null, raf: 0, last: null });
     const sched = () => { if (V.raf) return; V.raf = requestAnimationFrame(() => { V.raf = 0; if (MP.vec === V) try { vecDraw(); } catch (e) { console.error('vecDraw', e); } }); };
     V.sched = sched; map.on('move zoom resize moveend zoomend viewreset', sched); sched();
-    const box = (id, css) => { const d = document.createElement('div'); d.id = id; d.style.cssText = css; el.appendChild(d); if (window.L && L.DomEvent) { L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); } return d; };
+    const box = (id, css) => { const d = document.createElement('div'); d.id = id; d.style.cssText = css; (el.parentNode || el).appendChild(d); if (window.L && L.DomEvent) { L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); } return d; };
     const lb = box('map-lay-btn', 'position:absolute;top:10px;right:10px;z-index:1000');
     lb.innerHTML = '<button type="button" id="map-lay-toggle" style="background:#fff;border:2px solid rgba(0,0,0,.25);border-radius:10px;padding:10px 14px;font:800 13px system-ui;color:#12233F">Lag</button>';
     box('map-lay', 'position:absolute;top:56px;right:10px;z-index:1000;background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.3);padding:10px;max-height:60%;overflow:auto;display:none;min-width:240px;max-width:85%');
@@ -13520,6 +13521,71 @@ function vecInfoHtml(o, px, py) {
     h += `<div style="font-size:11px;color:#889;margin-top:6px">Lagnavn og tegning kommer fra DWG-filen. Mål og diameter er aflæst fra tegnede elementer.</div>`;
     return h;
 }
+/* ---- Kompas: tegningen drejer, så det du kigger mod er op på skærmen (kun mobil/tablet, kun justerede tegninger; knappen tænder/slukker) ---- */
+const ROT = { on: false, h: 0, ang: 0, north: 0, el: null, par: null, saved: null, fn: null, drag: null, last: 0, got: false, tmo: 0 };
+function mapNorthAng(fit, m) {   // hvor mange grader nord ligger fra "op" på tegningen (med uret)
+    try { const a = fit.toLL(m.width / 2, m.height / 2), p0 = fit.toPx(a.lat, a.lng), p1 = fit.toPx(a.lat + 0.001, a.lng); return Math.atan2(p1.px - p0.px, -(p1.py - p0.py)) * 180 / Math.PI; } catch (e) { return 0; }
+}
+function mapCompassBtn(el, fit) {
+    const par = el.parentNode; if (!par || $('map-compass')) return;
+    const m = mapCur(); ROT.north = m ? mapNorthAng(fit, m) : 0;
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'map-compass'; b.setAttribute('aria-label', 'Kompas: drej tegningen');
+    b.style.cssText = 'position:absolute;right:10px;bottom:10px;z-index:1000;width:52px;height:52px;border-radius:26px;background:#fff;border:2px solid rgba(0,0,0,.25);color:#12233F;display:flex;align-items:center;justify-content:center;flex-direction:column;font:900 10px system-ui;line-height:1';
+    b.innerHTML = '<span id="map-compass-i" style="display:block;font-size:20px;transition:transform .15s"><i class="fa-solid fa-location-arrow" style="transform:rotate(-45deg)"></i></span><span>Nord</span>';
+    b.onclick = () => { ROT.on ? mapRotStop() : mapRotStart(); };
+    par.appendChild(b); if (window.L && L.DomEvent) L.DomEvent.disableClickPropagation(b);
+}
+function mapRotApply() {
+    if (!ROT.on || !ROT.el) return; const a = -(ROT.north + ROT.h); ROT.ang = a;
+    ROT.el.style.transform = 'rotate(' + a.toFixed(1) + 'deg)';
+    const i = $('map-compass-i'); if (i) i.style.transform = 'rotate(' + (-ROT.h).toFixed(1) + 'deg)';
+}
+function mapRotHeading(e) {
+    let hd = null;
+    if (typeof e.webkitCompassHeading === 'number') hd = e.webkitCompassHeading;
+    else if (e.absolute === true && typeof e.alpha === 'number') hd = (360 - e.alpha) % 360;
+    if (hd == null || !isFinite(hd)) return;
+    hd = (hd + ((screen.orientation && screen.orientation.angle) || 0) + 360) % 360;
+    const now = Date.now(); ROT.got = true;
+    if (!ROT.seen) { ROT.h = hd; ROT.seen = true; ROT.last = now; return mapRotApply(); }
+    if (now - ROT.last < 70) return;
+    let d = ((hd - ROT.h + 540) % 360) - 180; if (Math.abs(d) < 1.5) return;
+    ROT.h = (ROT.h + d * 0.3 + 360) % 360; ROT.last = now; mapRotApply();
+}
+async function mapRotStart() {
+    const el = $('map-canvas'), par = el && el.parentNode, map = MP.map; if (!el || !map || ROT.on) return;
+    try { if (typeof DeviceOrientationEvent.requestPermission === 'function') { const r = await DeviceOrientationEvent.requestPermission(); if (r !== 'granted') return toast('Kompasset er ikke tilladt. Tillad bevægelse og retning i indstillinger for Safari/appen.', 'info'); } } catch (e) { return toast('Kompasset kunne ikke startes.', 'info'); }
+    if (MP.map !== map || $('map-canvas') !== el) return;
+    const w = par.clientWidth, h = el.offsetHeight, D = Math.ceil(Math.hypot(w, h));
+    ROT.saved = el.style.cssText; ROT.el = el; ROT.par = par; par.dataset.ps = par.style.cssText; par.style.cssText += ';height:' + h + 'px;overflow:hidden;border-radius:1rem;position:relative';
+    el.style.cssText += ';position:absolute;left:' + Math.round((w - D) / 2) + 'px;top:' + Math.round((h - D) / 2) + 'px;width:' + D + 'px;height:' + D + 'px;transform-origin:50% 50%;touch-action:none';
+    ROT.on = true; ROT.seen = false; ROT.got = false; ROT.D = D; map.invalidateSize({ animate: false });
+    map.mouseEventToContainerPoint = function (ev) {
+        const r = el.getBoundingClientRect(), dx = ev.clientX - (r.left + r.width / 2), dy = ev.clientY - (r.top + r.height / 2), t = -ROT.ang * Math.PI / 180, c = Math.cos(t), s = Math.sin(t);
+        return L.point(D / 2 + dx * c - dy * s, D / 2 + dx * s + dy * c);
+    };
+    try { map.dragging.disable(); } catch (e) { /* ignore */ }
+    ROT.drag = { ts: ev => { ROT.p = ev.touches.length === 1 ? { x: ev.touches[0].clientX, y: ev.touches[0].clientY } : null; },
+        tm: ev => { if (!ROT.p || ev.touches.length !== 1) { ROT.p = null; return; } const t = ev.touches[0], dx = t.clientX - ROT.p.x, dy = t.clientY - ROT.p.y, a = -ROT.ang * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); ROT.p = { x: t.clientX, y: t.clientY }; map.panBy([-(dx * c - dy * s), -(dx * s + dy * c)], { animate: false }); },
+        te: () => { ROT.p = null; } };
+    el.addEventListener('touchstart', ROT.drag.ts, { passive: true }); el.addEventListener('touchmove', ROT.drag.tm, { passive: true }); el.addEventListener('touchend', ROT.drag.te, { passive: true });
+    ROT.fn = e => mapRotHeading(e); window.addEventListener('deviceorientationabsolute', ROT.fn, true); window.addEventListener('deviceorientation', ROT.fn, true);
+    const b = $('map-compass'); if (b) b.style.background = '#FF5500', b.style.color = '#fff';
+    ROT.tmo = setTimeout(() => { if (ROT.on && !ROT.got) { toast('Telefonen sender ikke kompasretning. Kompasset er slået fra.', 'info'); mapRotStop(); } }, 2500);
+}
+function mapRotStop(quiet) {
+    if (!ROT.on) return; ROT.on = false; clearTimeout(ROT.tmo);
+    try { window.removeEventListener('deviceorientationabsolute', ROT.fn, true); window.removeEventListener('deviceorientation', ROT.fn, true); } catch (e) { /* ignore */ }
+    const el = ROT.el, par = ROT.par, map = MP.map;
+    if (el && ROT.drag) { el.removeEventListener('touchstart', ROT.drag.ts); el.removeEventListener('touchmove', ROT.drag.tm); el.removeEventListener('touchend', ROT.drag.te); }
+    if (map) { try { delete map.mouseEventToContainerPoint; map.dragging.enable(); } catch (e) { /* ignore */ } }
+    if (el && ROT.saved != null) el.style.cssText = ROT.saved;
+    if (par) { par.style.cssText = par.dataset.ps || ''; }
+    ROT.ang = 0; ROT.h = 0; ROT.el = null; ROT.par = null;
+    const b = $('map-compass'); if (b) { b.style.background = '#fff'; b.style.color = '#12233F'; }
+    const i = $('map-compass-i'); if (i) i.style.transform = '';
+    if (map && !quiet) { try { map.invalidateSize({ animate: false }); } catch (e) { /* ignore */ } }
+}
 async function mapDraw(m, fit, setup) {
     const el = $('map-canvas'); if (!el || typeof L === 'undefined') return;
     const T = m.tiles && m.tiles.base ? m.tiles : null; let url = null;
@@ -13535,6 +13601,7 @@ async function mapDraw(m, fit, setup) {
     else if (fit) { MP.firstFix = true; mapStartLocate(); }
     if (MP.me) mapMe();
     if (T && T.feat) mapVecInit(m, T, map, el, setup).catch(e => console.error('vec', e));
+    if (!setup && fit && isTouchDevice() && typeof DeviceOrientationEvent !== 'undefined') mapCompassBtn(el, fit);
     if (!setup && !MP.sa) setTimeout(() => { mapOfflinePrefetch(m).catch(() => {}); }, 2500);
     setTimeout(() => { try { map.invalidateSize(); } catch (e) { /* ignore */ } }, 200);
 }
