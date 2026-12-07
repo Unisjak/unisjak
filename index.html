@@ -6818,8 +6818,8 @@ let tasksDirty = false;
 function taskPlanChipHtml(t) {
     if (typeof U === 'undefined' || !U.ready) return '';
     const cs = taskCellsOf(t.id); if (!cs.length) return '';
-    const z = zoneOf(cs[0].zone_id), a = dkDate(parseDate(cs[0].work_date)).slice(0, 5), b = dkDate(parseDate(cs[cs.length - 1].work_date)).slice(0, 5);
-    return `<span class="text-[11px] text-sky-300 font-semibold ml-2"><i class="fa-solid fa-calendar-days mr-1 text-[9px]"></i>${esc(z ? z.name + ' · ' : '')}${cs.length} ${cs.length === 1 ? 'dag' : 'dage'} · ${a}${cs.length > 1 ? '–' + b : ''}</span>`;
+    const z = zoneOf(cs[0].zone_id), tr = tradeOf(cs[0].trade_id), a = dkDate(parseDate(cs[0].work_date)).slice(0, 5), b = dkDate(parseDate(cs[cs.length - 1].work_date)).slice(0, 5);
+    return `<span class="text-[11px] text-sky-300 font-semibold ml-2"><i class="fa-solid fa-calendar-days mr-1 text-[9px]"></i>${esc(z && z.name !== 'Kort' ? z.name + ' · ' : '')}${esc(tr ? tradeName(tr) + ' · ' : '')}${a}${cs.length > 1 ? '–' + b + ' (' + cs.length + ' dage)' : ''}</span>`;
 }
 function taskPointHtml(t) {
     const sp = safetyOfTask(t);
@@ -7001,7 +7001,7 @@ function taskModalDyn() {
     $('tk-list').innerHTML = taskItemsOf(t.id).map(i => `<div class="flex items-center gap-2"><input type="checkbox" ${i.done ? 'checked' : ''} data-chg="toggle-item" data-id="${i.id}" class="w-6 h-6 rounded accent-emerald-500 shrink-0" aria-label="Afkryds punkt">${isGuest() ? `<span class="flex-1 min-w-0 text-sm ${i.done ? 'line-through text-gray-500' : 'text-white'} py-2.5">${esc(i.text)}</span></div>` : `<input type="text" maxlength="300" value="${esc(E.texts[i.id] != null ? E.texts[i.id] : i.text)}" oninput="S.editTask.texts['${i.id}']=this.value" onchange="tkSaveItem('${i.id}', this.value)" class="flex-1 min-w-0 bg-gray-900 border border-gray-700 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500"><button type="button" data-act="del-item" data-id="${i.id}" class="text-gray-500 hover:text-red-400 p-2 shrink-0" aria-label="Slet punkt"><i class="fa-solid fa-xmark"></i></button></div>`}`).join('');
     const plan = taskPlanChipHtml(t), cs = (typeof U !== 'undefined' && U.ready) ? taskCellsOf(t.id) : [];
     const cell = cs.find(c => c.id === E.cell) || cs[0];
-    let h = (plan || cell ? `<div class="flex items-center justify-between gap-2 bg-sky-950/30 border border-sky-900/60 rounded-xl px-3 py-2"><div class="min-w-0">${plan.replace('ml-2', '')}</div>${cell && isAdmin() ? `<button type="button" data-act="tk-plan" data-id="${cell.id}" class="shrink-0 bg-sky-950/70 border border-sky-700 text-sky-100 px-3 py-2 rounded-lg text-xs font-black"><i class="fa-solid fa-calendar-days mr-1.5"></i>Ret plan</button>` : ''}</div>` : '') + taskExtraHtml(t).replace(/pl-9/g, '');
+    let h = (plan || cell ? `<div class="flex items-center justify-between gap-2 bg-sky-950/30 border border-sky-900/60 rounded-xl px-3 py-2"><div class="min-w-0 text-sm">${plan.replace('ml-2', '').replace('text-[11px]', 'text-sm')}</div>${cell && isAdmin() ? `<button type="button" data-act="tk-plan" data-id="${cell.id}" class="shrink-0 bg-sky-950/70 border border-sky-700 text-sky-100 px-3 py-2 rounded-lg text-xs font-black"><i class="fa-solid fa-calendar-days mr-1.5"></i>Ret plan</button>` : ''}</div>` : '') + taskExtraHtml(t).replace(/pl-9/g, '');
     if (S.itemsReady && !isGuest()) h += `<div data-voicebox="subtask:${t.id}"></div>`;
     h += taskDocHtml(t);
     h += `<div class="grid ${isGuest() ? 'grid-cols-1' : 'grid-cols-2'} gap-2">` +
