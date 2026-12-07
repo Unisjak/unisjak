@@ -13484,7 +13484,7 @@ function vecLayHtml() {
     const idx = V.L.map((n, i) => i).sort((a, b) => V.cnt[b] - V.cnt[a]);
     p.innerHTML = '<div style="display:flex;gap:8px;margin-bottom:8px"><button type="button" data-vl="all" style="flex:1;padding:8px;border-radius:8px;background:#eef;font-weight:800">Alle til</button><button type="button" data-vl="none" style="flex:1;padding:8px;border-radius:8px;background:#eef;font-weight:800">Alle fra</button></div>' +
         idx.map(i => `<label style="display:flex;align-items:center;gap:8px;padding:7px 2px;border-top:1px solid #eee"><input type="checkbox" data-vli="${i}" ${V.hidden.has(i) ? '' : 'checked'} style="width:20px;height:20px"><span style="flex:1;font:700 12px system-ui;word-break:break-all">${esc(V.L[i])}</span><span style="color:#888;font-size:11px">${V.cnt[i]}</span></label>`).join('');
-    const others = (MP.list || []).filter(x => x.id !== (mapCur() || {}).id && x.tiles && x.tiles.feat);
+    const others = isTouchDevice() ? [] : (MP.list || []).filter(x => x.id !== (mapCur() || {}).id && x.tiles && x.tiles.feat);
     if (others.length) {
         V.ov = V.ov || []; const cols = ['#D00000', '#0057D9', '#0A8F3C', '#9A00C8'];
         p.insertAdjacentHTML('beforeend', '<div style="margin-top:10px;padding-top:8px;border-top:2px solid #cbd">' + '<div style="font:900 13px system-ui;margin-bottom:4px">Læg tegning ovenpå</div>' + '<div style="font:600 11px system-ui;color:#667;margin-bottom:4px">Virker når tegningerne ligger i samme koordinatsystem.</div>' + others.map((x, i) => {
@@ -13744,6 +13744,12 @@ function mapMarksInit(m, map, el, vec) {
     d.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap">${bt('mal', 'fa-ruler', 'Måle afstand')}${bt('share', 'fa-link', 'Del visning')}${mgr ? bt('arrow', 'fa-arrow-up-right-dots', 'Pil') + bt('circle', 'fa-circle-notch', 'Cirkel') + bt('text', 'fa-font', 'Tekst') + bt('del', 'fa-eraser', 'Slet markering') + `<button type="button" id="map-tool-col" aria-label="Farve" onclick="mkColor()" style="width:46px;height:46px;border-radius:12px;background:#fff;border:2px solid rgba(0,0,0,.25);color:${MK.color};font-size:22px"><i class="fa-solid fa-circle"></i></button>` : ''}</div>` +
         `<input id="map-tool-text" maxlength="60" placeholder="Tekst på kortet" style="display:none;margin-top:6px;width:100%;box-sizing:border-box;background:#fff;border:2px solid rgba(0,0,0,.25);border-radius:10px;padding:10px 12px;font:700 15px system-ui;color:#12233F"><div id="map-tool-hint" style="display:none;margin-top:6px;background:rgba(15,23,42,.92);color:#fff;border-radius:10px;padding:8px 10px;font:700 12px system-ui"></div>`;
     par.appendChild(d); if (window.L && L.DomEvent) { L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); }
+    if (isTouchDevice()) {   // på mobil: værktøjerne gemmes bag én lille knap, så kortet fylder
+        const row = d.firstElementChild, tg = document.createElement('button'); tg.type = 'button'; tg.id = 'map-tools-toggle'; tg.setAttribute('aria-label', 'Værktøj');
+        tg.style.cssText = 'width:46px;height:46px;border-radius:12px;background:#fff;border:2px solid rgba(0,0,0,.25);color:#12233F;font-size:18px;margin-bottom:6px';
+        tg.innerHTML = '<i class="fa-solid fa-screwdriver-wrench"></i>'; row.style.display = 'none'; d.insertBefore(tg, row);
+        tg.onclick = () => { const open = row.style.display === 'none'; if (!open && MK.tool) mkTool(MK.tool); row.style.display = open ? 'flex' : 'none'; };
+    }
     map.on('click', mkClick); mkRedraw();
 }
 function mapMarkPrint(doc, A, b, sx) {
@@ -13802,7 +13808,7 @@ function prScale(n) {
     map.setZoomAround(L.point(f.x + f.w / 2, f.y + f.h / 2), Math.max(map.getMinZoom(), Math.min(map.getMaxZoom() + 2, z)), { animate: false }); prUpdate();
 }
 function mapPrintBtn(el) {
-    const par = el.parentNode; if (!par || $('map-print-btn')) return;
+    const par = el.parentNode; if (!par || $('map-print-btn') || isTouchDevice()) return;   // print er til pc
     const b = document.createElement('button'); b.type = 'button'; b.id = 'map-print-btn'; b.setAttribute('aria-label', 'Print udsnit');
     b.style.cssText = 'position:absolute;right:' + ($('map-compass') ? 72 : 10) + 'px;bottom:10px;z-index:1000;height:52px;padding:0 14px;border-radius:26px;background:#fff;border:2px solid rgba(0,0,0,.25);color:#12233F;display:flex;align-items:center;gap:6px;font:900 13px system-ui';
     b.innerHTML = '<i class="fa-solid fa-print" style="font-size:18px"></i><span>Print</span>'; b.onclick = () => { PR.on ? prStop() : prStart(); };
