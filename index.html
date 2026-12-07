@@ -13484,6 +13484,25 @@ function vecLayHtml() {
     const idx = V.L.map((n, i) => i).sort((a, b) => V.cnt[b] - V.cnt[a]);
     p.innerHTML = '<div style="display:flex;gap:8px;margin-bottom:8px"><button type="button" data-vl="all" style="flex:1;padding:8px;border-radius:8px;background:#eef;font-weight:800">Alle til</button><button type="button" data-vl="none" style="flex:1;padding:8px;border-radius:8px;background:#eef;font-weight:800">Alle fra</button></div>' +
         idx.map(i => `<label style="display:flex;align-items:center;gap:8px;padding:7px 2px;border-top:1px solid #eee"><input type="checkbox" data-vli="${i}" ${V.hidden.has(i) ? '' : 'checked'} style="width:20px;height:20px"><span style="flex:1;font:700 12px system-ui;word-break:break-all">${esc(V.L[i])}</span><span style="color:#888;font-size:11px">${V.cnt[i]}</span></label>`).join('');
+    const others = (MP.list || []).filter(x => x.id !== (mapCur() || {}).id && x.tiles && x.tiles.feat);
+    if (others.length) {
+        V.ov = V.ov || []; const cols = ['#D00000', '#0057D9', '#0A8F3C', '#9A00C8'];
+        p.insertAdjacentHTML('beforeend', '<div style="margin-top:10px;padding-top:8px;border-top:2px solid #cbd">' + '<div style="font:900 13px system-ui;margin-bottom:4px">Læg tegning ovenpå</div>' + '<div style="font:600 11px system-ui;color:#667;margin-bottom:4px">Virker når tegningerne ligger i samme koordinatsystem.</div>' + others.map((x, i) => {
+            const q = V.ov.find(z => z.id === x.id), on = !!(q && q.on);
+            return `<div style="padding:5px 0;border-top:1px solid #eee"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-ov="${x.id}" ${on ? 'checked' : ''} style="width:20px;height:20px"><span style="flex:1;font:700 12px system-ui;word-break:break-word">${esc(x.name || 'Tegning')}</span><span style="width:14px;height:14px;border-radius:7px;background:${cols[i % cols.length]}"></span></label>${on ? `<input type="range" min="20" max="100" value="${Math.round(q.a * 100)}" data-ova="${x.id}" style="width:100%">` : ''}<div data-ovm="${x.id}" style="font:700 11px system-ui;color:#B45309"></div></div>`;
+        }).join('') + '</div>');
+        p.querySelectorAll('input[data-ov]').forEach(c => { c.onchange = async () => {
+            const id = c.dataset.ov, x = others.find(z => z.id === id), i = others.indexOf(x), msg = p.querySelector(`[data-ovm="${id}"]`);
+            let q = V.ov.find(z => z.id === id); if (!q) { q = { id, on: false, a: 0.8, col: cols[i % cols.length], F: null }; V.ov.push(q); }
+            if (!c.checked) { q.on = false; vecLayHtml(); V.sched(); return; }
+            try {
+                if (!q.F) { if (msg) msg.textContent = 'Henter …'; const dl = await sb.storage.from(MB).download(x.tiles.base + x.tiles.feat); if (dl.error || !dl.data) throw dl.error || new Error('data'); q.F = vecParse(JSON.parse(await dl.data.text())); }
+                if (V.crs && q.F.crs && V.crs !== q.F.crs) { q.on = false; c.checked = false; if (msg) msg.textContent = 'Tegningerne har forskelligt koordinatsystem og kan ikke lægges oven på hinanden.'; return; }
+                q.on = true; vecLayHtml(); V.sched();
+            } catch (e) { q.on = false; c.checked = false; if (msg) msg.textContent = 'Kunne ikke hente tegningen.'; }
+        }; });
+        p.querySelectorAll('input[data-ova]').forEach(c => { c.oninput = () => { const q = V.ov.find(z => z.id === c.dataset.ova); if (q) { q.a = +c.value / 100; V.sched(); } }; });
+    }
     p.querySelectorAll('input[data-vli]').forEach(c => { c.onchange = () => { const i = +c.dataset.vli; if (c.checked) V.hidden.delete(i); else V.hidden.add(i); V.sel = null; const f = $('map-feat'); if (f) f.style.display = 'none'; V.sched(); }; });
     p.querySelectorAll('button[data-vl]').forEach(b => { b.onclick = () => { if (b.dataset.vl === 'all') V.hidden.clear(); else V.L.forEach((n, i) => V.hidden.add(i)); vecLayHtml(); V.sched(); }; });
 }
@@ -13492,7 +13511,7 @@ function vecDraw() {
     if (cv.width !== Math.round(sz.x * dpr) || cv.height !== Math.round(sz.y * dpr)) { cv.width = Math.round(sz.x * dpr); cv.height = Math.round(sz.y * dpr); cv.style.width = sz.x + 'px'; cv.style.height = sz.y + 'px'; }
     const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, sz.x, sz.y);
     const z = map.getZoom(), s = Math.pow(2, z), tl = map.containerPointToLatLng([0, 0]), x0 = tl.lng, y0 = -tl.lat, x1 = x0 + sz.x / s, y1 = y0 + sz.y / s;
-    const active = z >= -2 || V.hidden.size > 0;
+    const ovOn = (V.ov || []).filter(q => q.on && q.F), active = z >= -2 || V.hidden.size > 0 || ovOn.length > 0;
     if (V.tl && V.act !== active) { V.act = active; try { V.tl.setOpacity(active ? 0 : 1); } catch (e) { /* ignore */ } }
     const X = v => (v - x0) * s, Y = v => (v - y0) * s;
     if (active) {
@@ -13504,6 +13523,18 @@ function vecDraw() {
             else if (o.t === 1) { const fs = o.sz * s; if (fs < 6 || fs > 300 || nt > 3500) continue; nt++; g.save(); g.translate(X(o.x), Y(o.y)); g.rotate(-o.rot); g.fillStyle = V.C[o.ci]; g.font = fs + 'px sans-serif'; g.fillText(o.tx, 0, 0); g.restore(); }
             else { g.fillStyle = V.C[o.ci]; g.beginPath(); g.arc(X(o.x), Y(o.y), 2.4, 0, 6.3); g.fill(); }
         }
+    }
+    for (const O of ovOn) {   // tegning lagt ovenpå (samme koordinatsystem, regnet om via Øst/Nord)
+        const F = O.F, r = V.k / F.k, bx = (F.ox - V.ox) * V.k, by = V.H - (F.oy - V.oy) * V.k - F.H * r;
+        const ax0 = (x0 - bx) / r, ax1 = (x1 - bx) / r, ay0 = (y0 - by) / r, ay1 = (y1 - by) / r, sr = s * r, TX = v => (v * r + bx - x0) * s, TY = v => (v * r + by - y0) * s;
+        g.globalAlpha = O.a; g.strokeStyle = O.col; g.fillStyle = O.col; g.lineWidth = 1.6; let nt = 0;
+        for (const o of F.items) {
+            if (o.x1 < ax0 || o.x0 > ax1 || o.y1 < ay0 || o.y0 > ay1) continue;
+            if (o.t === 0) { g.beginPath(); for (let i = 0; i < o.px.length; i++) { const a = TX(o.px[i]), b = TY(o.py[i]); if (i) g.lineTo(a, b); else g.moveTo(a, b); } if (o.z) g.closePath(); g.stroke(); }
+            else if (o.t === 1) { const fs = o.sz * sr; if (fs < 6 || fs > 300 || nt > 2500) continue; nt++; g.save(); g.translate(TX(o.x), TY(o.y)); g.rotate(-o.rot); g.font = fs + 'px sans-serif'; g.fillText(o.tx, 0, 0); g.restore(); }
+            else { g.beginPath(); g.arc(TX(o.x), TY(o.y), 2.2, 0, 6.3); g.fill(); }
+        }
+        g.globalAlpha = 1;
     }
     const o = V.sel;
     if (o) {
