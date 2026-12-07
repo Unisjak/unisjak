@@ -447,7 +447,7 @@
             <div id="auth-msg" class="hidden text-sm font-bold rounded-xl p-3"></div>
 
             <div id="auth-form-login" class="space-y-4">
-                <div><label class="lbl">E-mail</label><input type="email" id="login-email" autocomplete="username" placeholder="din@email.dk" class="inp"></div>
+                <div><label class="lbl">E-mail eller telefonnummer</label><input type="text" inputmode="email" autocapitalize="none" id="login-email" autocomplete="username" placeholder="din@email.dk eller 12 34 56 78" class="inp"></div>
                 <div><label class="lbl">Adgangskode</label><input type="password" id="login-password" autocomplete="current-password" placeholder="••••••••" class="inp" onkeydown="if(event.key==='Enter') doLogin(document.getElementById('btn-login'))"></div>
                 <button id="btn-login" onclick="doLogin(this)" class="w-full brand-orange text-white py-4 rounded-xl font-black text-base shadow-lg active:scale-98 transition">Log ind</button>
                 <button onclick="doForgot()" class="w-full text-xs text-gray-400 hover:text-white underline py-1">Glemt adgangskode?</button>
@@ -1247,12 +1247,12 @@
             <div id="emp-n-rolewrap"><span class="lbl">Rolle</span><div id="emp-n-roles" class="grid grid-cols-3 gap-2"></div></div>
             <div id="emp-n-projwrap" class="hidden"><span class="lbl">Sager (vælg mindst én)</span><div id="emp-n-projs" class="space-y-2"></div></div>
             <p id="emp-n-guesthint" class="hidden text-xs text-violet-300 bg-violet-950/30 border border-violet-800/50 rounded-xl p-3">Gæstebrugere er til eksterne samarbejdspartnere. De ser kun opgaver, de er tildelt, og kan dokumentere arbejdet med billeder, kommentar og status.</p>
-            <div><label class="lbl">E-mail (valgfri – invitationen sendes med det samme)</label><input id="emp-n-email" type="email" class="inp" autocomplete="off" placeholder="navn@firma.dk"></div>
+            <div><label class="lbl">E-mail eller telefonnummer (valgfri)</label><input id="emp-n-email" type="text" inputmode="email" autocapitalize="none" class="inp" autocomplete="off" placeholder="navn@firma.dk eller 12 34 56 78"></div>
             <div><label class="lbl">Sprog</label><select id="emp-n-lang" class="inp"></select></div>
             <p id="emp-n-limit" class="text-xs font-bold text-amber-300"></p>
             <button type="button" id="emp-n-save" data-act="emp-create" class="w-full brand-orange text-white py-4 rounded-xl font-black text-base">Opret</button>
             <button type="button" id="emp-n-sms" data-act="emp-create-sms" class="w-full bg-emerald-700 text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-comment-sms mr-2"></i>Opret og send invitation på SMS</button>
-            <p class="text-[11px] text-gray-400 -mt-1">Til SMS skal du skrive en e-mail ovenfor. Den bruges kun som login, og personen behøver ikke åbne den.</p>
+            <p class="text-[11px] text-gray-400 -mt-1">Til SMS skriver du personens telefonnummer (eller e-mail) ovenfor. Med telefonnummer logger personen ind med nummeret – ingen mail nødvendig. Står der en e-mail, sendes invitationen som mail.</p>
         </div>
     </div>
     <div id="modal-emp" class="hidden fixed inset-0 bg-stone-900/85 backdrop-blur-sm z-[56] flex items-end sm:items-center justify-center p-0 sm:p-4">
@@ -1712,20 +1712,31 @@ function switchAuthTab(tab) {
 
 /* ------------------------------ AUTH ------------------------------ */
 async function doLogin(btn) {
-    const email = $('login-email').value.trim().toLowerCase();
+    const email = loginId($('login-email').value);
     const password = $('login-password').value;
-    if (!email || !password) return authMsg('Indtast e-mail og adgangskode.');
+    if (!email || !password) return authMsg('Indtast e-mail eller telefonnummer og din adgangskode.');
     btn.disabled = true; authMsg('');
     const { error } = await sb.auth.signInWithPassword({ email, password });
     btn.disabled = false;
     if (error) {
-        return authMsg(/Invalid login/i.test(error.message) ? 'Forkert e-mail eller adgangskode.'
+        return authMsg(/Invalid login/i.test(error.message) ? 'Forkert e-mail/telefonnummer eller adgangskode.'
             : /not confirmed/i.test(error.message) ? 'Bekræft først din e-mail (tjek din indbakke).' : errText(error));
     }
     $('login-password').value = '';
     // Resten sker i onAuthStateChange
 }
 /* ---- invitationslink (?inv=<id>): tilmeldingen kender virksomhed, navn og e-mail, så medarbejderen kun vælger en adgangskode ---- */
+/* Telefonnummer som brugernavn: gemmes internt som en skjult e-mail, så login kan ske med nummer + adgangskode uden SMS-udgifter */
+const PHONE_DOM = '@tlf.unisjak.dk';
+const isPhoneId = e => String(e || '').toLowerCase().endsWith(PHONE_DOM);
+function loginId(v) {
+    v = String(v || '').trim().toLowerCase(); if (!v) return '';
+    if (v.includes('@')) return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v) ? v : '';
+    let d = v.replace(/[\s().-]/g, ''); if (!/^\+?\d{8,15}$/.test(d)) return '';
+    d = d.replace(/^\+/, '').replace(/^00/, ''); if (d.length === 8) d = '45' + d;
+    return d + PHONE_DOM;
+}
+const showId = e => isPhoneId(e) ? ('+' + String(e).split('@')[0]).replace(/^\+45(\d{2})(\d{2})(\d{2})(\d{2})$/, '$1 $2 $3 $4') : String(e || '');
 const INV = { id: null, ok: false, bad: false, company: '', email: '', name: '' };
 const SU = { mode: 'new' };
 function suMode(m) {
@@ -1737,7 +1748,7 @@ function suMode(m) {
 function invApply() {
     show('su-invite-box', true); $('su-invite-co').textContent = INV.company; show('su-mode', false); show('su-mode-hint', false); show('su-w-company', false);
     if (!$('su-name').value.trim()) $('su-name').value = INV.name || '';
-    $('su-email').value = INV.email; $('su-email').readOnly = true;
+    $('su-email').value = showId(INV.email); $('su-email').readOnly = true;
 }
 function invClear() { INV.ok = false; INV.bad = false; show('su-invite-box', false); show('su-mode', true); $('su-email').readOnly = false; suMode(SU.mode); }
 function showLanding() {
@@ -1792,8 +1803,9 @@ async function doSignup(btn) {
     }
 }
 async function doForgot() {
-    const email = $('login-email').value.trim().toLowerCase();
+    const email = loginId($('login-email').value);
     if (!email) return authMsg('Skriv din e-mail i feltet ovenfor først.');
+    if (isPhoneId(email)) return authMsg('Du logger ind med telefonnummer. Bed din chef lave en ny adgangskode til dig.');
     const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
     if (error) return authMsg(errText(error));
     authMsg('Hvis e-mailen findes, har vi sendt et link til at vælge ny adgangskode.', 'ok');
@@ -3264,7 +3276,7 @@ function empBoxHtml(box) {
     h += extPeopleHtml();
     const loose = S.invitations.filter(i => !i.profile_id && !i.accepted_at);
     if (loose.length) h += `<div class="space-y-2 pt-1"><p class="text-[10px] uppercase font-bold text-gray-400">Åbne invitationer</p>` + loose.map(i =>
-        `<div class="flex justify-between items-center bg-gray-900/80 border border-gray-800 rounded-xl p-3 text-xs"><div class="min-w-0"><p class="font-bold text-white truncate">${esc(i.full_name)} ${roleBadge(i.role)}</p><p class="text-gray-400 truncate">${esc(i.email)}</p></div>` +
+        `<div class="flex justify-between items-center bg-gray-900/80 border border-gray-800 rounded-xl p-3 text-xs"><div class="min-w-0"><p class="font-bold text-white truncate">${esc(i.full_name)} ${roleBadge(i.role)}</p><p class="text-gray-400 truncate">${esc(showId(i.email))}</p></div>` +
         `<div class="flex shrink-0"><button data-act="edit-inv" data-id="${i.id}" class="text-gray-300 p-2" aria-label="Ret e-mail"><i class="fa-solid fa-pen"></i></button><button data-act="sms-inv" data-id="${i.id}" class="text-emerald-300 p-2" aria-label="Send invitation på SMS"><i class="fa-solid fa-comment-sms"></i></button><button data-act="resend-inv" data-id="${i.id}" class="text-sky-300 p-2" aria-label="Send invitationsmail igen"><i class="fa-solid fa-paper-plane"></i></button><button data-act="revoke-inv" data-id="${i.id}" class="text-red-400 p-2"><i class="fa-solid fa-trash"></i></button></div></div>`).join('') + `</div>`;
     if (admin) h += `<button type="button" data-act="test-mail" class="w-full text-[11px] text-gray-500 hover:text-gray-300 py-1.5">Send testmail til mig</button>`;
     return h + `</div>`;
@@ -3334,10 +3346,10 @@ function empNewRole(r) {
     show('emp-n-guesthint', r === 'gaest' || r === 'tilsyn');
 }
 async function empCreate(sms) {
-    const name = $('emp-n-name').value.trim(), email = $('emp-n-email').value.trim().toLowerCase(), role = S.empNewRole, lang = $('emp-n-lang').value || 'da';
+    const name = $('emp-n-name').value.trim(), emailRaw = $('emp-n-email').value.trim(), email = loginId(emailRaw), role = S.empNewRole, lang = $('emp-n-lang').value || 'da';
     if (name.length < 2) return toast('Skriv et navn (mindst 2 tegn).');
-    if (sms && !email) return toast('Skriv en e-mail til personen. Den bruges som login, og personen behøver ikke åbne den.');
-    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('Skriv en gyldig e-mailadresse – eller lad feltet stå tomt.');
+    if (sms && !emailRaw) return toast('Skriv personens telefonnummer (eller e-mail).');
+    if (emailRaw && !email) return toast('Skriv et gyldigt telefonnummer eller en e-mail – eller lad feltet stå tomt.');
     const lm = limitMsg(role); if (lm) { $('emp-n-limit').textContent = lm; return toast(lm); }
     if (!draftsReady()) return toast('Kør den nyeste unisjak_pro.sql i Supabase først.');
     const btn = $('emp-n-save'); btn.disabled = true;
@@ -3359,6 +3371,7 @@ async function empCreate(sms) {
         const prof = await sb.from('profiles').select('*').eq('id', r.data).maybeSingle();
         if (!prof.error && prof.data) mergeRow(S.profiles, prof.data);
         closeModal('modal-emp-new');
+        if (isPhoneId(email)) { const ph = await sb.from('profiles').update({ phone: showId(email) }).eq('id', r.data).select().maybeSingle(); if (!ph.error && ph.data) mergeRow(S.profiles, ph.data); }
         if (email) await draftInvite(r.data, email, sms);
         else toast(name + ' er oprettet' + ((role === 'gaest' || role === 'tilsyn') ? '. Tilføj en e-mail under indstillinger, når ' + (role === 'tilsyn' ? 'bygherren/tilsynet' : 'gæsten') + ' skal have adgang. Husk at tilknytte de rigtige sager under Sager & hold.' : ' og kan bruges med det samme.'), 'ok');
         renderTeam(); scheduleRender();
@@ -4579,7 +4592,8 @@ function empModalHtml(id) {
     const row = (lab, inner) => `<div><span class="lbl">${lab}</span>${inner}</div>`;
     let h = `<div class="flex items-center gap-2 flex-wrap">${roleBadge(p.role, p.guest_kind)}${staffBadge(p)}${p.active ? '' : '<span class="text-[11px] font-bold text-gray-400">inaktiv</span>'}</div>`;
     if (admin) h += row('Navn', `<div class="flex gap-2"><input data-f="emp-name" class="inp flex-1" maxlength="120" value="${esc(p.full_name)}"><button type="button" data-act="emp-name-save" data-user="${p.id}" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div>`);
-    if (admin && !p.is_draft && !p.is_superadmin) h += row('Login-e-mail', `<div class="flex gap-2"><input data-f="emp-email" type="email" autocomplete="off" class="inp flex-1" maxlength="200" placeholder="Henter…" value="${esc((S.empEmail || {})[p.id] || '')}"><button type="button" data-act="emp-email-save" data-user="${p.id}" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div><p class="text-[10px] text-gray-500 mt-1">Ændres med det samme. Brug den nye e-mail næste gang du logger ind.</p>`);
+    if (admin && !p.is_draft && !p.is_superadmin) h += row('Login (e-mail eller telefon)', `<div class="flex gap-2"><input data-f="emp-email" type="text" inputmode="email" autocapitalize="none" autocomplete="off" class="inp flex-1" maxlength="200" placeholder="Henter…" value="${esc((S.empEmail || {})[p.id] || '')}"><button type="button" data-act="emp-email-save" data-user="${p.id}" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div><p class="text-[10px] text-gray-500 mt-1">Ændres med det samme. Brug den nye e-mail næste gang du logger ind.</p>`);
+    if (admin && !p.is_draft && !p.is_superadmin && !self) h += row('Ny adgangskode', `<div class="flex gap-2"><input data-f="emp-pass" type="text" autocomplete="off" class="inp flex-1" maxlength="100" placeholder="Mindst 8 tegn"><button type="button" data-act="emp-pass-save" data-user="${p.id}" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div><p class="text-[10px] text-gray-500 mt-1">Hvis personen har glemt sin kode: skriv en ny her og send den på SMS.</p>`);
     if (admin) h += row('Telefon og stilling', `<div class="space-y-2"><input data-f="emp-phone" type="tel" inputmode="tel" class="inp" maxlength="30" placeholder="Telefon, fx 12 34 56 78" value="${esc(p.phone || '')}"><div class="flex gap-2"><input data-f="emp-title" class="inp flex-1" maxlength="60" placeholder="Stilling, fx Rørlægger" value="${esc(p.title || '')}"><button type="button" data-act="emp-phone-save" data-user="${p.id}" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div></div>`);
     if (admin && !self && !g) h += row('Rolle', `<select data-chg="set-role" data-user="${p.id}" class="inp">${['svend', 'projektleder', 'projektchef', 'loen', 'admin'].map(r => `<option value="${r}" ${p.role === r ? 'selected' : ''}>${roleLabel(r)}</option>`).join('')}</select>`);
     if (g && p.guest_kind === 'tilsyn') h += `<p class="text-xs text-sky-200 bg-sky-950/30 border border-sky-800/50 rounded-xl p-3"><i class="fa-solid fa-clipboard-check mr-1.5"></i>Bygherre / Tilsyn: ser de punkter, der er tildelt vedkommende, og må oprette fejl og mangler og sikkerhed på de sager, der er tilknyttet under Sager &amp; hold. Alt dokumenteres med navn, tid og GPS. Ingen adgang til timer, løn, materialer eller andre sager.</p>`;
@@ -4624,17 +4638,24 @@ async function empEmailLoad(id) {
     const inp = $('emp-body').querySelector('[data-f="emp-email"]'); if (!inp) return;
     S.empEmail = S.empEmail || {};
     if (S.empEmail[id] == null) { const r = await empFn({ user_id: id }); if (r && r.d && r.d.ok) S.empEmail[id] = r.d.email; else { inp.placeholder = 'Kunne ikke hentes'; return; } }
-    const cur = $('emp-body').querySelector('[data-f="emp-email"]'); if (cur && !cur.value) cur.value = S.empEmail[id];
+    const cur = $('emp-body').querySelector('[data-f="emp-email"]'); if (cur && !cur.value) cur.value = showId(S.empEmail[id]);
 }
 async function empEmailSave(id) {
-    const inp = $('emp-body').querySelector('[data-f="emp-email"]'); const e = String((inp || {}).value || '').trim().toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return toast('Skriv en gyldig e-mailadresse.');
+    const inp = $('emp-body').querySelector('[data-f="emp-email"]'); const e = loginId((inp || {}).value);
+    if (!e) return toast('Skriv en gyldig e-mailadresse eller et telefonnummer.');
     if (e === (S.empEmail || {})[id]) return toast('E-mailen er den samme.');
     const r = await empFn({ user_id: id, email: e });
     if (!r) return toast('Kunne ikke ændre e-mailen. Prøv igen.');
     if (r.status === 409) return toast('Den e-mail bruges allerede af en anden bruger.');
     if (!r.d || !r.d.ok) return toast('Kunne ikke ændre e-mailen. Prøv igen.');
-    S.empEmail[id] = r.d.email; toast('E-mailen er ændret til ' + r.d.email + '.', 'ok'); renderEmpModal(true);
+    S.empEmail[id] = r.d.email; toast('Login er ændret til ' + showId(r.d.email) + '.', 'ok'); renderEmpModal(true);
+}
+async function empPassSave(id) {
+    const inp = $('emp-body').querySelector('[data-f="emp-pass"]'), v = String((inp || {}).value || '');
+    if (v.length < 8) return toast('Adgangskoden skal være mindst 8 tegn.');
+    const r = await empFn({ user_id: id, password: v });
+    if (!r || !r.d || !r.d.ok) return toast('Kunne ikke gemme adgangskoden. Prøv igen.');
+    inp.value = ''; toast('Ny adgangskode gemt. Send den til personen.', 'ok');
 }
 async function empNameSave(id) {
     const v = ($('emp-body').querySelector('[data-f="emp-name"]') || {}).value;
@@ -4708,14 +4729,15 @@ function staffBadge(p) {
 }
 function draftControls(p) {
     const inv = openInviteOf(p.id);
-    return `<div class="mt-2 space-y-2"><div class="flex gap-2"><input data-f="dr-email-${p.id}" type="email" class="inp flex-1" placeholder="E-mail til invitation" value="${esc(inv ? inv.email : '')}">` +
+    return `<div class="mt-2 space-y-2"><div class="flex gap-2"><input data-f="dr-email-${p.id}" type="text" inputmode="email" autocapitalize="none" class="inp flex-1" placeholder="Telefon eller e-mail" value="${esc(inv ? showId(inv.email) : '')}">` +
         `<button data-act="draft-invite" data-user="${p.id}" class="brand-orange text-white px-4 rounded-xl font-black text-sm">${inv ? 'Send igen' : 'Inviter'}</button></div>` +
         `<button data-act="draft-sms" data-user="${p.id}" class="w-full bg-emerald-700 text-white py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-comment-sms mr-2"></i>Send invitation på SMS</button>` +
         `<button data-act="draft-delete" data-user="${p.id}" class="w-full bg-gray-900 border border-gray-700 text-red-400 py-2 rounded-xl text-xs font-bold">Fjern kladde</button></div>`;
 }
 async function draftInvite(id, email, sms) {
-    email = String(email || '').trim().toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('Skriv en gyldig e-mailadresse.');
+    email = loginId(email);
+    if (!email) return toast('Skriv et gyldigt telefonnummer eller en e-mailadresse.');
+    if (isPhoneId(email)) sms = true;
     const r = await sb.rpc('invite_draft_employee', { p_profile: id, p_email: email });
     if (r.error) return fail(r.error);
     const inv = await sb.from('invitations').select('*').is('accepted_at', null).order('created_at', { ascending: false });
@@ -11652,6 +11674,7 @@ function mailErr(r) {
 }
 function invLangStore(email, lang) { try { const m = JSON.parse(localStorage.getItem('unisjak_invlang') || '{}'); if (lang) { m[email] = lang; localStorage.setItem('unisjak_invlang', JSON.stringify(m)); } return m[email] || 'da'; } catch (e) { return lang || 'da'; } }
 async function sendInviteMail(email, lang, quiet) {
+    if (isPhoneId(email)) return { ok: false, skipped: true };
     invLangStore(email, lang);
     const r = await sendMail({ action: 'invite', email, lang: UG_LANGS[lang] ? lang : 'da' });
     if (!quiet) toast(r.ok ? 'Invitationsmail sendt til ' + email + '.' : 'Invitationen er oprettet, men mailen blev ikke sendt: ' + mailErr(r) + ' Bed personen oprette en konto med ' + email + '.', r.ok ? 'ok' : 'info');
@@ -11659,7 +11682,7 @@ async function sendInviteMail(email, lang, quiet) {
 }
 function inviteSmsText(iv) {
     const co = (S.company && S.company.name) || 'din arbejdsplads', fn = String(iv.full_name || '').trim().split(/\s+/)[0];
-    return (fn ? 'Hej ' + fn + '! ' : 'Hej! ') + 'Du er inviteret til ' + co + ' i UniSjak. Tryk på linket, vælg en adgangskode, og du er inde (ingen mail at bekræfte): ' + location.origin + '/?inv=' + iv.id;
+    return (fn ? 'Hej ' + fn + '! ' : 'Hej! ') + 'Du er inviteret til ' + co + ' i UniSjak. Tryk på linket, vælg en adgangskode, og du er inde (ingen mail at bekræfte)' + (isPhoneId(iv.email) ? ' – bagefter logger du ind med dit telefonnummer og din kode' : '') + ': ' + location.origin + '/?inv=' + iv.id;
 }
 async function smsInvite(id) {
     const iv = S.invitations.find(x => x.id === id); if (!iv) return;
@@ -12150,6 +12173,7 @@ async function handleAct(act, el) {
         case 'emp-create': return empCreate();
         case 'emp-open': return openEmp(d.user);
         case 'emp-name-save': return empNameSave(d.user);
+        case 'emp-pass-save': return empPassSave(d.user);
         case 'emp-email-save': return empEmailSave(d.user);
         case 'draft-sms': { const root = el.closest('[data-teamroot], #modal-emp'); const inp = root.querySelector('[data-f="dr-email-' + d.user + '"]'); return draftInvite(d.user, inp ? inp.value : '', true); }
         case 'draft-invite': { const root = el.closest('[data-teamroot], #modal-emp'); const inp = root.querySelector('[data-f="dr-email-' + d.user + '"]'); return draftInvite(d.user, inp ? inp.value : ''); }
@@ -12350,7 +12374,7 @@ async function handleAct(act, el) {
         case 'ex-pick-none': EX.sel.clear(); return exPickRender();
         case 'test-mail': return sendTestMail();
         case 'sms-inv': return smsInvite(d.id);
-        case 'resend-inv': { const iv = S.invitations.find(x => x.id === d.id); return iv ? sendInviteMail(iv.email, invLangStore(iv.email)) : null; }
+        case 'resend-inv': { const iv = S.invitations.find(x => x.id === d.id); if (iv && isPhoneId(iv.email)) return smsInvite(iv.id); return iv ? sendInviteMail(iv.email, invLangStore(iv.email)) : null; }
         case 'save-name': return saveName(el);
         case 'save-phone': return savePhone(el);
         case 'emp-phone-save': return empPhoneSave(d.user);

@@ -1,6 +1,7 @@
 // Netlify Function: admin-user-email  (virksomhedens admin ser/ændrer login-e-mailen på en medarbejder)
 // POST JSON { user_id }                 → { ok:true, email }
 // POST JSON { user_id, email:"ny@…" }   → { ok:true, email }   (ændres med det samme; e-mailen regnes som bekræftet, da admin står inde for den)
+// POST JSON { user_id, password } → { ok:true }  (admin sætter ny adgangskode, fx til en der har glemt den)
 // Kun en aktiv admin i SAMME virksomhed. Ikke superadmin, ikke kladder uden konto. Miljø: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY.
 import { json, UUID } from './_lib/crm-auth.mjs';
 
@@ -15,6 +16,8 @@ export default async (req, _ctx, deps = {}) => {
   let body; try { body = await req.json(); } catch { return json({ error: 'body' }, 400); }
   const uid = String(body?.user_id || ''); if (!UUID.test(uid)) return json({ error: 'user' }, 400);
   const want = body?.email == null ? null : String(body.email).trim().toLowerCase();
+  const pw = body?.password == null ? null : String(body.password);
+  if (pw != null && (pw.length < 8 || pw.length > 200)) return json({ error: 'password' }, 400);
   if (want != null && (!MAIL.test(want) || want.length > 200)) return json({ error: 'email' }, 400);
   const U = { apikey: env.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + token };
   const SV = { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: 'Bearer ' + env.SUPABASE_SERVICE_ROLE_KEY, 'Content-Type': 'application/json' };
@@ -25,6 +28,11 @@ export default async (req, _ctx, deps = {}) => {
     const [caller, target] = await Promise.all([q(me.id), q(uid)]);
     if (!caller || caller.active !== true || caller.role !== 'admin' || !caller.company_id) return json({ error: 'forbidden' }, 403);
     if (!target || target.company_id !== caller.company_id || target.is_superadmin === true || target.is_draft === true) return json({ error: 'forbidden' }, 403);
+    if (pw != null) {
+      const p = await f(`${base}/auth/v1/admin/users/${uid}`, { method: 'PUT', headers: SV, body: JSON.stringify({ password: pw }) });
+      if (!p.ok) { console.error('admin-user-email pw', p.status); return json({ error: 'upstream' }, 502); }
+      return json({ ok: true });
+    }
     if (want == null) {
       const g = await f(`${base}/auth/v1/admin/users/${uid}`, { headers: SV }); if (!g.ok) return json({ error: 'upstream' }, 502);
       return json({ ok: true, email: String((await g.json())?.email || '') });

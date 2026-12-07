@@ -26,3 +26,8 @@ m = mk(A); r = await call(m, { user_id: T, email: 'ikke-en-mail' }); assert.equa
 m = mk(A, 422); r = await call(m, { user_id: T, email: 'a@b.dk' }); assert.equal(r.status, 409);
 m = mk(A); r = await call(m, { user_id: T }, ''); assert.equal(r.status, 401);
 console.log('admin-user-email OK');
+m = mk(A); r = await call(m, { user_id: T, password: 'nyhemmelig1' }); assert.equal(r.status, 200);
+assert.deepEqual(JSON.parse(m.calls.find(c => c[1] === 'PUT')[2]), { password: 'nyhemmelig1' });
+m = mk(A); r = await call(m, { user_id: T, password: 'kort' }); assert.equal(r.status, 400);
+m = mk(T); r = await call(m, { user_id: T, password: 'nyhemmelig1' }); assert.equal(r.status, 403);
+console.log('pw OK');
