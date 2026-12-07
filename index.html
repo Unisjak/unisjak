@@ -13511,14 +13511,20 @@ function vecDraw() {
     if (cv.width !== Math.round(sz.x * dpr) || cv.height !== Math.round(sz.y * dpr)) { cv.width = Math.round(sz.x * dpr); cv.height = Math.round(sz.y * dpr); cv.style.width = sz.x + 'px'; cv.style.height = sz.y + 'px'; }
     const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, sz.x, sz.y);
     const z = map.getZoom(), s = Math.pow(2, z), tl = map.containerPointToLatLng([0, 0]), x0 = tl.lng, y0 = -tl.lat, x1 = x0 + sz.x / s, y1 = y0 + sz.y / s;
-    const ovOn = (V.ov || []).filter(q => q.on && q.F), active = z >= -2 || V.hidden.size > 0 || ovOn.length > 0;
+    const ovOn = (V.ov || []).filter(q => q.on && q.F), active = z >= -3 || V.hidden.size > 0 || ovOn.length > 0;
     if (V.tl && V.act !== active) { V.act = active; try { V.tl.setOpacity(active ? 0 : 1); } catch (e) { /* ignore */ } }
     const X = v => (v - x0) * s, Y = v => (v - y0) * s;
     if (active) {
         g.fillStyle = '#fff'; g.fillRect(X(0), Y(0), X(V.W) - X(0), Y(V.H) - Y(0));
-        g.lineJoin = 'round'; g.lineCap = 'round'; g.lineWidth = 1.3; let nt = 0;
+        g.lineJoin = 'round'; g.lineCap = 'round'; g.lineWidth = 1.3; let nt = 0; const occ = new Set(), pxm = 0.7 / s;
         for (const o of V.items) {
             if (o.x1 < x0 || o.x0 > x1 || o.y1 < y0 || o.y0 > y1 || V.hidden.has(o.li)) continue;
+            if (o.t === 0 && o.z && o.r > 0 && (o.x1 - o.x0) * s < 5) { g.fillStyle = V.C[o.ci]; g.beginPath(); g.arc(X((o.x0 + o.x1) / 2), Y((o.y0 + o.y1) / 2), 3, 0, 6.3); g.fill(); continue; }   // små brønde/cirkler: altid en synlig prik
+            if (o.t === 0 && o.x1 - o.x0 < pxm && o.y1 - o.y0 < pxm) continue;
+            if (o.t === 1 && o.sz * s >= 3 && o.sz * s < 8) {   // tekst: vis den lidt større og undgå at tekster ligger oven i hinanden
+                const cx = Math.round(X(o.x) / 34), cy = Math.round(Y(o.y) / 12), key = cx * 100003 + cy; if (occ.has(key) || nt > 1500) continue; occ.add(key); nt++;
+                g.save(); g.translate(X(o.x), Y(o.y)); g.rotate(-o.rot); g.fillStyle = V.C[o.ci]; g.font = '8px sans-serif'; g.fillText(o.tx, 0, 0); g.restore(); continue;
+            }
             if (o.t === 0) { g.strokeStyle = V.C[o.ci]; g.beginPath(); for (let i = 0; i < o.px.length; i++) { const a = X(o.px[i]), b = Y(o.py[i]); if (i) g.lineTo(a, b); else g.moveTo(a, b); } if (o.z) g.closePath(); g.stroke(); }
             else if (o.t === 1) { const fs = o.sz * s; if (fs < 6 || fs > 300 || nt > 3500) continue; nt++; g.save(); g.translate(X(o.x), Y(o.y)); g.rotate(-o.rot); g.fillStyle = V.C[o.ci]; g.font = fs + 'px sans-serif'; g.fillText(o.tx, 0, 0); g.restore(); }
             else { g.fillStyle = V.C[o.ci]; g.beginPath(); g.arc(X(o.x), Y(o.y), 2.4, 0, 6.3); g.fill(); }
@@ -13868,7 +13874,7 @@ function prStart() {
     try { mapRotStop(); } catch (e) { /* ignore */ }
     PR.on = true; PR.sel = null; PR.hs = [];
     const layer = L.layerGroup().addTo(map);
-    PR.grp = { layer, dim: L.polygon([], { stroke: false, fillColor: '#0a0f1e', fillOpacity: 0.5, interactive: false }).addTo(layer), frm: L.rectangle([[0, 0], [0, 0]], { color: '#FF5500', weight: 3, fill: false, interactive: false }).addTo(layer), sel: L.rectangle([[0, 0], [0, 0]], { color: '#fff', weight: 1.5, dashArray: '6 5', fill: false, interactive: false }).addTo(layer) };
+    PR.grp = { layer, dim: L.polygon([], { stroke: false, fillColor: '#0a0f1e', fillOpacity: 0.32, interactive: false }).addTo(layer), frm: L.rectangle([[0, 0], [0, 0]], { color: '#FF5500', weight: 3, fill: false, interactive: false }).addTo(layer), sel: L.rectangle([[0, 0], [0, 0]], { color: '#fff', weight: 1.5, dashArray: '6 5', fill: false, interactive: false }).addTo(layer) };
     const pn = document.createElement('div'); pn.id = 'map-print-panel'; pn.style.cssText = 'position:absolute;right:8px;top:8px;width:300px;max-width:calc(100% - 16px);z-index:1001;background:#0f172a;border:1px solid #334155;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:9px;max-height:calc(100% - 16px);overflow:auto';
     pn.innerHTML = prPanelHtml(); par.appendChild(pn); if (window.L && L.DomEvent) { L.DomEvent.disableClickPropagation(pn); L.DomEvent.disableScrollPropagation(pn); }
     PR_HIDE.forEach(id => { const e = $(id); if (e) e.style.display = 'none'; });
@@ -13889,7 +13895,7 @@ function prVector(doc, V, A, b, sx) {
         if (o.t === 0) {
             let s = ''; for (let i = 0; i < o.px.length; i++) s += f(X(o.px[i])) + ' ' + f(Y(o.py[i])) + (i ? ' l ' : ' m ');
             s += o.z ? 'h S' : 'S'; (byC.get(o.ci) || byC.set(o.ci, []).get(o.ci)).push(s);
-        } else if (o.t === 1) { if (o.sz * sx >= 2.2 && texts.length < 9000) texts.push(o); }
+        } else if (o.t === 1) { if (o.sz * sx >= 1.5 && texts.length < 12000) texts.push(o); }
         else dots.push(o);
     }
     byC.forEach((arr, ci) => { const c = prRgb(V.C[ci]); ops.push(c.join(' ') + ' RG'); for (let i = 0; i < arr.length; i += 400) ops.push(arr.slice(i, i + 400).join('\n')); });
@@ -13905,7 +13911,7 @@ async function prTileImg(T, k, x, y) {
     return await new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = u; });
 }
 async function prRaster(doc, m, A, b) {
-    const aw = A.x1 - A.x0, tw = Math.min(5200, Math.round(b.w / 72 * 200)), th = Math.round(tw * b.h / b.w), ks = tw / aw;
+    const aw = A.x1 - A.x0, tw = Math.min(7000, Math.round(b.w / 72 * 300)), th = Math.round(tw * b.h / b.w), ks = tw / aw;
     const cv = document.createElement('canvas'); cv.width = tw; cv.height = th; const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, tw, th); g.imageSmoothingQuality = 'high';
     const T = m.tiles && m.tiles.base ? m.tiles : null; let missing = 0;
     if (T) {
