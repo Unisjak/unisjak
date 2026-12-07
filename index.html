@@ -13348,7 +13348,7 @@ function mapRender() {
     const mgrBtns = mgr ? (setup ? '' : `<button type="button" onclick="mapSetup()" class="shrink-0 bg-gray-800 border border-gray-700 text-gray-200 px-3 py-2.5 rounded-xl text-xs font-black"><i class="fa-solid fa-sliders mr-1"></i>${fit ? 'Juster' : 'Opsæt'}</button><button type="button" onclick="mapNew()" class="shrink-0 bg-gray-800 border border-gray-700 text-gray-200 px-3 py-2.5 rounded-xl text-xs font-black" aria-label="Nyt kort"><i class="fa-solid fa-plus"></i></button>`) : '';
     const hCanvas = MP.sa ? '60vh' : (mapPcMode() ? 'calc(100vh - 300px)' : 'calc(100dvh - 330px)');
     root.innerHTML = `<div class="space-y-3"><div class="flex items-center gap-2"><button type="button" onclick="mapView('list')" class="shrink-0 bg-gray-800 border border-gray-700 text-gray-200 px-3 py-2.5 rounded-xl text-xs font-black"><i class="fa-solid fa-folder-open mr-1"></i>Tegninger${MP.list.length > 1 ? ' (' + MP.list.length + ')' : ''}</button>${sel}${mgrBtns}</div>` +
-        `<div id="map-wrap" class="relative"><div id="map-canvas" class="w-full rounded-2xl border border-gray-800 overflow-hidden bg-gray-900 z-0" style="height:${hCanvas};min-height:320px"></div><div id="map-me-txt" class="absolute left-2 bottom-2 right-2 z-[500] pointer-events-none"></div>${mapPcMode() && !MP.sa && document.documentElement.requestFullscreen ? `<button type="button" id="map-full" onclick="mapFull()" aria-label="Fuld skærm" title="Fuld skærm (Esc lukker)" style="position:absolute;bottom:34px;right:10px;z-index:1000;width:46px;height:46px;border-radius:12px;background:#fff;border:2px solid rgba(0,0,0,.25);color:#12233F;font-size:18px"><i class="fa-solid fa-expand"></i></button>` : ''}</div>` +
+        `<div id="map-wrap" class="relative"><div id="map-canvas" class="w-full rounded-2xl border border-gray-800 overflow-hidden bg-gray-900 z-0" style="height:${hCanvas};min-height:320px"></div><div id="map-me-txt" class="absolute left-2 bottom-2 right-2 z-[500] pointer-events-none"></div>${mapPcMode() && !MP.sa && document.documentElement.requestFullscreen ? `<button type="button" id="map-full" onclick="mapFull()" aria-label="Fuld skærm" title="Fuld skærm (Esc lukker)" style="position:absolute;top:84px;left:10px;z-index:1000;width:34px;height:34px;border-radius:4px;background:#fff;border:2px solid rgba(0,0,0,.25);color:#12233F;font-size:15px"><i class="fa-solid fa-expand"></i></button>` : ''}</div>` +
         (setup ? `<div id="map-sheet" class="space-y-3"></div>` :
             (MP.sa ? '' : `<div class="grid grid-cols-2 gap-2"><button type="button" onclick="mapCenterMe()" class="bg-gray-800 border border-gray-700 text-gray-200 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-location-crosshairs mr-1.5"></i>Min position</button><button type="button" onclick="triggerCamera('ks')" class="brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-camera mr-1.5"></i>Ny KS her</button></div>`) +
             (MP.sa ? '' : mapReadyHtml()) +             `<div class="flex items-center justify-between gap-2 text-[11px] text-gray-400"><span id="map-pin-txt"></span>${mgr ? `<button type="button" onclick="mapExportCsv()" class="shrink-0 text-sky-300 font-black underline">Eksportér koordinater</button>` : ''}</div>` +
@@ -13739,7 +13739,8 @@ function vecDraw() {
     const X = v => (v - x0) * s, Y = v => (v - y0) * s;
     if (active) {
         g.fillStyle = '#fff'; g.fillRect(X(0), Y(0), X(V.W) - X(0), Y(V.H) - Y(0));
-        g.lineJoin = 'round'; g.lineCap = 'round'; const lw0 = z < -4 ? 2.4 : z < -2 ? 1.9 : 1.3; g.lineWidth = lw0; let nt = 0; const occ = new Set(), pxm = 0.25 / s;
+        g.lineJoin = 'round'; g.lineCap = 'round'; const lw0 = z < -4 ? 2.8 : z < -2 ? 2.2 : z < -1 ? 1.6 : 1.3, far = z < -1;   // langt væk: tykkere og mørkere streger
+        if (far && !V.CD) V.CD = V.C.map(c => { const m = /^#?([0-9a-f]{6})$/i.exec(c || ''); if (!m) return c; const n = parseInt(m[1], 16); return 'rgb(' + [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.round((v & 255) * 0.45)).join(',') + ')'; }); g.lineWidth = lw0; let nt = 0; const occ = new Set(), pxm = 0.25 / s;
         for (const o of V.items) {
             if (o.x1 < x0 || o.x0 > x1 || o.y1 < y0 || o.y0 > y1 || V.hidden.has(o.li)) continue;
             if (o.t === 0 && o.x1 - o.x0 < pxm && o.y1 - o.y0 < pxm) continue;
@@ -13750,7 +13751,7 @@ function vecDraw() {
             if (o.t === 0) {
                 const dn = V.done && V.done.has(o.i), ps = V.psel && V.psel.has(o.i);
                 const pl = !dn && !ps && V.planSet && V.planSet.has(o.i);
-                g.strokeStyle = ps ? '#FACC15' : dn ? '#FF5500' : pl ? '#0284C7' : V.C[o.ci]; if (dn || ps || pl) g.lineWidth = Math.max(4.5, lw0 + 3); if (pl) g.setLineDash([9, 6]);
+                g.strokeStyle = ps ? '#FACC15' : dn ? '#FF5500' : pl ? '#0284C7' : (far && V.CD ? V.CD : V.C)[o.ci]; if (dn || ps || pl) g.lineWidth = Math.max(4.5, lw0 + 3); if (pl) g.setLineDash([9, 6]);
                 g.beginPath(); for (let i = 0; i < o.px.length; i++) { const a = X(o.px[i]), b = Y(o.py[i]); if (i) g.lineTo(a, b); else g.moveTo(a, b); } if (o.z) g.closePath(); g.stroke(); if (dn || ps || pl) g.lineWidth = lw0; if (pl) g.setLineDash([]);
             }
             else if (o.t === 1) { const fs = o.sz * s; if (fs < 6 || fs > 300 || nt > 3500) continue; nt++; g.save(); g.translate(X(o.x), Y(o.y)); g.rotate(-o.rot); g.fillStyle = V.C[o.ci]; g.font = fs + 'px sans-serif'; g.fillText(o.tx, 0, 0); g.restore(); }
