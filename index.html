@@ -14057,12 +14057,12 @@ function prUpdate() {
     if (!PR.on) return; prShape();
     const t = $('map-pscale'), hint = $('map-phint'), has = !!PR.sel;
     if (t) { if (!has) t.textContent = ''; else { const b = prBox(PR.size, prLand()), n = prScaleN(prArea(), b, mapPpm()); t.textContent = n ? 'Målestok ca. 1:' + prNice(n) : 'Målestok kendes ikke'; } }
-    if (hint) hint.textContent = PR.draw ? 'Hold musen nede og træk en ramme over det, du vil printe.' : has ? 'Træk i firkanterne for at ændre rammen, eller i midten for at flytte den. Den orange ramme er det, der kommer på papiret.' : 'Tryk på "Tegn ny ramme", og træk en ramme over det, du vil printe.';
+    if (hint) hint.textContent = PR.draw ? 'Hold musen nede og træk en ramme over det, du vil printe.' : has ? 'Træk i firkanterne for at ændre rammen, eller i midten for at flytte den. Den orange ramme er det, der kommer på papiret.' : (isTouchDevice() ? 'Tryk på "Sæt ramme", og flyt og træk i rammen, så den dækker det, du vil printe.' : 'Tryk på "Tegn ny ramme", og træk en ramme over det, du vil printe.');
     ['map-pgo'].forEach(id => { const e = $(id); if (e) e.style.opacity = has ? '1' : '.4'; });
 }
 function prHandles() {
     const g = PR.grp; if (!g) return; PR.hs.forEach(h => g.layer.removeLayer(h)); PR.hs = []; const S = PR.sel; if (!S) return; const map = MP.map;
-    const ic = (c, mid) => L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], html: `<div style="width:22px;height:22px;box-sizing:border-box;border-radius:${mid ? 11 : 4}px;background:#fff;border:3px solid #FF5500;box-shadow:0 1px 4px rgba(0,0,0,.5);cursor:${c}"></div>` });
+    const IS = isTouchDevice() ? 36 : 22, ic = (c, mid) => L.divIcon({ className: '', iconSize: [IS, IS], iconAnchor: [IS / 2, IS / 2], html: `<div style="width:${IS}px;height:${IS}px;box-sizing:border-box;border-radius:${mid ? IS / 2 : 4}px;background:#fff;border:3px solid #FF5500;box-shadow:0 1px 4px rgba(0,0,0,.5);cursor:${c}"></div>` });
     const pts = () => [[S.x0, S.y0], [S.x1, S.y0], [S.x1, S.y1], [S.x0, S.y1]], mid = () => [(S.x0 + S.x1) / 2, (S.y0 + S.y1) / 2];
     const cs = pts().map((q, i) => { const mk = L.marker(prLL(q[0], q[1]), { draggable: true, icon: ic(i % 2 ? 'nesw-resize' : 'nwse-resize', false), zIndexOffset: 800 }).addTo(g.layer);
         mk.on('drag', ev => { const ll = ev.target.getLatLng(), o = pts()[(i + 2) % 4], bx = prBox(PR.size, prLand()), a = bx.w / bx.h; let w = Math.abs(ll.lng - o[0]), h = Math.abs(-ll.lat - o[1]); if (w / Math.max(h, 1e-9) < a) w = h * a; else h = w / a; const x = o[0] + (ll.lng >= o[0] ? w : -w), y = o[1] + (-ll.lat >= o[1] ? h : -h); PR.sel = { x0: Math.min(x, o[0]), x1: Math.max(x, o[0]), y0: Math.min(y, o[1]), y1: Math.max(y, o[1]) }; prUpdate(); });
@@ -14072,8 +14072,14 @@ function prHandles() {
     mv.on('drag', ev => { const ll = ev.target.getLatLng(), cx = (st.x0 + st.x1) / 2, cy = (st.y0 + st.y1) / 2, dx = ll.lng - cx, dy = -ll.lat - cy; PR.sel = { x0: st.x0 + dx, x1: st.x1 + dx, y0: st.y0 + dy, y1: st.y1 + dy }; prUpdate(); });
     mv.on('dragend', prHandles); PR.hs = cs.concat([mv]);
 }
+function prTouchFrame() {   // tablet: ingen mus at tegne med, så rammen lægges midt i billedet og justeres med firkanterne
+    const map = MP.map, bd = map.getBounds(), bx = prBox(PR.size, prLand()), a = bx.w / bx.h;
+    const x0 = bd.getWest(), x1 = bd.getEast(), y0 = -bd.getNorth(), y1 = -bd.getSouth(), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    let w = (x1 - x0) * 0.6, h = w / a; if (h > (y1 - y0) * 0.65) { h = (y1 - y0) * 0.65; w = h * a; }
+    PR.sel = { x0: cx - w / 2, x1: cx + w / 2, y0: cy - h / 2, y1: cy + h / 2 }; prHandles(); prUpdate();
+}
 function prDrawMode(on) {
-    const map = MP.map; if (!map) return; PR.draw = on; const c = map.getContainer();
+    const map = MP.map; if (!map) return; if (on && isTouchDevice()) { PR.draw = false; map.dragging.enable(); prTouchFrame(); return; } PR.draw = on; const c = map.getContainer();
     map.off('mousedown', prDown); if (on) { map.dragging.disable(); c.style.cursor = 'crosshair'; map.on('mousedown', prDown); } else { map.dragging.enable(); c.style.cursor = ''; }
     const bt = $('map-pdraw'); if (bt) { bt.style.background = on ? '#FF5500' : ''; bt.style.color = on ? '#fff' : ''; } prUpdate();
 }
@@ -14089,7 +14095,7 @@ function prPanelHtml() {
     const chip = (on, t, js, id) => `<button type="button" ${id ? 'id="' + id + '"' : ''} onclick="${js}" class="px-3 py-2 rounded-xl text-xs font-black whitespace-nowrap ${on ? 'brand-orange text-white' : 'bg-gray-800 border border-gray-700 text-gray-200'}">${t}</button>`;
     const sc = mapPpm() ? [100, 200, 250, 500, 1000, 2000].map(n => chip(false, '1:' + n, 'prScale(' + n + ')')).join('') : '';
     return `<div class="flex items-center justify-between"><b class="text-sm text-white">Print udsnit</b><button type="button" onclick="prStop()" class="text-gray-400 text-xs font-bold px-2 py-1">Luk</button></div>` +
-        `<button type="button" id="map-pdraw" onclick="prDrawMode(!PR.draw)" class="w-full py-3 rounded-xl font-black text-sm border border-gray-600 text-gray-100"><i class="fa-solid fa-vector-square mr-1.5"></i>Tegn ny ramme</button>` +
+        `<button type="button" id="map-pdraw" onclick="prDrawMode(!PR.draw)" class="w-full py-3 rounded-xl font-black text-sm border border-gray-600 text-gray-100"><i class="fa-solid fa-vector-square mr-1.5"></i>${isTouchDevice() ? 'Sæt ramme' : 'Tegn ny ramme'}</button>` +
         `<p id="map-phint" class="text-[11px] text-gray-300 leading-snug"></p>` +
         `<div class="flex flex-wrap gap-1.5 items-center">${chip(PR.size === 'a4', 'A4', "prSet('size','a4')")}${chip(PR.size === 'a3', 'A3', "prSet('size','a3')")}<span class="w-px h-6 bg-gray-700 mx-0.5"></span>${chip(PR.land == null, 'Auto', "prSet('land',null)")}${chip(PR.land === true, 'Liggende', "prSet('land',true)")}${chip(PR.land === false, 'Stående', "prSet('land',false)")}</div>` +
         `<div id="map-pscale" class="text-xs font-black text-orange-300"></div>` +
@@ -14107,7 +14113,7 @@ function prScale(n) {
     try { MP.map.fitBounds([prLL(PR.sel.x0, PR.sel.y0), prLL(PR.sel.x1, PR.sel.y1)], { padding: [60, 60], animate: false }); } catch (e) { /* ignore */ }
 }
 function mapPrintBtn(el) {
-    const par = el.parentNode; if (!par || $('map-print-btn') || !mapPcMode()) return;   // print er til pc (pc-visningen), ikke mobilvisningen
+    const par = el.parentNode; if (!par || $('map-print-btn') || !(mapPcMode() || window.innerWidth >= 700)) return;   // print: pc og tablet, ikke telefonen
     const b = document.createElement('button'); b.type = 'button'; b.id = 'map-print-btn'; b.setAttribute('aria-label', 'Print udsnit');
     b.style.cssText = 'position:absolute;right:' + ($('map-compass') ? 72 : 10) + 'px;bottom:10px;z-index:1000;height:52px;padding:0 14px;border-radius:26px;background:#fff;border:2px solid rgba(0,0,0,.25);color:#12233F;display:flex;align-items:center;gap:6px;font:900 13px system-ui';
     b.innerHTML = '<i class="fa-solid fa-print" style="font-size:18px"></i><span>Print</span>'; b.onclick = () => { PR.on ? prStop() : prStart(); };
