@@ -13428,7 +13428,7 @@ document.addEventListener('fullscreenchange', () => {
 const mapPcMode = () => { const e = $('pc-shell'); return !!e && getComputedStyle(e).display !== 'none'; };
 const mapRoot = () => MP.sa ? $('sa-map-root') : $(mapPcMode() ? 'pc-map-root' : 'map-root');
 const mapActive = () => MP.sa ? (!!$('sa-screen') && !$('sa-screen').classList.contains('hidden') && S.sa.view === 'map') : (!!S.started && (mapPcMode() ? S.pcView === 'map' : S.mobTab === 'map'));
-const mapCur = () => MP.list.find(x => x.id === MP.cur) || null;
+const mapCur = () => MP.list.find(x => x.id === MP.cur) || (MP.arch || []).find(x => x.id === MP.cur) || null;
 /* Kontekst: almindelig bruger (egen sag) eller superadmin, der opsætter for en kunde (MP.sa = { company, name, projects, project, pts }) */
 const mapProjectId = () => MP.sa ? MP.sa.project : S.currentProject;
 const mapCompanyId = () => MP.sa ? MP.sa.company : (S.profile && S.profile.company_id);
@@ -13531,8 +13531,8 @@ async function mapLoad(force) {
     if (r.error && isNetErr(r.error)) { const c = await offGet('kv', 'maps:' + pid); if (c) r = { data: c, error: null }; }
     else if (!r.error) offSet('kv', r.data || [], 'maps:' + pid);
     if (r.error) { console.error(r.error); MP.missing = /site_maps|schema cache|relation/i.test(r.error.message || ''); MP.list = []; MP.loadedFor = pid; MP.cur = null; return; }
-    MP.missing = false; MP.list = r.data || []; MP.loadedFor = pid;
-    MP.cur = MP.list.some(x => x.id === keep) ? keep : (MP.list.length ? MP.list[0].id : null);
+    MP.missing = false; MP.arch = (r.data || []).filter(x => x.archived_at); MP.list = (r.data || []).filter(x => !x.archived_at); MP.loadedFor = pid;
+    MP.cur = MP.list.concat(MP.arch).some(x => x.id === keep) ? keep : (MP.list.length ? MP.list[0].id : null);
     if (MP.deep && MP.list.some(x => x.id === MP.deep.m)) MP.cur = MP.deep.m;
     if (MP.mode !== 'view' && !mapCur()) { MP.mode = 'view'; MP.pend = null; MP.draft = null; }
 }
@@ -13670,11 +13670,15 @@ function mapListItems(mgr) {
     const rows = MP.list.filter(x => (!MP.f || x.fag === MP.f) && (!q || [x.name, x.fag, x.kind, x.version].join(' ').toLowerCase().includes(q)))
         .sort((a, b) => (a.fag || '￿').localeCompare(b.fag || '￿', 'da') || a.name.localeCompare(b.name, 'da'));
     if (!rows.length) return '<p class="text-sm text-gray-400 text-center py-6">Ingen tegninger matcher.</p>';
-    return rows.map(x => {
-        if (MP.edit === x.id) return `<div class="bg-card border border-card rounded-2xl p-4 space-y-3"><div><label class="lbl">Navn</label><input id="me-name" maxlength="80" value="${esc(x.name)}" class="${mapInp}"></div>${mapMetaFields(x, 'me-')}<div class="flex gap-2"><button type="button" onclick="mapEditSave('${esc(x.id)}')" class="flex-1 brand-orange text-white py-3 rounded-xl font-black text-sm">Gem</button><button type="button" onclick="mapEditOpen(null)" class="bg-gray-800 border border-gray-700 text-gray-200 px-4 py-3 rounded-xl font-black text-sm">Annuller</button></div></div>`;
+    const hist = x => { const out = []; let c = x; for (let n = 0; n < 20 && c && c.prev_id; n++) { c = (MP.arch || []).find(a => a.id === c.prev_id); if (c) out.push(c); } return out.map(a => `<button type="button" onclick="mapPick('${esc(a.id)}')" class="ml-5 text-left bg-gray-900/60 border border-gray-800 rounded-xl px-3 py-2 text-xs text-gray-300"><i class="fa-solid fa-clock-rotate-left mr-1.5 text-gray-500"></i>Tidligere version: ${esc([a.version, dkWhen(a.created_at)].filter(Boolean).join(' · '))}</button>`).join(''); };
+    return rows.map(x => hist(x) ? '<div class="space-y-1.5">' + mapListRow(x, mgr) + hist(x) + '</div>' : mapListRow(x, mgr)).join('');
+}
+function mapListRow(x, mgr) {
+    {
+        if (MP.edit === x.id) return `<div class="bg-card border border-card rounded-2xl p-4 space-y-3"><div><label class="lbl">Navn</label><input id="me-name" maxlength="80" value="${esc(x.name)}" class="${mapInp}"></div>${mapMetaFields(x, 'me-')}<div class="flex gap-2"><button type="button" onclick="mapEditSave('${esc(x.id)}')" class="flex-1 brand-orange text-white py-3 rounded-xl font-black text-sm">Gem</button><button type="button" onclick="mapEditOpen(null)" class="bg-gray-800 border border-gray-700 text-gray-200 px-4 py-3 rounded-xl font-black text-sm">Annuller</button></div><button type="button" onclick="mapNewVer('${esc(x.id)}')" class="w-full bg-sky-800 text-white py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-code-compare mr-1.5"></i>Upload ny version af tegningen</button></div>`;
         const tags = [x.fag, x.kind, x.version].filter(Boolean).map(t => `<span class="px-2 py-0.5 rounded-lg bg-gray-800 border border-gray-700 text-[11px] font-bold text-gray-300">${esc(t)}</span>`).join('');
         return `<div class="flex items-stretch gap-2"><button type="button" onclick="mapPick('${esc(x.id)}')" class="flex-1 min-w-0 text-left bg-card border border-card rounded-2xl p-4 space-y-1.5"><p class="font-black text-white truncate">${esc(x.name)}</p>${tags ? `<div class="flex flex-wrap gap-1.5">${tags}</div>` : ''}<p class="text-[11px] text-gray-500">${esc(dkWhen ? dkWhen(x.created_at) : '')}</p></button>${mgr ? `<button type="button" aria-label="Ret" onclick="mapEditOpen('${esc(x.id)}')" class="shrink-0 w-12 bg-gray-800 border border-gray-700 text-gray-200 rounded-2xl"><i class="fa-solid fa-pen"></i></button>` : ''}</div>`;
-    }).join('');
+    }
 }
 function mapListQ(v) { MP.q = v; const e = $('map-list-items'); if (e) e.innerHTML = mapListItems(mapMgr()); }
 function mapListF(v) { MP.f = v || ''; mapRender(); }
@@ -13686,15 +13690,16 @@ async function mapEditSave(id) {
     const i = MP.list.findIndex(x => x.id === id); if (i >= 0) MP.list[i] = r.data; MP.edit = null; mapRender();
 }
 function mapUploadHtml(hasMaps) {
-    return `<div class="bg-card border border-card rounded-2xl p-5 space-y-3"><div><p class="font-black text-white text-base">${hasMaps ? 'Nyt kort' : 'Opret byggepladskort'}</p><p class="text-xs text-gray-400 mt-0.5">Upload en plantegning (PDF) eller et luftfoto/billede. Bagefter placerer du den på kortet, så din position og KS-punkterne passer.</p></div>` +
-        `<div><label class="lbl">Navn</label><input id="map-name" maxlength="80" placeholder="Fx Situationsplan, Etage 1" class="${mapInp}"></div>` +
+    return `<div class="bg-card border border-card rounded-2xl p-5 space-y-3"><div><p class="font-black text-white text-base">${MP.replace ? 'Ny version af «' + esc((MP.list.find(z => z.id === MP.replace) || {}).name || 'tegningen') + '»' : hasMaps ? 'Nyt kort' : 'Opret byggepladskort'}</p>${MP.replace ? '<p class="text-xs text-sky-300">Den nye fil afløser den gamle. Den gamle version gemmes, og du kan se, hvad der er ændret.</p>' : ''}<p class="text-xs text-gray-400 mt-0.5">Upload en plantegning (PDF) eller et luftfoto/billede. Bagefter placerer du den på kortet, så din position og KS-punkterne passer.</p></div>` +
+        `<div><label class="lbl">Navn</label><input id="map-name" maxlength="80" placeholder="Fx Situationsplan, Etage 1" value="${MP.replace ? esc((MP.list.find(z => z.id === MP.replace) || {}).name || '') : ''}" class="${mapInp}"></div>` +
         `${mapMetaFields({})}<div><label class="lbl">Fil</label><input id="map-file" type="file" accept="image/*,application/pdf,.dwg,.dxf" class="${mapInp}"></div>` +
         `<div><label class="lbl">Sider i PDF</label><input id="map-page" type="text" inputmode="text" value="1" placeholder="Fx 1, 2-4 eller alle" class="${mapInp}"><p class="text-[11px] text-gray-500 mt-1">Hver side bliver et kort. Store tegninger gøres klar, så de åbner hurtigt og kan zoomes helt ind.</p></div>` +
         `<div class="flex gap-2"><button id="map-up-btn" type="button" onclick="mapUpload()" class="flex-1 brand-orange text-white py-3.5 rounded-xl font-black text-sm">Upload</button>${hasMaps ? `<button type="button" onclick="mapCancelNew()" class="bg-gray-800 border border-gray-700 text-gray-200 px-4 py-3.5 rounded-xl font-black text-sm">Annuller</button>` : ''}</div></div>`;
 }
 function mapPick(id) { MP.cur = id; MP.mode = 'view'; MP.view = 'map'; MP.pend = null; MP.draft = null; mapRender(); }
 function mapNew() { MP.mode = 'new'; mapRender(); }
-function mapCancelNew() { MP.mode = 'view'; mapRender(); }
+function mapCancelNew() { MP.mode = 'view'; MP.replace = null; mapRender(); }
+function mapNewVer(id) { MP.replace = id; MP.edit = null; MP.mode = 'new'; MP.view = 'map'; mapRender(); }
 
 /* ---- Leaflet i pixelkoordinater (L.CRS.Simple): punkt (px,py) -> [-py, px] ---- */
 /* Fliselag: niveau k = zoom + n; flisen (x,y) hentes (med login) fra lageret og huskes, så panorering er hurtig. */
@@ -13998,6 +14003,15 @@ function vecLayHtml() {
     const idx = V.L.map((n, i) => i).sort((a, b) => V.cnt[b] - V.cnt[a]);
     p.innerHTML = '<div style="display:flex;gap:8px;margin-bottom:8px"><button type="button" data-vl="all" style="flex:1;padding:8px;border-radius:8px;background:#eef;font-weight:800">Alle til</button><button type="button" data-vl="none" style="flex:1;padding:8px;border-radius:8px;background:#eef;font-weight:800">Alle fra</button></div>' +
         idx.map(i => `<label style="display:flex;align-items:center;gap:8px;padding:7px 2px;border-top:1px solid #eee"><input type="checkbox" data-vli="${i}" ${V.hidden.has(i) ? '' : 'checked'} style="width:20px;height:20px"><span style="flex:1;font:700 12px system-ui;word-break:break-all">${esc(V.L[i])}</span><span style="color:#888;font-size:11px">${V.cnt[i]}</span></label>`).join('');
+    const cm = mapCur(), pv = cm && cm.prev_id && (MP.arch || []).find(a => a.id === cm.prev_id);
+    if (pv) {
+        const D = V.diff, ok = !!(pv.tiles && pv.tiles.feat && cm.tiles && cm.tiles.feat);
+        p.insertAdjacentHTML('afterbegin', '<div style="margin-bottom:10px;padding-bottom:8px;border-bottom:2px solid #cbd"><div style="font:900 13px system-ui;margin-bottom:4px">Ændringer siden forrige version</div>' +
+            (ok ? `<label style="display:flex;align-items:center;gap:8px;padding:4px 0"><input type="checkbox" id="map-diff-on" ${D && D.on ? 'checked' : ''} style="width:20px;height:20px"><span style="font:700 12px system-ui">Vis ændringer</span></label>` : '<div style="font:600 11px system-ui;color:#667">Sammenligning virker kun, når begge versioner er DWG-tegninger.</div>') +
+            (D && D.on ? `<div style="font:700 12px system-ui;margin:4px 0"><span style="color:#0A8F3C">● ${D.add.length} nye</span> &nbsp; <span style="color:#D00000">● ${D.rem.length} fjernet</span></div>${D.add.length + D.rem.length ? '<button type="button" id="map-diff-zoom" style="width:100%;padding:8px;border-radius:8px;background:#eef;font-weight:800;margin-bottom:4px">Zoom til ændringerne</button>' : '<div style="font:600 11px system-ui;color:#667">Ingen forskelle fundet.</div>'}<div style="font:600 11px system-ui;color:#667">${esc(D.lay.slice(0, 8).map(x => x[0] + ' (' + x[1] + ')').join(', '))}</div>` : D && D.msg ? `<div style="font:600 11px system-ui;color:#B00">${esc(D.msg)}</div>` : '') + '</div>');
+        const dc = p.querySelector('#map-diff-on'); if (dc) dc.onchange = async () => { if (!dc.checked) { if (V.diff) V.diff.on = false; vecLayHtml(); V.sched(); return; } await vecDiffOn(V, pv); vecLayHtml(); V.sched(); };
+        const dz = p.querySelector('#map-diff-zoom'); if (dz) dz.onclick = () => vecDiffZoom(V);
+    }
     const others = isTouchDevice() ? [] : (MP.list || []).filter(x => x.id !== (mapCur() || {}).id && x.tiles && x.tiles.feat);
     if (others.length) {
         V.ov = V.ov || []; const cols = ['#D00000', '#0057D9', '#0A8F3C', '#9A00C8'];
@@ -14020,12 +14034,45 @@ function vecLayHtml() {
     p.querySelectorAll('input[data-vli]').forEach(c => { c.onchange = () => { const i = +c.dataset.vli; if (c.checked) V.hidden.delete(i); else V.hidden.add(i); V.sel = null; const f = $('map-feat'); if (f) f.style.display = 'none'; V.sched(); }; });
     p.querySelectorAll('button[data-vl]').forEach(b => { b.onclick = () => { if (b.dataset.vl === 'all') V.hidden.clear(); else V.L.forEach((n, i) => V.hidden.add(i)); vecLayHtml(); V.sched(); }; });
 }
+function vecSigs(F) {   // fingeraftryk pr. element, i verdenskoordinater (5 cm), så to versioner kan sammenlignes
+    const hs = str => { let a = 0x811c9dc5, b = 0x1b873593; for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b ^ c, 2246822519); b ^= b >>> 13; } return (a >>> 0) * 4294967296 + (b >>> 0); };
+    const wx = v => Math.round((F.ox + v / F.k) * 20), wy = v => Math.round((F.oy + (F.H - v) / F.k) * 20);
+    return F.items.map(o => {
+        const ln = F.L[o.li] || '';
+        if (o.t === 0) { const pts = []; for (let i = 0; i < o.px.length; i++) pts.push(wx(o.px[i]) + ',' + wy(o.py[i])); if (pts.length > 1 && pts[0] > pts[pts.length - 1]) pts.reverse(); return hs('0|' + ln + '|' + (o.z ? 1 : 0) + '|' + pts.join(';')); }
+        if (o.t === 1) return hs('1|' + ln + '|' + o.tx + '|' + wx(o.x) + ',' + wy(o.y));
+        return hs('2|' + ln + '|' + wx(o.x) + ',' + wy(o.y));
+    });
+}
+async function vecDiffOn(V, pv) {
+    if (V.diff && V.diff.F && V.diff.id === pv.id) { V.diff.on = true; return; }
+    V.diff = { on: false, msg: 'Henter forrige version …', id: pv.id, add: [], rem: [], lay: [] };
+    try {
+        const dl = await sb.storage.from(MB).download(pv.tiles.base + pv.tiles.feat); if (dl.error || !dl.data) throw dl.error || new Error('data');
+        const F = vecParse(JSON.parse(await dl.data.text()));
+        if (V.crs && F.crs && V.crs !== F.crs) { V.diff.msg = 'Versionerne har forskelligt koordinatsystem og kan ikke sammenlignes.'; return; }
+        const sn = vecSigs(V), so = vecSigs(F), A = new Map(), B = new Map(); so.forEach(h => A.set(h, (A.get(h) || 0) + 1)); sn.forEach(h => B.set(h, (B.get(h) || 0) + 1));
+        const add = [], rem = [], lay = new Map();
+        V.items.forEach((o, i) => { const c = A.get(sn[i]) || 0; if (c > 0) A.set(sn[i], c - 1); else { add.push(o); const n = V.L[o.li] || ''; lay.set(n, (lay.get(n) || 0) + 1); } });
+        F.items.forEach((o, i) => { const c = B.get(so[i]) || 0; if (c > 0) B.set(so[i], c - 1); else { rem.push(o); const n = F.L[o.li] || ''; lay.set(n, (lay.get(n) || 0) + 1); } });
+        V.diff = { on: true, msg: '', id: pv.id, F, add, rem, lay: [...lay.entries()].sort((a, b) => b[1] - a[1]) };
+    } catch (e) { console.error(e); V.diff.msg = 'Kunne ikke hente forrige version.'; }
+}
+function vecDiffZoom(V) {
+    const D = V.diff; if (!D) return; let x0 = 1e300, x1 = -1e300, y0 = 1e300, y1 = -1e300;
+    const put = (a, b, c, d) => { if (a < x0) x0 = a; if (c > x1) x1 = c; if (b < y0) y0 = b; if (d > y1) y1 = d; };
+    D.add.forEach(o => put(o.x0, o.y0, o.x1, o.y1));
+    const F = D.F, r = V.k / F.k, bx = (F.ox - V.ox) * V.k, by = V.H - (F.oy - V.oy) * V.k - F.H * r;
+    D.rem.forEach(o => put(o.x0 * r + bx, o.y0 * r + by, o.x1 * r + bx, o.y1 * r + by));
+    if (x0 > x1) return; const pad = Math.max(20, (x1 - x0) * 0.05);
+    V.map.fitBounds([[-(y1 + pad), x0 - pad], [-(y0 - pad), x1 + pad]], { animate: true });
+}
 function vecDraw() {
     const V = MP.vec; if (!V) return; const map = V.map, cv = V.cv, sz = map.getSize(), dpr = window.devicePixelRatio || 1;
     if (cv.width !== Math.round(sz.x * dpr) || cv.height !== Math.round(sz.y * dpr)) { cv.width = Math.round(sz.x * dpr); cv.height = Math.round(sz.y * dpr); cv.style.width = sz.x + 'px'; cv.style.height = sz.y + 'px'; }
     const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, sz.x, sz.y);
     const z = map.getZoom(), s = Math.pow(2, z), tl = map.containerPointToLatLng([0, 0]), x0 = tl.lng, y0 = -tl.lat, x1 = x0 + sz.x / s, y1 = y0 + sz.y / s;
-    const ovOn = (V.ov || []).filter(q => q.on && q.F), active = z >= (V.pc ? -8 : -4) || V.hidden.size > 0 || ovOn.length > 0;
+    const ovOn = (V.ov || []).filter(q => q.on && q.F), active = z >= (V.pc ? -8 : -4) || V.hidden.size > 0 || ovOn.length > 0 || !!(V.diff && V.diff.on);
     if (V.tl && V.act !== active) { V.act = active; try { V.tl.setOpacity(active ? 0 : 1); } catch (e) { /* ignore */ } }
     const X = v => (v - x0) * s, Y = v => (v - y0) * s;
     if (active) {
@@ -14065,6 +14112,21 @@ function vecDraw() {
             else { g.beginPath(); g.arc(TX(o.x), TY(o.y), 2.2, 0, 6.3); g.fill(); }
         }
         g.globalAlpha = 1;
+    }
+    if (V.diff && V.diff.on) {   // ændringer: nyt i grønt, fjernet i rødt (stiplet)
+        const D = V.diff; g.lineJoin = 'round'; g.lineCap = 'round'; g.lineWidth = 3.6; g.strokeStyle = '#0A8F3C'; g.fillStyle = '#0A8F3C';
+        for (const o of D.add) {
+            if (o.x1 < x0 || o.x0 > x1 || o.y1 < y0 || o.y0 > y1) continue;
+            if (o.t === 0) { g.beginPath(); for (let i = 0; i < o.px.length; i++) { const a = X(o.px[i]), b = Y(o.py[i]); if (i) g.lineTo(a, b); else g.moveTo(a, b); } if (o.z) g.closePath(); g.stroke(); }
+            else { g.beginPath(); g.arc(X((o.x0 + o.x1) / 2), Y((o.y0 + o.y1) / 2), Math.max(5, o.t === 1 ? 6 : 5), 0, 6.3); g.stroke(); }
+        }
+        const F = D.F, r = V.k / F.k, bx = (F.ox - V.ox) * V.k, by = V.H - (F.oy - V.oy) * V.k - F.H * r, TX = v => (v * r + bx - x0) * s, TY = v => (v * r + by - y0) * s;
+        g.strokeStyle = '#D00000'; g.setLineDash([8, 5]);
+        for (const o of D.rem) {
+            if (o.t === 0) { g.beginPath(); for (let i = 0; i < o.px.length; i++) { const a = TX(o.px[i]), b = TY(o.py[i]); if (i) g.lineTo(a, b); else g.moveTo(a, b); } if (o.z) g.closePath(); g.stroke(); }
+            else { g.beginPath(); g.arc(TX((o.x0 + o.x1) / 2), TY((o.y0 + o.y1) / 2), 6, 0, 6.3); g.stroke(); }
+        }
+        g.setLineDash([]);
     }
     const o = V.sel;
     if (o) {
@@ -15084,6 +15146,14 @@ async function mapDwgPrepare(file, prog) {
         preview: () => { const f = Math.min(1, 1600 / Math.max(W, H)), pw = Math.max(50, Math.round(W * f)), ph = Math.max(50, Math.round(H * f)), c = document.createElement('canvas'); c.width = pw; c.height = ph; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, pw, ph); draw(g, k * f, H * f, 0, bb.y0, bb.y1, 1.2); return c; }
     };
 }
+async function mapLinkVersion(oldId, row) {   // den nye tegning afløser den gamle: gamle gemmes som tidligere version
+    const old = MP.list.find(x => x.id === oldId); if (!old || !row) return;
+    const patch = { prev_id: oldId }; ['fag', 'kind'].forEach(k => { if (!row[k] && old[k]) patch[k] = old[k]; });
+    if (!row.ctrl && old.ctrl) { patch.ctrl = old.ctrl; if (old.crs) patch.crs = old.crs; }
+    const a = await sb.from('site_maps').update(patch).eq('id', row.id).select().single(); if (a.error) throw a.error; Object.assign(row, a.data);
+    const b = await sb.from('site_maps').update({ archived_at: new Date().toISOString() }).eq('id', oldId).select().single(); if (b.error) throw b.error;
+    MP.list = MP.list.filter(x => x.id !== oldId); MP.arch = (MP.arch || []).concat([b.data]);
+}
 async function mapUpload() {
     if (MP.busy || !mapMgr() || !mapProjectId()) return;
     let file = $('map-file') && $('map-file').files[0]; const spec = ($('map-page') && $('map-page').value) || '1';
@@ -15103,6 +15173,7 @@ async function mapUpload() {
             const mv = mapMetaVals('map-'); if (mv.fag || mv.kind || mv.version) { const ur = await sb.from('site_maps').update(mv).eq('id', row.id).select().single(); if (!ur.error && ur.data) Object.assign(row, ur.data); }
             made.push(row); MP.list.push(row);
         }
+        if (MP.replace) { try { await mapLinkVersion(MP.replace, made[0]); } catch (e) { console.error(e); } MP.replace = null; }
         MP.cur = made[0].id; MP.mode = 'view';
         toast(made.length > 1 ? made.length + ' kort er lagt op. Placér det første på kortet.' : 'Tegningen er lagt op. Placér den nu på kortet.', 'ok');
         MP.busy = false;
