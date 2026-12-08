@@ -14107,7 +14107,7 @@ function prScale(n) {
     try { MP.map.fitBounds([prLL(PR.sel.x0, PR.sel.y0), prLL(PR.sel.x1, PR.sel.y1)], { padding: [60, 60], animate: false }); } catch (e) { /* ignore */ }
 }
 function mapPrintBtn(el) {
-    const par = el.parentNode; if (!par || $('map-print-btn') || isTouchDevice()) return;   // print er til pc
+    const par = el.parentNode; if (!par || $('map-print-btn') || !mapPcMode()) return;   // print er til pc (pc-visningen), ikke mobilvisningen
     const b = document.createElement('button'); b.type = 'button'; b.id = 'map-print-btn'; b.setAttribute('aria-label', 'Print udsnit');
     b.style.cssText = 'position:absolute;right:' + ($('map-compass') ? 72 : 10) + 'px;bottom:10px;z-index:1000;height:52px;padding:0 14px;border-radius:26px;background:#fff;border:2px solid rgba(0,0,0,.25);color:#12233F;display:flex;align-items:center;gap:6px;font:900 13px system-ui';
     b.innerHTML = '<i class="fa-solid fa-print" style="font-size:18px"></i><span>Print</span>'; b.onclick = () => { PR.on ? prStop() : prStart(); };
