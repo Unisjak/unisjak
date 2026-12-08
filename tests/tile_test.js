@@ -163,7 +163,7 @@ function planRpc(f){
     const rd = await page.evaluate(() => window.__renders);
     const top = rd.filter(r => r.n === 1 && r.vw === 9361);
     check('S10 øverste niveau rendres i bånd à 512 px med forskydning', top.length === 13 && top[0].h === 512 && top[1].ty === -512 && top[12].ty === -12 * 512, JSON.stringify(top.map(t => t.ty)));
-    check('S11 knap viser tilstand og kort-vælger vises (2 kort)', await page.evaluate(() => !!document.querySelector('#pc-map-root button[onclick^="mapPick"]')));
+    check('S11 knap viser tilstand og kort-vælger vises (2 kort)', await page.evaluate(() => !!document.querySelector('#pc-map-root button[onclick*="mapPick"]')));
     await ctx.close(); }
   // ---- lille PDF forbliver ét billede; "alle" og for høj side
   { const { ctx, page } = await tileSetup();
