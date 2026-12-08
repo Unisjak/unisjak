@@ -593,6 +593,7 @@
                     <button onclick="switchPcView('tasks')" id="pc-nav-tasks" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-list-check w-4 text-center"></i><span>Opgaver</span></button>
                     <button onclick="switchPcView('conv')" id="pc-nav-conv" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-comments w-4 text-center"></i><span class="flex-1 text-left">Beskeder</span><span id="pc-conv-badge" class="hidden min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-black items-center justify-center">0</span></button>
                     <button onclick="switchPcView('kunder')" id="pc-nav-kunder" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-address-card w-4 text-center"></i><span>Kunder</span></button>
+                    <button onclick="switchPcView('fak')" id="pc-nav-fak" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-file-invoice-dollar w-4 text-center"></i><span>Fakturering</span></button>
                     <button onclick="switchPcView('web')" id="pc-nav-web" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-globe w-4 text-center"></i><span>Hjemmeside</span></button>
                     <button onclick="switchPcView('admin')" id="pc-nav-admin" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-users-gear w-4 text-center"></i><span>Hold &amp; Indstillinger</span></button>
                 </nav>
@@ -752,6 +753,7 @@
 
                 <!-- HOLD & INDSTILLINGER -->
                 <div id="pc-view-kunder" class="hidden max-w-3xl" style="display:none"><div id="ku-root-pc"></div></div>
+                <div id="pc-view-fak" class="hidden max-w-3xl" style="display:none"><div id="fk-root-pc"></div></div>
                 <div id="pc-view-web" class="hidden" style="display:none"><div id="web-root"></div></div>
                 <div id="pc-view-admin" class="hidden"><div id="pc-admin-root" data-teamroot="1" class="grid grid-cols-2 gap-6 items-start"></div></div>
             </div>
@@ -913,6 +915,7 @@
             <div id="tab-skov" class="hidden"><div class="skov-root"></div></div>
             <div id="tab-comp" class="hidden"><div class="comp-root"></div></div>
             <div id="tab-kunder" class="hidden" style="display:none"><div id="ku-root-m"></div></div>
+            <div id="tab-fak" class="hidden" style="display:none"><div id="fk-root-m"></div></div>
             <div id="tab-web" class="hidden"><div id="web-root-m"></div></div>
             <input id="skov-imp" type="file" accept=".geojson,.json,.zip,application/json,application/zip" class="hidden" onchange="skImport(this)">
             <input id="skov-file" type="file" accept=".geojson,.json,.zip,application/json,application/zip" class="hidden" onchange="skUpload(this)">
@@ -944,6 +947,7 @@
             <button onclick="switchTab('tasks')" id="nav-tasks" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><span class="relative"><i class="fa-solid fa-list-check text-xl"></i><span id="nav-tasks-badge" class="hidden absolute -top-2 -right-3 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center">0</span></span><span class="text-[11px] font-bold mt-1 truncate max-w-full">Opgaver</span></button>
             <button onclick="switchTab('conv')" id="nav-conv" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><span class="relative"><i class="fa-solid fa-comments text-xl"></i><span id="nav-conv-badge" class="hidden absolute -top-2 -right-3 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center">0</span></span><span class="text-[11px] font-bold mt-1 truncate max-w-full">Beskeder</span></button>
             <button onclick="switchTab('kunder')" id="nav-kunder" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-address-card text-xl"></i><span class="text-[11px] font-bold mt-1 truncate">Kunder</span></button>
+            <button onclick="switchTab('fak')" id="nav-fak" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-file-invoice-dollar text-xl"></i><span class="text-[11px] font-bold mt-1 truncate">Fakturering</span></button>
             <button onclick="switchTab('contacts')" id="nav-contacts" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-address-book text-xl"></i><span class="text-[11px] font-bold mt-1 truncate">Kontakt</span></button>
             <button onclick="navMore()" id="nav-more" style="display:none" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-grip text-xl"></i><span class="text-[11px] font-bold mt-1">Mere</span></button>
         </nav>
@@ -1469,6 +1473,9 @@ function applyIndustry() {
     ['nav-kunder', 'tab-kunder', 'pc-nav-kunder', 'pc-view-kunder'].forEach(id => set($(id), kuOn()));
     if (!kuOn() && S.mobTab === 'kunder') switchTab('home');
     if (!kuOn() && S.pcView === 'kunder') switchPcView('overview');
+    ['nav-fak', 'tab-fak', 'pc-nav-fak', 'pc-view-fak'].forEach(id => set($(id), invOn()));
+    if (!invOn() && S.mobTab === 'fak') switchTab('home');
+    if (!invOn() && S.pcView === 'fak') switchPcView('overview');
     ['nav-web', 'tab-web', 'pc-nav-web', 'pc-view-web'].forEach(id => set($(id), webOn()));
     if (!webOn() && S.mobTab === 'web') switchTab('home');
     if (!webOn() && S.pcView === 'web') switchPcView('overview');
@@ -8166,8 +8173,8 @@ async function skPdf(btn) {
 
 /* ------------------------------ NAVIGATION ------------------------------ */
 /* Bundmenu: maks. 4 store faste knapper + "Mere" (ingen sidelæns rulning, så tryk aldrig tolkes som swipe) */
-const NAV_ORDER = ['home', 'ks', 'skover', 'skov', 'skmap', 'skkon', 'skpkt', 'comp', 'web', 'map', 'timer', 'cal', 'contacts', 'kunder', 'tasks', 'plan', 'materials', 'overview', 'conv'];
-const NAV_META = { web: ['fa-globe', 'Hjemmeside'], contacts: ['fa-address-book', 'Kontakt'], kunder: ['fa-address-card', 'Kunder'], cal: ['fa-calendar-days', 'Kalender'], conv: ['fa-comments', 'Beskeder'], home: ['fa-house', 'Hjem'], overview: ['fa-chart-column', 'Overblik'], ks: ['fa-camera', 'KS'], comp: ['fa-gauge-high', 'Komprimering'], skover: ['fa-gauge', 'Overblik'], skov: ['fa-tree', 'Afdeling'], skmap: ['fa-map-location-dot', 'Kort'], skkon: ['fa-clipboard-check', 'Kontrol'], skpkt: ['fa-camera', 'Punkter'], map: ['fa-map', 'Kort'], timer: ['fa-clock', 'Timer'], plan: ['fa-chart-gantt', 'Planlægning'], materials: ['fa-boxes-stacked', 'Materiale'], tasks: ['fa-list-check', 'Opgaver'] };
+const NAV_ORDER = ['home', 'ks', 'skover', 'skov', 'skmap', 'skkon', 'skpkt', 'comp', 'web', 'map', 'timer', 'cal', 'contacts', 'kunder', 'fak', 'tasks', 'plan', 'materials', 'overview', 'conv'];
+const NAV_META = { web: ['fa-globe', 'Hjemmeside'], contacts: ['fa-address-book', 'Kontakt'], kunder: ['fa-address-card', 'Kunder'], fak: ['fa-file-invoice-dollar', 'Fakturering'], cal: ['fa-calendar-days', 'Kalender'], conv: ['fa-comments', 'Beskeder'], home: ['fa-house', 'Hjem'], overview: ['fa-chart-column', 'Overblik'], ks: ['fa-camera', 'KS'], comp: ['fa-gauge-high', 'Komprimering'], skover: ['fa-gauge', 'Overblik'], skov: ['fa-tree', 'Afdeling'], skmap: ['fa-map-location-dot', 'Kort'], skkon: ['fa-clipboard-check', 'Kontrol'], skpkt: ['fa-camera', 'Punkter'], map: ['fa-map', 'Kort'], timer: ['fa-clock', 'Timer'], plan: ['fa-chart-gantt', 'Planlægning'], materials: ['fa-boxes-stacked', 'Materiale'], tasks: ['fa-list-check', 'Opgaver'] };
 function navEnabled() { return NAV_ORDER.filter(t => { const e = $('nav-' + t); return e && e.style.display !== 'none'; }); }
 function navLayout() {
     const en = navEnabled(), over = en.length > 5 ? en.slice(4) : [];
@@ -8363,10 +8370,10 @@ const SK_ALIAS = { skover: 'ov', skov: 'afd', skmap: 'map', skkon: 'afd', skpkt:
 function skXLeave(tab) { if (S.skovX && !skovCo() && tab !== 'skov' && isSkovPid(S.currentProject)) { const o = (S.projects || []).find(p => !isSkovPid(p.id) && p.status !== 'afsluttet') || (S.projects || []).find(p => !isSkovPid(p.id)); if (o) changeProject(o.id); } }
 function switchTab(tab) {
     if (SK_ALIAS[tab]) { SK.tab = SK_ALIAS[tab]; tab = 'skov'; }
-    if (skovCo() && tab !== 'skov' && tab !== 'admin' && tab !== 'conv' && tab !== 'kunder') tab = 'skov';
+    if (skovCo() && tab !== 'skov' && tab !== 'admin' && tab !== 'conv' && tab !== 'kunder' && tab !== 'fak') tab = 'skov';
     skXLeave(SK_ALIAS[tab] ? 'skov' : tab);
     S.mobTab = tab;
-    ['home', 'overview', 'ks', 'skov', 'comp', 'web', 'map', 'timer', 'plan', 'materials', 'tasks', 'conv', 'cal', 'contacts', 'kunder', 'admin'].forEach(t => {
+    ['home', 'overview', 'ks', 'skov', 'comp', 'web', 'map', 'timer', 'plan', 'materials', 'tasks', 'conv', 'cal', 'contacts', 'kunder', 'fak', 'admin'].forEach(t => {
         const el = $('tab-' + t); if (el) el.classList.toggle('hidden', t !== tab);
         const nav = $('nav-' + t); if (nav) { nav.className = 'flex flex-col items-center flex-1 min-w-0 py-2 justify-center ' + (t === tab ? 'active-tab' : 'inactive-tab'); }
     });
@@ -8381,13 +8388,14 @@ function switchTab(tab) {
     if (tab === 'comp') renderComp();
     if (tab === 'web') webEnter();
     if (tab === 'kunder') kuEnter();
+    if (tab === 'fak') fkEnter();
     if (tab === 'skov') { skXPick(); SK.sig = ''; renderSkov(); skovEnsure(); } else skMapStop();
     if (tab === 'plan') { U.week = 0; U.day = null; ugEnsure().then(scheduleRender).catch(() => {}); }
     const c = $('app-content'); if (c) c.scrollTop = 0;
 }
 function switchPcView(view) {
     if (SK_ALIAS[view]) { SK.tab = SK_ALIAS[view]; view = 'skov'; }
-    if (skovCo() && view !== 'skov' && view !== 'admin' && view !== 'conv' && view !== 'kunder') view = 'skov';
+    if (skovCo() && view !== 'skov' && view !== 'admin' && view !== 'conv' && view !== 'kunder' && view !== 'fak') view = 'skov';
     if (view === 'admin' && S.profile && !isAdmin() && !isSub() && !isLoen()) view = 'cal';   // Hold & Indstillinger: admin (alt), projektchef (egne sager) og projektleder (egne områder)
     if (view === 'overview' && S.profile && !isGuest() && !isTimeMgr()) {   // medarbejdere får ikke kontor-overblikket
         const nav = v => { const e = $('pc-nav-' + v); return !!e && e.style.display !== 'none' && !e.classList.contains('hidden'); };
@@ -8395,7 +8403,7 @@ function switchPcView(view) {
     }
     skXLeave(view);
     S.pcView = view;
-    const titles = { overview: 'Kontor Overblik', plan: 'Planlægning', timers: 'Timer & Løngodkendelse', ks: 'Kvalitetssikring', skov: 'Skov', comp: 'Komprimering', web: 'Hjemmeside', kunder: 'Kunder', map: 'Byggepladskort', materials: 'Materialemodtagelse', tasks: 'Opgaver & Pakkeliste', conv: 'Beskeder', cal: 'Kalender', contacts: 'Kontakt', admin: 'Hold & Indstillinger' };
+    const titles = { overview: 'Kontor Overblik', plan: 'Planlægning', timers: 'Timer & Løngodkendelse', ks: 'Kvalitetssikring', skov: 'Skov', comp: 'Komprimering', web: 'Hjemmeside', kunder: 'Kunder', fak: 'Fakturering', map: 'Byggepladskort', materials: 'Materialemodtagelse', tasks: 'Opgaver & Pakkeliste', conv: 'Beskeder', cal: 'Kalender', contacts: 'Kontakt', admin: 'Hold & Indstillinger' };
     Object.keys(titles).forEach(v => {
         const el = $('pc-view-' + v); if (el) el.classList.toggle('hidden', v !== view);
         const nav = $('pc-nav-' + v);
@@ -8412,6 +8420,7 @@ function switchPcView(view) {
     if (view === 'comp') renderComp();
     if (view === 'web') webEnter();
     if (view === 'kunder') kuEnter();
+    if (view === 'fak') fkEnter();
     if (view === 'skov') { skXPick(); SK.sig = ''; renderSkov(); skovEnsure(); } else skMapStop();
     if (view === 'map') { if (MP.sa) mapSaReset(); mapOpen(); } else mapStopLocate();
     if (view === 'plan') { ugEnsure().then(() => isAdmin() ? ensureRange('time', ugMonday(), addDays(ugMonday(), 6)) : null).then(scheduleRender).catch(() => {}); scheduleRender(); }
@@ -9917,7 +9926,7 @@ function kuHomeHtml() {
         `<div class="flex flex-wrap gap-1.5"><button type="button" data-act="ku-kind" data-k="" class="chip ${KU.kind === '' ? 'chip-on' : ''}">Alle (${KU.rows.length})</button>${KU_KINDS.filter(([k]) => cnt(k) || KU.kind === k).map(([k, l]) => `<button type="button" data-act="ku-kind" data-k="${k}" class="chip ${KU.kind === k ? 'chip-on' : ''}">${l} (${cnt(k)})</button>`).join('')}</div>` +
         (() => { const inv = kuInvited(); return inv.length ? `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><p class="lbl !mb-0">Inviterede uden kundekort</p>${inv.map(x => `<div class="flex items-center justify-between gap-2"><span class="min-w-0 text-sm font-black text-white truncate">${esc(x.name)} <span class="text-[11px] text-gray-400 font-normal">· ${x.n} ${x.n === 1 ? 'afdeling' : 'afdelinger'}</span></span><button type="button" data-act="ku-inv" data-cid="${esc(x.cid)}" class="shrink-0 text-sky-300 text-xs font-black px-2 py-1">Opret kundekort</button></div>`).join('')}</div>` : ''; })() +
         (KU.msg ? `<p class="text-xs text-red-300">${esc(KU.msg)}</p>` : '') + `<div class="ku-list space-y-2">${kuListHtml()}</div>` +
-        `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="ku-import" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-file-import mr-1.5"></i>Importér kunder</button>${invOn() ? `<button type="button" data-act="inv-list" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-file-invoice mr-1.5"></i>Fakturakladder</button>` : '<span></span>'}</div>` +
+        `<button type="button" data-act="ku-import" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-file-import mr-1.5"></i>Importér kunder</button>` +
         (KU.rows.length ? `<button type="button" data-act="ku-csv" class="w-full text-gray-400 text-xs font-bold py-2"><i class="fa-solid fa-file-csv mr-1"></i>Hent kundeliste (CSV)</button>` : '') + `</div>`;
 }
 function kuFormHtml() {
@@ -9942,7 +9951,7 @@ function kuFormHtml() {
 function kuRender() {
     const roots = kuRoots(); if (!roots.length) return;
     if (!kuOn()) { roots.forEach(r => { r.innerHTML = ''; }); return; }
-    const html = !KU.loaded ? '<p class="text-sm text-gray-400 py-6 text-center">Henter…</p>' : (KU.edit ? kuFormHtml() : KU.view === 'import' ? kiHtml() : KU.view === 'invlist' && invOn() ? invListHtml() : KU.view === 'invedit' && invOn() && FK.cur ? invEditHtml() : kuHomeHtml());
+    const html = !KU.loaded ? '<p class="text-sm text-gray-400 py-6 text-center">Henter…</p>' : (KU.edit ? kuFormHtml() : KU.view === 'import' ? kiHtml() : kuHomeHtml());
     roots.forEach(r => { r.innerHTML = html; });
 }
 const kuRoot = () => { const m = $('ku-root-m'), p = $('ku-root-pc'); return (m && m.offsetParent) ? m : (p && p.offsetParent ? p : (m || p)); };
@@ -10092,16 +10101,68 @@ async function kiGo() {
 
 /* ---- FAKTURAKLADDE (tilvalg): timer og materialer fra en sag → kladde → fil til regnskabssystemet ---- */
 const invOn = () => kuOn() && !!(S.company && S.company.modules && typeof S.company.modules === 'object' && S.company.modules.invoice === true);
-const FK = { list: [], loaded: false, cur: null, busy: false, msg: '' };
+const FK = { list: [], loaded: false, cur: null, busy: false, msg: '', view: 'start', sum: null, sumBusy: false, ex: { from: '', to: '' } };
+const fkRoots = () => ['fk-root-m', 'fk-root-pc'].map(id => $(id)).filter(Boolean);
+const fkRoot = () => { const m = $('fk-root-m'), p = $('fk-root-pc'); return (m && m.offsetParent) ? m : (p && p.offsetParent ? p : (m || p)); };
+function fkRender() {
+    const roots = fkRoots(); if (!roots.length) return;
+    if (!invOn()) { roots.forEach(r => { r.innerHTML = ''; }); return; }
+    const html = !KU.loaded ? '<p class="text-sm text-gray-400 py-6 text-center">Henter…</p>' : FK.view === 'list' ? invListHtml() : FK.view === 'edit' && FK.cur ? invEditHtml() : fkStartHtml();
+    roots.forEach(r => { r.innerHTML = html; });
+}
+function fkEnter() { FK.view = FK.view === 'edit' && !FK.cur ? 'start' : FK.view; if (!KU.loaded) kuLoad().then(fkRender); fkRender(); if (FK.view === 'start') fkSumLoad(); if (!FK.loaded) invLoad(); }
+const fkToday = () => fmtDate(new Date());
+/* "Til fakturering": hvad er registreret på hver sag siden sidste eksporterede kladde */
+async function fkSumLoad() {
+    if (FK.sumBusy) return; FK.sumBusy = true;
+    try {
+        const since = fmtDate(addDays(new Date(), -400));
+        const [te, mu, iv] = await Promise.all([
+            sb.from('time_entries').select('project_id,work_date,hours').gte('work_date', since).limit(20000),
+            sb.from('material_usage').select('project_id,used_on').gte('used_on', since).limit(20000),
+            sb.from('invoices').select('project_id,period_to,status').eq('status', 'eksporteret').limit(2000)]);
+        if (te.error) throw te.error; if (mu.error) throw mu.error;
+        const last = {}; ((iv && iv.data) || []).forEach(v => { if (v.project_id && v.period_to && (!last[v.project_id] || v.period_to > last[v.project_id])) last[v.project_id] = v.period_to; });
+        const m = {}, get = id => m[id] || (m[id] = { pid: id, h: 0, mat: 0, from: '', to: '', last: last[id] || '' });
+        (te.data || []).forEach(t => { if (!t.project_id) return; const g = get(t.project_id); if (g.last && t.work_date <= g.last) return; g.h += Number(t.hours) || 0; if (!g.from || t.work_date < g.from) g.from = t.work_date; if (!g.to || t.work_date > g.to) g.to = t.work_date; });
+        (mu.data || []).forEach(t => { if (!t.project_id) return; const g = get(t.project_id); if (g.last && t.used_on <= g.last) return; g.mat++; if (!g.from || t.used_on < g.from) g.from = t.used_on; if (!g.to || t.used_on > g.to) g.to = t.used_on; });
+        FK.sum = Object.values(m).filter(g => g.h > 0 || g.mat > 0).sort((a, b) => b.h - a.h); FK.msg = '';
+    } catch (e) { FK.sum = []; FK.msg = 'Registreringerne kunne ikke hentes.'; }
+    FK.sumBusy = false; if (FK.view === 'start') fkRender();
+}
+function fkStartHtml() {
+    const rows = (FK.sum || []).filter(g => proj(g.pid)).map(g => { const p = proj(g.pid), c = KU.rows.find(x => x.id === p.customer_id);
+        return `<div class="bg-card border border-card rounded-xl p-3"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="font-black text-white text-sm truncate">${esc(projLabel(p))}</p><p class="text-[11px] text-gray-400 truncate">${esc(c ? c.name : 'Ingen kunde på ' + placeW())} · ${dkFull(g.from)}–${dkFull(g.to)}${g.last ? ' · efter ' + dkFull(g.last) : ''}</p><p class="text-xs text-gray-200 mt-1"><b>${esc(hFmt(g.h))} t</b>${g.mat ? ' · ' + g.mat + ' materialelinjer' : ''}</p></div><button type="button" data-act="inv-from" data-pid="${esc(g.pid)}" class="shrink-0 brand-orange text-white px-3 py-2.5 rounded-xl text-xs font-black">Lav kladde</button></div></div>`; }).join('');
+    const ex = FK.ex, d = new Date();
+    if (!ex.from) { ex.from = fmtDate(new Date(d.getFullYear(), d.getMonth() - 1, 1)); ex.to = fmtDate(new Date(d.getFullYear(), d.getMonth(), 0)); }
+    return `<div class="space-y-4"><div class="flex items-center justify-between gap-2"><h3 class="font-black text-xl text-white">Fakturering</h3><button type="button" data-act="inv-list" class="bg-gray-800 border border-gray-700 text-gray-100 px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid fa-file-invoice mr-1.5"></i>Kladder (${FK.list.length})</button></div>` +
+        `<div class="space-y-2"><div class="flex items-center justify-between"><p class="lbl !mb-0 text-orange-300">Klar til fakturering</p><button type="button" data-act="inv-new" class="text-sky-300 text-xs font-black">+ Tom kladde</button></div><p class="text-[11px] text-gray-400">Timer og materialer, der ikke er med i en eksporteret kladde endnu (seneste 13 mdr.).</p>` +
+        (FK.msg ? `<p class="text-xs text-red-300">${esc(FK.msg)}</p>` : '') + (FK.sum == null ? '<p class="text-sm text-gray-400 py-4 text-center">Henter…</p>' : rows || `<p class="text-sm text-gray-400 py-6 text-center">Alt er faktureret. Der er ingen nye timer eller materialer.</p>`) + `</div>` +
+        `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><p class="lbl !mb-0 text-orange-300">Timer til løn og fakturering</p><p class="text-[11px] text-gray-400">Alle registrerede timer i perioden som fil til Excel eller lønsystem.</p><div class="grid grid-cols-2 gap-2"><div><label class="lbl">Fra</label><input type="date" class="inp" value="${esc(ex.from)}" onchange="FK.ex.from=this.value"></div><div><label class="lbl">Til</label><input type="date" class="inp" value="${esc(ex.to)}" onchange="FK.ex.to=this.value"></div></div><button type="button" data-act="fk-hours" class="w-full bg-emerald-700 text-white py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-file-csv mr-1.5"></i>Hent timer (CSV)</button></div></div>`;
+}
+async function fkHours() {
+    const ex = FK.ex; if (!ex.from || !ex.to || ex.from > ex.to) return toast('Vælg en periode, hvor "fra" ligger før "til".', 'info');
+    const r = await sb.from('time_entries').select('work_date,user_id,project_id,hours,is_extra,notes').gte('work_date', ex.from).lte('work_date', ex.to).order('work_date').limit(20000); if (r.error) return fail(r.error);
+    if (!(r.data || []).length) return toast('Der er ingen timer i perioden.', 'info');
+    const num = n => String(Math.round(Number(n || 0) * 100) / 100).replace('.', ',');
+    const rows = r.data.map(t => { const p = proj(t.project_id) || {}; return [t.work_date, userName(t.user_id), p.case_number || '', p.name || '', num(t.hours), t.is_extra ? 'Ja' : '', t.notes || '']; });
+    saveBytes(new TextEncoder().encode(csvOf(['Dato', 'Medarbejder', 'Sagsnr.', 'Sag', 'Timer', 'Ekstraarbejde', 'Note'], rows)), 'text/csv', 'UniSjak_Timer_' + ex.from + '_' + ex.to + '.csv');
+    toast(r.data.length + ' timelinjer hentet', 'ok');
+}
+async function fkFromProject(pid) {
+    const g = (FK.sum || []).find(x => x.pid === pid), D = invNewDraft(); FK.cur = D; FK.msg = '';
+    D.period_from = g && g.from ? g.from : D.period_from; D.period_to = g && g.to ? g.to : D.period_to;
+    invSetProject(pid); D.invoice_date = fkToday(); invDue(); FK.view = 'edit'; fkRender(); await invBuild();
+}
 const INV_ST = { kladde: ['Kladde', 'bg-gray-700 text-gray-200'], klar: ['Klar', 'bg-sky-900 text-sky-200'], eksporteret: ['Eksporteret', 'bg-emerald-900 text-emerald-200'] };
 const invNum = n => Math.round(Number(n || 0) * 100) / 100;
 async function invLoad() {
     try { const r = await sb.from('invoices').select('*').order('created_at', { ascending: false }).limit(300); if (r.error) throw r.error; FK.list = r.data || []; FK.loaded = true; FK.msg = ''; }
     catch (e) { FK.list = []; FK.loaded = true; FK.msg = 'Fakturakladderne kunne ikke hentes.'; }
-    kuRender();
+    fkRender();
 }
 function invListHtml() {
-    const back = `<button type="button" data-act="ku-home" class="text-sky-300 text-sm font-bold px-1"><i class="fa-solid fa-chevron-left mr-1"></i>Kunder</button>`;
+    const back = `<button type="button" data-act="inv-start" class="text-sky-300 text-sm font-bold px-1"><i class="fa-solid fa-chevron-left mr-1"></i>Fakturering</button>`;
     const rows = FK.list.map(v => { const c = KU.rows.find(x => x.id === v.customer_id), p = proj(v.project_id), st = INV_ST[v.status] || INV_ST.kladde;
         return `<div data-act="inv-open" data-id="${esc(v.id)}" class="bg-card border border-card rounded-xl p-3 cursor-pointer"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="font-black text-white truncate">${esc(c ? c.name : 'Uden kunde')}</p><p class="text-xs text-gray-400 truncate">${esc(p ? projLabel(p) : '')}${v.period_from ? ' · ' + dkFull(v.period_from) + '–' + dkFull(v.period_to || v.period_from) : ''}</p></div><span class="shrink-0 text-[11px] font-black px-2 py-1 rounded-lg ${st[1]}">${st[0]}</span></div></div>`; }).join('');
     return `<div class="space-y-3"><div>${back}</div><div class="flex items-center justify-between gap-2"><h3 class="font-black text-xl text-white">Fakturakladder</h3><button type="button" data-act="inv-new" class="brand-orange text-white px-4 py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-plus mr-1"></i>Ny kladde</button></div>` +
@@ -10112,12 +10173,12 @@ function invNewDraft() {
     const d = new Date(), first = new Date(d.getFullYear(), d.getMonth() - 1, 1), last = new Date(d.getFullYear(), d.getMonth(), 0);
     return { id: null, status: 'kladde', project_id: S.currentProject || '', customer_id: '', invoice_date: fmtDate(d), due_date: '', reference: '', note: '', period_from: fmtDate(first), period_to: fmtDate(last), lines: [], opt: { timer: true, mat: true, byUser: true }, built: false };
 }
-function invSetProject(pid) { const D = FK.cur, p = proj(pid); D.project_id = pid; if (p && p.customer_id) D.customer_id = p.customer_id; if (p && !D.reference) D.reference = [p.case_number, p.name].filter(Boolean).join(' – '); invDue(); kuRender(); }
+function invSetProject(pid) { const D = FK.cur, p = proj(pid); D.project_id = pid; if (p && p.customer_id) D.customer_id = p.customer_id; if (p && !D.reference) D.reference = [p.case_number, p.name].filter(Boolean).join(' – '); invDue(); fkRender(); }
 function invDue() { const D = FK.cur, c = KU.rows.find(x => x.id === D.customer_id), n = c && c.payment_days != null ? c.payment_days : 30; if (D.invoice_date) D.due_date = fmtDate(addDays(parseDate(D.invoice_date), n)); }
 async function invBuild() {
     const D = FK.cur; if (!D.project_id) return toast('Vælg først en ' + placeW() + '.', 'info');
     if (!D.period_from || !D.period_to || D.period_from > D.period_to) return toast('Vælg en periode, hvor "fra" ligger før "til".', 'info');
-    FK.busy = true; FK.msg = ''; kuRender();
+    FK.busy = true; FK.msg = ''; fkRender();
     try {
         const lines = [];
         if (D.opt.timer) {
@@ -10135,9 +10196,9 @@ async function invBuild() {
         // allerede eksporteret for samme sag og periode?
         const ov = await sb.from('invoices').select('id,period_from,period_to,status').eq('project_id', D.project_id).eq('status', 'eksporteret').lte('period_from', D.period_to).gte('period_to', D.period_from).limit(5);
         D.overlap = ov && !ov.error ? (ov.data || []).filter(x => x.id !== D.id).length : 0;
-        D.lines = lines; D.built = true; FK.busy = false; kuRender();
+        D.lines = lines; D.built = true; FK.busy = false; fkRender();
         if (!lines.length) toast('Der er ingen timer eller materialer i perioden.', 'info');
-    } catch (e) { FK.busy = false; FK.msg = 'Timer og materialer kunne ikke hentes.'; kuRender(); fail(e); }
+    } catch (e) { FK.busy = false; FK.msg = 'Timer og materialer kunne ikke hentes.'; fkRender(); fail(e); }
 }
 function invEditHtml() {
     const D = FK.cur, st = INV_ST[D.status] || INV_ST.kladde, back = `<button type="button" data-act="inv-back" class="text-sky-300 text-sm font-bold px-1"><i class="fa-solid fa-chevron-left mr-1"></i>Kladder</button>`;
@@ -10148,7 +10209,7 @@ function invEditHtml() {
     const lines = D.lines.map((l, i) => `<div class="bg-card border border-card rounded-xl p-2.5 space-y-1.5"><div class="flex items-start gap-2"><input class="inp flex-1 min-w-0" maxlength="300" value="${esc(l.text)}" onchange="invLine(${i},'text',this.value)"><button type="button" data-act="inv-del-line" data-i="${i}" class="text-gray-400 p-2" aria-label="Fjern linje"><i class="fa-solid fa-xmark"></i></button></div><div class="grid grid-cols-4 gap-1.5"><div><label class="lbl !text-[10px]">Antal</label><input class="inp" inputmode="decimal" value="${esc(String(l.qty).replace('.', ','))}" onchange="invLine(${i},'qty',this.value)"></div><div><label class="lbl !text-[10px]">Enhed</label><input class="inp" maxlength="20" value="${esc(l.unit || '')}" onchange="invLine(${i},'unit',this.value)"></div><div><label class="lbl !text-[10px]">Varenr.</label><input class="inp" maxlength="60" value="${esc(l.item_no || '')}" onchange="invLine(${i},'item_no',this.value)"></div><div><label class="lbl !text-[10px]">Pris</label><input class="inp" inputmode="decimal" placeholder="valgfri" value="${l.unit_price == null ? '' : esc(String(l.unit_price).replace('.', ','))}" onchange="invLine(${i},'unit_price',this.value)"></div></div></div>`).join('');
     return `<div class="space-y-3"><div class="flex items-center justify-between gap-2">${back}<span class="text-[11px] font-black px-2 py-1 rounded-lg ${st[1]}">${st[0]}</span></div><h3 class="font-black text-xl text-white">${D.id ? 'Fakturakladde' : 'Ny fakturakladde'}</h3>` +
         `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><div><label class="lbl">${esc(placeCap())}</label><select class="inp" onchange="invSetProject(this.value)"><option value="">Vælg …</option>${projs.map(p => `<option value="${esc(p.id)}" ${p.id === D.project_id ? 'selected' : ''}>${esc(projLabel(p))}</option>`).join('')}</select></div>` +
-        `<div><label class="lbl">Kunde</label><select class="inp" onchange="FK.cur.customer_id=this.value;invDue();kuRender()"><option value="">Vælg …</option>${custs.map(c => `<option value="${esc(c.id)}" ${c.id === D.customer_id ? 'selected' : ''}>${esc(c.name)}${c.ext_no ? ' (' + esc(c.ext_no) + ')' : ''}</option>`).join('')}</select>${cu && !cu.ext_no ? `<p class="text-[11px] text-amber-300 mt-1">Kunden mangler kundenr. fra regnskabssystemet. Tilføj det på kundekortet, så filen passer.</p>` : ''}</div>` +
+        `<div><label class="lbl">Kunde</label><select class="inp" onchange="FK.cur.customer_id=this.value;invDue();fkRender()"><option value="">Vælg …</option>${custs.map(c => `<option value="${esc(c.id)}" ${c.id === D.customer_id ? 'selected' : ''}>${esc(c.name)}${c.ext_no ? ' (' + esc(c.ext_no) + ')' : ''}</option>`).join('')}</select>${cu && !cu.ext_no ? `<p class="text-[11px] text-amber-300 mt-1">Kunden mangler kundenr. fra regnskabssystemet. Tilføj det på kundekortet, så filen passer.</p>` : ''}</div>` +
         `<div class="grid grid-cols-2 gap-2">${f('invoice_date', 'Fakturadato', 'date')}${f('due_date', 'Forfaldsdato', 'date')}</div>${f('reference', 'Reference / sag')}</div>` +
         `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><p class="lbl !mb-0 text-orange-300">Hent fra ${esc(placeW())}en</p><div class="grid grid-cols-2 gap-2">${f('period_from', 'Fra', 'date')}${f('period_to', 'Til', 'date')}</div>${chk('timer', 'Timer')}${D.opt.timer ? chk('byUser', 'Én linje pr. medarbejder') : ''}${chk('mat', 'Materialer')}` +
         `<button type="button" data-act="inv-build" ${FK.busy ? 'disabled' : ''} class="w-full bg-gray-800 border border-gray-600 text-gray-100 py-3 rounded-xl text-sm font-black disabled:opacity-50">${FK.busy ? 'Henter …' : D.built ? 'Hent igen (erstatter linjerne)' : 'Hent timer og materialer'}</button>` +
@@ -10160,7 +10221,7 @@ function invEditHtml() {
         (D.lines.length ? `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="inv-csv" class="bg-emerald-700 text-white py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-file-csv mr-1.5"></i>Fil til regnskab</button><button type="button" data-act="inv-pdf" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-file-pdf mr-1.5"></i>Specifikation</button></div>` : '') +
         (D.id ? `<div class="grid grid-cols-2 gap-2">${D.status === 'kladde' ? `<button type="button" data-act="inv-state" data-s="klar" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-sm font-bold">Markér klar</button>` : `<button type="button" data-act="inv-state" data-s="kladde" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-sm font-bold">Tilbage til kladde</button>`}<button type="button" data-act="inv-del" class="text-red-300 text-sm font-bold py-3">Slet kladde</button></div>` : '') + `</div>`;
 }
-function invSet(k, v) { FK.cur[k] = v; if (k === 'invoice_date') { invDue(); kuRender(); } }
+function invSet(k, v) { FK.cur[k] = v; if (k === 'invoice_date') { invDue(); fkRender(); } }
 function invLine(i, k, v) { const l = FK.cur.lines[i]; if (!l) return; if (k === 'qty') { const n = parseFloat(String(v).replace(',', '.')); l.qty = isFinite(n) ? n : 0; } else if (k === 'unit_price') { const n = parseFloat(String(v).replace(',', '.')); l.unit_price = v === '' || !isFinite(n) ? null : n; } else l[k] = String(v).trim(); }
 async function invSave(quiet) {
     const D = FK.cur; if (!D) return false;
@@ -10183,7 +10244,7 @@ async function invOpen(id) {
     const v = FK.list.find(x => x.id === id); if (!v) return;
     const r = await sb.from('invoice_lines').select('*').eq('invoice_id', id).order('sort'); if (r.error) return fail(r.error);
     FK.cur = Object.assign({}, v, { lines: (r.data || []).map(l => ({ kind: l.kind, text: l.text, qty: Number(l.qty), unit: l.unit || '', item_no: l.item_no || '', unit_price: l.unit_price == null ? null : Number(l.unit_price), line_date: l.line_date, detail: l.detail })), opt: { timer: true, mat: true, byUser: true }, built: true, overlap: 0 });
-    KU.view = 'invedit'; kuRender();
+    FK.view = 'edit'; fkRender();
 }
 function invCsvText() {
     const D = FK.cur, c = KU.rows.find(x => x.id === D.customer_id) || {}, p = proj(D.project_id) || {};
@@ -10198,7 +10259,7 @@ async function invCsv() {
     const c = KU.rows.find(x => x.id === D.customer_id) || {};
     saveBytes(new TextEncoder().encode(invCsvText()), 'text/csv', 'UniSjak_Fakturagrundlag_' + safeName(c.name || 'kunde') + '_' + fmtDate(new Date()) + '.csv');
     const r = await sb.from('invoices').update({ status: 'eksporteret', exported_at: new Date().toISOString() }).eq('id', D.id).select().single();
-    if (!r.error) { D.status = 'eksporteret'; D.exported_at = r.data.exported_at; const ix = FK.list.findIndex(x => x.id === D.id); if (ix >= 0) FK.list[ix] = r.data; kuRender(); }
+    if (!r.error) { D.status = 'eksporteret'; D.exported_at = r.data.exported_at; const ix = FK.list.findIndex(x => x.id === D.id); if (ix >= 0) FK.list[ix] = r.data; fkRender(); }
     toast('Filen er hentet. Importér den i regnskabssystemet.', 'ok');
 }
 async function invPdf() {
@@ -12531,18 +12592,21 @@ async function handleAct(act, el) {
         case 'ki-paste': return kiPaste();
         case 'ki-reset': KI.head = []; KI.rows = []; KI.msg = ''; return kuRender();
         case 'ki-go': return kiGo();
-        case 'inv-list': if (!invOn()) return; KU.view = 'invlist'; kuRender(); return invLoad();
-        case 'inv-back': KU.view = 'invlist'; return kuRender();
-        case 'inv-new': FK.cur = invNewDraft(); FK.msg = ''; KU.view = 'invedit'; return kuRender();
+        case 'inv-start': FK.view = 'start'; fkRender(); return fkSumLoad();
+        case 'inv-from': return fkFromProject(d.pid);
+        case 'fk-hours': return fkHours();
+        case 'inv-list': if (!invOn()) return; FK.view = 'list'; fkRender(); return invLoad();
+        case 'inv-back': FK.view = 'list'; return fkRender();
+        case 'inv-new': FK.cur = invNewDraft(); FK.msg = ''; FK.view = 'edit'; return fkRender();
         case 'inv-open': return invOpen(d.id);
         case 'inv-build': return invBuild();
-        case 'inv-add-line': FK.cur.lines.push({ kind: 'fri', text: '', qty: 1, unit: 'stk', item_no: '', unit_price: null }); return kuRender();
-        case 'inv-del-line': FK.cur.lines.splice(+d.i, 1); return kuRender();
-        case 'inv-save': if (await invSave()) kuRender(); return;
+        case 'inv-add-line': FK.cur.lines.push({ kind: 'fri', text: '', qty: 1, unit: 'stk', item_no: '', unit_price: null }); return fkRender();
+        case 'inv-del-line': FK.cur.lines.splice(+d.i, 1); return fkRender();
+        case 'inv-save': if (await invSave()) fkRender(); return;
         case 'inv-csv': return invCsv();
         case 'inv-pdf': return invPdf();
-        case 'inv-state': { if (!(await invSave(true))) return; const r = await sb.from('invoices').update({ status: d.s }).eq('id', FK.cur.id).select().single(); if (r.error) return fail(r.error); FK.cur.status = d.s; const ix = FK.list.findIndex(x => x.id === r.data.id); if (ix >= 0) FK.list[ix] = r.data; return kuRender(); }
-        case 'inv-del': { if (!confirm('Slet kladden? Det kan ikke fortrydes.')) return; const r = await sb.from('invoices').delete().eq('id', FK.cur.id); if (r.error) return fail(r.error); FK.list = FK.list.filter(x => x.id !== FK.cur.id); FK.cur = null; KU.view = 'invlist'; return kuRender(); }
+        case 'inv-state': { if (!(await invSave(true))) return; const r = await sb.from('invoices').update({ status: d.s }).eq('id', FK.cur.id).select().single(); if (r.error) return fail(r.error); FK.cur.status = d.s; const ix = FK.list.findIndex(x => x.id === r.data.id); if (ix >= 0) FK.list[ix] = r.data; return fkRender(); }
+        case 'inv-del': { if (!confirm('Slet kladden? Det kan ikke fortrydes.')) return; const r = await sb.from('invoices').delete().eq('id', FK.cur.id); if (r.error) return fail(r.error); FK.list = FK.list.filter(x => x.id !== FK.cur.id); FK.cur = null; FK.view = 'list'; return fkRender(); }
         case 'mu-add': return muAdd();
         case 'mu-fav': { const f = MU.favs[+d.i]; if (!f) return; muRead(); MU.draft.push({ name: f.name, qty: 1, unit: f.unit || 'stk', source: 'manuel', on: true }); renderMatUse(true); const R = muRoot(), q = R && R.querySelector('[data-mu-q="' + (MU.draft.length - 1) + '"]'); if (q) { q.focus(); q.select(); } return; }
         case 'mu-clear': MU.draft = []; MU.supplier = ''; MU.err = ''; return renderMatUse(true);
