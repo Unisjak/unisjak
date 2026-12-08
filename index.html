@@ -3386,7 +3386,7 @@ async function empCreate(sms) {
     } finally { btn.disabled = false; }
 }
 /* ---- Superadmin-Kontrolcenter: kunder (CRM), indbakke, kundeindstillinger (kun profiler med is_superadmin) ---- */
-const SA_MODULES = [['ks', 'KS / kvalitetssikring'], ['map', 'Byggepladskort'], ['safety', 'Sikkerhed (grøn/gul/rød)'], ['extra', 'Ekstraarbejde'], ['materials', 'Materialer'], ['time', 'Timer & stempling'], ['tasks', 'Opgaver'], ['plan', 'Planlægning'], ['kunder', 'Kunder (kundekartotek)'], ['conv', 'Beskeder'], ['voice', 'Indtaling (stemme)'], ['compact', 'Komprimeringskontrol (isotopmåler)'], ['website', 'Hjemmeside (tilvalg)']];
+const SA_MODULES = [['ks', 'KS / kvalitetssikring'], ['map', 'Byggepladskort'], ['safety', 'Sikkerhed (grøn/gul/rød)'], ['extra', 'Ekstraarbejde'], ['materials', 'Materialer'], ['time', 'Timer & stempling'], ['tasks', 'Opgaver'], ['plan', 'Planlægning'], ['kunder', 'Kunder (kundekartotek)'], ['conv', 'Beskeder'], ['voice', 'Indtaling (stemme)'], ['compact', 'Komprimeringskontrol (isotopmåler)'], ['website', 'Hjemmeside (tilvalg)'], ['invoice', 'Fakturagrundlag til regnskab (tilvalg)']];
 const SA_LABELS = [['sag', 'Sag (ental)'], ['sager', 'Sager (flertal)'], ['ks', 'KS'], ['opgaver', 'Opgaver']];
 const SA_STAGES = [['lead', 'Lead'], ['kontaktet', 'Kontaktet'], ['tilbud', 'Tilbud'], ['proeve', 'Prøve'], ['aktiv', 'Aktiv'], ['inaktiv', 'Inaktiv'], ['tabt', 'Tabt']];
 const SA_SEG = [['', 'Ikke valgt'], ['enkeltmand', 'Enkeltmand'], ['entreprenor', 'Entreprenør'], ['offentlig', 'Offentlig'], ['butik', 'Butik / restaurant'], ['andet', 'Andet']];
@@ -3988,7 +3988,7 @@ async function saToggleAllow(el) {
     S.sa.al = { cid: al.cid, keys: (r.data || []).map(t => t.key) };
     toast(el.checked ? 'Slået til for kunden.' : 'Slået fra for kunden.', 'ok');
 }
-const saModsHtml = m => SA_MODULES.filter(x => WEB_FEATURE || x[0] !== 'website').map(([k, t]) => `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl px-3 py-2.5 cursor-pointer"><span class="text-sm font-bold text-white">${t}</span><input type="checkbox" data-sa-mod="${k}" ${(k === 'compact' || k === 'website' ? (m || {})[k] === true : (m || {})[k] !== false) ? 'checked' : ''} class="w-6 h-6 accent-orange-500"></label>`).join('');
+const saModsHtml = m => SA_MODULES.filter(x => WEB_FEATURE || x[0] !== 'website').map(([k, t]) => `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl px-3 py-2.5 cursor-pointer"><span class="text-sm font-bold text-white">${t}</span><input type="checkbox" data-sa-mod="${k}" ${(k === 'compact' || k === 'website' || k === 'invoice' ? (m || {})[k] === true : (m || {})[k] !== false) ? 'checked' : ''} class="w-6 h-6 accent-orange-500"></label>`).join('');
 const saLabsHtml = l => SA_LABELS.map(([k, t]) => `<div><label class="lbl">${t}</label><input data-sa-lbl="${k}" maxlength="40" class="inp" value="${esc((l || {})[k] || '')}" placeholder="Standard"></div>`).join('');
 const SA_PKG = [['komplet', 'Udvidet', 'Alle funktioner: timer, KS, byggepladskort, materialer, opgaver, planlægning og beskeder'], ['standard', 'Standard', 'Timer og kvalitetssikring'], ['bygherre', 'Bygherre', 'Uden timer og løn'], ['skov', 'Skov', 'Afdelinger, kort og kontrol']];
 const saPkgOff = p => p === 'standard' ? PLAN_KOMPLET : p === 'bygherre' ? PLAN_FORS_OFF : p === 'skov' ? PLAN_SKOV_OFF : [];
@@ -3996,7 +3996,7 @@ const SA_INFO = [['address', 'Adresse', 160], ['zip', 'Postnr.', 10], ['city', '
 const saPkgSelect = cur => `<select data-sa-f="plan" class="inp" onchange="saPkgPick(this.value)">${SA_PKG.map(([k, t, d]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${t} – ${d}</option>`).join('')}</select>`;
 function saPkgPick(p) {      // pakken bestemmer, hvilke funktioner der er slået til (tilvalg ændres ikke)
     const off = saPkgOff(p), B = $('sa-main'); if (!B) return;
-    B.querySelectorAll('[data-sa-mod]').forEach(e => { const k = e.dataset.saMod; if (k === 'compact' || k === 'website' || k === 'voice') return; e.checked = !off.includes(k); });
+    B.querySelectorAll('[data-sa-mod]').forEach(e => { const k = e.dataset.saMod; if (k === 'compact' || k === 'website' || k === 'voice' || k === 'invoice') return; e.checked = !off.includes(k); });
 }
 const saInfoHtml = (i, withCvr) => {
     i = i || {};
@@ -4067,7 +4067,7 @@ function saMapHtml() {
 /* ---- Handlinger ---- */
 function saVals() {
     const B = $('sa-main'), f = n => { const e = B.querySelector('[data-sa-f="' + n + '"]'); return e ? e.value.trim() : ''; };
-    const modules = {}; B.querySelectorAll('[data-sa-mod]').forEach(e => { if (e.dataset.saMod === 'compact' || e.dataset.saMod === 'website') { if (e.checked) modules[e.dataset.saMod] = true; } else if (!e.checked) modules[e.dataset.saMod] = false; });
+    const modules = {}; B.querySelectorAll('[data-sa-mod]').forEach(e => { if (e.dataset.saMod === 'compact' || e.dataset.saMod === 'website' || e.dataset.saMod === 'invoice') { if (e.checked) modules[e.dataset.saMod] = true; } else if (!e.checked) modules[e.dataset.saMod] = false; });
     modules.plan = ['standard', 'bygherre', 'skov'].includes(f('plan')) ? f('plan') : 'komplet';
     const dp = Math.round(Number(f('discount'))), ap = Math.round(Number(f('agreed')));
     if (dp > 0 && dp <= 90) modules.discount_pct = dp;
@@ -9873,9 +9873,9 @@ function parseMulti(text, ctx) {
 }
 
 /* ---- KUNDEOVERSIGT: kunder, bygherrer, entreprenører og leverandører med CVR-opslag og kobling til sager ---- */
-const KU = { rows: [], loaded: false, busy: false, q: '', kind: '', edit: null, msg: '', sel: new Set() };
+const KU = { rows: [], loaded: false, busy: false, q: '', kind: '', edit: null, msg: '', sel: new Set(), view: '' };
 const KU_KINDS = [['kunde', 'Kunde'], ['bygherre', 'Bygherre'], ['entreprenor', 'Entreprenør'], ['leverandor', 'Leverandør'], ['andet', 'Andet']];
-const KU_F = ['name', 'kind', 'status', 'cvr', 'ean', 'address', 'zip', 'city', 'phone', 'email', 'web', 'contact_name', 'contact_title', 'contact_phone', 'contact_email', 'billing_email', 'payment_days', 'notes'];
+const KU_F = ['name', 'kind', 'status', 'cvr', 'ean', 'ext_no', 'address', 'zip', 'city', 'phone', 'email', 'web', 'contact_name', 'contact_title', 'contact_phone', 'contact_email', 'billing_email', 'payment_days', 'notes'];
 const kuOn = () => !!S.profile && !isGuest() && isManager() && modOn('kunder');
 const kuKindN = k => (KU_KINDS.find(x => x[0] === k) || [0, 'Kunde'])[1];
 const kuRoots = () => ['ku-root-m', 'ku-root-pc'].map(id => $(id)).filter(Boolean);
@@ -9917,6 +9917,7 @@ function kuHomeHtml() {
         `<div class="flex flex-wrap gap-1.5"><button type="button" data-act="ku-kind" data-k="" class="chip ${KU.kind === '' ? 'chip-on' : ''}">Alle (${KU.rows.length})</button>${KU_KINDS.filter(([k]) => cnt(k) || KU.kind === k).map(([k, l]) => `<button type="button" data-act="ku-kind" data-k="${k}" class="chip ${KU.kind === k ? 'chip-on' : ''}">${l} (${cnt(k)})</button>`).join('')}</div>` +
         (() => { const inv = kuInvited(); return inv.length ? `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><p class="lbl !mb-0">Inviterede uden kundekort</p>${inv.map(x => `<div class="flex items-center justify-between gap-2"><span class="min-w-0 text-sm font-black text-white truncate">${esc(x.name)} <span class="text-[11px] text-gray-400 font-normal">· ${x.n} ${x.n === 1 ? 'afdeling' : 'afdelinger'}</span></span><button type="button" data-act="ku-inv" data-cid="${esc(x.cid)}" class="shrink-0 text-sky-300 text-xs font-black px-2 py-1">Opret kundekort</button></div>`).join('')}</div>` : ''; })() +
         (KU.msg ? `<p class="text-xs text-red-300">${esc(KU.msg)}</p>` : '') + `<div class="ku-list space-y-2">${kuListHtml()}</div>` +
+        `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="ku-import" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-file-import mr-1.5"></i>Importér kunder</button>${invOn() ? `<button type="button" data-act="inv-list" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-file-invoice mr-1.5"></i>Fakturakladder</button>` : '<span></span>'}</div>` +
         (KU.rows.length ? `<button type="button" data-act="ku-csv" class="w-full text-gray-400 text-xs font-bold py-2"><i class="fa-solid fa-file-csv mr-1"></i>Hent kundeliste (CSV)</button>` : '') + `</div>`;
 }
 function kuFormHtml() {
@@ -9927,7 +9928,7 @@ function kuFormHtml() {
     const projs = (S.projects || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'da'));
     return `<div class="space-y-3"><div class="flex items-center gap-2"><button type="button" data-act="ku-back" class="text-sky-300 text-sm font-bold px-1"><i class="fa-solid fa-chevron-left mr-1"></i>Kunder</button></div><h3 class="font-black text-xl text-white">${isNew ? 'Ny kunde' : esc(c.name)}</h3>` +
         `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><label class="lbl">Find virksomhed i CVR</label><div class="flex gap-2"><input data-ku="cvrq" class="inp flex-1 min-w-0" maxlength="120" inputmode="search" placeholder="CVR-nummer eller firmanavn" value="${esc(c.cvr || '')}" onkeydown="if(event.key==='Enter'){event.preventDefault();kuCvr();}"><button type="button" data-act="ku-cvr" class="shrink-0 bg-sky-700 text-white px-4 rounded-xl font-black text-sm"><i class="fa-solid fa-magnifying-glass mr-1"></i>Hent</button></div><p class="ku-cvrmsg text-[11px] text-gray-400">Navn, adresse, telefon og e-mail udfyldes automatisk. Du kan rette bagefter.</p></div>` +
-        `<div class="bg-card border border-card rounded-2xl p-3 space-y-3">${sec('Virksomhed')}${inp('name', 'Navn *', 'Firmanavn')}<div class="grid grid-cols-2 gap-2">${sel('kind', 'Type', KU_KINDS)}${sel('status', 'Status', [['aktiv', 'Aktiv'], ['inaktiv', 'Inaktiv']])}</div><div class="grid grid-cols-2 gap-2">${inp('cvr', 'CVR', '8 cifre', 'inputmode="numeric"')}${inp('ean', 'EAN-nr.', 'Til e-faktura', 'inputmode="numeric"')}</div>` +
+        `<div class="bg-card border border-card rounded-2xl p-3 space-y-3">${sec('Virksomhed')}${inp('name', 'Navn *', 'Firmanavn')}<div class="grid grid-cols-2 gap-2">${sel('kind', 'Type', KU_KINDS)}${sel('status', 'Status', [['aktiv', 'Aktiv'], ['inaktiv', 'Inaktiv']])}</div><div class="grid grid-cols-2 gap-2">${inp('cvr', 'CVR', '8 cifre', 'inputmode="numeric"')}${inp('ean', 'EAN-nr.', 'Til e-faktura', 'inputmode="numeric"')}</div>${invOn() ? inp('ext_no', 'Kundenr. i regnskabssystemet', 'Fx 10234') : ''}` +
         `${sec('Adresse')}${inp('address', 'Vej og nr.', '')}<div class="grid grid-cols-3 gap-2"><div>${inp('zip', 'Postnr.', '', 'inputmode="numeric"')}</div><div class="col-span-2">${inp('city', 'By', '')}</div></div>` +
         `${sec('Virksomhedens kontakt')}<div class="grid grid-cols-2 gap-2">${inp('phone', 'Telefon', '', 'inputmode="tel"')}${inp('email', 'E-mail', '', 'inputmode="email"')}</div>${inp('web', 'Hjemmeside', 'www.')}` +
         `${sec('Kontaktperson')}${inp('contact_name', 'Navn', '')}${inp('contact_title', 'Titel', 'Fx byggeleder')}<div class="grid grid-cols-2 gap-2">${inp('contact_phone', 'Telefon', '', 'inputmode="tel"')}${inp('contact_email', 'E-mail', '', 'inputmode="email"')}</div>` +
@@ -9941,7 +9942,7 @@ function kuFormHtml() {
 function kuRender() {
     const roots = kuRoots(); if (!roots.length) return;
     if (!kuOn()) { roots.forEach(r => { r.innerHTML = ''; }); return; }
-    const html = !KU.loaded ? '<p class="text-sm text-gray-400 py-6 text-center">Henter…</p>' : (KU.edit ? kuFormHtml() : kuHomeHtml());
+    const html = !KU.loaded ? '<p class="text-sm text-gray-400 py-6 text-center">Henter…</p>' : (KU.edit ? kuFormHtml() : KU.view === 'import' ? kiHtml() : KU.view === 'invlist' && invOn() ? invListHtml() : KU.view === 'invedit' && invOn() && FK.cur ? invEditHtml() : kuHomeHtml());
     roots.forEach(r => { r.innerHTML = html; });
 }
 const kuRoot = () => { const m = $('ku-root-m'), p = $('ku-root-pc'); return (m && m.offsetParent) ? m : (p && p.offsetParent ? p : (m || p)); };
@@ -10003,6 +10004,215 @@ function kuCsv() {
     const head = ['Navn', 'Type', 'Status', 'CVR', 'EAN', 'Adresse', 'Postnr.', 'By', 'Telefon', 'E-mail', 'Hjemmeside', 'Kontaktperson', 'Titel', 'Kontakt telefon', 'Kontakt e-mail', 'Faktura-mail', 'Betalingsfrist', 'Antal ' + placeW() + 'er', 'Noter'];
     const rows = KU.rows.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'da')).map(c => [c.name, kuKindN(c.kind), c.status === 'aktiv' ? 'Aktiv' : 'Inaktiv', c.cvr, c.ean, c.address, c.zip, c.city, c.phone, c.email, c.web, c.contact_name, c.contact_title, c.contact_phone, c.contact_email, c.billing_email, c.payment_days, kuProjN(c.id), c.notes].map(x => x == null ? '' : x));
     saveBytes(new TextEncoder().encode(csvOf(head, rows)), 'text/csv', 'UniSjak_Kunder_' + fmtDate(new Date()) + '.csv');
+}
+
+/* ---- KUNDEIMPORT: fra CSV/Excel eller indsat fra Excel ---- */
+const KI_FIELDS = [['name', 'Navn'], ['ext_no', 'Kundenr.'], ['cvr', 'CVR'], ['ean', 'EAN'], ['address', 'Adresse'], ['zip', 'Postnr.'], ['city', 'By'], ['phone', 'Telefon'], ['email', 'E-mail'], ['billing_email', 'Faktura-mail'], ['contact_name', 'Kontaktperson'], ['payment_days', 'Betalingsfrist (dage)'], ['web', 'Hjemmeside'], ['notes', 'Noter']];
+const KI_ALIAS = { name: ['navn', 'kundenavn', 'firmanavn', 'firma', 'name', 'customername', 'navn1', 'debitornavn', 'virksomhed'], ext_no: ['kundenr', 'kundenummer', 'nr', 'debitornr', 'debitornummer', 'customerno', 'customernumber', 'customerid', 'kundeid', 'no'], cvr: ['cvr', 'cvrnr', 'cvrnummer', 'vatnumber', 'momsnr', 'vatno', 'cvrse'], ean: ['ean', 'eannr', 'eannummer', 'gln'], address: ['adresse', 'adresse1', 'vej', 'gade', 'address', 'address1'], zip: ['postnr', 'postnummer', 'zip', 'postalcode', 'postcode'], city: ['by', 'bynavn', 'city'], phone: ['telefon', 'tlf', 'telefonnr', 'telefonnummer', 'mobil', 'phone', 'telephone'], email: ['email', 'mail', 'epost', 'emailadresse'], billing_email: ['fakturamail', 'fakturaemail', 'billingemail', 'fakturaadresse', 'invoiceemail'], contact_name: ['kontaktperson', 'kontakt', 'attention', 'att', 'contact', 'contactname'], payment_days: ['betalingsfrist', 'betalingsbetingelser', 'betalingsdage', 'nettodage', 'dage', 'paymentterms'], web: ['hjemmeside', 'web', 'www', 'website'], notes: ['note', 'noter', 'bemaerkning', 'bemaerkninger', 'kommentar'] };
+const kiNorm = s => String(s || '').toLowerCase().replace(/æ/g, 'ae').replace(/ø/g, 'o').replace(/å/g, 'a').replace(/[^a-z0-9]/g, '');
+const KI = { head: [], rows: [], map: [], mode: 'skip', msg: '', busy: false, text: '' };
+function csvParse(text) {   // semikolon, komma eller tabulator; felter i citationstegn
+    text = String(text || '').replace(/^﻿/, ''); const first = text.split(/\r?\n/)[0] || '';
+    const cnt = ch => first.split(ch).length - 1, sep = cnt('\t') >= Math.max(cnt(';'), cnt(',')) && cnt('\t') > 0 ? '\t' : cnt(';') >= cnt(',') ? ';' : ',';
+    const out = []; let row = [], f = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+        else if (c === '"') q = true;
+        else if (c === sep) { row.push(f); f = ''; }
+        else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(f); f = ''; if (row.some(x => String(x).trim() !== '')) out.push(row); row = []; }
+        else f += c;
+    }
+    row.push(f); if (row.some(x => String(x).trim() !== '')) out.push(row);
+    return out;
+}
+function kiGuess(head) { const used = new Set(); return head.map(h => { const n = kiNorm(h); for (const [k, al] of Object.entries(KI_ALIAS)) { if (!used.has(k) && al.includes(n)) { used.add(k); return k; } } return ''; }); }
+function kiLoad(rows) {
+    if (rows.length < 2) { KI.msg = 'Filen har ingen rækker med kunder.'; KI.head = []; KI.rows = []; return kuRender(); }
+    KI.head = rows[0].map(x => String(x).trim()); KI.rows = rows.slice(1); KI.map = kiGuess(KI.head); KI.msg = ''; kuRender();
+}
+function kiLoadXlsx() {
+    if (window.XLSX) return Promise.resolve(window.XLSX);
+    return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = () => window.XLSX ? res(window.XLSX) : rej(new Error('xlsx')); s.onerror = () => rej(new Error('xlsx')); document.head.appendChild(s); });
+}
+async function kiFile(file) {
+    if (!file) return;
+    try {
+        if (/\.xlsx?$/i.test(file.name)) { const X = await kiLoadXlsx(), wb = X.read(await file.arrayBuffer(), { type: 'array' }), ws = wb.Sheets[wb.SheetNames[0]]; return kiLoad(csvParse(X.utils.sheet_to_csv(ws, { FS: ';' }))); }
+        const buf = new Uint8Array(await file.arrayBuffer()); let t = new TextDecoder('utf-8', { fatal: false }).decode(buf);
+        if (t.includes('�')) t = new TextDecoder('windows-1252').decode(buf);   // ældre danske eksporter
+        kiLoad(csvParse(t));
+    } catch (e) { KI.msg = 'Filen kunne ikke læses. Gem den som CSV, eller kopiér fra Excel og indsæt her.'; kuRender(); }
+}
+function kiPaste() { const t = (document.getElementById('ki-paste') || {}).value || ''; if (t.trim().length < 3) return toast('Indsæt først kundelisten fra Excel.', 'info'); kiLoad(csvParse(t)); }
+function kiRecords() {
+    const idx = {}; KI.map.forEach((k, i) => { if (k) idx[k] = i; });
+    return KI.rows.map(r => { const o = {}; Object.entries(idx).forEach(([k, i]) => { const v = String(r[i] == null ? '' : r[i]).trim(); if (v) o[k] = v; });
+        if (o.cvr) { o.cvr = o.cvr.replace(/^DK/i, '').replace(/\D/g, ''); if (!/^\d{8}$/.test(o.cvr)) delete o.cvr; }
+        if (o.payment_days) { const m = /\d{1,3}/.exec(o.payment_days); if (m) o.payment_days = parseInt(m[0], 10); else delete o.payment_days; }
+        return o; }).filter(o => o.name);
+}
+function kiPlan() {
+    const recs = kiRecords(), byCvr = new Map(), byExt = new Map(), byName = new Map();
+    KU.rows.forEach(c => { if (c.cvr) byCvr.set(c.cvr, c); if (c.ext_no) byExt.set(String(c.ext_no).toLowerCase(), c); byName.set(String(c.name).trim().toLowerCase(), c); });
+    const seen = new Set(), news = [], dups = [], skip = [];
+    recs.forEach(o => { const key = (o.cvr || '') + '|' + (o.ext_no || '') + '|' + o.name.toLowerCase(); if (seen.has(key)) return skip.push(o); seen.add(key);
+        const hit = (o.cvr && byCvr.get(o.cvr)) || (o.ext_no && byExt.get(o.ext_no.toLowerCase())) || byName.get(o.name.toLowerCase());
+        if (hit) dups.push({ o, hit }); else news.push(o); });
+    return { recs, news, dups, skip };
+}
+function kiHtml() {
+    const back = `<button type="button" data-act="ku-home" class="text-sky-300 text-sm font-bold px-1"><i class="fa-solid fa-chevron-left mr-1"></i>Kunder</button>`;
+    if (!KI.rows.length) return `<div class="space-y-3"><div>${back}</div><h3 class="font-black text-xl text-white">Importér kunder</h3><p class="text-sm text-gray-300">Hent kundelisten ud af jeres nuværende system (fx e-conomic, Dinero eller Navision) som CSV eller Excel, og læs den ind her.</p>` +
+        (KI.msg ? `<p class="text-xs text-red-300">${esc(KI.msg)}</p>` : '') +
+        `<label class="block bg-card border-2 border-dashed border-gray-600 rounded-2xl p-5 text-center cursor-pointer"><i class="fa-solid fa-file-arrow-up text-2xl text-orange-400"></i><p class="font-black text-white mt-2">Vælg fil (CSV eller Excel)</p><input type="file" accept=".csv,.txt,.xlsx,.xls,text/csv" class="hidden" onchange="kiFile(this.files[0])"></label>` +
+        `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><p class="lbl !mb-0">Eller kopiér fra Excel og indsæt her</p><textarea id="ki-paste" rows="5" class="inp" placeholder="Marker kolonnerne i Excel (med overskrifter), kopiér og indsæt"></textarea><button type="button" data-act="ki-paste" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-sm font-black">Læs kundelisten</button></div></div>`;
+    const P = kiPlan(), sample = KI.rows.slice(0, 3);
+    const opts = cur => `<option value="">Brug ikke</option>` + KI_FIELDS.map(([k, l]) => `<option value="${k}" ${cur === k ? 'selected' : ''}>${l}</option>`).join('');
+    const hasName = KI.map.includes('name');
+    return `<div class="space-y-3"><div>${back}</div><h3 class="font-black text-xl text-white">Tjek kolonnerne</h3><p class="text-sm text-gray-300">Appen har gættet, hvad hver kolonne er. Ret, hvis noget er forkert.</p>` +
+        `<div class="space-y-2">${KI.head.map((h, i) => `<div class="bg-card border border-card rounded-xl p-2.5"><p class="text-xs font-black text-white truncate">${esc(h || 'Kolonne ' + (i + 1))}</p><p class="text-[11px] text-gray-400 truncate mb-1.5">${esc(sample.map(r => r[i]).filter(Boolean).join(' · '))}</p><select class="inp" onchange="kiSet(${i}, this.value)">${opts(KI.map[i])}</select></div>`).join('')}</div>` +
+        (hasName ? `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><p class="font-black text-white">${P.news.length} nye kunder</p><p class="text-xs text-gray-300">${P.dups.length} findes allerede (samme CVR, kundenr. eller navn)${P.skip.length ? ' · ' + P.skip.length + ' dobbelte rækker i filen springes over' : ''}</p>` +
+            (P.dups.length ? `<label class="flex items-center gap-2 text-sm text-gray-200"><input type="radio" name="ki-mode" ${KI.mode === 'skip' ? 'checked' : ''} onchange="KI.mode='skip'" class="w-5 h-5 accent-orange-500">Spring over dem, der findes</label><label class="flex items-center gap-2 text-sm text-gray-200"><input type="radio" name="ki-mode" ${KI.mode === 'update' ? 'checked' : ''} onchange="KI.mode='update'" class="w-5 h-5 accent-orange-500">Opdatér dem med oplysningerne fra filen</label>` : '') + `</div>` : `<p class="text-sm text-amber-300 font-bold">Vælg en kolonne som "Navn", før du kan importere.</p>`) +
+        (KI.msg ? `<p class="text-xs text-red-300">${esc(KI.msg)}</p>` : '') +
+        `<div class="grid grid-cols-3 gap-2"><button type="button" data-act="ki-reset" class="bg-gray-800 border border-gray-700 text-gray-300 py-3 rounded-xl text-sm font-bold">Start forfra</button><button type="button" data-act="ki-go" ${hasName && (P.news.length || (KI.mode === 'update' && P.dups.length)) ? '' : 'disabled'} class="col-span-2 brand-orange text-white py-3 rounded-xl text-sm font-black disabled:opacity-40">Importér ${P.news.length + (KI.mode === 'update' ? P.dups.length : 0)} kunder</button></div></div>`;
+}
+function kiSet(i, k) { if (k) KI.map = KI.map.map(x => x === k ? '' : x); KI.map[i] = k; kuRender(); }
+async function kiGo() {
+    if (KI.busy) return; const P = kiPlan(); KI.busy = true;
+    try {
+        const cid = S.profile.company_id, mk = o => Object.assign({ company_id: cid, kind: 'kunde', status: 'aktiv' }, o);
+        for (let i = 0; i < P.news.length; i += 200) { const r = await sb.from('customers').insert(P.news.slice(i, i + 200).map(mk)).select(); if (r.error) throw r.error; KU.rows.push(...(r.data || [])); }
+        let upd = 0;
+        if (KI.mode === 'update') for (const { o, hit } of P.dups) { const patch = Object.assign({}, o, { updated_at: new Date().toISOString() }); delete patch.name; const r = await sb.from('customers').update(patch).eq('id', hit.id).select().single(); if (r.error) throw r.error; Object.assign(hit, r.data); upd++; }
+        const n = P.news.length; KI.head = []; KI.rows = []; KI.map = []; KU.view = ''; KI.busy = false; kuRender();
+        toast(n + ' kunder importeret' + (upd ? ', ' + upd + ' opdateret' : ''), 'ok');
+    } catch (e) { KI.busy = false; KI.msg = 'Importen blev afbrudt. Prøv igen.'; kuRender(); fail(e); }
+}
+
+/* ---- FAKTURAKLADDE (tilvalg): timer og materialer fra en sag → kladde → fil til regnskabssystemet ---- */
+const invOn = () => kuOn() && !!(S.company && S.company.modules && typeof S.company.modules === 'object' && S.company.modules.invoice === true);
+const FK = { list: [], loaded: false, cur: null, busy: false, msg: '' };
+const INV_ST = { kladde: ['Kladde', 'bg-gray-700 text-gray-200'], klar: ['Klar', 'bg-sky-900 text-sky-200'], eksporteret: ['Eksporteret', 'bg-emerald-900 text-emerald-200'] };
+const invNum = n => Math.round(Number(n || 0) * 100) / 100;
+async function invLoad() {
+    try { const r = await sb.from('invoices').select('*').order('created_at', { ascending: false }).limit(300); if (r.error) throw r.error; FK.list = r.data || []; FK.loaded = true; FK.msg = ''; }
+    catch (e) { FK.list = []; FK.loaded = true; FK.msg = 'Fakturakladderne kunne ikke hentes.'; }
+    kuRender();
+}
+function invListHtml() {
+    const back = `<button type="button" data-act="ku-home" class="text-sky-300 text-sm font-bold px-1"><i class="fa-solid fa-chevron-left mr-1"></i>Kunder</button>`;
+    const rows = FK.list.map(v => { const c = KU.rows.find(x => x.id === v.customer_id), p = proj(v.project_id), st = INV_ST[v.status] || INV_ST.kladde;
+        return `<div data-act="inv-open" data-id="${esc(v.id)}" class="bg-card border border-card rounded-xl p-3 cursor-pointer"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="font-black text-white truncate">${esc(c ? c.name : 'Uden kunde')}</p><p class="text-xs text-gray-400 truncate">${esc(p ? projLabel(p) : '')}${v.period_from ? ' · ' + dkFull(v.period_from) + '–' + dkFull(v.period_to || v.period_from) : ''}</p></div><span class="shrink-0 text-[11px] font-black px-2 py-1 rounded-lg ${st[1]}">${st[0]}</span></div></div>`; }).join('');
+    return `<div class="space-y-3"><div>${back}</div><div class="flex items-center justify-between gap-2"><h3 class="font-black text-xl text-white">Fakturakladder</h3><button type="button" data-act="inv-new" class="brand-orange text-white px-4 py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-plus mr-1"></i>Ny kladde</button></div>` +
+        `<p class="text-xs text-gray-400">Kladden samler timer og materialer fra en ${esc(placeW())}. Du henter den som fil, og regnskabssystemet laver selve fakturaen.</p>` +
+        (FK.msg ? `<p class="text-xs text-red-300">${esc(FK.msg)}</p>` : '') + (!FK.loaded ? '<p class="text-sm text-gray-400 py-6 text-center">Henter…</p>' : rows || '<p class="text-sm text-gray-400 py-8 text-center">Ingen fakturakladder endnu.</p>') + `</div>`;
+}
+function invNewDraft() {
+    const d = new Date(), first = new Date(d.getFullYear(), d.getMonth() - 1, 1), last = new Date(d.getFullYear(), d.getMonth(), 0);
+    return { id: null, status: 'kladde', project_id: S.currentProject || '', customer_id: '', invoice_date: fmtDate(d), due_date: '', reference: '', note: '', period_from: fmtDate(first), period_to: fmtDate(last), lines: [], opt: { timer: true, mat: true, byUser: true }, built: false };
+}
+function invSetProject(pid) { const D = FK.cur, p = proj(pid); D.project_id = pid; if (p && p.customer_id) D.customer_id = p.customer_id; if (p && !D.reference) D.reference = [p.case_number, p.name].filter(Boolean).join(' – '); invDue(); kuRender(); }
+function invDue() { const D = FK.cur, c = KU.rows.find(x => x.id === D.customer_id), n = c && c.payment_days != null ? c.payment_days : 30; if (D.invoice_date) D.due_date = fmtDate(addDays(parseDate(D.invoice_date), n)); }
+async function invBuild() {
+    const D = FK.cur; if (!D.project_id) return toast('Vælg først en ' + placeW() + '.', 'info');
+    if (!D.period_from || !D.period_to || D.period_from > D.period_to) return toast('Vælg en periode, hvor "fra" ligger før "til".', 'info');
+    FK.busy = true; FK.msg = ''; kuRender();
+    try {
+        const lines = [];
+        if (D.opt.timer) {
+            const r = await sb.from('time_entries').select('work_date,user_id,hours,is_extra,notes').eq('project_id', D.project_id).gte('work_date', D.period_from).lte('work_date', D.period_to).order('work_date').limit(5000); if (r.error) throw r.error;
+            const grp = new Map();
+            (r.data || []).forEach(t => { const k = (t.is_extra ? 'x' : 't') + '|' + (D.opt.byUser ? t.user_id : ''); const g = grp.get(k) || { extra: !!t.is_extra, u: D.opt.byUser ? t.user_id : null, h: 0, rows: [] }; g.h += Number(t.hours) || 0; g.rows.push({ d: t.work_date, u: userName(t.user_id), h: invNum(t.hours), n: t.notes || '' }); grp.set(k, g); });
+            [...grp.values()].sort((a, b) => (a.extra - b.extra) || String(a.u ? userName(a.u) : '').localeCompare(String(b.u ? userName(b.u) : ''), 'da')).forEach(g => lines.push({ kind: g.extra ? 'ekstra' : 'timer', text: (g.extra ? 'Ekstraarbejde, timer' : 'Timer') + (g.u ? ' – ' + userName(g.u) : ''), qty: invNum(g.h), unit: 't', item_no: '', unit_price: null, line_date: null, detail: { rows: g.rows } }));
+        }
+        if (D.opt.mat) {
+            const r = await sb.from('material_usage').select('name,qty,unit,item_no,used_on').eq('project_id', D.project_id).gte('used_on', D.period_from).lte('used_on', D.period_to).order('used_on').limit(5000); if (r.error) throw r.error;
+            const grp = new Map();
+            (r.data || []).forEach(m => { const k = [m.name, m.unit || '', m.item_no || ''].join('|').toLowerCase(); const g = grp.get(k) || { name: m.name, unit: m.unit || 'stk', item_no: m.item_no || '', q: 0, rows: [] }; g.q += Number(m.qty) || 0; g.rows.push({ d: m.used_on, q: invNum(m.qty) }); grp.set(k, g); });
+            [...grp.values()].sort((a, b) => a.name.localeCompare(b.name, 'da')).forEach(g => lines.push({ kind: 'materiale', text: g.name, qty: invNum(g.q), unit: g.unit, item_no: g.item_no, unit_price: null, line_date: null, detail: { rows: g.rows } }));
+        }
+        // allerede eksporteret for samme sag og periode?
+        const ov = await sb.from('invoices').select('id,period_from,period_to,status').eq('project_id', D.project_id).eq('status', 'eksporteret').lte('period_from', D.period_to).gte('period_to', D.period_from).limit(5);
+        D.overlap = ov && !ov.error ? (ov.data || []).filter(x => x.id !== D.id).length : 0;
+        D.lines = lines; D.built = true; FK.busy = false; kuRender();
+        if (!lines.length) toast('Der er ingen timer eller materialer i perioden.', 'info');
+    } catch (e) { FK.busy = false; FK.msg = 'Timer og materialer kunne ikke hentes.'; kuRender(); fail(e); }
+}
+function invEditHtml() {
+    const D = FK.cur, st = INV_ST[D.status] || INV_ST.kladde, back = `<button type="button" data-act="inv-back" class="text-sky-300 text-sm font-bold px-1"><i class="fa-solid fa-chevron-left mr-1"></i>Kladder</button>`;
+    const projs = (S.projects || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'da')), custs = KU.rows.filter(c => c.status === 'aktiv').slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'da'));
+    const f = (k, lbl, type) => `<div><label class="lbl">${lbl}</label><input type="${type || 'text'}" class="inp" value="${esc(D[k] || '')}" onchange="invSet('${k}', this.value)"></div>`;
+    const chk = (k, lbl) => `<label class="flex items-center gap-2 text-sm text-gray-200"><input type="checkbox" ${D.opt[k] ? 'checked' : ''} onchange="FK.cur.opt.${k}=this.checked" class="w-5 h-5 accent-orange-500">${lbl}</label>`;
+    const cu = KU.rows.find(c => c.id === D.customer_id);
+    const lines = D.lines.map((l, i) => `<div class="bg-card border border-card rounded-xl p-2.5 space-y-1.5"><div class="flex items-start gap-2"><input class="inp flex-1 min-w-0" maxlength="300" value="${esc(l.text)}" onchange="invLine(${i},'text',this.value)"><button type="button" data-act="inv-del-line" data-i="${i}" class="text-gray-400 p-2" aria-label="Fjern linje"><i class="fa-solid fa-xmark"></i></button></div><div class="grid grid-cols-4 gap-1.5"><div><label class="lbl !text-[10px]">Antal</label><input class="inp" inputmode="decimal" value="${esc(String(l.qty).replace('.', ','))}" onchange="invLine(${i},'qty',this.value)"></div><div><label class="lbl !text-[10px]">Enhed</label><input class="inp" maxlength="20" value="${esc(l.unit || '')}" onchange="invLine(${i},'unit',this.value)"></div><div><label class="lbl !text-[10px]">Varenr.</label><input class="inp" maxlength="60" value="${esc(l.item_no || '')}" onchange="invLine(${i},'item_no',this.value)"></div><div><label class="lbl !text-[10px]">Pris</label><input class="inp" inputmode="decimal" placeholder="valgfri" value="${l.unit_price == null ? '' : esc(String(l.unit_price).replace('.', ','))}" onchange="invLine(${i},'unit_price',this.value)"></div></div></div>`).join('');
+    return `<div class="space-y-3"><div class="flex items-center justify-between gap-2">${back}<span class="text-[11px] font-black px-2 py-1 rounded-lg ${st[1]}">${st[0]}</span></div><h3 class="font-black text-xl text-white">${D.id ? 'Fakturakladde' : 'Ny fakturakladde'}</h3>` +
+        `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><div><label class="lbl">${esc(placeCap())}</label><select class="inp" onchange="invSetProject(this.value)"><option value="">Vælg …</option>${projs.map(p => `<option value="${esc(p.id)}" ${p.id === D.project_id ? 'selected' : ''}>${esc(projLabel(p))}</option>`).join('')}</select></div>` +
+        `<div><label class="lbl">Kunde</label><select class="inp" onchange="FK.cur.customer_id=this.value;invDue();kuRender()"><option value="">Vælg …</option>${custs.map(c => `<option value="${esc(c.id)}" ${c.id === D.customer_id ? 'selected' : ''}>${esc(c.name)}${c.ext_no ? ' (' + esc(c.ext_no) + ')' : ''}</option>`).join('')}</select>${cu && !cu.ext_no ? `<p class="text-[11px] text-amber-300 mt-1">Kunden mangler kundenr. fra regnskabssystemet. Tilføj det på kundekortet, så filen passer.</p>` : ''}</div>` +
+        `<div class="grid grid-cols-2 gap-2">${f('invoice_date', 'Fakturadato', 'date')}${f('due_date', 'Forfaldsdato', 'date')}</div>${f('reference', 'Reference / sag')}</div>` +
+        `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><p class="lbl !mb-0 text-orange-300">Hent fra ${esc(placeW())}en</p><div class="grid grid-cols-2 gap-2">${f('period_from', 'Fra', 'date')}${f('period_to', 'Til', 'date')}</div>${chk('timer', 'Timer')}${D.opt.timer ? chk('byUser', 'Én linje pr. medarbejder') : ''}${chk('mat', 'Materialer')}` +
+        `<button type="button" data-act="inv-build" ${FK.busy ? 'disabled' : ''} class="w-full bg-gray-800 border border-gray-600 text-gray-100 py-3 rounded-xl text-sm font-black disabled:opacity-50">${FK.busy ? 'Henter …' : D.built ? 'Hent igen (erstatter linjerne)' : 'Hent timer og materialer'}</button>` +
+        (D.overlap ? `<p class="text-xs text-amber-300 font-bold">Obs: der findes allerede en eksporteret kladde for denne ${esc(placeW())} i perioden. Tjek, at I ikke fakturerer det samme to gange.</p>` : '') + `</div>` +
+        (FK.msg ? `<p class="text-xs text-red-300">${esc(FK.msg)}</p>` : '') +
+        `<div class="space-y-2"><div class="flex items-center justify-between"><p class="lbl !mb-0">Linjer (${D.lines.length})</p><button type="button" data-act="inv-add-line" class="text-sky-300 text-xs font-black">+ Tilføj linje</button></div>${lines || '<p class="text-sm text-gray-400 text-center py-3">Ingen linjer endnu.</p>'}</div>` +
+        `<div><label class="lbl">Note til regnskab (valgfri)</label><textarea class="inp" rows="2" maxlength="2000" onchange="invSet('note', this.value)">${esc(D.note || '')}</textarea></div>` +
+        `<button type="button" data-act="inv-save" class="w-full brand-orange text-white py-4 rounded-xl text-base font-black"><i class="fa-solid fa-floppy-disk mr-2"></i>Gem kladde</button>` +
+        (D.lines.length ? `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="inv-csv" class="bg-emerald-700 text-white py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-file-csv mr-1.5"></i>Fil til regnskab</button><button type="button" data-act="inv-pdf" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-file-pdf mr-1.5"></i>Specifikation</button></div>` : '') +
+        (D.id ? `<div class="grid grid-cols-2 gap-2">${D.status === 'kladde' ? `<button type="button" data-act="inv-state" data-s="klar" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-sm font-bold">Markér klar</button>` : `<button type="button" data-act="inv-state" data-s="kladde" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-sm font-bold">Tilbage til kladde</button>`}<button type="button" data-act="inv-del" class="text-red-300 text-sm font-bold py-3">Slet kladde</button></div>` : '') + `</div>`;
+}
+function invSet(k, v) { FK.cur[k] = v; if (k === 'invoice_date') { invDue(); kuRender(); } }
+function invLine(i, k, v) { const l = FK.cur.lines[i]; if (!l) return; if (k === 'qty') { const n = parseFloat(String(v).replace(',', '.')); l.qty = isFinite(n) ? n : 0; } else if (k === 'unit_price') { const n = parseFloat(String(v).replace(',', '.')); l.unit_price = v === '' || !isFinite(n) ? null : n; } else l[k] = String(v).trim(); }
+async function invSave(quiet) {
+    const D = FK.cur; if (!D) return false;
+    if (!D.customer_id) { toast('Vælg en kunde.', 'info'); return false; }
+    if (!D.lines.length) { toast('Hent eller tilføj mindst én linje.', 'info'); return false; }
+    if (D.lines.some(l => !String(l.text || '').trim())) { toast('Alle linjer skal have en tekst.', 'info'); return false; }
+    try {
+        const head = { company_id: S.profile.company_id, project_id: D.project_id || null, customer_id: D.customer_id, status: D.status, invoice_date: D.invoice_date || fmtDate(new Date()), due_date: D.due_date || null, reference: D.reference || null, note: D.note || null, period_from: D.period_from || null, period_to: D.period_to || null, exported_at: D.exported_at || null, updated_at: new Date().toISOString() };
+        let r;
+        if (D.id) r = await sb.from('invoices').update(head).eq('id', D.id).select().single(); else r = await sb.from('invoices').insert(head).select().single();
+        if (r.error) throw r.error; const v = r.data; D.id = v.id;
+        if (D.id) { const dl = await sb.from('invoice_lines').delete().eq('invoice_id', D.id); if (dl.error) throw dl.error; }
+        const rows = D.lines.map((l, i) => ({ invoice_id: D.id, company_id: S.profile.company_id, sort: i, kind: l.kind || 'fri', text: String(l.text).slice(0, 300), qty: invNum(l.qty), unit: l.unit || null, item_no: l.item_no || null, unit_price: l.unit_price == null ? null : l.unit_price, line_date: l.line_date || null, detail: l.detail || null }));
+        const il = await sb.from('invoice_lines').insert(rows); if (il.error) throw il.error;
+        const ix = FK.list.findIndex(x => x.id === v.id); if (ix >= 0) FK.list[ix] = v; else FK.list.unshift(v);
+        if (!quiet) toast('Kladden er gemt', 'ok'); return true;
+    } catch (e) { fail(e); return false; }
+}
+async function invOpen(id) {
+    const v = FK.list.find(x => x.id === id); if (!v) return;
+    const r = await sb.from('invoice_lines').select('*').eq('invoice_id', id).order('sort'); if (r.error) return fail(r.error);
+    FK.cur = Object.assign({}, v, { lines: (r.data || []).map(l => ({ kind: l.kind, text: l.text, qty: Number(l.qty), unit: l.unit || '', item_no: l.item_no || '', unit_price: l.unit_price == null ? null : Number(l.unit_price), line_date: l.line_date, detail: l.detail })), opt: { timer: true, mat: true, byUser: true }, built: true, overlap: 0 });
+    KU.view = 'invedit'; kuRender();
+}
+function invCsvText() {
+    const D = FK.cur, c = KU.rows.find(x => x.id === D.customer_id) || {}, p = proj(D.project_id) || {};
+    const head = ['Kundenr.', 'Kundenavn', 'CVR', 'EAN', 'Faktura-mail', 'Fakturadato', 'Forfaldsdato', 'Reference', 'Sag', 'Linje', 'Beskrivelse', 'Antal', 'Enhed', 'Varenr.', 'Enhedspris', 'Type'];
+    const num = n => n == null || n === '' ? '' : String(invNum(n)).replace('.', ',');
+    const rows = D.lines.map((l, i) => [c.ext_no || '', c.name || '', c.cvr || '', c.ean || '', c.billing_email || c.email || '', D.invoice_date || '', D.due_date || '', D.reference || '', [p.case_number, p.name].filter(Boolean).join(' – '), i + 1, l.text, num(l.qty), l.unit || '', l.item_no || '', num(l.unit_price), l.kind]);
+    return csvOf(head, rows);
+}
+async function invCsv() {
+    const D = FK.cur; if (!D.customer_id) return toast('Vælg en kunde.', 'info');
+    if (!(await invSave(true))) return;
+    const c = KU.rows.find(x => x.id === D.customer_id) || {};
+    saveBytes(new TextEncoder().encode(invCsvText()), 'text/csv', 'UniSjak_Fakturagrundlag_' + safeName(c.name || 'kunde') + '_' + fmtDate(new Date()) + '.csv');
+    const r = await sb.from('invoices').update({ status: 'eksporteret', exported_at: new Date().toISOString() }).eq('id', D.id).select().single();
+    if (!r.error) { D.status = 'eksporteret'; D.exported_at = r.data.exported_at; const ix = FK.list.findIndex(x => x.id === D.id); if (ix >= 0) FK.list[ix] = r.data; kuRender(); }
+    toast('Filen er hentet. Importér den i regnskabssystemet.', 'ok');
+}
+async function invPdf() {
+    const D = FK.cur, c = KU.rows.find(x => x.id === D.customer_id) || {}, pr = proj(D.project_id);
+    const doc = newReport({ company: reportCompany(), title: 'Fakturagrundlag', sub: (c.name || '') + (pr ? ' · ' + projLabel(pr) : ''), sub2: (D.period_from ? 'Periode ' + dkFull(D.period_from) + '–' + dkFull(D.period_to) : '') + (D.reference ? ' · ' + D.reference : '') }, false);
+    doc.table([{ title: 'Beskrivelse', w: 270 }, { title: 'Antal', w: 60, align: 'right' }, { title: 'Enhed', w: 50 }, { title: 'Varenr.', w: 75 }, { title: 'Pris', w: 68, align: 'right' }],
+        D.lines.map(l => [l.text, { t: hFmt(l.qty), bold: true }, l.unit || '', l.item_no || '', l.unit_price == null ? '' : hFmt(l.unit_price)]));
+    for (const l of D.lines) {
+        const rows = l.detail && l.detail.rows; if (!rows || !rows.length) continue;
+        doc.y += 8; doc.ensure(40); doc.text(doc.margin, doc.y, String(l.text).slice(0, 90), { size: 10, bold: true }); doc.y += 14;
+        if (l.kind === 'materiale') doc.table([{ title: 'Dato', w: 120 }, { title: 'Antal', w: 100, align: 'right' }], rows.map(r => [dkFull(r.d), hFmt(r.q) + ' ' + (l.unit || '')]));
+        else doc.table([{ title: 'Dato', w: 80 }, { title: 'Medarbejder', w: 130 }, { title: 'Timer', w: 60, align: 'right' }, { title: 'Note', w: 253 }], rows.map(r => [dkFull(r.d), r.u || '', hFmt(r.h), String(r.n || '').slice(0, 120)]));
+    }
+    saveBytes(doc.build(), 'application/pdf', 'UniSjak_Fakturaspecifikation_' + safeName(c.name || 'kunde') + '_' + fmtDate(new Date()) + '.pdf');
 }
 
 /* ---- MATERIALEFORBRUG: hvad er brugt på sagen (uden priser) – hurtigvalg, stemme, følgeseddel, eksport ---- */
@@ -12316,6 +12526,23 @@ async function handleAct(act, el) {
         case 'ku-save': return kuSave();
         case 'ku-del': return kuDel();
         case 'ku-csv': return kuCsv();
+        case 'ku-home': KU.view = ''; return kuRender();
+        case 'ku-import': KI.head = []; KI.rows = []; KI.msg = ''; KU.view = 'import'; return kuRender();
+        case 'ki-paste': return kiPaste();
+        case 'ki-reset': KI.head = []; KI.rows = []; KI.msg = ''; return kuRender();
+        case 'ki-go': return kiGo();
+        case 'inv-list': if (!invOn()) return; KU.view = 'invlist'; kuRender(); return invLoad();
+        case 'inv-back': KU.view = 'invlist'; return kuRender();
+        case 'inv-new': FK.cur = invNewDraft(); FK.msg = ''; KU.view = 'invedit'; return kuRender();
+        case 'inv-open': return invOpen(d.id);
+        case 'inv-build': return invBuild();
+        case 'inv-add-line': FK.cur.lines.push({ kind: 'fri', text: '', qty: 1, unit: 'stk', item_no: '', unit_price: null }); return kuRender();
+        case 'inv-del-line': FK.cur.lines.splice(+d.i, 1); return kuRender();
+        case 'inv-save': if (await invSave()) kuRender(); return;
+        case 'inv-csv': return invCsv();
+        case 'inv-pdf': return invPdf();
+        case 'inv-state': { if (!(await invSave(true))) return; const r = await sb.from('invoices').update({ status: d.s }).eq('id', FK.cur.id).select().single(); if (r.error) return fail(r.error); FK.cur.status = d.s; const ix = FK.list.findIndex(x => x.id === r.data.id); if (ix >= 0) FK.list[ix] = r.data; return kuRender(); }
+        case 'inv-del': { if (!confirm('Slet kladden? Det kan ikke fortrydes.')) return; const r = await sb.from('invoices').delete().eq('id', FK.cur.id); if (r.error) return fail(r.error); FK.list = FK.list.filter(x => x.id !== FK.cur.id); FK.cur = null; KU.view = 'invlist'; return kuRender(); }
         case 'mu-add': return muAdd();
         case 'mu-fav': { const f = MU.favs[+d.i]; if (!f) return; muRead(); MU.draft.push({ name: f.name, qty: 1, unit: f.unit || 'stk', source: 'manuel', on: true }); renderMatUse(true); const R = muRoot(), q = R && R.querySelector('[data-mu-q="' + (MU.draft.length - 1) + '"]'); if (q) { q.focus(); q.select(); } return; }
         case 'mu-clear': MU.draft = []; MU.supplier = ''; MU.err = ''; return renderMatUse(true);
