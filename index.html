@@ -14266,7 +14266,7 @@ async function mapShare() {
     try { await navigator.clipboard.writeText(url); toast('Link kopieret. Send det til kollegaen.', 'ok'); } catch (e) { window.prompt('Kopiér linket:', url); }
 }
 /* ---- Måling og markering på kortet: Måle (alle), Pil / Cirkel / Tekst (admin; gemmes og ses af holdet; kommer med på print) ---- */
-const MK = { tool: null, color: '#E11D48', pts: [], list: [], layer: null, tmp: null, missing: false, text: '' };
+const MK = { hide: false, tool: null, color: '#E11D48', pts: [], list: [], layer: null, tmp: null, missing: false, text: '' };
 const MK_COL = ['#E11D48', '#2563EB', '#111827', '#EAB308', '#16A34A'];
 const mkLL = p => [-p[1], p[0]];
 async function mapMarksLoad(m) {
@@ -14285,6 +14285,7 @@ function mkLayerFor(k) {
 }
 function mkRedraw() {
     if (!MK.layer) return; MK.layer.clearLayers();
+    if (MK.hide) return;
     MK.list.forEach(k => { const l = mkLayerFor(k); if (l) l.addTo(MK.layer); });
 }
 async function mkDelete(id) {
@@ -14310,8 +14311,21 @@ function mkTemp() {
         L.circleMarker(mkLL(P[0]), { radius: 6, color: '#fff', weight: 2, fillColor: col, fillOpacity: 1 }).addTo(MK.tmp);
     }
 }
+function mkHideToggle() {
+    MK.hide = !MK.hide; mkRedraw();
+    const b = document.querySelector('#map-tools [data-mt="hide"]'); if (b) { b.innerHTML = '<i class="fa-solid ' + (MK.hide ? 'fa-eye' : 'fa-eye-slash') + '"></i>'; b.title = MK.hide ? 'Vis markeringer' : 'Skjul markeringer'; b.setAttribute('aria-label', b.title); b.style.background = MK.hide ? '#12233F' : '#fff'; b.style.color = MK.hide ? '#fff' : '#12233F'; }
+    toast(MK.hide ? 'Markeringerne er skjult. De er ikke slettet.' : 'Markeringerne vises igen.', 'info');
+}
+async function mkClearAll() {
+    const m = mapCur(); if (!m || !mapMgr()) return; if (!MK.list.length) return toast('Der er ingen markeringer at fjerne.', 'info');
+    if (!confirm('Fjern alle ' + MK.list.length + ' markeringer (pile, cirkler og tekster) på denne tegning? Det kan ikke fortrydes. Vil du bare have dem væk et øjeblik, så tryk på øjet i stedet.')) return;
+    const r = await sb.from('site_map_marks').delete().eq('map_id', m.id); if (r.error) return fail(r.error);
+    MK.list = []; mkRedraw(); toast('Alle markeringer er fjernet.', 'ok');
+}
 function mkTool(t) {
     if (t === 'share') return mapShare();
+    if (t === 'hide') return mkHideToggle();
+    if (t === 'clear') return mkClearAll();
     if (MK.tool === t) t = null; MK.tool = t; MK.pts = []; if (MK.tmp) MK.tmp.clearLayers();
     document.querySelectorAll('#map-tools [data-mt]').forEach(b => { const on = b.dataset.mt === t; b.style.background = on ? '#FF5500' : '#fff'; b.style.color = on ? '#fff' : '#12233F'; });
     const tx = $('map-tool-text'); if (tx) tx.style.display = t === 'text' ? 'block' : 'none';
@@ -14346,7 +14360,7 @@ function mapMarksInit(m, map, el, vec) {
     const mgr = mapMgr() && !MK.missing, d = document.createElement('div'); d.id = 'map-tools';
     d.style.cssText = 'pointer-events:none;position:absolute;top:' + (vec ? 64 : 10) + 'px;left:' + (isTouchDevice() ? 10 : 56) + 'px;z-index:1000;max-width:calc(100% - 20px)';
     const bt = (k, ic, lb) => `<button type="button" data-mt="${k}" aria-label="${lb}" title="${lb}" onclick="mkTool('${k}')" style="pointer-events:auto;width:46px;height:46px;border-radius:12px;background:#fff;border:2px solid rgba(0,0,0,.25);color:#12233F;font-size:18px"><i class="fa-solid ${ic}"></i></button>`;
-    d.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap">${bt('mal', 'fa-ruler', 'Måle afstand')}${bt('share', 'fa-link', 'Del visning')}${mgr && vec ? bt('prog', 'fa-road', 'Fremdrift: markér lavede strækninger') : ''}${mgr ? bt('arrow', 'fa-arrow-up-right-dots', 'Pil') + bt('circle', 'fa-circle-notch', 'Cirkel') + bt('text', 'fa-font', 'Tekst') + bt('del', 'fa-eraser', 'Slet markering') + `<button type="button" id="map-tool-col" aria-label="Farve" onclick="mkColor()" style="pointer-events:auto;width:46px;height:46px;border-radius:12px;background:#fff;border:2px solid rgba(0,0,0,.25);color:${MK.color};font-size:22px"><i class="fa-solid fa-circle"></i></button>` : ''}</div>` +
+    d.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap">${bt('mal', 'fa-ruler', 'Måle afstand')}${bt('share', 'fa-link', 'Del visning')}${bt('hide', MK.hide ? 'fa-eye' : 'fa-eye-slash', MK.hide ? 'Vis markeringer' : 'Skjul markeringer')}${mgr && vec ? bt('prog', 'fa-road', 'Fremdrift: markér lavede strækninger') : ''}${mgr ? bt('arrow', 'fa-arrow-up-right-dots', 'Pil') + bt('circle', 'fa-circle-notch', 'Cirkel') + bt('text', 'fa-font', 'Tekst') + bt('del', 'fa-eraser', 'Slet markering') + bt('clear', 'fa-trash-can', 'Fjern alle markeringer') + `<button type="button" id="map-tool-col" aria-label="Farve" onclick="mkColor()" style="pointer-events:auto;width:46px;height:46px;border-radius:12px;background:#fff;border:2px solid rgba(0,0,0,.25);color:${MK.color};font-size:22px"><i class="fa-solid fa-circle"></i></button>` : ''}</div>` +
         `<input id="map-tool-text" maxlength="60" placeholder="Tekst på kortet" style="pointer-events:auto;display:none;margin-top:6px;width:100%;box-sizing:border-box;background:#fff;border:2px solid rgba(0,0,0,.25);border-radius:10px;padding:10px 12px;font:700 15px system-ui;color:#12233F"><div id="map-tool-hint" style="display:none;margin-top:6px;background:rgba(15,23,42,.92);color:#fff;border-radius:10px;padding:8px 10px;font:700 12px system-ui"></div>`;
     par.appendChild(d); if (window.L && L.DomEvent) { L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); }
     {   // værktøjerne gemmes bag én lille knap (på mobil som standard; på pc husker den valget)
@@ -14366,6 +14380,7 @@ function mapMarksInit(m, map, el, vec) {
     map.on('click', mkClick); mkRedraw();
 }
 function mapMarkPrint(doc, A, b, sx) {
+    if (MK.hide) return;
     const H = doc.H, f = v => v.toFixed(2), X = v => b.x + (v - A.x0) * sx, Y = v => H - (b.y + (v - A.y0) * sx), ops = doc.cur.ops;
     const rgb = c => { const m = /^#?([0-9a-f]{6})$/i.exec(c || ''); const n = m ? parseInt(m[1], 16) : 0xE11D48; return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => (v / 255).toFixed(3)).join(' '); };
     ops.push('q ' + f(b.x) + ' ' + f(H - b.y - b.h) + ' ' + f(b.w) + ' ' + f(b.h) + ' re W n 1 J 1 j');
@@ -15153,6 +15168,45 @@ async function mapLinkVersion(oldId, row) {   // den nye tegning afløser den ga
     const a = await sb.from('site_maps').update(patch).eq('id', row.id).select().single(); if (a.error) throw a.error; Object.assign(row, a.data);
     const b = await sb.from('site_maps').update({ archived_at: new Date().toISOString() }).eq('id', oldId).select().single(); if (b.error) throw b.error;
     MP.list = MP.list.filter(x => x.id !== oldId); MP.arch = (MP.arch || []).concat([b.data]);
+    try { const n = await mapCarryOver(old, row); if (n) toast(n, 'ok'); } catch (e) { console.error('carry', e); }
+}
+async function mapFeatOf(m) {
+    if (!m || !m.tiles || !m.tiles.feat) return null;
+    try { const dl = await sb.storage.from(MB).download(m.tiles.base + m.tiles.feat); if (dl.error || !dl.data) return null; return vecParse(JSON.parse(await dl.data.text())); } catch (e) { return null; }
+}
+async function mapCarryOver(oldM, newM) {   // markeringer, lavede strækninger og planlagte strækninger følger med til den nye version
+    const [Fo, Fn] = await Promise.all([mapFeatOf(oldM), mapFeatOf(newM)]), vec = !!(Fo && Fn && (!Fo.crs || !Fn.crs || Fo.crs === Fn.crs));
+    let pt = p => p, sc = 1;
+    if (vec) {   // punkt via verdenskoordinater: virker også når målestok eller tegnestørrelse er ændret
+        pt = q => [Math.round(((Fo.ox + q[0] / Fo.k) - Fn.ox) * Fn.k * 10) / 10, Math.round((Fn.H - ((Fo.oy + (Fo.H - q[1]) / Fo.k) - Fn.oy) * Fn.k) * 10) / 10]; sc = Fn.k / Fo.k;
+    } else if (!(oldM.width === newM.width && oldM.height === newM.height)) return '';
+    const co = mapCompanyId(), pj = mapProjectId(); let nm = 0, np = 0, nl = 0, lost = 0;
+    const mr = await sb.from('site_map_marks').select('kind,data,color').eq('map_id', oldM.id).limit(5000);
+    if (!mr.error && (mr.data || []).length) {
+        const rows = mr.data.map(k => { const d = k.data || {}, o = {};
+            if (d.a && d.b) { o.a = pt(d.a); o.b = pt(d.b); } else if (d.c) { o.c = pt(d.c); o.r = Math.round((d.r || 0) * sc * 10) / 10; } else if (d.p) { o.p = pt(d.p); o.t = d.t; } else return null;
+            return { company_id: co, project_id: pj, map_id: newM.id, kind: k.kind, data: o, color: k.color }; }).filter(Boolean);
+        for (let a = 0; a < rows.length; a += 500) { const r = await sb.from('site_map_marks').insert(rows.slice(a, a + 500)); if (r.error) throw r.error; }
+        nm = rows.length;
+    }
+    if (vec) {
+        const so = vecSigs(Fo), sn = vecSigs(Fn), at = new Map(); sn.forEach((h, i) => { const a = at.get(h) || []; a.push(i); at.set(h, a); });
+        const used = new Set(), toNew = new Map(); so.forEach((h, i) => { const a = at.get(h); if (!a) return; const j = a.find(x => !used.has(x)); if (j != null) { used.add(j); toNew.set(i, j); } });
+        const pr = await sb.from('site_map_progress').select('item').eq('map_id', oldM.id).limit(20000);
+        if (!pr.error && (pr.data || []).length) {
+            const rows = []; pr.data.forEach(x => { const j = toNew.get(x.item); if (j != null) rows.push({ company_id: co, project_id: pj, map_id: newM.id, item: j }); else lost++; });
+            for (let a = 0; a < rows.length; a += 500) { const r = await sb.from('site_map_progress').insert(rows.slice(a, a + 500)); if (r.error) throw r.error; }
+            np = rows.length;
+        }
+        const pc = await sb.from('plan_cells').select('id,map_items,map_pos').eq('map_id', oldM.id).gte('work_date', fmtDate(new Date())).limit(2000);
+        if (!pc.error) for (const c of (pc.data || [])) {
+            const its = (Array.isArray(c.map_items) ? c.map_items : []).map(i => toNew.get(i)).filter(i => i != null), patch = { map_id: newM.id, map_items: its };
+            if (c.map_pos && c.map_pos.x != null) { const q = pt([c.map_pos.x, c.map_pos.y]); patch.map_pos = { x: q[0], y: q[1] }; }
+            const r = await sb.from('plan_cells').update(patch).eq('id', c.id); if (!r.error) nl++;
+        }
+    }
+    const bits = []; if (nm) bits.push(nm + ' markeringer'); if (np) bits.push(np + ' lavede strækninger'); if (nl) bits.push(nl + ' planlagte strækninger');
+    return bits.length ? bits.join(', ') + ' fulgte med til den nye version' + (lost ? ' (' + lost + ' lavede strækninger er ændret og følger ikke med)' : '') + '.' : '';
 }
 async function mapUpload() {
     if (MP.busy || !mapMgr() || !mapProjectId()) return;
