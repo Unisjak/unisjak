@@ -2234,7 +2234,7 @@ async function loadCore() {
     const bad = r.find(x => x.error);
     if (bad) throw bad.error;
     S.company = r[0].data;
-    S.projects = r[1].data || [];
+    S.projects = (r[1].data || []).filter(x => x.kind !== 'projekt');
     S.members = r[2].data || [];
     { const allP = r[3].data || []; S.profiles = allP.filter(x => !x.company_id || x.company_id === cid); S.extProfiles = allP.filter(x => x.company_id && x.company_id !== cid); }
     S.approvals = r[4].data || [];
@@ -2269,7 +2269,7 @@ function tilsynMask(p) {   // bygherren ser først 'afsluttet', når admin har s
     if (!p || p.tilsyn_sent_at || (!p.dev_closed_at && !p.safety_closed_at)) return p;
     return Object.assign({}, p, { dev_closed_at: null, dev_closed_by: null, dev_close_note: null, safety_closed_at: null, safety_closed_by: null, safety_close_note: null });
 }
-function mergeRow(arr, row) { if (arr === S.photos && isTilsyn()) row = tilsynMask(row); const k = keyOf(row); const i = arr.findIndex(x => keyOf(x) === k); if (i >= 0) arr[i] = row; else arr.push(row); }
+function mergeRow(arr, row) { if (arr === S.projects && row && row.kind === 'projekt') return; if (arr === S.photos && isTilsyn()) row = tilsynMask(row); const k = keyOf(row); const i = arr.findIndex(x => keyOf(x) === k); if (i >= 0) arr[i] = row; else arr.push(row); }
 function dropRow(arr, row) { const k = keyOf(row); const i = arr.findIndex(x => keyOf(x) === k); if (i >= 0) arr.splice(i, 1); }
 
 async function ensureRange(kind, from, to) {
@@ -2499,7 +2499,7 @@ function renderTilsynStat() {
 }
 function renderAll() {
     try { uiSync(); } catch (e) { /* ignore */ }
-    [renderTilsynStat, renderChrome, renderProjectSelectors, renderKpis, renderMobOverview, renderPcOverview, renderPcTimersList, renderTimerTab, renderPayroll, renderPhotos, renderComp, renderSkov, renderTasks, renderMatUse, renderQuick, renderTeam, renderUgeplan, updateMaps]
+    [renderTilsynStat, bpRoundTick, renderChrome, renderProjectSelectors, renderKpis, renderMobOverview, renderPcOverview, renderPcTimersList, renderTimerTab, renderPayroll, renderPhotos, renderComp, renderSkov, renderTasks, renderMatUse, renderQuick, renderTeam, renderUgeplan, updateMaps]
         .forEach(f => { try { f(); } catch (e) { console.error(f.name, e); } });
 }
 
@@ -3393,7 +3393,7 @@ async function empCreate(sms) {
     } finally { btn.disabled = false; }
 }
 /* ---- Superadmin-Kontrolcenter: kunder (CRM), indbakke, kundeindstillinger (kun profiler med is_superadmin) ---- */
-const SA_MODULES = [['ks', 'KS / kvalitetssikring'], ['map', 'Byggepladskort'], ['safety', 'Sikkerhed (grøn/gul/rød)'], ['extra', 'Ekstraarbejde'], ['materials', 'Materialer'], ['time', 'Timer & stempling'], ['tasks', 'Opgaver'], ['plan', 'Planlægning'], ['kunder', 'Kunder (kundekartotek)'], ['conv', 'Beskeder'], ['voice', 'Indtaling (stemme)'], ['compact', 'Komprimeringskontrol (isotopmåler)'], ['website', 'Hjemmeside (tilvalg)'], ['invoice', 'Fakturagrundlag til regnskab (tilvalg)']];
+const SA_MODULES = [['ks', 'KS / kvalitetssikring'], ['map', 'Byggepladskort'], ['safety', 'Sikkerhed (grøn/gul/rød)'], ['extra', 'Ekstraarbejde'], ['materials', 'Materialer'], ['time', 'Timer & stempling'], ['tasks', 'Opgaver'], ['plan', 'Planlægning'], ['kunder', 'Kunder (kundekartotek)'], ['conv', 'Beskeder'], ['voice', 'Indtaling (stemme)'], ['compact', 'Komprimeringskontrol (isotopmåler)'], ['website', 'Hjemmeside (tilvalg)'], ['invoice', 'Fakturagrundlag til regnskab (tilvalg)'], ['projekter', 'Projekter og entrepriser (Bygherre, tilvalg)']];
 const SA_LABELS = [['sag', 'Sag (ental)'], ['sager', 'Sager (flertal)'], ['ks', 'KS'], ['opgaver', 'Opgaver']];
 const SA_STAGES = [['lead', 'Lead'], ['kontaktet', 'Kontaktet'], ['tilbud', 'Tilbud'], ['proeve', 'Prøve'], ['aktiv', 'Aktiv'], ['inaktiv', 'Inaktiv'], ['tabt', 'Tabt']];
 const SA_SEG = [['', 'Ikke valgt'], ['enkeltmand', 'Enkeltmand'], ['entreprenor', 'Entreprenør'], ['offentlig', 'Offentlig'], ['butik', 'Butik / restaurant'], ['andet', 'Andet']];
@@ -3995,7 +3995,7 @@ async function saToggleAllow(el) {
     S.sa.al = { cid: al.cid, keys: (r.data || []).map(t => t.key) };
     toast(el.checked ? 'Slået til for kunden.' : 'Slået fra for kunden.', 'ok');
 }
-const saModsHtml = m => SA_MODULES.filter(x => WEB_FEATURE || x[0] !== 'website').map(([k, t]) => `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl px-3 py-2.5 cursor-pointer"><span class="text-sm font-bold text-white">${t}</span><input type="checkbox" data-sa-mod="${k}" ${(k === 'compact' || k === 'website' || k === 'invoice' ? (m || {})[k] === true : (m || {})[k] !== false) ? 'checked' : ''} class="w-6 h-6 accent-orange-500"></label>`).join('');
+const saModsHtml = m => SA_MODULES.filter(x => WEB_FEATURE || x[0] !== 'website').map(([k, t]) => `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl px-3 py-2.5 cursor-pointer"><span class="text-sm font-bold text-white">${t}</span><input type="checkbox" data-sa-mod="${k}" ${(k === 'compact' || k === 'website' || k === 'invoice' || k === 'projekter' ? (m || {})[k] === true : (m || {})[k] !== false) ? 'checked' : ''} class="w-6 h-6 accent-orange-500"></label>`).join('');
 const saLabsHtml = l => SA_LABELS.map(([k, t]) => `<div><label class="lbl">${t}</label><input data-sa-lbl="${k}" maxlength="40" class="inp" value="${esc((l || {})[k] || '')}" placeholder="Standard"></div>`).join('');
 const SA_PKG = [['komplet', 'Udvidet', 'Alle funktioner: timer, KS, byggepladskort, materialer, opgaver, planlægning og beskeder'], ['standard', 'Standard', 'Timer og kvalitetssikring'], ['bygherre', 'Bygherre', 'Uden timer og løn'], ['skov', 'Skov', 'Afdelinger, kort og kontrol']];
 const saPkgOff = p => p === 'standard' ? PLAN_KOMPLET : p === 'bygherre' ? PLAN_FORS_OFF : p === 'skov' ? PLAN_SKOV_OFF : [];
@@ -4003,7 +4003,7 @@ const SA_INFO = [['address', 'Adresse', 160], ['zip', 'Postnr.', 10], ['city', '
 const saPkgSelect = cur => `<select data-sa-f="plan" class="inp" onchange="saPkgPick(this.value)">${SA_PKG.map(([k, t, d]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${t} – ${d}</option>`).join('')}</select>`;
 function saPkgPick(p) {      // pakken bestemmer, hvilke funktioner der er slået til (tilvalg ændres ikke)
     const off = saPkgOff(p), B = $('sa-main'); if (!B) return;
-    B.querySelectorAll('[data-sa-mod]').forEach(e => { const k = e.dataset.saMod; if (k === 'compact' || k === 'website' || k === 'voice' || k === 'invoice') return; e.checked = !off.includes(k); });
+    B.querySelectorAll('[data-sa-mod]').forEach(e => { const k = e.dataset.saMod; if (k === 'compact' || k === 'website' || k === 'voice' || k === 'invoice' || k === 'projekter') return; e.checked = !off.includes(k); });
 }
 const saInfoHtml = (i, withCvr) => {
     i = i || {};
@@ -4074,7 +4074,7 @@ function saMapHtml() {
 /* ---- Handlinger ---- */
 function saVals() {
     const B = $('sa-main'), f = n => { const e = B.querySelector('[data-sa-f="' + n + '"]'); return e ? e.value.trim() : ''; };
-    const modules = {}; B.querySelectorAll('[data-sa-mod]').forEach(e => { if (e.dataset.saMod === 'compact' || e.dataset.saMod === 'website' || e.dataset.saMod === 'invoice') { if (e.checked) modules[e.dataset.saMod] = true; } else if (!e.checked) modules[e.dataset.saMod] = false; });
+    const modules = {}; B.querySelectorAll('[data-sa-mod]').forEach(e => { if (e.dataset.saMod === 'compact' || e.dataset.saMod === 'website' || e.dataset.saMod === 'invoice' || e.dataset.saMod === 'projekter') { if (e.checked) modules[e.dataset.saMod] = true; } else if (!e.checked) modules[e.dataset.saMod] = false; });
     modules.plan = ['standard', 'bygherre', 'skov'].includes(f('plan')) ? f('plan') : 'komplet';
     const dp = Math.round(Number(f('discount'))), ap = Math.round(Number(f('agreed')));
     if (dp > 0 && dp <= 90) modules.discount_pct = dp;
@@ -4915,9 +4915,122 @@ async function savePass(el) {
 }
 
 /* ------------------------------ SAGER ------------------------------ */
+/* ---- BYGHERRE-PROJEKTER: projekt → entrepriser, overblik, tilsynsrunder, rapporter (tilvalg: modules.projekter) ---- */
+const projOn = () => planOf() === 'bygherre' && !!(S.company && S.company.modules && typeof S.company.modules === 'object' && S.company.modules.projekter === true);
+const BP = { rows: null, at: 0, busy: false, open: null, rounds: {}, msg: '' };
+async function bpLoad(force) {
+    if (BP.busy || !projOn() || !isManager()) return;
+    if (!force && BP.rows && Date.now() - BP.at < 20000) return;
+    BP.busy = true;
+    try { const r = await sb.rpc('bygherre_overview'); if (r.error) throw r.error; BP.rows = r.data || []; BP.msg = ''; }
+    catch (e) { console.error(e); BP.rows = BP.rows || []; BP.msg = 'Overblikket kunne ikke hentes.'; }
+    BP.at = Date.now(); BP.busy = false; scheduleRender();
+}
+const bpLight = r => (r.red > 0 || r.overdue > 0) ? ['bg-red-500', 'Rød'] : (r.open_dev > 0 || r.yellow > 0) ? ['bg-amber-400', 'Gul'] : ['bg-emerald-500', 'Grøn'];
+function bpSum(list) { const t = { open_dev: 0, red: 0, yellow: 0, overdue: 0, closed_30: 0, rounds_30: 0 }; list.forEach(r => { Object.keys(t).forEach(k => { t[k] += Number(r[k]) || 0; }); }); return t; }
+function bpChip(n, lbl, cls) { return n ? `<span class="${cls} px-2 py-1 rounded-lg text-[11px] font-black whitespace-nowrap">${n} ${lbl}</span>` : ''; }
+function bpEntHtml(r) {
+    const l = bpLight(r), open = BP.open === r.id, ent = (r.entreprenorer || []).join(', ');
+    let h = `<div class="rounded-2xl border ${open ? 'border-orange-500/60' : 'border-gray-800'} bg-gray-900/60 overflow-hidden"><button type="button" onclick="bpToggle('${esc(r.id)}')" class="w-full text-left px-4 py-3.5 flex items-center gap-3"><span class="w-4 h-4 rounded-full shrink-0 ${l[0]}" title="${l[1]}"></span><span class="min-w-0 flex-1"><span class="block font-black text-white truncate">${esc(r.name)}</span><span class="block text-[11px] text-gray-400 truncate">${ent ? esc(ent) : 'Ingen entreprenør endnu'}${r.oldest_open ? ' · ældste åbne ' + dkFull(r.oldest_open) : ''}</span></span>` +
+        `<span class="flex flex-wrap justify-end gap-1 max-w-[46%]">${bpChip(r.red, 'røde', 'bg-red-600 text-white')}${bpChip(r.yellow, 'gule', 'bg-amber-400 text-gray-950')}${bpChip(r.open_dev, 'mangler', 'bg-gray-700 text-gray-100')}${bpChip(r.overdue, 'over frist', 'bg-red-950 text-red-200 border border-red-700')}</span></button>`;
+    if (open) {
+        const rn = BP.rounds[r.id], act = S.round && S.round.project_id === r.id;
+        h += `<div class="px-4 pb-4 space-y-2 border-t border-gray-800 pt-3"><div class="grid grid-cols-2 gap-2"><button type="button" onclick="bgOpenHouse('${esc(r.id)}')" class="bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl text-sm font-black"><i class="fa-solid fa-camera mr-1.5"></i>Åbn KS</button>` +
+            (act ? `<button type="button" onclick="bpRoundEnd()" class="bg-red-700 text-white py-3.5 rounded-xl text-sm font-black"><i class="fa-solid fa-flag-checkered mr-1.5"></i>Afslut runde</button>` : `<button type="button" onclick="bpRoundStart('${esc(r.id)}')" class="brand-orange text-white py-3.5 rounded-xl text-sm font-black"><i class="fa-solid fa-route mr-1.5"></i>Start tilsynsrunde</button>`) + `</div>` +
+            (isAdmin() || S.profile.role === 'projektchef' || S.profile.role === 'projektleder' ? `<button type="button" onclick="shareInvite('${esc(r.id)}')" class="w-full bg-gray-800 border border-gray-700 text-sky-300 py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-user-plus mr-1.5"></i>Inviter entreprenør med kode</button>` : '') +
+            `<p class="text-[11px] font-black text-gray-400">Tilsynsrunder</p>` +
+            (rn == null ? '<p class="text-xs text-gray-500">Henter …</p>' : rn.length ? rn.map(x => `<div class="flex items-center gap-2 bg-gray-950/50 rounded-xl px-3 py-2"><div class="min-w-0 flex-1"><p class="text-sm font-bold text-white truncate">${esc(x.title)}</p><p class="text-[11px] text-gray-400">${dkFull(String(x.started_at).slice(0, 10))} · ${S.photos.filter(p => p.round_id === x.id).length} punkter${x.ended_at ? '' : ' · i gang'}</p></div><button type="button" onclick="bpRoundPdf('${esc(x.id)}')" class="shrink-0 text-sky-300 text-xs font-black px-2 py-2">Rapport</button></div>`).join('') : '<p class="text-xs text-gray-500">Ingen runder endnu.</p>') + `</div>`;
+    }
+    return h + `</div>`;
+}
+function bpHtml() {
+    bpLoad();
+    const rows = BP.rows || [], prj = rows.filter(r => r.kind === 'projekt'), ents = rows.filter(r => r.kind === 'entreprise');
+    let h = `<div class="space-y-4">`;
+    if (BP.msg) h += `<p class="text-xs text-red-300">${esc(BP.msg)}</p>`;
+    if (!prj.length) h += `<div class="bg-card border border-card rounded-3xl p-5 space-y-3"><p class="font-black text-white text-lg">Opret jeres første projekt</p><p class="text-sm text-gray-300">Et projekt samler entrepriserne, fx hele motorvejsudvidelsen. Entrepriserne oprettes bagefter under projektet.</p><input id="bp-np" class="inp" maxlength="120" placeholder="Fx E45 Kolding, udvidelse"><button type="button" onclick="bpNewProject()" class="w-full brand-orange text-white py-4 rounded-xl text-base font-black">Opret projekt</button></div>`;
+    prj.forEach(p => {
+        const kids = ents.filter(e => e.parent_id === p.id), t = bpSum(kids);
+        h += `<div class="bg-card border border-card rounded-3xl p-4 sm:p-5 space-y-3"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-[11px] text-gray-400 font-bold">Projekt</p><p class="text-xl font-black text-white truncate">${esc(p.name)}</p></div><button type="button" onclick="bpReportPdf('${esc(p.id)}')" class="shrink-0 bg-gray-800 border border-gray-700 text-gray-100 px-3 py-2.5 rounded-xl text-xs font-black"><i class="fa-solid fa-file-pdf mr-1"></i>Rapport</button></div>` +
+            `<div class="grid grid-cols-4 gap-2 text-center">${[[t.red, 'Røde', 'text-red-400'], [t.yellow, 'Gule', 'text-amber-300'], [t.open_dev, 'Mangler', 'text-white'], [t.overdue, 'Over frist', 'text-red-300']].map(x => `<div class="bg-gray-900/60 rounded-xl py-2.5"><p class="text-2xl font-black ${x[2]}">${x[0]}</p><p class="text-[10px] text-gray-400 font-bold">${x[1]}</p></div>`).join('')}</div>` +
+            (kids.length ? `<div class="space-y-2">${kids.map(bpEntHtml).join('')}</div>` : '<p class="text-sm text-gray-400">Ingen entrepriser endnu.</p>') +
+            `<div class="flex gap-2"><input id="bp-ne-${esc(p.id)}" class="inp flex-1 min-w-0" maxlength="120" placeholder="Ny entreprise, fx Broer"><button type="button" onclick="bpNewEnt('${esc(p.id)}')" class="shrink-0 bg-gray-800 border border-gray-700 text-white px-4 rounded-xl text-sm font-black">Tilføj</button></div></div>`;
+    });
+    if (prj.length) h += `<div class="flex gap-2"><input id="bp-np" class="inp flex-1 min-w-0" maxlength="120" placeholder="Nyt projekt"><button type="button" onclick="bpNewProject()" class="shrink-0 bg-gray-800 border border-gray-700 text-white px-4 rounded-xl text-sm font-black">Opret</button></div>`;
+    return h + `</div>`;
+}
+function bpToggle(id) { BP.open = BP.open === id ? null : id; if (BP.open && BP.rounds[id] == null) bpRounds(id); scheduleRender(); }
+async function bpRounds(pid) { const r = await sb.from('tilsyn_rounds').select('*').eq('project_id', pid).order('started_at', { ascending: false }).limit(15); BP.rounds[pid] = r.error ? [] : (r.data || []); scheduleRender(); }
+async function bpNewProject() {
+    const e = $('bp-np'), name = e && e.value.trim(); if (!name) return toast('Skriv et navn på projektet.', 'info');
+    const r = await sb.from('projects').insert({ company_id: S.profile.company_id, name, kind: 'projekt', created_by: myId() }).select().single(); if (r.error) return fail(r.error);
+    e.value = ''; toast('Projektet er oprettet', 'ok'); bpLoad(true);
+}
+async function bpNewEnt(parent) {
+    const e = $('bp-ne-' + parent), name = e && e.value.trim(); if (!name) return toast('Skriv et navn på entreprisen.', 'info');
+    const r = await sb.from('projects').insert({ company_id: S.profile.company_id, name, kind: 'entreprise', parent_id: parent, created_by: myId() }).select().single(); if (r.error) return fail(r.error);
+    mergeRow(S.projects, r.data); toast('Entreprisen er oprettet', 'ok'); BP.open = r.data.id; BP.rounds[r.data.id] = []; bpLoad(true);
+}
+/* tilsynsrunde: alle punkter, der oprettes mens runden er i gang, hører til runden */
+let bpInit = false;
+function bpRoundTick() { if (!S.profile) return; if (!bpInit) { bpInit = true; bpRoundRestore(); } if (S.round) bpRoundBar(); }
+function bpRoundBar() {
+    let el = $('bp-round-bar'); const r = S.round;
+    if (!r) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'bp-round-bar'; el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 8px);z-index:900;max-width:92vw'; document.body.appendChild(el); }
+    const n = S.photos.filter(p => p.round_id === r.id).length;
+    el.innerHTML = `<div class="flex items-center gap-2 bg-orange-600 text-white rounded-full pl-4 pr-1.5 py-1.5 shadow-xl text-xs font-black"><i class="fa-solid fa-route"></i><span class="truncate">${esc(r.title)} · ${n} punkter</span><button type="button" onclick="bpRoundEnd()" class="bg-white text-orange-700 rounded-full px-3 py-1.5 font-black">Afslut</button></div>`;
+}
+async function bpRoundStart(pid) {
+    if (S.round) return toast('Afslut først den runde, der er i gang.', 'info');
+    const pr = proj(pid); if (!pr) return;
+    const title = 'Tilsyn ' + dkFull(fmtDate(new Date())) + ' – ' + pr.name;
+    const r = await sb.from('tilsyn_rounds').insert({ company_id: S.profile.company_id, project_id: pid, title: title.slice(0, 120) }).select().single(); if (r.error) return fail(r.error);
+    S.round = r.data; try { localStorage.setItem('unisjak_round', JSON.stringify({ id: r.data.id, title: r.data.title, project_id: pid, t: Date.now() })); } catch (e) { /* ignore */ }
+    (BP.rounds[pid] = BP.rounds[pid] || []).unshift(r.data); bpRoundBar(); bgOpenHouse(pid); toast('Runden er startet. Tag punkterne som du plejer.', 'ok');
+}
+async function bpRoundEnd() {
+    const r = S.round; if (!r) return;
+    const u = await sb.from('tilsyn_rounds').update({ ended_at: new Date().toISOString() }).eq('id', r.id).select().single(); if (u.error) return fail(u.error);
+    const lst = BP.rounds[r.project_id]; if (lst) { const i = lst.findIndex(x => x.id === r.id); if (i >= 0) lst[i] = u.data; }
+    S.round = null; try { localStorage.removeItem('unisjak_round'); } catch (e) { /* ignore */ }
+    bpRoundBar(); bpLoad(true); toast('Runden er afsluttet', 'ok'); bpRoundPdf(r.id, u.data);
+}
+async function bpRoundRestore() {
+    try { const j = JSON.parse(localStorage.getItem('unisjak_round') || 'null'); if (!j || !j.id || Date.now() - (j.t || 0) > 12 * 3600e3) return localStorage.removeItem('unisjak_round');
+        const r = await sb.from('tilsyn_rounds').select('*').eq('id', j.id).maybeSingle(); if (r.data && !r.data.ended_at) { S.round = r.data; bpRoundBar(); } else localStorage.removeItem('unisjak_round'); } catch (e) { /* ignore */ }
+}
+function bpPointType(p) { return p.safety_level ? 'Sikkerhed ' + ((SAFE[p.safety_level] || {}).n || '') : p.category === 'Afvigelse' ? 'Fejl og mangel' : (p.category || 'Punkt'); }
+function bpPointNo(p) { return p.safety_level ? sfNo(p) : p.category === 'Afvigelse' ? devNo(p) : ''; }
+function bpPointDone(p) { return p.safety_level ? !!p.safety_closed_at : p.category === 'Afvigelse' ? !!p.dev_closed_at : true; }
+async function bpRoundPdf(rid, row) {
+    let rd = row; if (!rd) { for (const k of Object.keys(BP.rounds)) { const f = (BP.rounds[k] || []).find(x => x.id === rid); if (f) rd = f; } }
+    if (!rd) { const r = await sb.from('tilsyn_rounds').select('*').eq('id', rid).maybeSingle(); rd = r.data; } if (!rd) return;
+    const pr = proj(rd.project_id) || {}, pts = S.photos.filter(p => p.round_id === rid).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+    const doc = newReport({ company: reportCompany(), title: 'Tilsynsrapport', sub: rd.title, sub2: 'Udført af ' + userName(rd.created_by) + ' · ' + dkFull(String(rd.started_at).slice(0, 10)) + (pr.name ? ' · ' + pr.name : '') }, false);
+    const cnt = f => pts.filter(f).length;
+    doc.paragraph('Punkter: ' + pts.length + ' · Røde: ' + cnt(p => p.safety_level === 'roed') + ' · Gule: ' + cnt(p => p.safety_level === 'gul') + ' · Grønne: ' + cnt(p => p.safety_level === 'groen') + ' · Fejl og mangler: ' + cnt(p => p.category === 'Afvigelse' && !p.safety_level) + ' · Åbne: ' + cnt(p => !bpPointDone(p)), { size: 10 });
+    doc.y += 6;
+    if (pts.length) doc.table([{ title: 'Nr', w: 52 }, { title: 'Type', w: 92 }, { title: 'Observation', w: 230 }, { title: 'Frist', w: 58 }, { title: 'Status', w: 58 }], pts.map(p => [bpPointNo(p), bpPointType(p), String(p.note || p.title || '').slice(0, 220), p.due_date ? dkFull(p.due_date) : '', bpPointDone(p) ? 'Lukket' : 'Åben']));
+    else doc.paragraph('Ingen punkter blev registreret på runden.', { size: 10 });
+    saveBytes(doc.build(), 'application/pdf', 'UniSjak_Tilsynsrapport_' + safeName(rd.title) + '.pdf');
+}
+async function bpReportPdf(pid) {
+    const rows = BP.rows || [], p = rows.find(r => r.id === pid); if (!p) return;
+    const kids = rows.filter(r => r.parent_id === pid), t = bpSum(kids), today = fmtDate(new Date());
+    const doc = newReport({ company: reportCompany(), title: 'Statusrapport', sub: p.name, sub2: 'Pr. ' + dkFull(today) + ' · seneste 30 dage' }, false);
+    doc.paragraph('Åbne mangler: ' + t.open_dev + ' · Røde sikkerhedspunkter: ' + t.red + ' · Gule: ' + t.yellow + ' · Over frist: ' + t.overdue + ' · Lukket seneste 30 dage: ' + t.closed_30 + ' · Tilsynsrunder: ' + t.rounds_30, { size: 10 });
+    doc.y += 6;
+    if (kids.length) doc.table([{ title: 'Entreprise', w: 130 }, { title: 'Entreprenør', w: 100 }, { title: 'Åbne', w: 42, align: 'right' }, { title: 'Røde', w: 40, align: 'right' }, { title: 'Gule', w: 40, align: 'right' }, { title: 'Over frist', w: 52, align: 'right' }, { title: 'Ældste åbne', w: 62, align: 'right' }, { title: 'Lukket 30 d', w: 49, align: 'right' }],
+        kids.map(r => [r.name, (r.entreprenorer || []).join(', '), String(r.open_dev), String(r.red), String(r.yellow), String(r.overdue), r.oldest_open ? dkFull(r.oldest_open) : '–', String(r.closed_30)]));
+    else doc.paragraph('Projektet har ingen entrepriser endnu.', { size: 10 });
+    saveBytes(doc.build(), 'application/pdf', 'UniSjak_Statusrapport_' + safeName(p.name) + '_' + today + '.pdf');
+}
+
 const BG_FASER = ['Jord og fundament', 'Råhus', 'Tag og facade', 'Installationer', 'Indvendigt', 'Aflevering'];
 function bgHousesHtml() {
     if (planOf() !== 'bygherre' || !isManager()) return '';
+    if (projOn()) return bpHtml();
     bgEnsure();
     const open = {}; S.photos.filter(p => p.kind === 'ks' && ((p.safety_level && !p.safety_closed_at) || (!p.safety_level && p.category === 'Afvigelse' && !p.dev_closed_at))).forEach(p => { open[p.project_id] = (open[p.project_id] || 0) + 1; });
     const list = (S.projects || []).slice().sort((a, b) => String(a.case_number || a.name).localeCompare(String(b.case_number || b.name), 'da', { numeric: true }));
@@ -5601,6 +5714,7 @@ async function savePhotoEntry(btn) {
             gps_accuracy: gps ? Math.round(gps.accuracy * 10) / 10 : null, gps_at: gps ? new Date(gps.ts).toISOString() : null
         }, base);
         if (S.multiPhoto) row.image_paths = shots.map(sh => sh.path);
+        if (S.round && S.round.project_id === pid && activeKind === 'ks') row.round_id = S.round.id;
         if (wantSafety) { row.safety_level = S.safeLv; }
         if (S.caseReady && (wantSafety || wantDev)) row.case_assignees = isTilsyn() ? [myId()] : [...S.caseAssign];
         if (wantExtra) { row.is_extra = true; row.extra_assignees = [...S.extraAssign]; }
