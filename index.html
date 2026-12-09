@@ -642,7 +642,7 @@
                         <p class="text-2xl font-black text-white mt-2" id="pc-kpi-ks">0 punkter</p>
                         <span class="text-[11px] text-gray-400 mt-1 block">På den valgte sag</span>
                     </div>
-                    <div role="button" tabindex="0" data-act="pc-goto" data-view="materials" data-filter="" class="bg-card border border-card rounded-2xl p-4 cursor-pointer hover:border-orange-500/60 hover:bg-gray-800/40 transition">
+                    <div id="pc-kpi-mat-card" role="button" tabindex="0" data-act="pc-goto" data-view="materials" data-filter="" class="bg-card border border-card rounded-2xl p-4 cursor-pointer hover:border-orange-500/60 hover:bg-gray-800/40 transition">
                         <div class="flex justify-between items-start"><span class="text-xs font-bold text-gray-400">Modtagne Materialer</span><div class="w-8 h-8 rounded-lg bg-purple-950/70 text-purple-400 flex items-center justify-center"><i class="fa-solid fa-truck-ramp-box"></i></div></div>
                         <p class="text-2xl font-black text-white mt-2" id="pc-kpi-mat">0 leverancer</p>
                         <span class="text-[11px] text-gray-400 mt-1 block">Følgesedler &amp; oplag</span>
@@ -815,7 +815,7 @@
                     </div>
                     <i class="fa-solid fa-chevron-right text-gray-500"></i>
                 </button>
-                <button onclick="matView('used');switchTab('materials')" class="flex-1 w-full bg-card border border-card rounded-3xl p-5 text-left flex items-center justify-between shadow-md hover:border-purple-500/50 active:scale-98 transition group">
+                <button id="home-mat-btn" onclick="matView('used');switchTab('materials')" class="flex-1 w-full bg-card border border-card rounded-3xl p-5 text-left flex items-center justify-between shadow-md hover:border-purple-500/50 active:scale-98 transition group">
                     <div class="flex items-center space-x-5">
                         <div class="w-[76px] h-[76px] bg-purple-950/60 border border-purple-600/40 rounded-[22px] flex items-center justify-center shrink-0"><i class="fa-solid fa-truck-ramp-box text-4xl text-purple-400"></i></div>
                         <div><h2 class="text-[25px] font-black text-white leading-tight tracking-tight">Materialer</h2><p class="text-sm text-gray-400">Brugt og modtaget</p></div>
@@ -1456,7 +1456,7 @@ function applyIndustry() {
     ['pc-nav-map', 'pc-view-map', 'nav-map', 'tab-map', 'ks-map-card'].forEach(id => set($(id), hasMap()));
     if (!hasMap() && S.pcView === 'map' && !MP.sa) switchPcView('overview');
     if (!hasMap() && S.mobTab === 'map' && !MP.sa) switchTab('home');
-    ['pc-nav-materials', 'pc-view-materials', 'nav-materials', 'tab-materials'].forEach(id => set($(id), mat));
+    ['pc-nav-materials', 'pc-view-materials', 'nav-materials', 'tab-materials', 'pc-kpi-mat-card', 'home-mat-btn'].forEach(id => set($(id), mat));
     ['pc-nav-timers', 'pc-view-timers', 'nav-timer', 'tab-timer'].forEach(id => set($(id), tm));
     ['pc-nav-tasks', 'pc-view-tasks', 'nav-tasks', 'tab-tasks'].forEach(id => set($(id), tk));
     set($('nav-home'), !g); set($('pc-nav-admin'), !g && (isAdmin() || isSub() || isLoen())); set($('pc-nav-overview'), !g && isTimeMgr());
@@ -4926,19 +4926,49 @@ async function bpLoad(force) {
     catch (e) { console.error(e); BP.rows = BP.rows || []; BP.msg = 'Overblikket kunne ikke hentes.'; }
     BP.at = Date.now(); BP.busy = false; scheduleRender();
 }
-const bpLight = r => (r.red > 0 || r.overdue > 0) ? ['bg-red-500', 'Skal handles nu'] : (r.open_dev > 0 || r.yellow > 0) ? ['bg-amber-400', 'Skal følges op'] : ['bg-emerald-500', 'Alt i orden'];
+/* farver bruges KUN til sikkerhed: rød = farligt, gul = skal rettes, grøn = i orden */
+const bpLight = r => r.red > 0 ? ['bg-red-500', 'Sikkerhed: rød'] : r.yellow > 0 ? ['bg-amber-400', 'Sikkerhed: gul'] : ['bg-emerald-500', 'Sikkerhed: grøn'];
 function bpWhy(r) {
     const w = [], n = (k, one, many) => Number(r[k]) === 1 ? one : many.replace('#', r[k]);
-    if (r.red > 0) w.push(['text-red-300', n('red', '1 farligt forhold (rød) – skal rettes med det samme', '# farlige forhold (rød) – skal rettes med det samme')]);
-    if (r.overdue > 0) w.push(['text-red-300', n('overdue', '1 punkt er over fristen', '# punkter er over fristen')]);
-    if (r.yellow > 0) w.push(['text-amber-300', n('yellow', '1 sikkerhedsforhold at følge op (gul)', '# sikkerhedsforhold at følge op (gul)')]);
-    if (r.open_dev > 0) w.push(['text-gray-200', n('open_dev', '1 fejl/mangel er ikke rettet endnu', '# fejl og mangler er ikke rettet endnu')]);
+    if (r.red > 0) w.push(['text-red-300 font-black', n('red', '1 farligt forhold (rød) – skal rettes med det samme', '# farlige forhold (rød) – skal rettes med det samme')]);
+    if (r.yellow > 0) w.push(['text-amber-300 font-bold', n('yellow', '1 sikkerhedsforhold skal rettes (gul)', '# sikkerhedsforhold skal rettes (gul)')]);
+    if (r.open_dev > 0) w.push(['text-gray-200 font-bold', n('open_dev', '1 fejl/mangel er ikke rettet', '# fejl og mangler er ikke rettet')]);
+    if (r.overdue > 0) w.push(['text-white font-bold', n('overdue', '1 punkt er over fristen', '# punkter er over fristen')]);
     return w;
 }
-const BP_LEGEND = `<div class="rounded-2xl bg-gray-900/60 border border-gray-800 p-3 space-y-1.5 text-xs text-gray-200"><p class="font-black text-white">Sådan læser du farverne</p>` +
-    `<p><span class="inline-block w-3 h-3 rounded-full bg-red-500 align-middle mr-2"></span><b>Rød</b> – skal handles nu: et farligt forhold, eller en frist er overskredet.</p>` +
-    `<p><span class="inline-block w-3 h-3 rounded-full bg-amber-400 align-middle mr-2"></span><b>Gul</b> – skal følges op: noget skal rettes, men det haster ikke endnu.</p>` +
-    `<p><span class="inline-block w-3 h-3 rounded-full bg-emerald-500 align-middle mr-2"></span><b>Grøn</b> – alt i orden: ingen åbne punkter.</p></div>`;
+const BP_LEGEND = `<div class="rounded-2xl bg-gray-900/60 border border-gray-800 p-3 space-y-1.5 text-xs text-gray-200"><p class="font-black text-white">Farverne bruges kun til sikkerhedsrunderingen</p>` +
+    `<p><span class="inline-block w-3 h-3 rounded-full bg-red-500 align-middle mr-2"></span><b>Rød</b> – farligt. Skal rettes med det samme.</p>` +
+    `<p><span class="inline-block w-3 h-3 rounded-full bg-amber-400 align-middle mr-2"></span><b>Gul</b> – skal rettes.</p>` +
+    `<p><span class="inline-block w-3 h-3 rounded-full bg-emerald-500 align-middle mr-2"></span><b>Grøn</b> – i orden.</p></div>`;
+/* "Skal handles på": alle åbne punkter, de mest presserende øverst */
+BP.f = 'alle'; BP.all = false;
+function bpTodoItems(pid) {
+    const ids = new Set(S.projects.filter(x => x.parent_id === pid).map(x => x.id)), today = fmtDate(new Date());
+    const items = S.photos.filter(p => ids.has(p.project_id) && p.kind === 'ks' && ((p.category === 'Afvigelse' && !p.safety_level && !p.dev_closed_at) || ((p.safety_level === 'roed' || p.safety_level === 'gul') && !p.safety_closed_at)));
+    const late = p => p.due_date && p.due_date < today, rank = p => p.safety_level === 'roed' ? 0 : p.safety_level === 'gul' ? 1 : 2;
+    return items.sort((a, b) => (late(b) ? 1 : 0) - (late(a) ? 1 : 0) || rank(a) - rank(b) || String(a.due_date || '9999').localeCompare(String(b.due_date || '9999')) || String(a.created_at).localeCompare(String(b.created_at)));
+}
+function bpDue(p) {
+    if (!p.due_date) return ['text-gray-400', 'Ingen frist'];
+    const d = Math.round((new Date(fmtDate(new Date()) + 'T00:00:00') - new Date(p.due_date + 'T00:00:00')) / 864e5);
+    return d > 0 ? ['text-white font-black', 'Over fristen med ' + d + (d === 1 ? ' dag' : ' dage')] : d === 0 ? ['text-white font-black', 'Frist i dag'] : ['text-gray-300', 'Frist ' + dkFull(p.due_date)];
+}
+function bpTodoHtml(pid) {
+    const today = fmtDate(new Date()), all = bpTodoItems(pid);
+    const F = { alle: ['Alle', () => true], late: ['Over fristen', p => p.due_date && p.due_date < today], safe: ['Sikkerhed', p => !!p.safety_level], dev: ['Fejl og mangler', p => !p.safety_level] };
+    const list = all.filter(F[BP.f][1]), shown = BP.all ? list : list.slice(0, 8);
+    let h = `<div class="space-y-2"><div class="flex items-baseline justify-between"><p class="font-black text-white text-lg">Skal handles på</p><span class="text-xs text-gray-400">${all.length} åbne</span></div>` +
+        `<div class="flex flex-wrap gap-1.5">${Object.keys(F).map(k => `<button type="button" onclick="bpFilter('${k}')" class="px-3 py-2 rounded-full text-xs font-black ${BP.f === k ? 'bg-white text-gray-900' : 'bg-gray-800 text-gray-200 border border-gray-700'}">${F[k][0]} ${all.filter(F[k][1]).length}</button>`).join('')}</div>`;
+    if (!all.length) return h + `<p class="text-sm text-gray-300 bg-gray-900/60 rounded-2xl p-4">Der er ikke noget, der skal handles på lige nu.</p></div>`;
+    h += shown.map(p => {
+        const d = bpDue(p), pr = proj(p.project_id) || {}, sf = p.safety_level, no = bpPointNo(p);
+        const mark = sf ? `<span class="w-3.5 h-3.5 rounded-full shrink-0 mt-1 ${sf === 'roed' ? 'bg-red-500' : 'bg-amber-400'}"></span>` : `<i class="fa-solid fa-screwdriver-wrench text-gray-400 text-sm shrink-0 mt-1 w-3.5 text-center"></i>`;
+        return `<button type="button" onclick="openPhoto('${esc(p.id)}')" class="w-full text-left flex items-start gap-3 bg-gray-900/60 border border-gray-800 rounded-2xl px-3.5 py-3">${mark}<span class="min-w-0 flex-1"><span class="block text-sm font-black text-white truncate">${no ? esc(no) + ' · ' : ''}${esc(String(p.note || p.title || bpPointType(p)).slice(0, 90))}</span><span class="block text-[11px] text-gray-400 truncate">${esc(pr.name || '')} · ${esc(bpPointType(p))}${p.user_id ? ' · ' + esc(userName(p.user_id)) : ''}</span></span><span class="text-[11px] shrink-0 text-right ${d[0]}">${esc(d[1])}</span></button>`;
+    }).join('');
+    if (list.length > 8) h += `<button type="button" onclick="BP.all=!BP.all;scheduleRender()" class="w-full text-sky-300 text-sm font-black py-2.5">${BP.all ? 'Vis færre' : 'Vis alle ' + list.length}</button>`;
+    return h + `</div>`;
+}
+function bpFilter(k) { BP.f = k; BP.all = false; scheduleRender(); }
 function bpSum(list) { const t = { open_dev: 0, red: 0, yellow: 0, overdue: 0, closed_30: 0, rounds_30: 0 }; list.forEach(r => { Object.keys(t).forEach(k => { t[k] += Number(r[k]) || 0; }); }); return t; }
 function bpEntHtml(r) {
     const l = bpLight(r), open = BP.open === r.id, ent = (r.entreprenorer || []).join(', '), why = bpWhy(r);
@@ -4966,8 +4996,8 @@ function bpHtml() {
     prj.forEach(p => {
         const kids = ents.filter(e => e.parent_id === p.id), t = bpSum(kids);
         h += `<div class="bg-card border border-card rounded-3xl p-4 sm:p-5 space-y-3"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-[11px] text-gray-400 font-bold">Projekt</p><p class="text-xl font-black text-white truncate">${esc(p.name)}</p></div><button type="button" onclick="bpReportPdf('${esc(p.id)}')" class="shrink-0 bg-gray-800 border border-gray-700 text-gray-100 px-3 py-2.5 rounded-xl text-xs font-black"><i class="fa-solid fa-file-pdf mr-1"></i>Rapport</button></div>` +
-            `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">${[[t.red, 'Farlige forhold', 'rød', 'text-red-400'], [t.overdue, 'Over fristen', 'rød', 'text-red-300'], [t.yellow, 'At følge op', 'gul', 'text-amber-300'], [t.open_dev, 'Fejl og mangler', 'ikke rettet', 'text-white']].map(x => `<div class="bg-gray-900/60 rounded-xl py-3"><p class="text-3xl font-black ${x[3]}">${x[0]}</p><p class="text-xs text-gray-200 font-black">${x[1]}</p><p class="text-[10px] text-gray-400">${x[2]}</p></div>`).join('')}</div>` +
-            BP_LEGEND +
+            `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">${[[t.red, 'Røde', 'sikkerhed', 'text-red-400'], [t.yellow, 'Gule', 'sikkerhed', 'text-amber-300'], [t.open_dev, 'Fejl og mangler', 'ikke rettet', 'text-white'], [t.overdue, 'Over fristen', 'alle typer', 'text-white']].map(x => `<div class="bg-gray-900/60 rounded-xl py-3"><p class="text-3xl font-black ${x[3]}">${x[0]}</p><p class="text-xs text-gray-200 font-black">${x[1]}</p><p class="text-[10px] text-gray-400">${x[2]}</p></div>`).join('')}</div>` +
+            bpTodoHtml(p.id) + BP_LEGEND +
             (kids.length ? `<div class="space-y-2">${kids.map(bpEntHtml).join('')}</div>` : '<p class="text-sm text-gray-400">Ingen entrepriser endnu.</p>') +
             `<div class="flex gap-2"><input id="bp-ne-${esc(p.id)}" class="inp flex-1 min-w-0" maxlength="120" placeholder="Ny entreprise, fx Broer"><button type="button" onclick="bpNewEnt('${esc(p.id)}')" class="shrink-0 bg-gray-800 border border-gray-700 text-white px-4 rounded-xl text-sm font-black">Tilføj</button></div></div>`;
     });

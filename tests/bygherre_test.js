@@ -13,11 +13,11 @@ const o=await p.evaluate(async()=>{
    return Promise.resolve({data:d,error:null}).then(res,rej)}};return api};
  Object.assign(sb,{from:q,rpc:async(n)=>({data:n==='bygherre_overview'?rows:null,error:null})});
  S.profile={id:'u1',role:'admin',company_id:'c1',active:true,full_name:'Test'}; S.company={id:'c1',name:'Vejdirektoratet',modules:{plan:'bygherre',projekter:true}};
- S.projects=[{id:'E1',name:'Jord og vej',company_id:'c1'}]; S.photos=[{id:'a',project_id:'E1',kind:'ks',category:'Afvigelse',note:'Skade på kantsten',dev_no:1,round_id:'n0',created_at:'2026-12-09T10:00:00Z'},{id:'b',project_id:'E1',kind:'ks',category:'Sikkerhed',safety_level:'roed',safety_no:2,note:'Åbent hul',round_id:'n0',created_at:'2026-12-09T10:05:00Z'}];
+ S.projects=[{id:'E1',name:'Jord og vej',company_id:'c1',parent_id:'P'}]; S.photos=[{id:'a',project_id:'E1',kind:'ks',category:'Afvigelse',note:'Skade på kantsten',dev_no:1,round_id:'n0',created_at:'2026-12-09T10:00:00Z'},{id:'b',project_id:'E1',kind:'ks',category:'Sikkerhed',safety_level:'roed',safety_no:2,note:'Åbent hul',round_id:'n0',created_at:'2026-12-09T10:05:00Z'}];
  window.scheduleRender=()=>{}; const r={}; r.projOn=projOn();
  await bpLoad(true); let h=bgHousesHtml(); r.html=/E45 Kolding/.test(h)&&/Jord og vej/.test(h)&&/Munck/.test(h)&&/bg-red-500/.test(h)&&/Broer/.test(h)&&/bg-emerald-500/.test(h);
  r.tot=(h.match(/text-red-400">(\d+)</)||[])[1];
- BP.open='E1'; BP.rounds.E1=[]; h=bgHousesHtml(); r.legend=/Sådan læser du farverne/.test(h)&&/Skal handles nu/.test(h)&&/farligt forhold \(rød\)/.test(h); r.exp=/Start tilsyn/.test(h)&&/Inviter entreprenør/.test(h);
+ BP.open='E1'; BP.rounds.E1=[]; h=bgHousesHtml(); r.legend=/kun til sikkerhedsrunderingen/.test(h)&&/Skal handles på/.test(h)&&/Skade på kantsten/.test(h); r.exp=/Start tilsyn/.test(h)&&/Inviter entreprenør/.test(h);
  mergeRow(S.projects,{id:'P',kind:'projekt',name:'x'}); r.noProj=!S.projects.some(x=>x.id==='P');
  window.bgOpenHouse=()=>{}; await bpRoundStart('E1'); r.round=S.round&&S.round.project_id; r.bar=!!document.getElementById('bp-round-bar');
  h=bgHousesHtml(); r.endBtn=/Afslut tilsyn/.test(h);
