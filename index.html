@@ -1545,7 +1545,7 @@ const isSharedProj = p => !!(p && S.profile && S.profile.company_id && p.company
 const ownCo = pid => { const p = proj(pid); return (p && p.company_id) || (S.profile && S.profile.company_id); };
 const sharedInfo = pid => (S.sharedList || []).find(x => x.project_id === pid && x.role === 'sub');
 const curProj = () => proj(S.currentProject);
-const projLabel = p => p ? ((p.case_number ? p.case_number + ' – ' : '') + p.name + (isSharedProj(p) && sharedInfo(p.id) ? ' · ' + sharedInfo(p.id).owner_name : '')) : 'Ingen ' + placeW();
+const projLabel = p => p ? ((p.case_number ? p.case_number + ' – ' : '') + p.name + (p.parent_id && typeof BP !== 'undefined' && BP.rows && (BP.rows.find(x => x.id === p.parent_id) || {}).name ? ' · ' + BP.rows.find(x => x.id === p.parent_id).name : '') + (isSharedProj(p) && sharedInfo(p.id) ? ' · ' + sharedInfo(p.id).owner_name : '')) : 'Ingen ' + placeW();
 const projShort = p => p ? (p.case_number || p.name) : '';
 const activeProjects = () => S.projects.filter(p => p.status === 'aktiv');
 function userName(id) {
@@ -4972,14 +4972,13 @@ function bpFilter(k) { BP.f = k; BP.all = false; scheduleRender(); }
 function bpSum(list) { const t = { open_dev: 0, red: 0, yellow: 0, overdue: 0, closed_30: 0, rounds_30: 0 }; list.forEach(r => { Object.keys(t).forEach(k => { t[k] += Number(r[k]) || 0; }); }); return t; }
 function bpEntHtml(r) {
     const l = bpLight(r), open = BP.open === r.id, ent = (r.entreprenorer || []).join(', '), why = bpWhy(r);
-    let h = `<div class="rounded-2xl border ${open ? 'border-orange-500/60' : 'border-gray-800'} bg-gray-900/60 overflow-hidden"><button type="button" onclick="bpToggle('${esc(r.id)}')" class="w-full text-left px-4 py-3.5 flex items-start gap-3"><span class="w-5 h-5 mt-0.5 rounded-full shrink-0 ${l[0]}"></span><span class="min-w-0 flex-1"><span class="flex items-baseline justify-between gap-2"><span class="font-black text-white truncate">${esc(r.name)}</span><span class="text-xs font-black text-gray-300 shrink-0">${l[1]}</span></span>` +
+    let h = `<div class="rounded-2xl border ${open ? 'border-orange-500/60' : 'border-gray-800'} bg-gray-900/60 overflow-hidden"><div class="flex items-stretch"><button type="button" onclick="bgOpenHouse('${esc(r.id)}')" class="flex-1 min-w-0 text-left pl-4 pr-2 py-3.5 flex items-start gap-3"><span class="w-5 h-5 mt-0.5 rounded-full shrink-0 ${l[0]}" title="${l[1]}"></span><span class="min-w-0 flex-1"><span class="block font-black text-white truncate">${esc((r.case_number ? r.case_number + ' – ' : '') + r.name)}</span>` +
         (ent ? `<span class="block text-[11px] text-gray-400 truncate">${esc(ent)}</span>` : '') +
-        `<span class="block mt-1 space-y-0.5">${why.length ? why.map(x => `<span class="block text-xs font-bold ${x[0]}">${esc(x[1])}</span>`).join('') : '<span class="block text-xs text-gray-400">Ingen åbne punkter</span>'}</span></span></button>`;
+        `<span class="block mt-1 space-y-0.5">${why.length ? why.map(x => `<span class="block text-xs font-bold ${x[0]}">${esc(x[1])}</span>`).join('') : '<span class="block text-xs text-gray-400">Ingen åbne punkter</span>'}</span></span></button><button type="button" onclick="bpToggle('${esc(r.id)}')" aria-label="Flere valg" class="shrink-0 w-14 text-gray-300 text-lg"><i class="fa-solid fa-ellipsis"></i></button></div>`;
     if (open) {
         const rn = BP.rounds[r.id], act = S.round && S.round.project_id === r.id;
         h += `<div class="px-4 pb-4 space-y-3 border-t border-gray-800 pt-3">` +
-            `<div class="rounded-xl bg-sky-950/40 border border-sky-800/50 p-3 text-xs text-sky-100 space-y-1"><p class="font-black">Sådan gør du et tilsyn</p><p>1. Tryk <b>Start tilsyn</b>.</p><p>2. Tag et foto af hvert forhold, og vælg rød, gul eller grøn – eller fejl og mangel.</p><p>3. Tryk <b>Afslut tilsyn</b>. Så får du en rapport (PDF).</p></div>` +
-            `<div class="grid grid-cols-2 gap-2"><button type="button" onclick="bgOpenHouse('${esc(r.id)}')" class="bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl text-sm font-black"><i class="fa-solid fa-list-check mr-1.5"></i>Se alle punkter</button>` +
+            `<p class="text-xs text-gray-400">Tilsyn: tryk Start, tag dine punkter som du plejer, og tryk Afslut. Så får du en rapport.</p><div class="grid grid-cols-1 gap-2">` +
             (act ? `<button type="button" onclick="bpRoundEnd()" class="bg-red-700 text-white py-3.5 rounded-xl text-sm font-black"><i class="fa-solid fa-flag-checkered mr-1.5"></i>Afslut tilsyn</button>` : `<button type="button" onclick="bpRoundStart('${esc(r.id)}')" class="brand-orange text-white py-3.5 rounded-xl text-sm font-black"><i class="fa-solid fa-play mr-1.5"></i>Start tilsyn</button>`) + `</div>` +
             (isAdmin() || S.profile.role === 'projektchef' || S.profile.role === 'projektleder' ? `<button type="button" onclick="shareInvite('${esc(r.id)}')" class="w-full bg-gray-800 border border-gray-700 text-sky-300 py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-user-plus mr-1.5"></i>Inviter entreprenør med kode</button>` : '') +
             `<p class="text-[11px] font-black text-gray-400">Tidligere tilsyn</p>` +
@@ -4996,9 +4995,8 @@ function bpHtml() {
     prj.forEach(p => {
         const kids = ents.filter(e => e.parent_id === p.id), t = bpSum(kids);
         h += `<div class="bg-card border border-card rounded-3xl p-4 sm:p-5 space-y-3"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-[11px] text-gray-400 font-bold">Projekt</p><p class="text-xl font-black text-white truncate">${esc(p.name)}</p></div><button type="button" onclick="bpReportPdf('${esc(p.id)}')" class="shrink-0 bg-gray-800 border border-gray-700 text-gray-100 px-3 py-2.5 rounded-xl text-xs font-black"><i class="fa-solid fa-file-pdf mr-1"></i>Rapport</button></div>` +
-            `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">${[[t.red, 'Røde', 'sikkerhed', 'text-red-400'], [t.yellow, 'Gule', 'sikkerhed', 'text-amber-300'], [t.open_dev, 'Fejl og mangler', 'ikke rettet', 'text-white'], [t.overdue, 'Over fristen', 'alle typer', 'text-white']].map(x => `<div class="bg-gray-900/60 rounded-xl py-3"><p class="text-3xl font-black ${x[3]}">${x[0]}</p><p class="text-xs text-gray-200 font-black">${x[1]}</p><p class="text-[10px] text-gray-400">${x[2]}</p></div>`).join('')}</div>` +
-            bpTodoHtml(p.id) + BP_LEGEND +
-            (kids.length ? `<div class="space-y-2">${kids.map(bpEntHtml).join('')}</div>` : '<p class="text-sm text-gray-400">Ingen entrepriser endnu.</p>') +
+            bpTodoHtml(p.id) +
+            (kids.length ? `<p class="font-black text-white text-lg">Entrepriser</p><div class="space-y-2">${kids.map(bpEntHtml).join('')}</div><p class="text-[11px] text-gray-400">Prikken viser sikkerhed: <span class="text-red-400 font-black">rød</span> farligt · <span class="text-amber-300 font-black">gul</span> skal rettes · <span class="text-emerald-400 font-black">grøn</span> i orden.</p>` : '<p class="text-sm text-gray-400">Ingen entrepriser endnu.</p>') +
             `<div class="flex gap-2"><input id="bp-ne-${esc(p.id)}" class="inp flex-1 min-w-0" maxlength="120" placeholder="Ny entreprise, fx Broer"><button type="button" onclick="bpNewEnt('${esc(p.id)}')" class="shrink-0 bg-gray-800 border border-gray-700 text-white px-4 rounded-xl text-sm font-black">Tilføj</button></div></div>`;
     });
     if (prj.length) h += `<div class="flex gap-2"><input id="bp-np" class="inp flex-1 min-w-0" maxlength="120" placeholder="Nyt projekt"><button type="button" onclick="bpNewProject()" class="shrink-0 bg-gray-800 border border-gray-700 text-white px-4 rounded-xl text-sm font-black">Opret</button></div>`;
@@ -5215,7 +5213,14 @@ async function bgReceiptPdf() {
     saveBytes(doc.build(), 'application/pdf', 'UniSjak_Afleveringskvittering_' + safeName(pr.case_number || pr.name) + '.pdf');
 }
 function bgOpenHouse(id) { changeProject(id); try { if (mapPcMode()) switchPcView('ks'); else switchTab('home'); } catch (e) { /* ignore */ } }
-function openNewCaseModal() { refreshGps(); show('modal-case', true); }
+function openNewCaseModal() {
+    refreshGps();
+    const nm = $('new-case-name'); let sel = $('new-case-parent');
+    const prj = projOn() ? (BP.rows || []).filter(r => r.kind === 'projekt') : [];
+    if (nm && !sel && prj.length) { const d = document.createElement('div'); d.innerHTML = '<label class="lbl">Hører til projekt</label><select id="new-case-parent" class="inp"></select>'; nm.parentElement.insertAdjacentElement('beforebegin', d); sel = d.querySelector('select'); }
+    if (sel) { sel.parentElement.style.display = prj.length ? '' : 'none'; sel.innerHTML = prj.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join(''); }
+    show('modal-case', true);
+}
 async function saveNewCase(btn) {
     const num = $('new-case-id').value.trim(), name = $('new-case-name').value.trim();
     if (!name) return toast('Skriv et navn eller en adresse.');
@@ -5224,11 +5229,12 @@ async function saveNewCase(btn) {
         const g = S.gps;
         const { data, error } = await sb.from('projects').insert({
             company_id: S.profile.company_id, name, case_number: num || null,
-            lat: g ? g.lat : null, lng: g ? g.lng : null, created_by: myId()
+            lat: g ? g.lat : null, lng: g ? g.lng : null, created_by: myId(),
+            ...(projOn() && $('new-case-parent') && $('new-case-parent').value ? { kind: 'entreprise', parent_id: $('new-case-parent').value } : {})
         }).select().single();
         if (error) throw error;
-        mergeRow(S.projects, data);
-        if (planOf() === 'bygherre') {
+        mergeRow(S.projects, data); if (projOn()) bpLoad(true);
+        if (planOf() === 'bygherre' && !projOn()) {
             const fz = await sb.from('plan_zones').insert(BG_FASER.map((f, i) => ({ company_id: S.profile.company_id, project_id: data.id, name: f, sort: i + 1 }))).select();
             if (fz.error) console.error(fz.error); else { (S.areas = S.areas || []).push(...fz.data); try { if (typeof U !== 'undefined' && U.zones) fz.data.forEach(z => mergeRow(U.zones, z)); } catch (e) { /* ignore */ } }
         }

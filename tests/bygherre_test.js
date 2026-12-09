@@ -17,7 +17,7 @@ const o=await p.evaluate(async()=>{
  window.scheduleRender=()=>{}; const r={}; r.projOn=projOn();
  await bpLoad(true); let h=bgHousesHtml(); r.html=/E45 Kolding/.test(h)&&/Jord og vej/.test(h)&&/Munck/.test(h)&&/bg-red-500/.test(h)&&/Broer/.test(h)&&/bg-emerald-500/.test(h);
  r.tot=(h.match(/text-red-400">(\d+)</)||[])[1];
- BP.open='E1'; BP.rounds.E1=[]; h=bgHousesHtml(); r.legend=/kun til sikkerhedsrunderingen/.test(h)&&/Skal handles på/.test(h)&&/Skade på kantsten/.test(h); r.exp=/Start tilsyn/.test(h)&&/Inviter entreprenør/.test(h);
+ BP.open='E1'; BP.rounds.E1=[]; h=bgHousesHtml(); r.legend=/Prikken viser sikkerhed/.test(h)&&/Skal handles på/.test(h)&&/Skade på kantsten/.test(h); r.row=/onclick="bgOpenHouse\('E1'\)"/.test(h)&&!/Sådan gør du et tilsyn/.test(h); r.exp=/Start tilsyn/.test(h)&&/Inviter entreprenør/.test(h);
  mergeRow(S.projects,{id:'P',kind:'projekt',name:'x'}); r.noProj=!S.projects.some(x=>x.id==='P');
  window.bgOpenHouse=()=>{}; await bpRoundStart('E1'); r.round=S.round&&S.round.project_id; r.bar=!!document.getElementById('bp-round-bar');
  h=bgHousesHtml(); r.endBtn=/Afslut tilsyn/.test(h);
@@ -26,5 +26,10 @@ const o=await p.evaluate(async()=>{
  await bpReportPdf('P'); r.rep=got[1]; 
  const e=document.createElement('input'); e.id='bp-np'; e.value='Nyt'; document.body.appendChild(e); await bpNewProject(); r.np=JSON.stringify(db.ins.filter(x=>x[0]==='projects').map(x=>[x[1].kind,x[1].name]));
  const e2=document.createElement('input'); e2.id='bp-ne-P'; e2.value='Belysning'; document.body.appendChild(e2); await bpNewEnt('P'); r.ne=JSON.stringify(db.ins.filter(x=>x[0]==='projects').map(x=>[x[1].kind,x[1].parent_id]).slice(-1));
+ window.refreshGps=()=>{}; window.show=()=>{}; window.closeModal=()=>{}; window.changeProject=()=>{}; S.gps=null;
+ if(!document.getElementById('new-case-name')){const w=document.createElement('div');w.innerHTML='<div><input id="new-case-id"></div><div><input id="new-case-name"></div>';document.body.appendChild(w);}
+ openNewCaseModal(); const sel=document.getElementById('new-case-parent'); r.parentSel=!!sel&&sel.options.length===1&&sel.value==='P';
+ document.getElementById('new-case-name').value='Støjskærme'; await saveNewCase({disabled:false}); const last=db.ins.filter(x=>x[0]==='projects').slice(-1)[0]; r.newCase=JSON.stringify([last[1].kind,last[1].parent_id]); r.noZones=!db.ins.some(x=>x[0]==='plan_zones');
+ r.lbl=projLabel({id:'E1',name:'Jord og vej',parent_id:'P'});
  return r});
 console.log(JSON.stringify(o),errs);await b.close()})()
