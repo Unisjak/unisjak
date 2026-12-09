@@ -59,3 +59,6 @@ begin
 end $$;
 revoke execute on function public.bygherre_overview() from anon, public;
 grant execute on function public.bygherre_overview() to authenticated;
+
+-- Rettelse (applied as bygherre_overview_green_fix): grønne sikkerhedspunkter tæller ikke som åbne;
+-- kun røde/gule sikkerhedspunkter og åbne afvigelser indgår i overdue/oldest_open.
