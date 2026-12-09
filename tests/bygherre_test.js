@@ -17,10 +17,10 @@ const o=await p.evaluate(async()=>{
  window.scheduleRender=()=>{}; const r={}; r.projOn=projOn();
  await bpLoad(true); let h=bgHousesHtml(); r.html=/E45 Kolding/.test(h)&&/Jord og vej/.test(h)&&/Munck/.test(h)&&/bg-red-500/.test(h)&&/Broer/.test(h)&&/bg-emerald-500/.test(h);
  r.tot=(h.match(/text-red-400">(\d+)</)||[])[1];
- BP.open='E1'; BP.rounds.E1=[]; h=bgHousesHtml(); r.exp=/Start tilsynsrunde/.test(h)&&/Inviter entreprenør/.test(h);
+ BP.open='E1'; BP.rounds.E1=[]; h=bgHousesHtml(); r.legend=/Sådan læser du farverne/.test(h)&&/Skal handles nu/.test(h)&&/farligt forhold \(rød\)/.test(h); r.exp=/Start tilsyn/.test(h)&&/Inviter entreprenør/.test(h);
  mergeRow(S.projects,{id:'P',kind:'projekt',name:'x'}); r.noProj=!S.projects.some(x=>x.id==='P');
  window.bgOpenHouse=()=>{}; await bpRoundStart('E1'); r.round=S.round&&S.round.project_id; r.bar=!!document.getElementById('bp-round-bar');
- h=bgHousesHtml(); r.endBtn=/Afslut runde/.test(h);
+ h=bgHousesHtml(); r.endBtn=/Afslut tilsyn/.test(h);
  let got=null; window.saveBytes=(b,m,f)=>{got=[b.length,f]}; await bpRoundEnd(); r.ended=!S.round; r.barGone=!document.getElementById('bp-round-bar'); r.pdf=got&&got[1];
  await bpRoundPdf('n0',{id:'n0',title:'Tilsyn 09-12',project_id:'E1',started_at:'2026-12-09T09:00:00Z',created_by:'u1'}); r.pdf2=got[0]>500;
  await bpReportPdf('P'); r.rep=got[1]; 

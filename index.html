@@ -1396,7 +1396,7 @@ const isGuest = () => !!S.profile && S.profile.role === 'gaest';
 const isEntr = () => isGuest() && S.profile.guest_kind === 'entreprenor';   // Entreprenør-gæst: må oprette egne KS-punkter på sager, hvor vedkommende har en opgave
 const isTilsyn = () => isGuest() && S.profile.guest_kind === 'tilsyn';   // Bygherre / Tilsyn: gæst, der også må oprette fejl og mangler + sikkerhed
 const PLAN_KOMPLET = ['conv', 'plan', 'map', 'materials', 'tasks'];
-const PLAN_FORS_OFF = ['time'];   // Bygherre: ingen timer og løn
+const PLAN_FORS_OFF = ['time', 'materials'];   // Bygherre: ingen timer, løn eller materialer
 const PLAN_SKOV_OFF = ['time', 'plan', 'map', 'materials', 'tasks'];   // Skov: afdeling, kort og kontrol – ingen timer, planlægning, materialer eller byggepladskort
 const planOf = () => { const p = S.company && S.company.modules && S.company.modules.plan; return p === 'standard' ? 'standard' : p === 'bygherre' ? 'bygherre' : p === 'skov' ? 'skov' : 'komplet'; };
 const modOn = k => !(S.company && S.company.modules && typeof S.company.modules === 'object' && S.company.modules[k] === false) && !(planOf() === 'standard' && PLAN_KOMPLET.includes(k)) && !(planOf() === 'bygherre' && PLAN_FORS_OFF.includes(k)) && !(planOf() === 'skov' && PLAN_SKOV_OFF.includes(k));
@@ -3997,7 +3997,7 @@ async function saToggleAllow(el) {
 }
 const saModsHtml = m => SA_MODULES.filter(x => WEB_FEATURE || x[0] !== 'website').map(([k, t]) => `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl px-3 py-2.5 cursor-pointer"><span class="text-sm font-bold text-white">${t}</span><input type="checkbox" data-sa-mod="${k}" ${(k === 'compact' || k === 'website' || k === 'invoice' || k === 'projekter' ? (m || {})[k] === true : (m || {})[k] !== false) ? 'checked' : ''} class="w-6 h-6 accent-orange-500"></label>`).join('');
 const saLabsHtml = l => SA_LABELS.map(([k, t]) => `<div><label class="lbl">${t}</label><input data-sa-lbl="${k}" maxlength="40" class="inp" value="${esc((l || {})[k] || '')}" placeholder="Standard"></div>`).join('');
-const SA_PKG = [['komplet', 'Udvidet', 'Alle funktioner: timer, KS, byggepladskort, materialer, opgaver, planlægning og beskeder'], ['standard', 'Standard', 'Timer og kvalitetssikring'], ['bygherre', 'Bygherre', 'Uden timer og løn'], ['skov', 'Skov', 'Afdelinger, kort og kontrol']];
+const SA_PKG = [['komplet', 'Udvidet', 'Alle funktioner: timer, KS, byggepladskort, materialer, opgaver, planlægning og beskeder'], ['standard', 'Standard', 'Timer og kvalitetssikring'], ['bygherre', 'Bygherre', 'Uden timer, løn og materialer'], ['skov', 'Skov', 'Afdelinger, kort og kontrol']];
 const saPkgOff = p => p === 'standard' ? PLAN_KOMPLET : p === 'bygherre' ? PLAN_FORS_OFF : p === 'skov' ? PLAN_SKOV_OFF : [];
 const SA_INFO = [['address', 'Adresse', 160], ['zip', 'Postnr.', 10], ['city', 'By', 80], ['phone', 'Telefon', 40], ['email', 'Virksomhedens e-mail', 160], ['industry', 'Branche (fra CVR)', 120], ['employees', 'Ansatte', 40], ['started', 'Startet', 20], ['ean', 'EAN-nummer', 20], ['billing_email', 'Faktura-e-mail', 160], ['contact', 'Kontaktperson', 120]];
 const saPkgSelect = cur => `<select data-sa-f="plan" class="inp" onchange="saPkgPick(this.value)">${SA_PKG.map(([k, t, d]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${t} – ${d}</option>`).join('')}</select>`;
@@ -4926,20 +4926,34 @@ async function bpLoad(force) {
     catch (e) { console.error(e); BP.rows = BP.rows || []; BP.msg = 'Overblikket kunne ikke hentes.'; }
     BP.at = Date.now(); BP.busy = false; scheduleRender();
 }
-const bpLight = r => (r.red > 0 || r.overdue > 0) ? ['bg-red-500', 'Rød'] : (r.open_dev > 0 || r.yellow > 0) ? ['bg-amber-400', 'Gul'] : ['bg-emerald-500', 'Grøn'];
+const bpLight = r => (r.red > 0 || r.overdue > 0) ? ['bg-red-500', 'Skal handles nu'] : (r.open_dev > 0 || r.yellow > 0) ? ['bg-amber-400', 'Skal følges op'] : ['bg-emerald-500', 'Alt i orden'];
+function bpWhy(r) {
+    const w = [], n = (k, one, many) => Number(r[k]) === 1 ? one : many.replace('#', r[k]);
+    if (r.red > 0) w.push(['text-red-300', n('red', '1 farligt forhold (rød) – skal rettes med det samme', '# farlige forhold (rød) – skal rettes med det samme')]);
+    if (r.overdue > 0) w.push(['text-red-300', n('overdue', '1 punkt er over fristen', '# punkter er over fristen')]);
+    if (r.yellow > 0) w.push(['text-amber-300', n('yellow', '1 sikkerhedsforhold at følge op (gul)', '# sikkerhedsforhold at følge op (gul)')]);
+    if (r.open_dev > 0) w.push(['text-gray-200', n('open_dev', '1 fejl/mangel er ikke rettet endnu', '# fejl og mangler er ikke rettet endnu')]);
+    return w;
+}
+const BP_LEGEND = `<div class="rounded-2xl bg-gray-900/60 border border-gray-800 p-3 space-y-1.5 text-xs text-gray-200"><p class="font-black text-white">Sådan læser du farverne</p>` +
+    `<p><span class="inline-block w-3 h-3 rounded-full bg-red-500 align-middle mr-2"></span><b>Rød</b> – skal handles nu: et farligt forhold, eller en frist er overskredet.</p>` +
+    `<p><span class="inline-block w-3 h-3 rounded-full bg-amber-400 align-middle mr-2"></span><b>Gul</b> – skal følges op: noget skal rettes, men det haster ikke endnu.</p>` +
+    `<p><span class="inline-block w-3 h-3 rounded-full bg-emerald-500 align-middle mr-2"></span><b>Grøn</b> – alt i orden: ingen åbne punkter.</p></div>`;
 function bpSum(list) { const t = { open_dev: 0, red: 0, yellow: 0, overdue: 0, closed_30: 0, rounds_30: 0 }; list.forEach(r => { Object.keys(t).forEach(k => { t[k] += Number(r[k]) || 0; }); }); return t; }
-function bpChip(n, lbl, cls) { return n ? `<span class="${cls} px-2 py-1 rounded-lg text-[11px] font-black whitespace-nowrap">${n} ${lbl}</span>` : ''; }
 function bpEntHtml(r) {
-    const l = bpLight(r), open = BP.open === r.id, ent = (r.entreprenorer || []).join(', ');
-    let h = `<div class="rounded-2xl border ${open ? 'border-orange-500/60' : 'border-gray-800'} bg-gray-900/60 overflow-hidden"><button type="button" onclick="bpToggle('${esc(r.id)}')" class="w-full text-left px-4 py-3.5 flex items-center gap-3"><span class="w-4 h-4 rounded-full shrink-0 ${l[0]}" title="${l[1]}"></span><span class="min-w-0 flex-1"><span class="block font-black text-white truncate">${esc(r.name)}</span><span class="block text-[11px] text-gray-400 truncate">${ent ? esc(ent) : 'Ingen entreprenør endnu'}${r.oldest_open ? ' · ældste åbne ' + dkFull(r.oldest_open) : ''}</span></span>` +
-        `<span class="flex flex-wrap justify-end gap-1 max-w-[46%]">${bpChip(r.red, 'røde', 'bg-red-600 text-white')}${bpChip(r.yellow, 'gule', 'bg-amber-400 text-gray-950')}${bpChip(r.open_dev, 'mangler', 'bg-gray-700 text-gray-100')}${bpChip(r.overdue, 'over frist', 'bg-red-950 text-red-200 border border-red-700')}</span></button>`;
+    const l = bpLight(r), open = BP.open === r.id, ent = (r.entreprenorer || []).join(', '), why = bpWhy(r);
+    let h = `<div class="rounded-2xl border ${open ? 'border-orange-500/60' : 'border-gray-800'} bg-gray-900/60 overflow-hidden"><button type="button" onclick="bpToggle('${esc(r.id)}')" class="w-full text-left px-4 py-3.5 flex items-start gap-3"><span class="w-5 h-5 mt-0.5 rounded-full shrink-0 ${l[0]}"></span><span class="min-w-0 flex-1"><span class="flex items-baseline justify-between gap-2"><span class="font-black text-white truncate">${esc(r.name)}</span><span class="text-xs font-black text-gray-300 shrink-0">${l[1]}</span></span>` +
+        (ent ? `<span class="block text-[11px] text-gray-400 truncate">${esc(ent)}</span>` : '') +
+        `<span class="block mt-1 space-y-0.5">${why.length ? why.map(x => `<span class="block text-xs font-bold ${x[0]}">${esc(x[1])}</span>`).join('') : '<span class="block text-xs text-gray-400">Ingen åbne punkter</span>'}</span></span></button>`;
     if (open) {
         const rn = BP.rounds[r.id], act = S.round && S.round.project_id === r.id;
-        h += `<div class="px-4 pb-4 space-y-2 border-t border-gray-800 pt-3"><div class="grid grid-cols-2 gap-2"><button type="button" onclick="bgOpenHouse('${esc(r.id)}')" class="bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl text-sm font-black"><i class="fa-solid fa-camera mr-1.5"></i>Åbn KS</button>` +
-            (act ? `<button type="button" onclick="bpRoundEnd()" class="bg-red-700 text-white py-3.5 rounded-xl text-sm font-black"><i class="fa-solid fa-flag-checkered mr-1.5"></i>Afslut runde</button>` : `<button type="button" onclick="bpRoundStart('${esc(r.id)}')" class="brand-orange text-white py-3.5 rounded-xl text-sm font-black"><i class="fa-solid fa-route mr-1.5"></i>Start tilsynsrunde</button>`) + `</div>` +
+        h += `<div class="px-4 pb-4 space-y-3 border-t border-gray-800 pt-3">` +
+            `<div class="rounded-xl bg-sky-950/40 border border-sky-800/50 p-3 text-xs text-sky-100 space-y-1"><p class="font-black">Sådan gør du et tilsyn</p><p>1. Tryk <b>Start tilsyn</b>.</p><p>2. Tag et foto af hvert forhold, og vælg rød, gul eller grøn – eller fejl og mangel.</p><p>3. Tryk <b>Afslut tilsyn</b>. Så får du en rapport (PDF).</p></div>` +
+            `<div class="grid grid-cols-2 gap-2"><button type="button" onclick="bgOpenHouse('${esc(r.id)}')" class="bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl text-sm font-black"><i class="fa-solid fa-list-check mr-1.5"></i>Se alle punkter</button>` +
+            (act ? `<button type="button" onclick="bpRoundEnd()" class="bg-red-700 text-white py-3.5 rounded-xl text-sm font-black"><i class="fa-solid fa-flag-checkered mr-1.5"></i>Afslut tilsyn</button>` : `<button type="button" onclick="bpRoundStart('${esc(r.id)}')" class="brand-orange text-white py-3.5 rounded-xl text-sm font-black"><i class="fa-solid fa-play mr-1.5"></i>Start tilsyn</button>`) + `</div>` +
             (isAdmin() || S.profile.role === 'projektchef' || S.profile.role === 'projektleder' ? `<button type="button" onclick="shareInvite('${esc(r.id)}')" class="w-full bg-gray-800 border border-gray-700 text-sky-300 py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-user-plus mr-1.5"></i>Inviter entreprenør med kode</button>` : '') +
-            `<p class="text-[11px] font-black text-gray-400">Tilsynsrunder</p>` +
-            (rn == null ? '<p class="text-xs text-gray-500">Henter …</p>' : rn.length ? rn.map(x => `<div class="flex items-center gap-2 bg-gray-950/50 rounded-xl px-3 py-2"><div class="min-w-0 flex-1"><p class="text-sm font-bold text-white truncate">${esc(x.title)}</p><p class="text-[11px] text-gray-400">${dkFull(String(x.started_at).slice(0, 10))} · ${S.photos.filter(p => p.round_id === x.id).length} punkter${x.ended_at ? '' : ' · i gang'}</p></div><button type="button" onclick="bpRoundPdf('${esc(x.id)}')" class="shrink-0 text-sky-300 text-xs font-black px-2 py-2">Rapport</button></div>`).join('') : '<p class="text-xs text-gray-500">Ingen runder endnu.</p>') + `</div>`;
+            `<p class="text-[11px] font-black text-gray-400">Tidligere tilsyn</p>` +
+            (rn == null ? '<p class="text-xs text-gray-500">Henter …</p>' : rn.length ? rn.map(x => `<div class="flex items-center gap-2 bg-gray-950/50 rounded-xl px-3 py-2"><div class="min-w-0 flex-1"><p class="text-sm font-bold text-white truncate">${esc(x.title)}</p><p class="text-[11px] text-gray-400">${dkFull(String(x.started_at).slice(0, 10))} · ${S.photos.filter(p => p.round_id === x.id).length} punkter${x.ended_at ? '' : ' · i gang'}</p></div><button type="button" onclick="bpRoundPdf('${esc(x.id)}')" class="shrink-0 bg-gray-800 border border-gray-700 text-sky-300 text-xs font-black px-3 py-2.5 rounded-lg"><i class="fa-solid fa-file-pdf mr-1.5"></i>Se rapport</button></div>`).join('') : '<p class="text-xs text-gray-500">Ingen tilsyn endnu.</p>') + `</div>`;
     }
     return h + `</div>`;
 }
@@ -4952,7 +4966,8 @@ function bpHtml() {
     prj.forEach(p => {
         const kids = ents.filter(e => e.parent_id === p.id), t = bpSum(kids);
         h += `<div class="bg-card border border-card rounded-3xl p-4 sm:p-5 space-y-3"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-[11px] text-gray-400 font-bold">Projekt</p><p class="text-xl font-black text-white truncate">${esc(p.name)}</p></div><button type="button" onclick="bpReportPdf('${esc(p.id)}')" class="shrink-0 bg-gray-800 border border-gray-700 text-gray-100 px-3 py-2.5 rounded-xl text-xs font-black"><i class="fa-solid fa-file-pdf mr-1"></i>Rapport</button></div>` +
-            `<div class="grid grid-cols-4 gap-2 text-center">${[[t.red, 'Røde', 'text-red-400'], [t.yellow, 'Gule', 'text-amber-300'], [t.open_dev, 'Mangler', 'text-white'], [t.overdue, 'Over frist', 'text-red-300']].map(x => `<div class="bg-gray-900/60 rounded-xl py-2.5"><p class="text-2xl font-black ${x[2]}">${x[0]}</p><p class="text-[10px] text-gray-400 font-bold">${x[1]}</p></div>`).join('')}</div>` +
+            `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">${[[t.red, 'Farlige forhold', 'rød', 'text-red-400'], [t.overdue, 'Over fristen', 'rød', 'text-red-300'], [t.yellow, 'At følge op', 'gul', 'text-amber-300'], [t.open_dev, 'Fejl og mangler', 'ikke rettet', 'text-white']].map(x => `<div class="bg-gray-900/60 rounded-xl py-3"><p class="text-3xl font-black ${x[3]}">${x[0]}</p><p class="text-xs text-gray-200 font-black">${x[1]}</p><p class="text-[10px] text-gray-400">${x[2]}</p></div>`).join('')}</div>` +
+            BP_LEGEND +
             (kids.length ? `<div class="space-y-2">${kids.map(bpEntHtml).join('')}</div>` : '<p class="text-sm text-gray-400">Ingen entrepriser endnu.</p>') +
             `<div class="flex gap-2"><input id="bp-ne-${esc(p.id)}" class="inp flex-1 min-w-0" maxlength="120" placeholder="Ny entreprise, fx Broer"><button type="button" onclick="bpNewEnt('${esc(p.id)}')" class="shrink-0 bg-gray-800 border border-gray-700 text-white px-4 rounded-xl text-sm font-black">Tilføj</button></div></div>`;
     });
@@ -4979,7 +4994,7 @@ function bpRoundBar() {
     if (!r) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.id = 'bp-round-bar'; el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 8px);z-index:900;max-width:92vw'; document.body.appendChild(el); }
     const n = S.photos.filter(p => p.round_id === r.id).length;
-    el.innerHTML = `<div class="flex items-center gap-2 bg-orange-600 text-white rounded-full pl-4 pr-1.5 py-1.5 shadow-xl text-xs font-black"><i class="fa-solid fa-route"></i><span class="truncate">${esc(r.title)} · ${n} punkter</span><button type="button" onclick="bpRoundEnd()" class="bg-white text-orange-700 rounded-full px-3 py-1.5 font-black">Afslut</button></div>`;
+    el.innerHTML = `<div class="flex items-center gap-2 bg-orange-600 text-white rounded-full pl-4 pr-1.5 py-1.5 shadow-xl text-xs font-black"><i class="fa-solid fa-route"></i><span class="truncate">Tilsyn i gang · ${n} ${n === 1 ? 'punkt' : 'punkter'}</span><button type="button" onclick="bpRoundEnd()" class="bg-white text-orange-700 rounded-full px-3 py-2 font-black">Afslut tilsyn</button></div>`;
 }
 async function bpRoundStart(pid) {
     if (S.round) return toast('Afslut først den runde, der er i gang.', 'info');
@@ -4987,14 +5002,19 @@ async function bpRoundStart(pid) {
     const title = 'Tilsyn ' + dkFull(fmtDate(new Date())) + ' – ' + pr.name;
     const r = await sb.from('tilsyn_rounds').insert({ company_id: S.profile.company_id, project_id: pid, title: title.slice(0, 120) }).select().single(); if (r.error) return fail(r.error);
     S.round = r.data; try { localStorage.setItem('unisjak_round', JSON.stringify({ id: r.data.id, title: r.data.title, project_id: pid, t: Date.now() })); } catch (e) { /* ignore */ }
-    (BP.rounds[pid] = BP.rounds[pid] || []).unshift(r.data); bpRoundBar(); bgOpenHouse(pid); toast('Runden er startet. Tag punkterne som du plejer.', 'ok');
+    (BP.rounds[pid] = BP.rounds[pid] || []).unshift(r.data); bpRoundBar(); bgOpenHouse(pid); bpRoundIntro();
+}
+function bpRoundIntro() {
+    const el = document.createElement('div'); el.style.cssText = 'position:fixed;inset:0;z-index:1200;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px';
+    el.innerHTML = `<div class="bg-card border border-card rounded-3xl p-5 max-w-sm w-full space-y-3"><p class="text-xl font-black text-white">Tilsynet er startet</p><p class="text-sm text-gray-200">1. Tag et foto af hvert forhold, du ser.</p><p class="text-sm text-gray-200">2. Vælg <b class="text-red-400">rød</b> (farligt), <b class="text-amber-300">gul</b> (skal følges op) eller <b class="text-emerald-400">grøn</b> (i orden) – eller fejl og mangel.</p><p class="text-sm text-gray-200">3. Når du er færdig, tryk <b>Afslut tilsyn</b> øverst. Så får du en rapport.</p><button type="button" class="brand-orange text-white w-full py-4 rounded-2xl font-black text-base">Forstået</button></div>`;
+    el.querySelector('button').onclick = () => el.remove(); document.body.appendChild(el);
 }
 async function bpRoundEnd() {
     const r = S.round; if (!r) return;
     const u = await sb.from('tilsyn_rounds').update({ ended_at: new Date().toISOString() }).eq('id', r.id).select().single(); if (u.error) return fail(u.error);
     const lst = BP.rounds[r.project_id]; if (lst) { const i = lst.findIndex(x => x.id === r.id); if (i >= 0) lst[i] = u.data; }
     S.round = null; try { localStorage.removeItem('unisjak_round'); } catch (e) { /* ignore */ }
-    bpRoundBar(); bpLoad(true); toast('Runden er afsluttet', 'ok'); bpRoundPdf(r.id, u.data);
+    bpRoundBar(); bpLoad(true); toast('Tilsynet er afsluttet – her er rapporten', 'ok'); bpRoundPdf(r.id, u.data);
 }
 async function bpRoundRestore() {
     try { const j = JSON.parse(localStorage.getItem('unisjak_round') || 'null'); if (!j || !j.id || Date.now() - (j.t || 0) > 12 * 3600e3) return localStorage.removeItem('unisjak_round');
@@ -5132,10 +5152,12 @@ async function bgFolderPdf(btn) {
         }
         if (!ks.length) doc.paragraph('Ingen billeder endnu.', { size: 10 });
         /* materialer */
-        const mats = pts.filter(x => x.kind === 'materiale').sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
-        head('Materialer (' + mats.length + ')');
-        if (mats.length) doc.table([{ title: 'Dato', w: 70 }, { title: 'Materiale', w: 190 }, { title: 'Mængde', w: 80 }, { title: 'Placering', w: 183.28 }], mats.map(x => [dkFull(x.created_at.slice(0, 10)), x.title || (x.note || '').slice(0, 60), x.quantity || '', x.location || '']));
-        else doc.paragraph('Ingen materialer registreret.', { size: 10 });
+        if (modOn('materials')) {
+            const mats = pts.filter(x => x.kind === 'materiale').sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+            head('Materialer (' + mats.length + ')');
+            if (mats.length) doc.table([{ title: 'Dato', w: 70 }, { title: 'Materiale', w: 190 }, { title: 'Mængde', w: 80 }, { title: 'Placering', w: 183.28 }], mats.map(x => [dkFull(x.created_at.slice(0, 10)), x.title || (x.note || '').slice(0, 60), x.quantity || '', x.location || '']));
+            else doc.paragraph('Ingen materialer registreret.', { size: 10 });
+        }
         /* mangler */
         const items = bgItems(pid);
         head('Mangler ved aflevering (' + items.length + ')');
@@ -7576,8 +7598,13 @@ async function labUpload(el) {
         toast('Skemaet er gemt.', 'ok'); labRead(path);
     } catch (e) { fail(e); }
 }
+async function pdfOpenUrl(url, name) {
+    try { const r = await fetch(url); if (!r.ok) throw new Error('hent'); await pdfView(new Uint8Array(await r.arrayBuffer()), name); }
+    catch (e) { window.open(url, '_blank', 'noopener'); }
+}
+function pdfLink(a) { pdfOpenUrl(a.href, (a.textContent || 'Fil').trim()); return false; }
 async function labOpen(path) {
-    try { const r = await sb.storage.from('lab-files').createSignedUrl(path, 300); if (r.error || !r.data) throw (r.error || new Error('Kunne ikke åbne bilaget.')); window.open(r.data.signedUrl, '_blank', 'noopener'); } catch (e) { fail(e); }
+    try { const r = await sb.storage.from('lab-files').createSignedUrl(path, 300); if (r.error || !r.data) throw (r.error || new Error('Kunne ikke åbne bilaget.')); if (/\.pdf$/i.test(path)) await pdfOpenUrl(r.data.signedUrl, 'Bilag.pdf'); else window.open(r.data.signedUrl, '_blank', 'noopener'); } catch (e) { fail(e); }
 }
 async function labDel(path) {
     if (!compactOn()) return;
@@ -8699,7 +8726,7 @@ function cvAttHtml(m) {
     return `<div class="flex flex-wrap gap-2 mt-2">` + a.map(x => {
         const url = CV.urls[x.path], img = /^image\//.test(x.type || '');
         if (img && url) return `<img src="${esc(url)}" data-zoom="cv${m.id}" alt="${esc(x.name || 'Billede')}" class="w-28 h-28 object-cover rounded-xl border border-gray-700 cursor-zoom-in">`;
-        return url ? `<a href="${esc(url)}" target="_blank" rel="noopener" class="text-xs font-bold bg-gray-800 border border-gray-700 text-sky-300 rounded-lg px-2.5 py-2"><i class="fa-solid fa-file-pdf mr-1.5"></i>${esc(x.name || 'Fil')}</a>` : `<span class="text-xs font-bold bg-gray-800 border border-gray-700 text-gray-300 rounded-lg px-2.5 py-2"><i class="fa-solid fa-paperclip mr-1.5"></i>${esc(x.name || 'Fil')}</span>`;
+        return url ? `<a href="${esc(url)}" target="_blank" rel="noopener" ${(x.type === 'application/pdf' || /\.pdf$/i.test(x.name || '')) ? 'onclick="return pdfLink(this)"' : ''} class="text-xs font-bold bg-gray-800 border border-gray-700 text-sky-300 rounded-lg px-2.5 py-2"><i class="fa-solid fa-file-pdf mr-1.5"></i>${esc(x.name || 'Fil')}</a>` : `<span class="text-xs font-bold bg-gray-800 border border-gray-700 text-gray-300 rounded-lg px-2.5 py-2"><i class="fa-solid fa-paperclip mr-1.5"></i>${esc(x.name || 'Fil')}</span>`;
     }).join('') + '</div>';
 }
 function cvMsgHtml(m, t) {
@@ -12002,6 +12029,10 @@ function setExBusy(on, txt) {
     $('btn-ex-send-label').textContent = on && txt ? txt : 'Send på mail';
 }
 function saveBytes(bytes, mime, filename) {
+    if (mime === 'application/pdf') return pdfView(bytes, filename);   // alle PDF'er åbnes i UniSjaks egen fremviser (med Download-knap)
+    return saveBytesRaw(bytes, mime, filename);
+}
+function saveBytesRaw(bytes, mime, filename) {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([bytes], { type: mime }));
     a.download = filename; document.body.appendChild(a); a.click(); a.remove();
@@ -14713,8 +14744,8 @@ async function pdfView(bytes, name) {
     if (PV) pdfViewClose();
     let lib, doc; const raw = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
     try { lib = await mapLoadPdfJs(); doc = await lib.getDocument({ data: raw.slice() }).promise; }
-    catch (e) { saveBytes(raw, 'application/pdf', name || 'dokument.pdf'); return toast('PDF-læseren kunne ikke åbnes, så filen er hentet i stedet.', 'info'); }
-    let W = null; try { W = window.open('', 'unisjak_pdf', 'popup=yes,width=1180,height=860,left=60,top=40'); } catch (e) { W = null; }   // eget vindue ovenpå; ellers vises det i appen
+    catch (e) { saveBytesRaw(raw, 'application/pdf', name || 'dokument.pdf'); return toast('PDF-læseren kunne ikke åbnes, så filen er hentet i stedet.', 'info'); }
+    let W = null; try { if (!isTouchDevice()) W = window.open('', 'unisjak_pdf', 'popup=yes,width=1180,height=860,left=60,top=40'); } catch (e) { W = null; }   // eget vindue ovenpå; ellers vises det i appen
     if (!W || W.closed) W = window; const D = W.document, pop = W !== window;
     if (pop) { D.open(); D.write('<!doctype html><html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(name || 'PDF') + '</title></head><body style="margin:0;background:#1f2937"></body></html>'); D.close(); }
     const el = D.createElement('div'); el.id = 'pdfview'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'PDF');
@@ -14758,7 +14789,7 @@ async function pdfView(bytes, name) {
     v.zoom = zoom; v.draw = draw;
     q('pv-in').onclick = () => zoom(1.25); q('pv-out').onclick = () => zoom(0.8); q('pv-x').onclick = pdfViewClose;
     q('pv-fit').onclick = () => { v.scale = fitScale(); draw(); sc.scrollLeft = 0; sc.scrollTop = 0; };
-    q('pv-dl').onclick = () => { saveBytes(raw, 'application/pdf', name || 'dokument.pdf'); };
+    q('pv-dl').onclick = () => { saveBytesRaw(raw, 'application/pdf', name || 'dokument.pdf'); };
     q('pv-pr').onclick = () => { const u = URL.createObjectURL(new Blob([raw], { type: 'application/pdf' })), f = D.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0'; f.src = u; f.onload = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { saveBytes(raw, 'application/pdf', name || 'dokument.pdf'); } setTimeout(() => { f.remove(); URL.revokeObjectURL(u); }, 60000); }; D.body.appendChild(f); };
     sc.addEventListener('scroll', upPg, { passive: true });
     sc.addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); zoom(e.deltaY < 0 ? 1.15 : 0.87); } }, { passive: false });
@@ -14775,7 +14806,7 @@ async function prGo(how) {
         const file = new File([r.bytes], r.name, { type: 'application/pdf' });
         if (how === 'share' && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: r.name }); } catch (e) { if (!e || e.name !== 'AbortError') throw e; } }
         else if (how === 'open') { await pdfView(r.bytes, r.name); }
-        else { saveBytes(r.bytes, 'application/pdf', r.name); toast('PDF hentet: ' + r.name, 'ok'); }
+        else { saveBytesRaw(r.bytes, 'application/pdf', r.name); toast('PDF hentet: ' + r.name, 'ok'); }
     } catch (e) { fail(e); } finally { PR.busy = false; }
 }
 async function mapDraw(m, fit, setup) {
