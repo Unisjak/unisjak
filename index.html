@@ -1078,6 +1078,7 @@
             <p class="text-[11px] text-gray-500" id="edit-photo-time">Tidspunkt</p>
             <div id="edit-gps"></div>
             <div id="edit-compact" class="hidden"></div>
+            <div id="edit-link-box" class="hidden"></div>
             <button type="button" id="edit-send-msg" data-act="cv-from-ks" class="hidden w-full bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-paper-plane mr-1.5 text-orange-400"></i>Send som besked</button>
             <div id="edit-extra" class="hidden space-y-3"></div>
             <div id="edit-safety" class="hidden space-y-3"></div>
@@ -2213,6 +2214,115 @@ async function loadShared() {
         if (!r[2].error) S.sharedParts = r[2].data || [];
     } catch (e) { /* sagsdeling ikke tilgængelig endnu */ }
 }
+/* ---- Forbindelse mellem bygherre og entreprenør: hver part har sin egen sag og deler kun det, der er klart ---- */
+const LN = { links: [], shared: [], busy: false };
+const lnRoleName = r => r === 'bygherre' ? 'bygherre' : 'entreprenør';
+const lnState = { delt: ['Delt', 'bg-sky-900 text-sky-100'], rettet: ['Rettet – afventer godkendelse', 'bg-amber-500 text-gray-950'], godkendt: ['Godkendt', 'bg-emerald-600 text-white'], afvist: ['Afvist – skal rettes igen', 'bg-red-700 text-white'] };
+async function lnLoad() {
+    try {
+        const r = await Promise.all([sb.rpc('link_list'), sb.rpc('link_shared_points')]);
+        LN.links = r[0].error ? [] : (r[0].data || []); LN.shared = r[1].error ? [] : (r[1].data || []);
+    } catch (e) { LN.links = []; LN.shared = []; }
+}
+const lnFor = pid => (LN.links || []).find(l => l.my_project === pid && l.status === 'active');
+const lnShareOf = id => (LN.shared || []).find(x => x.photo.id === id);
+function lnCardHtml(sp) {
+    const mine = (LN.links || []).filter(l => l.my_project === sp.id);
+    let h = `<div class="border-t border-gray-800 pt-3 space-y-2"><p class="text-xs font-black text-gray-300 uppercase tracking-wide">Forbundet med bygherre / entreprenør</p>`;
+    if (!mine.length) h += `<p class="text-xs text-gray-500">Ingen forbindelse endnu. I deler kun de punkter, I selv vælger. Alt andet er jeres eget.</p>`;
+    mine.forEach(l => { h += `<div class="rounded-xl border border-gray-800 bg-gray-900/70 p-3 flex items-start justify-between gap-3"><div class="min-w-0"><p class="font-bold text-white text-sm">${esc(l.other_company)}</p><p class="text-xs text-gray-400">${esc(l.other_project || '')} · de er ${lnRoleName(l.my_role === 'bygherre' ? 'entreprenor' : 'bygherre')}${l.status === 'ended' ? ' · afbrudt' : ''}</p></div>${l.status === 'active' && isAdmin() ? `<button type="button" data-act="ln-end" data-link="${esc(l.id)}" class="shrink-0 text-xs font-black text-red-300 bg-gray-800 border border-gray-700 px-3 py-2 rounded-lg">Afbryd</button>` : ''}</div>`; });
+    if (sp.status === 'aktiv') h += `<div class="grid grid-cols-2 gap-2"><button data-act="ln-invite" data-project="${esc(sp.id)}" data-role="entreprenor" class="bg-gray-800 border border-gray-700 text-white py-3 rounded-xl font-black text-sm">Inviter bygherre</button><button data-act="ln-invite" data-project="${esc(sp.id)}" data-role="bygherre" class="bg-gray-800 border border-gray-700 text-white py-3 rounded-xl font-black text-sm">Inviter entreprenør</button></div>`;
+    return h + `</div>`;
+}
+async function lnInvite(pid, myRole) {
+    const r = await sb.rpc('create_link_invite', { p_project: pid, p_my_role: myRole });
+    if (r.error) return toast('Kunne ikke lave kode: ' + r.error.message, 'err');
+    const other = myRole === 'bygherre' ? 'entreprenøren' : 'bygherren';
+    shareBody(`<p class="text-sm text-gray-300">Giv koden til ${other}. Vedkommende taster den under <b>Indstillinger › Forbind med kode</b> og vælger sin egen sag. I deler derefter kun de punkter, I selv vælger.</p>` +
+        `<div class="rounded-2xl border border-orange-500/50 bg-gray-900 py-6 text-center"><div class="text-3xl font-black tracking-[.25em] text-orange-400 select-all">${esc(r.data)}</div></div><p class="text-xs text-gray-500">Gælder i 7 dage og kan bruges én gang.</p>` +
+        `<button type="button" onclick="navigator.clipboard&&navigator.clipboard.writeText('${esc(r.data)}').then(()=>toast('Kopieret.','ok'))" class="w-full bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black text-sm">Kopiér kode</button>`);
+}
+function lnJoinOpen() {
+    shareBody(`<p class="text-sm text-gray-300">Skriv koden, du har fået fra den anden virksomhed.</p><input id="ln-code-in" class="inp text-center text-xl tracking-widest uppercase" maxlength="16" autocomplete="off" placeholder="KODE"><button data-act="ln-join-check" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm">Fortsæt</button>`);
+}
+async function lnJoinCheck() {
+    const code = ($('ln-code-in').value || '').trim().toUpperCase(); if (!code) return;
+    const r = await sb.rpc('preview_link_invite', { p_code: code });
+    if (r.error) return toast(r.error.message, 'err');
+    S.lnCode = code; const inv = r.data, mine = (S.projects || []).filter(p => p.status === 'aktiv' && !isSharedProj(p));
+    shareBody(`<div class="rounded-xl border border-sky-900/60 bg-sky-950/30 p-3 text-sm text-sky-100"><b>${esc(inv.company)}</b> (${lnRoleName(inv.their_role)})<br><span class="text-xs">${esc(inv.project)}</span></div>` +
+        `<p class="text-xs text-gray-400">I er ${lnRoleName(inv.my_role)}. Vælg den af jeres sager, der skal forbindes. Hver part beholder sin egen sag og deler kun det, I vælger.</p>` +
+        (mine.length ? `<select id="ln-pick" class="inp">${mine.map(p => `<option value="${esc(p.id)}">${esc(projLabel(p))}</option>`).join('')}</select><button data-act="ln-join-do" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm">Opret forbindelse</button>` : '<p class="text-sm text-amber-300">I har ingen aktive sager. Opret en sag først, og prøv igen.</p>'));
+}
+async function lnJoinDo() {
+    const pid = $('ln-pick') && $('ln-pick').value; if (!pid) return;
+    const r = await sb.rpc('accept_link_invite', { p_code: S.lnCode, p_project: pid });
+    if (r.error) return toast(r.error.message, 'err');
+    show('modal-share', false); S.lnCode = null; await lnLoad(); renderAll(); toast('Forbindelsen er oprettet.', 'ok');
+}
+async function lnEnd(id) {
+    if (!confirm('Afbryd forbindelsen? Det, der allerede er delt, kan stadig ses af begge, men intet nyt kan deles, og status kan ikke ændres.')) return;
+    const r = await sb.rpc('link_end', { p_link: id }); if (r.error) return toast(r.error.message, 'err');
+    await lnLoad(); renderAll();
+}
+function renderEditLink(p) {
+    const box = $('edit-link-box'); if (!box) return;
+    const l = p && p.kind === 'ks' ? lnFor(p.project_id) : null, sh = p ? lnShareOf(p.id) : null;
+    if (!l && !sh) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+    box.classList.remove('hidden');
+    const other = (l || {}).other_company || (sh && sh.mine ? '' : sh && sh.from_company) || 'den anden part';
+    if (sh) { const st = lnState[sh.state]; box.innerHTML = `<button type="button" data-act="ln-open" data-id="${esc(p.id)}" class="w-full flex items-center justify-between gap-2 bg-gray-800 border border-gray-700 rounded-xl px-4 py-3.5 text-left"><span class="text-sm font-black text-white"><i class="fa-solid fa-link mr-1.5 text-sky-400"></i>Delt med ${esc(other)}</span><span class="text-[11px] font-black px-2.5 py-1 rounded-full ${st[1]}">${esc(st[0])}</span></button>`; return; }
+    box.innerHTML = l.can_share ? `<button type="button" data-act="ln-share" data-id="${esc(p.id)}" data-link="${esc(l.id)}" class="w-full bg-gray-800 border border-gray-700 text-sky-300 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-share-nodes mr-1.5"></i>Del med ${esc(l.other_company)}</button>` : `<p class="text-xs text-gray-500 px-1">Kun ledere kan dele punkter med ${esc(l.other_company)}.</p>`;
+}
+async function lnShare(id, link) {
+    if (!confirm('Del punktet? ' + (lnFor((S.photos.find(x => x.id === id) || {}).project_id) || {}).other_company + ' kan se punktet, billederne og kommentarerne.')) return;
+    const r = await sb.rpc('link_share', { p_photo: id, p_link: link }); if (r.error) return toast(r.error.message, 'err');
+    await lnLoad(); renderEditLink(S.photos.find(x => x.id === id)); renderAll(); toast('Punktet er delt.', 'ok');
+}
+function lnOpen(id) {
+    const x = lnShareOf(id); if (!x) return toast('Punktet er ikke delt.');
+    const p = x.photo, st = lnState[x.state], l = (LN.links || []).find(y => y.id === x.link_id) || {}, role = l.my_role, live = !x.ended && l.can_share;
+    const no = p.safety_level ? 'S' + (p.safety_no || '') : (p.dev_no ? 'F' + p.dev_no : '');
+    const col = p.safety_level === 'roed' ? 'bg-red-500' : p.safety_level === 'gul' ? 'bg-amber-400' : p.safety_level === 'groen' ? 'bg-emerald-500' : 'bg-gray-500';
+    let h = `<div class="flex items-center gap-2"><span class="w-3.5 h-3.5 rounded-full ${col}"></span><p class="font-black text-white flex-1 min-w-0 truncate">${esc((no ? no + ' · ' : '') + (p.title || p.category || 'Punkt'))}</p><span class="text-[11px] font-black px-2.5 py-1 rounded-full ${st[1]}">${esc(st[0])}</span></div>` +
+        `<p class="text-xs text-gray-400">${x.mine ? 'Delt af jer' : 'Delt af ' + esc(x.from_company)} · ${esc(x.from_project || '')}${p.due_date ? ' · frist ' + dkFull(p.due_date) : ''}</p>` +
+        (p.note ? `<p class="text-sm text-gray-100 whitespace-pre-wrap">${esc(p.note)}</p>` : '') + `<div id="ln-imgs" class="flex gap-2 overflow-x-auto"></div>` +
+        (x.state_note ? `<p class="text-xs text-gray-300 bg-gray-900/70 rounded-xl p-3">${esc(x.state_note)}</p>` : '') +
+        `<div class="space-y-1.5">${(x.comments || []).map(c => `<div class="rounded-xl p-2.5 text-sm ${c.mine ? 'bg-sky-950/50 text-sky-100' : 'bg-gray-800 text-gray-100'}"><p class="text-[10px] text-gray-400">${esc(c.author || '')} · ${esc(whenLabel(c.at))}</p>${esc(c.body)}</div>`).join('')}</div>`;
+    if (!x.ended) h += `<div class="flex gap-2"><input id="ln-cm" class="inp flex-1 min-w-0" maxlength="500" placeholder="Skriv en kommentar"><button data-act="ln-comment" data-id="${esc(id)}" class="brand-orange text-white px-4 rounded-xl font-black text-sm">Send</button></div>`;
+    if (live && role === 'entreprenor' && (x.state === 'delt' || x.state === 'afvist')) h += `<button data-act="ln-state" data-id="${esc(id)}" data-st="rettet" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-check mr-1.5"></i>Marker som rettet</button>`;
+    if (live && role === 'bygherre' && x.state === 'rettet') h += `<div class="grid grid-cols-2 gap-2"><button data-act="ln-state" data-id="${esc(id)}" data-st="afvist" class="bg-red-800 text-white py-3.5 rounded-xl font-black text-sm">Afvis</button><button data-act="ln-state" data-id="${esc(id)}" data-st="godkendt" class="bg-emerald-600 text-white py-3.5 rounded-xl font-black text-sm">Godkend</button></div>`;
+    if (live && x.mine && x.state === 'delt') h += `<button data-act="ln-unshare" data-id="${esc(id)}" class="w-full bg-gray-800 border border-gray-700 text-gray-300 py-3 rounded-xl text-sm font-bold">Fortryd deling</button>`;
+    shareBody(h);
+    const paths = [p.image_path].concat(p.image_paths || [], p.done_paths || []).filter((v, i, a) => v && a.indexOf(v) === i).slice(0, 6);
+    paths.forEach(async pa => { try { const u = await sb.storage.from('project-photos').createSignedUrl(pa, 3600); const el = $('ln-imgs'); if (u.data && el) el.insertAdjacentHTML('beforeend', `<img src="${esc(u.data.signedUrl)}" class="h-28 rounded-xl shrink-0" alt="">`); } catch (e) { /* ingen billede */ } });
+}
+async function lnState_(id, st) {
+    const note = st === 'afvist' ? (prompt('Hvorfor afvises det? (kort)') || '') : '';
+    const r = await sb.rpc('link_set_state', { p_photo: id, p_state: st, p_note: note }); if (r.error) return toast(r.error.message, 'err');
+    await lnLoad(); lnOpen(id); renderAll();
+}
+async function lnComment(id) {
+    const v = ($('ln-cm').value || '').trim(); if (!v) return;
+    const r = await sb.rpc('link_comment', { p_photo: id, p_body: v }); if (r.error) return toast(r.error.message, 'err');
+    await lnLoad(); lnOpen(id);
+}
+async function lnUnshare(id) {
+    const r = await sb.rpc('link_unshare', { p_photo: id }); if (r.error) return toast(r.error.message, 'err');
+    await lnLoad(); show('modal-share', false); renderAll();
+}
+/* "Delt med andre": punkter I har delt, og punkter andre har delt med jer */
+function lnPanelHtml() {
+    const all = LN.shared || []; if (!all.length) return '';
+    const todo = x => !x.ended && ((x.mine ? false : ((lnRole(x) === 'entreprenor' && (x.state === 'delt' || x.state === 'afvist')) || (lnRole(x) === 'bygherre' && x.state === 'rettet'))));
+    const inc = all.filter(x => !x.mine), out = all.filter(x => x.mine), need = all.filter(todo);
+    const row = x => { const p = x.photo, st = lnState[x.state], no = p.safety_level ? 'S' + (p.safety_no || '') : (p.dev_no ? 'F' + p.dev_no : '');
+        return `<button type="button" data-act="ln-open" data-id="${esc(p.id)}" class="w-full text-left flex items-center gap-3 bg-gray-900/60 border border-gray-800 rounded-2xl px-3.5 py-3"><span class="min-w-0 flex-1"><span class="block text-sm font-black text-white truncate">${esc((no ? no + ' · ' : '') + String(p.note || p.title || p.category || 'Punkt').slice(0, 80))}</span><span class="block text-[11px] text-gray-400 truncate">${x.mine ? 'Delt af jer' : esc(x.from_company)} · ${esc(x.from_project || '')}</span></span><span class="shrink-0 text-[11px] font-black px-2.5 py-1 rounded-full ${st[1]}">${esc(st[0])}</span></button>`; };
+    return `<div class="bg-card border border-card rounded-3xl p-5 space-y-3"><div class="flex items-baseline justify-between"><p class="font-black text-white text-lg">Delt med andre</p><span class="text-xs text-gray-400">${inc.length} modtaget · ${out.length} delt af jer</span></div>` +
+        (need.length ? `<p class="text-xs font-black text-amber-300">${need.length} venter på jer</p>${need.map(row).join('')}` : '') +
+        (all.filter(x => !need.includes(x)).slice(0, 10).map(row).join('')) + `</div>`;
+}
+const lnRole = x => ((LN.links || []).find(l => l.id === x.link_id) || {}).my_role;
 async function loadCore() {
     const cid = S.profile.company_id;
     const q = [
@@ -2244,7 +2354,7 @@ async function loadCore() {
     S.photos = (r[5].data || []).map(x => isTilsyn() ? tilsynMask(x) : x);
     S.tasks = r[6].data || [];
     S.invitations = isManager() ? (r[7].data || []) : [];
-    await loadShared();
+    await loadShared(); lnLoad().then(() => { try { scheduleRender(); } catch (e) { /* */ } });
     await loadUg();
     await loadTaskItems();
     await loadPay();
@@ -2691,7 +2801,7 @@ function renderKpis() {
 }
 
 function renderPcOverview() {
-    { const e = $('pc-overview-huse'); if (e) { const h = bgHousesHtml(); e.innerHTML = h; e.classList.toggle('hidden', !h); } }
+    { const e = $('pc-overview-huse'); if (e) { const h = bgHousesHtml() + lnPanelHtml();  e.innerHTML = h; e.classList.toggle('hidden', !h); } }
     const { mon, wk, sun } = weekRange();
     const iw = isoWeek(mon);
     $('pc-week-title').textContent = 'Uge ' + iw.week + ' (' + iw.year + ')';
@@ -3144,8 +3254,10 @@ function teamHtml() {
                 }).join('') + `</div>`
                 : '<p class="text-xs text-gray-500">Ingen medarbejdere endnu – inviter en ovenfor.</p>';
             if (!isSharedProj(sp) && (admin || isPL())) h += areasHtml(pid);
+            if (!isSharedProj(sp) && (admin || isPL())) h += lnCardHtml(sp);
             if (!isSharedProj(sp)) h += shareOwnerHtml(sp) + `<button data-act="project-status" data-project="${esc(pid)}" class="w-full bg-gray-800 border border-gray-700 text-gray-200 py-3 rounded-xl text-sm font-bold">${sp.status === 'aktiv' ? 'Afslut sag' : 'Genåbn sag'}</button>`;
         }
+        if (admin) h += `<button data-act="ln-join-open" class="w-full bg-gray-800 border border-gray-700 text-sky-300 py-3 rounded-xl text-sm font-bold"><i class="fa-solid fa-link mr-1.5"></i>Forbind med kode (bygherre / entreprenør)</button>`;
         if (admin) h += `<button data-act="share-join-open" class="w-full bg-gray-800 border border-gray-700 text-sky-300 py-3 rounded-xl text-sm font-bold"><i class="fa-solid fa-link mr-1.5"></i>Deltag i en sag med kode</button>`;
         h += `</div>`;
         }
@@ -5869,7 +5981,7 @@ function openPhoto(id) {
     if (p.is_extra) loadExtraTime(p.id);
     $('edit-photo-time').textContent = whenLabel(p.created_at);
     $('edit-gps').innerHTML = gpsBlock(p, true);
-    show('edit-send-msg', !isGuest() && p.kind === 'ks' && !!CV.loaded && myOn('conv'));
+    show('edit-send-msg', !isGuest() && p.kind === 'ks' && !!CV.loaded && myOn('conv')); renderEditLink(p);
     setPhotoMode('ef', p.kind);
     $('ef-title').value = p.title || '';
     if (p.category) setSelectValue($('ef-cat'), p.category); else $('ef-cat').value = '';
@@ -7806,7 +7918,7 @@ function renderMobOverview() {
     if (!on) { if (S.mobTab === 'overview') switchTab('home'); return; }
     const el = $('tab-overview'); if (!el || S.mobTab !== 'overview') return;
     const ksOn = hasKs(), c = S.company || {};
-    let h = `<div class="px-1 pt-1"><p class="text-sm text-gray-400">${esc(c.name || '')}</p><h2 class="text-3xl font-black text-white tracking-tight">Overblik</h2></div>` + bgHousesHtml();
+    let h = `<div class="px-1 pt-1"><p class="text-sm text-gray-400">${esc(c.name || '')}</p><h2 class="text-3xl font-black text-white tracking-tight">Overblik</h2></div>` + bgHousesHtml() + lnPanelHtml();
     if (ksOn) {
         const o = ovOpenPoints(), n = o.sik.length + o.afv.length + o.eks.length;
         const chip = (cnt, t, cls) => cnt ? `<span class="${cls} px-2.5 py-1.5 rounded-xl text-xs font-black">${cnt} ${t}</span>` : '';
@@ -12846,6 +12958,16 @@ async function handleAct(act, el) {
         case 'zone-add': return zoneAdd(d.project);
         case 'zone-del': return zoneDel(d.zone);
         case 'zone-person': return zonePerson(d.zone, d.user, d.lead === '1', d.on === '1');
+        case 'ln-invite': return lnInvite(d.project, d.role);
+        case 'ln-join-open': return lnJoinOpen();
+        case 'ln-join-check': return lnJoinCheck();
+        case 'ln-join-do': return lnJoinDo();
+        case 'ln-end': return lnEnd(d.link);
+        case 'ln-share': return lnShare(d.id, d.link);
+        case 'ln-open': return lnOpen(d.id);
+        case 'ln-state': return lnState_(d.id, d.st);
+        case 'ln-comment': return lnComment(d.id);
+        case 'ln-unshare': return lnUnshare(d.id);
         case 'share-invite': return shareInvite(d.project, el);
         case 'share-join-open': return shareJoinOpen();
         case 'share-join-check': return shareJoinCheck();
