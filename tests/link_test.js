@@ -23,5 +23,8 @@ const o=await p.evaluate(async()=>{
  LN.links[0].my_role='bygherre'; lnOpen('ph1'); r.godkend=/Godkend/.test($('share-body').innerHTML)&&/Afvis/.test($('share-body').innerHTML); r.panel2=/venter på jer/.test(lnPanelHtml());
  LN.shared[0].ended=true; lnOpen('ph1'); r.ended=!/Godkend/.test($('share-body').innerHTML)&&!/ln-comment/.test($('share-body').innerHTML);
  r.card=/Inviter bygherre/.test(lnCardHtml(S.projects[0]))&&/Inviter entreprenør/.test(lnCardHtml(S.projects[0]));
+ LN.docs=[{id:'d1',name:'Tilsyn.pdf',from_company:'VD',mine:false,created_at:'2026-12-10T08:00:00Z'}]; r.docs=/Delte rapporter og filer/.test(lnPanelHtml())&&/data-act="ln-doc"/.test(lnPanelHtml());
+ r.extRow=/Fra Vejdirektoratet/.test(mapListRow({id:'m1',name:'Afvanding',_ext:'Vejdirektoratet',created_at:'2026-12-01T00:00:00Z'},true))&&!/mapEditOpen/.test(mapListRow({id:'m1',name:'Afvanding',_ext:'Vejdirektoratet',created_at:'2026-12-01T00:00:00Z'},true));
+ LN.shared[0].state='godkendt'; LN.shared[0].ended=false; LN.shared[0].mine=true; LN.links[0].my_role='entreprenor'; lnOpen('ph1'); r.reopenBtn=/Genåbn punktet/.test($('share-body').innerHTML)&&/lukket automatisk/.test($('share-body').innerHTML);
  return r});
 console.log(JSON.stringify(o),errs);await b.close()})()

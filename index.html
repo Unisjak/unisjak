@@ -2215,14 +2215,15 @@ async function loadShared() {
     } catch (e) { /* sagsdeling ikke tilgængelig endnu */ }
 }
 /* ---- Forbindelse mellem bygherre og entreprenør: hver part har sin egen sag og deler kun det, der er klart ---- */
-const LN = { links: [], shared: [], busy: false };
+const LN = { links: [], shared: [], docs: [], loaded: false, busy: false };
 const lnRoleName = r => r === 'bygherre' ? 'bygherre' : 'entreprenør';
 const lnState = { delt: ['Delt', 'bg-sky-900 text-sky-100'], rettet: ['Rettet – afventer godkendelse', 'bg-amber-500 text-gray-950'], godkendt: ['Godkendt', 'bg-emerald-600 text-white'], afvist: ['Afvist – skal rettes igen', 'bg-red-700 text-white'] };
 async function lnLoad() {
     try {
-        const r = await Promise.all([sb.rpc('link_list'), sb.rpc('link_shared_points')]);
-        LN.links = r[0].error ? [] : (r[0].data || []); LN.shared = r[1].error ? [] : (r[1].data || []);
-    } catch (e) { LN.links = []; LN.shared = []; }
+        const r = await Promise.all([sb.rpc('link_list'), sb.rpc('link_shared_points'), sb.rpc('link_docs_list')]);
+        LN.links = r[0].error ? [] : (r[0].data || []); LN.shared = r[1].error ? [] : (r[1].data || []); LN.docs = r[2].error ? [] : (r[2].data || []);
+    } catch (e) { LN.links = []; LN.shared = []; LN.docs = []; }
+    LN.loaded = true;
 }
 const lnFor = pid => (LN.links || []).find(l => l.my_project === pid && l.status === 'active');
 const lnShareOf = id => (LN.shared || []).find(x => x.photo.id === id);
@@ -2292,6 +2293,7 @@ function lnOpen(id) {
     if (!x.ended) h += `<div class="flex gap-2"><input id="ln-cm" class="inp flex-1 min-w-0" maxlength="500" placeholder="Skriv en kommentar"><button data-act="ln-comment" data-id="${esc(id)}" class="brand-orange text-white px-4 rounded-xl font-black text-sm">Send</button></div>`;
     if (live && role === 'entreprenor' && (x.state === 'delt' || x.state === 'afvist')) h += `<button data-act="ln-state" data-id="${esc(id)}" data-st="rettet" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-check mr-1.5"></i>Marker som rettet</button>`;
     if (live && role === 'bygherre' && x.state === 'rettet') h += `<div class="grid grid-cols-2 gap-2"><button data-act="ln-state" data-id="${esc(id)}" data-st="afvist" class="bg-red-800 text-white py-3.5 rounded-xl font-black text-sm">Afvis</button><button data-act="ln-state" data-id="${esc(id)}" data-st="godkendt" class="bg-emerald-600 text-white py-3.5 rounded-xl font-black text-sm">Godkend</button></div>`;
+    if (x.state === 'godkendt') h += `<p class="text-xs text-emerald-300 bg-emerald-950/40 border border-emerald-800/50 rounded-xl p-3">Godkendt og lukket automatisk. Den, der oprettede punktet, kan genåbne det.</p>` + (x.mine && !x.ended ? `<button data-act="ln-reopen" data-id="${esc(id)}" class="w-full bg-gray-800 border border-gray-700 text-white py-3 rounded-xl text-sm font-black">Genåbn punktet</button>` : '');
     if (live && x.mine && x.state === 'delt') h += `<button data-act="ln-unshare" data-id="${esc(id)}" class="w-full bg-gray-800 border border-gray-700 text-gray-300 py-3 rounded-xl text-sm font-bold">Fortryd deling</button>`;
     shareBody(h);
     const paths = [p.image_path].concat(p.image_paths || [], p.done_paths || []).filter((v, i, a) => v && a.indexOf(v) === i).slice(0, 6);
@@ -2307,20 +2309,43 @@ async function lnComment(id) {
     const r = await sb.rpc('link_comment', { p_photo: id, p_body: v }); if (r.error) return toast(r.error.message, 'err');
     await lnLoad(); lnOpen(id);
 }
+async function lnDocShare(raw, name, btn) {
+    const l = lnFor(S.currentProject); if (!l) return;
+    if (!confirm('Del filen med ' + l.other_company + '? De kan se og hente den.')) return;
+    if (btn) btn.disabled = true;
+    try {
+        const nm = String(name).replace(/[^\p{L}\p{N}._ -]+/gu, '_').slice(0, 120) || 'dokument.pdf', path = S.profile.company_id + '/' + l.id + '/' + Date.now() + '_' + nm;
+        const up = await sb.storage.from('link-docs').upload(path, new Blob([raw], { type: 'application/pdf' }), { contentType: 'application/pdf' }); if (up.error) throw up.error;
+        const r = await sb.rpc('link_doc_add', { p_link: l.id, p_name: nm, p_path: path }); if (r.error) throw r.error;
+        await lnLoad(); renderAll(); toast('Filen er delt med ' + l.other_company + '.', 'ok');
+    } catch (e) { fail(e); }
+    if (btn) btn.disabled = false;
+}
+async function lnDocOpen(id) {
+    const d = (LN.docs || []).find(x => x.id === id); if (!d) return;
+    const u = await sb.storage.from('link-docs').createSignedUrl(d.path, 3600); if (u.error) return toast('Kunne ikke åbne filen.', 'err');
+    await pdfOpenUrl(u.data.signedUrl, d.name);
+}
+async function lnReopen(id) {
+    const r = await sb.rpc('case_close', { p_id: id, p_close: false, p_note: null }); if (r.error) return toast(r.error.message, 'err');
+    if (r.data) mergeRow(S.photos, r.data);
+    await lnLoad(); lnOpen(id); renderAll(); toast('Punktet er genåbnet.', 'ok');
+}
 async function lnUnshare(id) {
     const r = await sb.rpc('link_unshare', { p_photo: id }); if (r.error) return toast(r.error.message, 'err');
     await lnLoad(); show('modal-share', false); renderAll();
 }
 /* "Delt med andre": punkter I har delt, og punkter andre har delt med jer */
 function lnPanelHtml() {
-    const all = LN.shared || []; if (!all.length) return '';
+    const all = LN.shared || [], docs = LN.docs || []; if (!all.length && !docs.length) return '';
     const todo = x => !x.ended && ((x.mine ? false : ((lnRole(x) === 'entreprenor' && (x.state === 'delt' || x.state === 'afvist')) || (lnRole(x) === 'bygherre' && x.state === 'rettet'))));
     const inc = all.filter(x => !x.mine), out = all.filter(x => x.mine), need = all.filter(todo);
     const row = x => { const p = x.photo, st = lnState[x.state], no = p.safety_level ? 'S' + (p.safety_no || '') : (p.dev_no ? 'F' + p.dev_no : '');
         return `<button type="button" data-act="ln-open" data-id="${esc(p.id)}" class="w-full text-left flex items-center gap-3 bg-gray-900/60 border border-gray-800 rounded-2xl px-3.5 py-3"><span class="min-w-0 flex-1"><span class="block text-sm font-black text-white truncate">${esc((no ? no + ' · ' : '') + String(p.note || p.title || p.category || 'Punkt').slice(0, 80))}</span><span class="block text-[11px] text-gray-400 truncate">${x.mine ? 'Delt af jer' : esc(x.from_company)} · ${esc(x.from_project || '')}</span></span><span class="shrink-0 text-[11px] font-black px-2.5 py-1 rounded-full ${st[1]}">${esc(st[0])}</span></button>`; };
     return `<div class="bg-card border border-card rounded-3xl p-5 space-y-3"><div class="flex items-baseline justify-between"><p class="font-black text-white text-lg">Delt med andre</p><span class="text-xs text-gray-400">${inc.length} modtaget · ${out.length} delt af jer</span></div>` +
         (need.length ? `<p class="text-xs font-black text-amber-300">${need.length} venter på jer</p>${need.map(row).join('')}` : '') +
-        (all.filter(x => !need.includes(x)).slice(0, 10).map(row).join('')) + `</div>`;
+        (all.filter(x => !need.includes(x)).slice(0, 10).map(row).join('')) +
+        (docs.length ? `<p class="text-xs font-black text-gray-300 pt-1">Delte rapporter og filer</p>${docs.slice(0, 8).map(d => `<button type="button" data-act="ln-doc" data-id="${esc(d.id)}" class="w-full text-left flex items-center gap-3 bg-gray-900/60 border border-gray-800 rounded-2xl px-3.5 py-3"><i class="fa-solid fa-file-pdf text-red-400"></i><span class="min-w-0 flex-1"><span class="block text-sm font-black text-white truncate">${esc(d.name)}</span><span class="block text-[11px] text-gray-400">${d.mine ? 'Delt af jer' : esc(d.from_company)} · ${esc(dkFull(String(d.created_at).slice(0, 10)))}</span></span></button>`).join('')}` : '') + `</div>`;
 }
 const lnRole = x => ((LN.links || []).find(l => l.id === x.link_id) || {}).my_role;
 async function loadCore() {
@@ -7747,7 +7772,7 @@ async function labUpload(el) {
     } catch (e) { fail(e); }
 }
 async function pdfOpenUrl(url, name) {
-    try { const r = await fetch(url); if (!r.ok) throw new Error('hent'); await pdfView(new Uint8Array(await r.arrayBuffer()), name); }
+    try { const r = await fetch(url); if (!r.ok) throw new Error('hent'); await pdfView(new Uint8Array(await r.arrayBuffer()), name, { noShare: true }); }
     catch (e) { window.open(url, '_blank', 'noopener'); }
 }
 function pdfLink(a) { pdfOpenUrl(a.href, (a.textContent || 'Fil').trim()); return false; }
@@ -12968,6 +12993,8 @@ async function handleAct(act, el) {
         case 'ln-state': return lnState_(d.id, d.st);
         case 'ln-comment': return lnComment(d.id);
         case 'ln-unshare': return lnUnshare(d.id);
+        case 'ln-reopen': return lnReopen(d.id);
+        case 'ln-doc': return lnDocOpen(d.id);
         case 'share-invite': return shareInvite(d.project, el);
         case 'share-join-open': return shareJoinOpen();
         case 'share-join-check': return shareJoinCheck();
@@ -13834,7 +13861,9 @@ async function mapLoad(force) {
     if (r.error && isNetErr(r.error)) { const c = await offGet('kv', 'maps:' + pid); if (c) r = { data: c, error: null }; }
     else if (!r.error) offSet('kv', r.data || [], 'maps:' + pid);
     if (r.error) { console.error(r.error); MP.missing = /site_maps|schema cache|relation/i.test(r.error.message || ''); MP.list = []; MP.loadedFor = pid; MP.cur = null; return; }
-    MP.missing = false; MP.arch = (r.data || []).filter(x => x.archived_at); MP.list = (r.data || []).filter(x => !x.archived_at); MP.loadedFor = pid;
+    let all = r.data || [];
+    try { if (!LN.loaded) await lnLoad(); if (lnFor(pid) && !S.offline) { const e = await sb.rpc('link_maps', { p_project: pid }); if (!e.error && e.data) all = all.concat(e.data); } } catch (e) { /* kun egne kort */ }
+    MP.missing = false; MP.arch = all.filter(x => x.archived_at); MP.list = all.filter(x => !x.archived_at); MP.loadedFor = pid;
     MP.cur = MP.list.concat(MP.arch).some(x => x.id === keep) ? keep : (MP.list.length ? MP.list[0].id : null);
     if (MP.deep && MP.list.some(x => x.id === MP.deep.m)) MP.cur = MP.deep.m;
     if (MP.mode !== 'view' && !mapCur()) { MP.mode = 'view'; MP.pend = null; MP.draft = null; }
@@ -13980,8 +14009,8 @@ function mapListItems(mgr) {
 function mapListRow(x, mgr) {
     {
         if (MP.edit === x.id) return `<div class="bg-card border border-card rounded-2xl p-4 space-y-3"><div><label class="lbl">Navn</label><input id="me-name" maxlength="80" value="${esc(x.name)}" class="${mapInp}"></div>${mapMetaFields(x, 'me-')}<div class="flex gap-2"><button type="button" onclick="mapEditSave('${esc(x.id)}')" class="flex-1 brand-orange text-white py-3 rounded-xl font-black text-sm">Gem</button><button type="button" onclick="mapEditOpen(null)" class="bg-gray-800 border border-gray-700 text-gray-200 px-4 py-3 rounded-xl font-black text-sm">Annuller</button></div><button type="button" onclick="mapNewVer('${esc(x.id)}')" class="w-full bg-sky-800 text-white py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-code-compare mr-1.5"></i>Upload ny version af tegningen</button></div>`;
-        const tags = [x.fag, x.kind, x.version].filter(Boolean).map(t => `<span class="px-2 py-0.5 rounded-lg bg-gray-800 border border-gray-700 text-[11px] font-bold text-gray-300">${esc(t)}</span>`).join('');
-        return `<div class="flex items-stretch gap-2"><button type="button" onclick="mapPick('${esc(x.id)}')" class="flex-1 min-w-0 text-left bg-card border border-card rounded-2xl p-4 space-y-1.5"><p class="font-black text-white truncate">${esc(x.name)}</p>${tags ? `<div class="flex flex-wrap gap-1.5">${tags}</div>` : ''}<p class="text-[11px] text-gray-500">${esc(dkWhen ? dkWhen(x.created_at) : '')}</p></button>${mgr ? `<button type="button" aria-label="Ret" onclick="mapEditOpen('${esc(x.id)}')" class="shrink-0 w-12 bg-gray-800 border border-gray-700 text-gray-200 rounded-2xl"><i class="fa-solid fa-pen"></i></button>` : ''}</div>`;
+        const tags = [x._ext ? 'Fra ' + x._ext : '', x.fag, x.kind, x.version].filter(Boolean).map(t => `<span class="px-2 py-0.5 rounded-lg bg-gray-800 border border-gray-700 text-[11px] font-bold text-gray-300">${esc(t)}</span>`).join('');
+        return `<div class="flex items-stretch gap-2"><button type="button" onclick="mapPick('${esc(x.id)}')" class="flex-1 min-w-0 text-left bg-card border border-card rounded-2xl p-4 space-y-1.5"><p class="font-black text-white truncate">${esc(x.name)}</p>${tags ? `<div class="flex flex-wrap gap-1.5">${tags}</div>` : ''}<p class="text-[11px] text-gray-500">${esc(dkWhen ? dkWhen(x.created_at) : '')}</p></button>${mgr && !x._ext ? `<button type="button" aria-label="Ret" onclick="mapEditOpen('${esc(x.id)}')" class="shrink-0 w-12 bg-gray-800 border border-gray-700 text-gray-200 rounded-2xl"><i class="fa-solid fa-pen"></i></button>` : ''}</div>`;
     }
 }
 function mapListQ(v) { MP.q = v; const e = $('map-list-items'); if (e) e.innerHTML = mapListItems(mapMgr()); }
@@ -14898,7 +14927,8 @@ function pdfViewClose() {
     if (!PV) return; const v = PV; PV = null;
     v.D.removeEventListener('keydown', v.key, true); if (v.io) v.io.disconnect(); try { v.doc.destroy(); } catch (e) { /* ignore */ } v.el.remove(); v.D.body.style.overflow = v.ov; if (v.W !== window) { try { v.W.close(); } catch (e) { /* ignore */ } }
 }
-async function pdfView(bytes, name) {
+async function pdfView(bytes, name, opt) {
+    opt = opt || {};
     if (PV) pdfViewClose();
     let lib, doc; const raw = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
     try { lib = await mapLoadPdfJs(); doc = await lib.getDocument({ data: raw.slice() }).promise; }
@@ -14912,7 +14942,7 @@ async function pdfView(bytes, name) {
     const btn = (id, ic, t, lbl) => `<button type="button" id="${id}" aria-label="${t}" title="${t}" style="${bs}">${lbl}</button>`;
     el.innerHTML = `<div style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:#111827;flex-wrap:wrap"><b style="color:#fff;font:800 14px system-ui;flex:1 1 160px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(name || 'PDF')}</b>` +
         `<span id="pv-pg" style="color:#cbd5e1;font:700 14px system-ui;min-width:56px;text-align:center"></span>${btn('pv-out', '', 'Zoom ud', '−')}<span id="pv-z" style="color:#cbd5e1;font:700 14px system-ui;min-width:48px;text-align:center"></span>${btn('pv-in', '', 'Zoom ind', '+')}` +
-        `<button type="button" id="pv-fit" style="${bs}">Tilpas</button>${btn('pv-pr', '', 'Åbn / print', 'Åbn / print')}${btn('pv-dl', '', 'Download', 'Download')}<button type="button" id="pv-x" aria-label="Luk" title="Luk (Esc)" style="${bs};background:#dc2626">Luk</button></div>` +
+        `<button type="button" id="pv-fit" style="${bs}">Tilpas</button>${btn('pv-pr', '', 'Åbn / print', 'Åbn / print')}${btn('pv-dl', '', 'Download', 'Download')}${(!opt.noShare && lnFor(S.currentProject) && lnFor(S.currentProject).can_share) ? btn('pv-sh', '', 'Del med ' + lnFor(S.currentProject).other_company, 'Del') : ''}<button type="button" id="pv-x" aria-label="Luk" title="Luk (Esc)" style="${bs};background:#dc2626">Luk</button></div>` +
         `<div id="pv-sc" style="flex:1;overflow:auto;padding:16px;cursor:grab;-webkit-overflow-scrolling:touch"><div id="pv-pages" style="display:flex;flex-direction:column;align-items:center;gap:14px;width:max-content;min-width:100%"></div></div>`;
     D.body.appendChild(el);
     const v = PV = { el, doc, W, D, scale: 1, ov: D.body.style.overflow, io: null, tok: 0 };
@@ -14948,6 +14978,7 @@ async function pdfView(bytes, name) {
     q('pv-in').onclick = () => zoom(1.25); q('pv-out').onclick = () => zoom(0.8); q('pv-x').onclick = pdfViewClose;
     q('pv-fit').onclick = () => { v.scale = fitScale(); draw(); sc.scrollLeft = 0; sc.scrollTop = 0; };
     q('pv-dl').onclick = () => { saveBytesRaw(raw, 'application/pdf', name || 'dokument.pdf'); };
+    if (q('pv-sh')) q('pv-sh').onclick = () => lnDocShare(raw, name || 'dokument.pdf', q('pv-sh'));
     q('pv-pr').onclick = () => { const u = URL.createObjectURL(new Blob([raw], { type: 'application/pdf' })), f = D.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0'; f.src = u; f.onload = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { saveBytes(raw, 'application/pdf', name || 'dokument.pdf'); } setTimeout(() => { f.remove(); URL.revokeObjectURL(u); }, 60000); }; D.body.appendChild(f); };
     sc.addEventListener('scroll', upPg, { passive: true });
     sc.addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); zoom(e.deltaY < 0 ? 1.15 : 0.87); } }, { passive: false });
