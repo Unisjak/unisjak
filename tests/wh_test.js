@@ -1,0 +1,31 @@
+const { chromium } = require('/opt/node22/lib/node_modules/playwright');
+const fs = require('fs');
+const smoke = fs.readFileSync(__dirname + '/smoke.js', 'utf8');
+const FAKE = smoke.match(/const FAKE_SUPABASE = `([\s\S]*?)`;\n\n\(async/)[1];
+(async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
+await p.route('**/*', r => { const u = r.request().url(); if (u.startsWith('file://')) return r.continue(); if (u.includes('supabase-js')) return r.fulfill({ contentType: 'application/javascript', body: FAKE }); if (u.endsWith('.js') || u.includes('tailwindcss')) return r.fulfill({ contentType: 'application/javascript', body: 'window.L=undefined;' }); return r.fulfill({ status: 200, contentType: 'text/css', body: '' }); });
+await p.goto('file:///home/claude/unisjak/index.html');await p.waitForTimeout(1500);
+const o=await p.evaluate(async()=>{
+ const r={}; window.show=()=>{};
+ S.profile={...(S.profile||{}),role:'admin',company_id:'c1',id:'u1'}; S.company={modules:{hvh:true}};
+ r.on=hvhOn();
+ document.body.insertAdjacentHTML('beforeend','<div id="hvh-root-pc"></div><div id="share-body"></div><div id="modal-share" class="hidden"></div>');
+ S.profiles=[{id:'u1',company_id:'c1',full_name:'Morten Admin',role:'admin',title:'Chef',active:true},{id:'u2',company_id:'c1',full_name:'Jens Rørlægger',role:'svend',title:'Rørlægger',active:true},{id:'u3',company_id:'c1',full_name:'Kasper Fører',role:'svend',title:'Maskinfører',active:true}];
+ const T=whToday(), Y=fmtDate(addDays(new Date(),-1));
+ S.projects=[{id:'P1',name:'E45 Kolding',case_number:'1',status:'aktiv',company_id:'c1',customer_id:'K1',lat:55.5,lng:9.5,address:'Vej 1'},{id:'P2',name:'Havnen',status:'aktiv',company_id:'c1',customer_id:'K2',lat:55.6,lng:9.6}];
+ WH.cust=[{id:'K1',name:'Munck'},{id:'K2',name:'Loxam'}]; WH.res=[{id:'R1',name:'Cat 22 t',driver_id:'u3',active:true}]; WH.loaded=true;
+ WH.bk=[{id:'b1',company_id:'c1',project_id:'P1',user_id:'u2',d_from:T,d_to:T},{id:'b2',company_id:'c1',project_id:'P1',resource_id:'R1',d_from:T,d_to:T},{id:'b3',company_id:'c1',project_id:'P2',user_id:'u3',d_from:T,d_to:T}];
+ WH.act=[{user_id:'u2',project_id:'P2',work_date:T,src:'timer'}];
+ const h=whTodayHtml(); r.today=/Munck/.test(h)&&/Loxam/.test(h)&&/E45 Kolding/.test(h); r.free=/Ledige \(1\)/.test(h);
+ r.warnDriver=/Kasper Fører \(fører\) er på Havnen/.test(h); r.warnAct=/Har registreret på Havnen/.test(h);
+ r.kpi=/2<span class="text-gray-500 text-base"> af 3/.test(h)&&/1<span class="text-gray-500 text-base"> af 1/.test(h);
+ const w=whWeekHtml(); r.week=/Ledigt i ugen/.test(w)&&/draggable="true"/.test(w)&&/Rørlægger/.test(w)&&/Cat 22 t/.test(w);
+ whOpenSheet({mode:'move',k:'r',id:'R1',ds:T,run:null,per:'day',proj:undefined,withDriver:true,note:''}); const sh=$('share-body').innerHTML; r.sheet=/Flyt føreren \(Kasper Fører\)/.test(sh)&&/Gør ledig/.test(sh)&&/Kun /.test(sh);
+ whAct('wh-pick',{p:'P2'}); r.picked=WH.sheet.proj==='P2'; whAct('wh-per',{per:'week'}); r.per=whPeriod(WH.sheet)[1]>=T;
+ whAddAct('P1',T); r.add=/Tilføj til E45 Kolding/.test($('share-body').innerHTML); whAct('wh-tog',{k:'u',id:'u1'}); r.tog=WH.sheet.pick.has('u:u1');
+ let called=[]; sb.rpc=async(n,a)=>{called.push([n,a]);return {data:null,error:null}}; 
+ WH.sheet={mode:'move',k:'r',id:'R1',ds:T,run:null,per:'day',proj:'P2',withDriver:true,note:''}; whReload=async()=>{}; await whSave(); r.saveCalls=called.length===2&&called[0][0]==='wh_place'&&called[1][1].p_user==='u3';
+ WH.view='map'; whRender(); await new Promise(x=>setTimeout(x,300)); r.mapRendered=!!document.querySelector('#wh-map .leaflet-marker-icon')||/Kortet kunne ikke/.test($('wh-map')?$('wh-map').innerHTML:'');
+ WH.view='week'; WH.filter='K2'; r.filt=!/Jens/.test(whWeekHtml())&&/Kasper/.test(whWeekHtml());
+ return r});
+console.log(JSON.stringify(o),errs);await b.close()})()

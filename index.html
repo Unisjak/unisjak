@@ -594,6 +594,7 @@
                     <button onclick="switchPcView('conv')" id="pc-nav-conv" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-comments w-4 text-center"></i><span class="flex-1 text-left">Beskeder</span><span id="pc-conv-badge" class="hidden min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-black items-center justify-center">0</span></button>
                     <button onclick="switchPcView('kunder')" id="pc-nav-kunder" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-address-card w-4 text-center"></i><span>Kunder</span></button>
                     <button onclick="switchPcView('fak')" id="pc-nav-fak" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-file-invoice-dollar w-4 text-center"></i><span>Fakturering</span></button>
+                    <button onclick="switchPcView('hvh')" id="pc-nav-hvh" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-location-dot w-4 text-center"></i><span>Hvem er hvor</span></button>
                     <button onclick="switchPcView('web')" id="pc-nav-web" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-globe w-4 text-center"></i><span>Hjemmeside</span></button>
                     <button onclick="switchPcView('admin')" id="pc-nav-admin" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-users-gear w-4 text-center"></i><span>Hold &amp; Indstillinger</span></button>
                 </nav>
@@ -754,6 +755,7 @@
                 <!-- HOLD & INDSTILLINGER -->
                 <div id="pc-view-kunder" class="hidden max-w-3xl" style="display:none"><div id="ku-root-pc"></div></div>
                 <div id="pc-view-fak" class="hidden max-w-3xl" style="display:none"><div id="fk-root-pc"></div></div>
+                <div id="pc-view-hvh" class="hidden max-w-5xl" style="display:none"><div id="hvh-root-pc"></div></div>
                 <div id="pc-view-web" class="hidden" style="display:none"><div id="web-root"></div></div>
                 <div id="pc-view-admin" class="hidden"><div id="pc-admin-root" data-teamroot="1" class="grid grid-cols-2 gap-6 items-start"></div></div>
             </div>
@@ -916,6 +918,7 @@
             <div id="tab-comp" class="hidden"><div class="comp-root"></div></div>
             <div id="tab-kunder" class="hidden" style="display:none"><div id="ku-root-m"></div></div>
             <div id="tab-fak" class="hidden" style="display:none"><div id="fk-root-m"></div></div>
+            <div id="tab-hvh" class="hidden" style="display:none"><div id="hvh-root-m"></div></div>
             <div id="tab-web" class="hidden"><div id="web-root-m"></div></div>
             <input id="skov-imp" type="file" accept=".geojson,.json,.zip,application/json,application/zip" class="hidden" onchange="skImport(this)">
             <input id="skov-file" type="file" accept=".geojson,.json,.zip,application/json,application/zip" class="hidden" onchange="skUpload(this)">
@@ -948,6 +951,7 @@
             <button onclick="switchTab('conv')" id="nav-conv" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><span class="relative"><i class="fa-solid fa-comments text-xl"></i><span id="nav-conv-badge" class="hidden absolute -top-2 -right-3 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center">0</span></span><span class="text-[11px] font-bold mt-1 truncate max-w-full">Beskeder</span></button>
             <button onclick="switchTab('kunder')" id="nav-kunder" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-address-card text-xl"></i><span class="text-[11px] font-bold mt-1 truncate">Kunder</span></button>
             <button onclick="switchTab('fak')" id="nav-fak" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-file-invoice-dollar text-xl"></i><span class="text-[11px] font-bold mt-1 truncate">Fakturering</span></button>
+            <button onclick="switchTab('hvh')" id="nav-hvh" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-location-dot text-xl"></i><span class="text-[11px] font-bold mt-1 truncate">Hvem er hvor</span></button>
             <button onclick="switchTab('contacts')" id="nav-contacts" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-address-book text-xl"></i><span class="text-[11px] font-bold mt-1 truncate">Kontakt</span></button>
             <button onclick="navMore()" id="nav-more" style="display:none" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-grip text-xl"></i><span class="text-[11px] font-bold mt-1">Mere</span></button>
         </nav>
@@ -1477,6 +1481,9 @@ function applyIndustry() {
     ['nav-fak', 'tab-fak', 'pc-nav-fak', 'pc-view-fak'].forEach(id => set($(id), invOn()));
     if (!invOn() && S.mobTab === 'fak') switchTab('home');
     if (!invOn() && S.pcView === 'fak') switchPcView('overview');
+    ['nav-hvh', 'tab-hvh', 'pc-nav-hvh', 'pc-view-hvh'].forEach(id => set($(id), hvhOn()));
+    if (!hvhOn() && S.mobTab === 'hvh') switchTab('home');
+    if (!hvhOn() && S.pcView === 'hvh') switchPcView('overview');
     ['nav-web', 'tab-web', 'pc-nav-web', 'pc-view-web'].forEach(id => set($(id), webOn()));
     if (!webOn() && S.mobTab === 'web') switchTab('home');
     if (!webOn() && S.pcView === 'web') switchPcView('overview');
@@ -1847,6 +1854,7 @@ function resetApp() {
         urls: {}, range: { time: null }, weekOffset: 0, live: 'wait'
     });
     if (typeof resetUg === 'function') resetUg();
+    if (typeof resetWh === 'function') resetWh();
     if (typeof saStop === 'function') { saStop(); S.sa.list = []; S.sa.companies = []; S.sa.threads = []; S.sa.acct = null; S.sa.msgs = []; S.sa.view = 'list'; S.sa.logo = null; S.sa.al = null; S.sa.today = []; S.sa.queue = []; S.sa.tpls = []; S.sa.counts = {}; S.sa.pg = { rows: [], total: 0 }; S.sa.q = ''; S.sa.health = ''; S.sa.filter = 'alle'; S.sa.tab = 'idag'; S.sa.cal = null; S.sa.appt = null; }
 }
 
@@ -3530,7 +3538,7 @@ async function empCreate(sms) {
     } finally { btn.disabled = false; }
 }
 /* ---- Superadmin-Kontrolcenter: kunder (CRM), indbakke, kundeindstillinger (kun profiler med is_superadmin) ---- */
-const SA_MODULES = [['ks', 'KS / kvalitetssikring'], ['map', 'Byggepladskort'], ['safety', 'Sikkerhed (grøn/gul/rød)'], ['extra', 'Ekstraarbejde'], ['materials', 'Materialer'], ['time', 'Timer & stempling'], ['tasks', 'Opgaver'], ['plan', 'Planlægning'], ['kunder', 'Kunder (kundekartotek)'], ['conv', 'Beskeder'], ['voice', 'Indtaling (stemme)'], ['compact', 'Komprimeringskontrol (isotopmåler)'], ['website', 'Hjemmeside (tilvalg)'], ['invoice', 'Fakturagrundlag til regnskab (tilvalg)'], ['projekter', 'Projekter og entrepriser (Bygherre, tilvalg)']];
+const SA_MODULES = [['ks', 'KS / kvalitetssikring'], ['map', 'Byggepladskort'], ['safety', 'Sikkerhed (grøn/gul/rød)'], ['extra', 'Ekstraarbejde'], ['materials', 'Materialer'], ['time', 'Timer & stempling'], ['tasks', 'Opgaver'], ['plan', 'Planlægning'], ['kunder', 'Kunder (kundekartotek)'], ['conv', 'Beskeder'], ['voice', 'Indtaling (stemme)'], ['compact', 'Komprimeringskontrol (isotopmåler)'], ['website', 'Hjemmeside (tilvalg)'], ['invoice', 'Fakturagrundlag til regnskab (tilvalg)'], ['projekter', 'Projekter og entrepriser (Bygherre, tilvalg)'], ['hvh', 'Hvem er hvor – folk og maskiner (tilvalg)']];
 const SA_LABELS = [['sag', 'Sag (ental)'], ['sager', 'Sager (flertal)'], ['ks', 'KS'], ['opgaver', 'Opgaver']];
 const SA_STAGES = [['lead', 'Lead'], ['kontaktet', 'Kontaktet'], ['tilbud', 'Tilbud'], ['proeve', 'Prøve'], ['aktiv', 'Aktiv'], ['inaktiv', 'Inaktiv'], ['tabt', 'Tabt']];
 const SA_SEG = [['', 'Ikke valgt'], ['enkeltmand', 'Enkeltmand'], ['entreprenor', 'Entreprenør'], ['offentlig', 'Offentlig'], ['butik', 'Butik / restaurant'], ['andet', 'Andet']];
@@ -4132,7 +4140,7 @@ async function saToggleAllow(el) {
     S.sa.al = { cid: al.cid, keys: (r.data || []).map(t => t.key) };
     toast(el.checked ? 'Slået til for kunden.' : 'Slået fra for kunden.', 'ok');
 }
-const saModsHtml = m => SA_MODULES.filter(x => WEB_FEATURE || x[0] !== 'website').map(([k, t]) => `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl px-3 py-2.5 cursor-pointer"><span class="text-sm font-bold text-white">${t}</span><input type="checkbox" data-sa-mod="${k}" ${(k === 'compact' || k === 'website' || k === 'invoice' || k === 'projekter' ? (m || {})[k] === true : (m || {})[k] !== false) ? 'checked' : ''} class="w-6 h-6 accent-orange-500"></label>`).join('');
+const saModsHtml = m => SA_MODULES.filter(x => WEB_FEATURE || x[0] !== 'website').map(([k, t]) => `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl px-3 py-2.5 cursor-pointer"><span class="text-sm font-bold text-white">${t}</span><input type="checkbox" data-sa-mod="${k}" ${(k === 'compact' || k === 'website' || k === 'invoice' || k === 'projekter' || k === 'hvh' ? (m || {})[k] === true : (m || {})[k] !== false) ? 'checked' : ''} class="w-6 h-6 accent-orange-500"></label>`).join('');
 const saLabsHtml = l => SA_LABELS.map(([k, t]) => `<div><label class="lbl">${t}</label><input data-sa-lbl="${k}" maxlength="40" class="inp" value="${esc((l || {})[k] || '')}" placeholder="Standard"></div>`).join('');
 const SA_PKG = [['komplet', 'Udvidet', 'Alle funktioner: timer, KS, byggepladskort, materialer, opgaver, planlægning og beskeder'], ['standard', 'Standard', 'Timer og kvalitetssikring'], ['bygherre', 'Bygherre', 'Uden timer, løn og materialer'], ['skov', 'Skov', 'Afdelinger, kort og kontrol']];
 const saPkgOff = p => p === 'standard' ? PLAN_KOMPLET : p === 'bygherre' ? PLAN_FORS_OFF : p === 'skov' ? PLAN_SKOV_OFF : [];
@@ -4140,7 +4148,7 @@ const SA_INFO = [['address', 'Adresse', 160], ['zip', 'Postnr.', 10], ['city', '
 const saPkgSelect = cur => `<select data-sa-f="plan" class="inp" onchange="saPkgPick(this.value)">${SA_PKG.map(([k, t, d]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${t} – ${d}</option>`).join('')}</select>`;
 function saPkgPick(p) {      // pakken bestemmer, hvilke funktioner der er slået til (tilvalg ændres ikke)
     const off = saPkgOff(p), B = $('sa-main'); if (!B) return;
-    B.querySelectorAll('[data-sa-mod]').forEach(e => { const k = e.dataset.saMod; if (k === 'compact' || k === 'website' || k === 'voice' || k === 'invoice' || k === 'projekter') return; e.checked = !off.includes(k); });
+    B.querySelectorAll('[data-sa-mod]').forEach(e => { const k = e.dataset.saMod; if (k === 'compact' || k === 'website' || k === 'voice' || k === 'invoice' || k === 'projekter' || k === 'hvh') return; e.checked = !off.includes(k); });
 }
 const saInfoHtml = (i, withCvr) => {
     i = i || {};
@@ -4211,7 +4219,7 @@ function saMapHtml() {
 /* ---- Handlinger ---- */
 function saVals() {
     const B = $('sa-main'), f = n => { const e = B.querySelector('[data-sa-f="' + n + '"]'); return e ? e.value.trim() : ''; };
-    const modules = {}; B.querySelectorAll('[data-sa-mod]').forEach(e => { if (e.dataset.saMod === 'compact' || e.dataset.saMod === 'website' || e.dataset.saMod === 'invoice' || e.dataset.saMod === 'projekter') { if (e.checked) modules[e.dataset.saMod] = true; } else if (!e.checked) modules[e.dataset.saMod] = false; });
+    const modules = {}; B.querySelectorAll('[data-sa-mod]').forEach(e => { if (e.dataset.saMod === 'compact' || e.dataset.saMod === 'website' || e.dataset.saMod === 'invoice' || e.dataset.saMod === 'projekter' || e.dataset.saMod === 'hvh') { if (e.checked) modules[e.dataset.saMod] = true; } else if (!e.checked) modules[e.dataset.saMod] = false; });
     modules.plan = ['standard', 'bygherre', 'skov'].includes(f('plan')) ? f('plan') : 'komplet';
     const dp = Math.round(Number(f('discount'))), ap = Math.round(Number(f('agreed')));
     if (dp > 0 && dp <= 90) modules.discount_pct = dp;
@@ -8487,8 +8495,8 @@ async function skPdf(btn) {
 
 /* ------------------------------ NAVIGATION ------------------------------ */
 /* Bundmenu: maks. 4 store faste knapper + "Mere" (ingen sidelæns rulning, så tryk aldrig tolkes som swipe) */
-const NAV_ORDER = ['home', 'ks', 'skover', 'skov', 'skmap', 'skkon', 'skpkt', 'comp', 'web', 'map', 'timer', 'cal', 'contacts', 'kunder', 'fak', 'tasks', 'plan', 'materials', 'overview', 'conv'];
-const NAV_META = { web: ['fa-globe', 'Hjemmeside'], contacts: ['fa-address-book', 'Kontakt'], kunder: ['fa-address-card', 'Kunder'], fak: ['fa-file-invoice-dollar', 'Fakturering'], cal: ['fa-calendar-days', 'Kalender'], conv: ['fa-comments', 'Beskeder'], home: ['fa-house', 'Hjem'], overview: ['fa-chart-column', 'Overblik'], ks: ['fa-camera', 'KS'], comp: ['fa-gauge-high', 'Komprimering'], skover: ['fa-gauge', 'Overblik'], skov: ['fa-tree', 'Afdeling'], skmap: ['fa-map-location-dot', 'Kort'], skkon: ['fa-clipboard-check', 'Kontrol'], skpkt: ['fa-camera', 'Punkter'], map: ['fa-map', 'Kort'], timer: ['fa-clock', 'Timer'], plan: ['fa-chart-gantt', 'Planlægning'], materials: ['fa-boxes-stacked', 'Materiale'], tasks: ['fa-list-check', 'Opgaver'] };
+const NAV_ORDER = ['home', 'ks', 'skover', 'skov', 'skmap', 'skkon', 'skpkt', 'comp', 'web', 'map', 'timer', 'cal', 'contacts', 'kunder', 'fak', 'hvh', 'tasks', 'plan', 'materials', 'overview', 'conv'];
+const NAV_META = { web: ['fa-globe', 'Hjemmeside'], contacts: ['fa-address-book', 'Kontakt'], kunder: ['fa-address-card', 'Kunder'], fak: ['fa-file-invoice-dollar', 'Fakturering'], hvh: ['fa-location-dot', 'Hvem er hvor'], cal: ['fa-calendar-days', 'Kalender'], conv: ['fa-comments', 'Beskeder'], home: ['fa-house', 'Hjem'], overview: ['fa-chart-column', 'Overblik'], ks: ['fa-camera', 'KS'], comp: ['fa-gauge-high', 'Komprimering'], skover: ['fa-gauge', 'Overblik'], skov: ['fa-tree', 'Afdeling'], skmap: ['fa-map-location-dot', 'Kort'], skkon: ['fa-clipboard-check', 'Kontrol'], skpkt: ['fa-camera', 'Punkter'], map: ['fa-map', 'Kort'], timer: ['fa-clock', 'Timer'], plan: ['fa-chart-gantt', 'Planlægning'], materials: ['fa-boxes-stacked', 'Materiale'], tasks: ['fa-list-check', 'Opgaver'] };
 function navEnabled() { return NAV_ORDER.filter(t => { const e = $('nav-' + t); return e && e.style.display !== 'none'; }); }
 function navLayout() {
     const en = navEnabled(), over = en.length > 5 ? en.slice(4) : [];
@@ -8687,7 +8695,7 @@ function switchTab(tab) {
     if (skovCo() && tab !== 'skov' && tab !== 'admin' && tab !== 'conv' && tab !== 'kunder' && tab !== 'fak') tab = 'skov';
     skXLeave(SK_ALIAS[tab] ? 'skov' : tab);
     S.mobTab = tab;
-    ['home', 'overview', 'ks', 'skov', 'comp', 'web', 'map', 'timer', 'plan', 'materials', 'tasks', 'conv', 'cal', 'contacts', 'kunder', 'fak', 'admin'].forEach(t => {
+    ['home', 'overview', 'ks', 'skov', 'comp', 'web', 'map', 'timer', 'plan', 'materials', 'tasks', 'conv', 'cal', 'contacts', 'kunder', 'fak', 'hvh', 'admin'].forEach(t => {
         const el = $('tab-' + t); if (el) el.classList.toggle('hidden', t !== tab);
         const nav = $('nav-' + t); if (nav) { nav.className = 'flex flex-col items-center flex-1 min-w-0 py-2 justify-center ' + (t === tab ? 'active-tab' : 'inactive-tab'); }
     });
@@ -8703,6 +8711,7 @@ function switchTab(tab) {
     if (tab === 'web') webEnter();
     if (tab === 'kunder') kuEnter();
     if (tab === 'fak') fkEnter();
+    if (tab === 'hvh') whEnter();
     if (tab === 'skov') { skXPick(); SK.sig = ''; renderSkov(); skovEnsure(); } else skMapStop();
     if (tab === 'plan') { U.week = 0; U.day = null; ugEnsure().then(scheduleRender).catch(() => {}); }
     const c = $('app-content'); if (c) c.scrollTop = 0;
@@ -8717,7 +8726,7 @@ function switchPcView(view) {
     }
     skXLeave(view);
     S.pcView = view;
-    const titles = { overview: 'Kontor Overblik', plan: 'Planlægning', timers: 'Timer & Løngodkendelse', ks: 'Kvalitetssikring', skov: 'Skov', comp: 'Komprimering', web: 'Hjemmeside', kunder: 'Kunder', fak: 'Fakturering', map: 'Byggepladskort', materials: 'Materialemodtagelse', tasks: 'Opgaver & Pakkeliste', conv: 'Beskeder', cal: 'Kalender', contacts: 'Kontakt', admin: 'Hold & Indstillinger' };
+    const titles = { overview: 'Kontor Overblik', plan: 'Planlægning', timers: 'Timer & Løngodkendelse', ks: 'Kvalitetssikring', skov: 'Skov', comp: 'Komprimering', web: 'Hjemmeside', kunder: 'Kunder', fak: 'Fakturering', hvh: 'Hvem er hvor', map: 'Byggepladskort', materials: 'Materialemodtagelse', tasks: 'Opgaver & Pakkeliste', conv: 'Beskeder', cal: 'Kalender', contacts: 'Kontakt', admin: 'Hold & Indstillinger' };
     Object.keys(titles).forEach(v => {
         const el = $('pc-view-' + v); if (el) el.classList.toggle('hidden', v !== view);
         const nav = $('pc-nav-' + v);
@@ -8735,6 +8744,7 @@ function switchPcView(view) {
     if (view === 'web') webEnter();
     if (view === 'kunder') kuEnter();
     if (view === 'fak') fkEnter();
+    if (view === 'hvh') whEnter();
     if (view === 'skov') { skXPick(); SK.sig = ''; renderSkov(); skovEnsure(); } else skMapStop();
     if (view === 'map') { if (MP.sa) mapSaReset(); mapOpen(); } else mapStopLocate();
     if (view === 'plan') { ugEnsure().then(() => isAdmin() ? ensureRange('time', ugMonday(), addDays(ugMonday(), 6)) : null).then(scheduleRender).catch(() => {}); scheduleRender(); }
@@ -10413,6 +10423,295 @@ async function kiGo() {
     } catch (e) { KI.busy = false; KI.msg = 'Importen blev afbrudt. Prøv igen.'; kuRender(); fail(e); }
 }
 
+/* ---- HVEM ER HVOR (tilvalg): folk og maskiner på sager, på tværs af kunder. Kun admin, projektchef og projektleder ---- */
+const hvhOn = () => !!S.profile && !isGuest() && isManager() && !skovCo() && !!(S.company && S.company.modules && typeof S.company.modules === 'object' && S.company.modules.hvh === true);
+const WH = { loaded: false, busy: false, loading: false, bk: [], res: [], cust: [], act: [], range: null, view: 'today', day: '', wk: 0, filter: '', ch: null, map: null, sheet: null, err: '' };
+const WH_COLS = ['#f97316', '#38bdf8', '#a78bfa', '#34d399', '#f472b6', '#facc15', '#fb7185', '#2dd4bf'];
+function resetWh() { if (WH.ch) { try { sb.removeChannel(WH.ch); } catch (e) { /* ignore */ } } if (WH.map) { try { WH.map.remove(); } catch (e) { /* ignore */ } } Object.assign(WH, { loaded: false, busy: false, loading: false, bk: [], res: [], cust: [], act: [], range: null, view: 'today', day: '', wk: 0, filter: '', ch: null, map: null, sheet: null, err: '' }); }
+const whToday = () => fmtDate(new Date());
+const whDayNow = () => WH.day || whToday();
+const whRoots = () => ['hvh-root-m', 'hvh-root-pc'].map(id => $(id)).filter(Boolean);
+const whRoot = () => { const m = $('hvh-root-m'), p = $('hvh-root-pc'); return (m && m.offsetParent) ? m : (p && p.offsetParent ? p : (m || p)); };
+function whWeekNo(d) { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())), n = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - n); const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return Math.ceil(((t - y0) / 864e5 + 1) / 7); }
+const whDName = (ds, o) => parseDate(ds).toLocaleDateString('da-DK', o || { weekday: 'long', day: 'numeric', month: 'long' });
+const whShort = ds => whDName(ds, { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '');
+function whFriday(ds) { const d = parseDate(ds), dow = (d.getDay() + 6) % 7; return dow <= 4 ? fmtDate(addDays(d, 4 - dow)) : ds; }
+const whMonOf = ds => fmtDate(mondayOf(parseDate(ds)));
+const whRes = id => WH.res.find(r => r.id === id);
+const whPeople = () => (S.profiles || []).filter(p => p.company_id === S.profile.company_id && p.active !== false && !p.is_draft && !['gaest', 'loen'].includes(p.role)).sort((a, b) => String(a.full_name).localeCompare(String(b.full_name), 'da'));
+const whMachines = () => WH.res.filter(r => r.active !== false).sort((a, b) => String(a.name).localeCompare(String(b.name), 'da'));
+const whProjects = () => (S.projects || []).filter(p => p.company_id === S.profile.company_id && p.status !== 'afsluttet' && p.kind !== 'projekt').sort((a, b) => String(a.name).localeCompare(String(b.name), 'da'));
+const whCustOf = p => WH.cust.find(c => c.id === (p && p.customer_id));
+const whCol = p => { const i = WH.cust.findIndex(c => c.id === (p && p.customer_id)); return i < 0 ? '#78716c' : WH_COLS[i % WH_COLS.length]; };
+const whSubName = (k, id) => k === 'u' ? userName(id) : ((whRes(id) || {}).name || 'Maskine');
+const whAt = (k, id, ds) => WH.bk.find(b => (k === 'u' ? b.user_id === id : b.resource_id === id) && b.d_from <= ds && b.d_to >= ds);
+const whActOf = (uid, ds) => WH.act.filter(a => a.user_id === uid && a.work_date === ds).map(a => a.project_id);
+const whPName = p => p ? (p.case_number ? p.case_number + ' – ' : '') + p.name : '';
+
+async function whLoad() {
+    if (WH.loading || !hvhOn()) return;
+    WH.loading = true;
+    try {
+        const today = parseDate(whToday()), base = mondayOf(today), dn = parseDate(whDayNow());
+        const lo = fmtDate(new Date(Math.min(addDays(base, Math.min(0, WH.wk * 7) - 21), addDays(dn, -7)))), to = fmtDate(new Date(Math.max(addDays(base, Math.max(120, WH.wk * 7 + 30)), addDays(dn, 30))));
+        const [b, r, c, a] = await Promise.all([
+            sb.from('wh_bookings').select('*').gte('d_to', lo).lte('d_from', to).limit(10000),
+            sb.from('plan_resources').select('*').order('name', { ascending: true }),
+            sb.from('customers').select('id,name').order('name', { ascending: true }).limit(2000),
+            sb.rpc('wh_actual', { p_from: lo, p_to: fmtDate(addDays(today, 1)) })]);
+        if (b.error) throw b.error;
+        WH.bk = b.data || []; WH.res = (r.data || []).filter(x => x.active !== false); WH.cust = (c.data || []).slice().sort((x, y) => String(x.name).localeCompare(String(y.name), 'da')); WH.act = a.error ? [] : (a.data || []);
+        WH.range = { from: lo, to }; WH.loaded = true; WH.err = '';
+        whSubscribe();
+    } catch (e) { console.error(e); WH.err = 'Oversigten kunne ikke hentes. Kør den nye database-opdatering og prøv igen.'; WH.loaded = true; }
+    WH.loading = false; whRender();
+}
+function whSubscribe() {
+    if (WH.ch) return;
+    WH.ch = sb.channel('unisjak-wh').on('postgres_changes', { event: '*', schema: 'public', table: 'wh_bookings' }, p => {
+        try {
+            const row = p.new && Object.keys(p.new).length ? p.new : null, old = p.old && Object.keys(p.old).length ? p.old : null;
+            if (row && row.company_id !== S.profile.company_id) return;
+            if (p.eventType === 'DELETE') { if (old) dropRow(WH.bk, old); } else if (row) mergeRow(WH.bk, row);
+            if (!WH.busy) whRender();
+        } catch (e) { console.error(e); }
+    }).subscribe(() => {});
+}
+function whEnter() { if (!hvhOn()) return; whRender(); whLoad(); }
+async function whReload() { WH.loading = false; await whLoad(); }
+function whNeed() {   // hent mere, hvis ugen ligger uden for det indlæste
+    const mon = fmtDate(addDays(mondayOf(parseDate(whToday())), WH.wk * 7)), end = fmtDate(addDays(parseDate(mon), 6)), dd = whDayNow();
+    return !WH.range || mon < WH.range.from || end > WH.range.to || dd < WH.range.from || dd > WH.range.to;
+}
+
+/* advarsler – kun en rolig tekst, aldrig en blokering */
+function whWarns(ds) {
+    const out = new Map(), add = (k, t) => { const a = out.get(k) || []; a.push(t); out.set(k, a); }, today = whToday();
+    WH.bk.filter(b => b.d_from <= ds && b.d_to >= ds).forEach(b => {
+        if (b.resource_id) {
+            const r = whRes(b.resource_id); if (!r || !r.driver_id) return;
+            const db = whAt('u', r.driver_id, ds);
+            if (!db) add('r:' + r.id, userName(r.driver_id) + ' (fører) er ikke planlagt den dag');
+            else if (db.project_id !== b.project_id) add('r:' + r.id, userName(r.driver_id) + ' (fører) er på ' + ((proj(db.project_id) || {}).name || 'en anden sag'));
+        } else if (b.user_id && ds <= today) {
+            const a = whActOf(b.user_id, ds);
+            if (a.length && !a.includes(b.project_id)) add('u:' + b.user_id, 'Har registreret på ' + a.map(x => (proj(x) || {}).name || 'en anden sag').join(', '));
+        }
+    });
+    return out;
+}
+function whChip(k, id, ds, warns) {
+    let sub = '', mark = '';
+    if (k === 'u') {
+        const pr = (S.profiles || []).find(x => x.id === id); sub = pr && pr.title ? pr.title : '';
+        const b = whAt('u', id, ds);
+        if (b && ds <= whToday()) { const a = whActOf(id, ds); mark = a.includes(b.project_id) ? '<i class="fa-solid fa-circle-check text-emerald-400" title="Har registreret her"></i>' : (ds === whToday() ? '<i class="fa-regular fa-circle text-gray-500" title="Intet registreret endnu"></i>' : ''); }
+    } else { const r = whRes(id); sub = r && r.driver_id ? 'Fører: ' + userName(r.driver_id) : ''; }
+    const w = (warns && warns.get(k + ':' + id)) || [];
+    return `<button type="button" data-act="wh-sheet" data-k="${k}" data-id="${esc(id)}" data-ds="${ds}" class="flex items-center gap-2.5 bg-gray-800 border ${w.length ? 'border-amber-600/70' : 'border-gray-700'} rounded-xl px-3 py-2 text-left min-h-[48px] max-w-full"><i class="fa-solid ${k === 'u' ? 'fa-user' : 'fa-tractor'} text-gray-400 w-4 text-center"></i><span class="min-w-0"><span class="block text-sm font-black text-white truncate">${esc(whSubName(k, id))}</span>${sub ? `<span class="block text-[11px] text-gray-400 truncate">${esc(sub)}</span>` : ''}</span>${mark}${w.length ? '<i class="fa-solid fa-triangle-exclamation text-amber-400 text-xs"></i>' : ''}</button>`;
+}
+function whDayNav(label) {
+    return `<div class="flex items-center gap-2"><button type="button" data-act="wh-day" data-n="-1" class="w-12 h-12 rounded-xl bg-gray-800 border border-gray-700 text-white"><i class="fa-solid fa-chevron-left"></i></button><button type="button" data-act="wh-day" data-n="0" class="flex-1 h-12 rounded-xl bg-gray-800 border border-gray-700 text-white font-black text-sm truncate px-2">${esc(label)}</button><button type="button" data-act="wh-day" data-n="1" class="w-12 h-12 rounded-xl bg-gray-800 border border-gray-700 text-white"><i class="fa-solid fa-chevron-right"></i></button></div>`;
+}
+function whTodayHtml() {
+    const ds = whDayNow(), people = whPeople(), machs = whMachines(), projs = whProjects(), warns = whWarns(ds);
+    const bks = WH.bk.filter(b => b.d_from <= ds && b.d_to >= ds), by = new Map();
+    bks.forEach(b => { const g = by.get(b.project_id) || { u: [], r: [] }; (b.user_id ? g.u : g.r).push(b.user_id || b.resource_id); by.set(b.project_id, g); });
+    const outU = people.filter(p => whAt('u', p.id, ds)).length, outR = machs.filter(m => whAt('r', m.id, ds)).length;
+    const lbl = (ds === whToday() ? 'I dag · ' : '') + whDName(ds);
+    let h = whDayNav(lbl) + `<div class="grid grid-cols-2 gap-2"><div class="bg-card border border-card rounded-xl p-3 text-center"><p class="text-2xl font-black text-white">${outU}<span class="text-gray-500 text-base"> af ${people.length}</span></p><p class="text-[11px] text-gray-400">Folk på sager</p></div><div class="bg-card border border-card rounded-xl p-3 text-center"><p class="text-2xl font-black text-white">${outR}<span class="text-gray-500 text-base"> af ${machs.length}</span></p><p class="text-[11px] text-gray-400">Maskiner på sager</p></div></div>`;
+    const groups = new Map();
+    projs.forEach(p => { if (!by.has(p.id)) return; const key = p.customer_id || ''; const a = groups.get(key) || []; a.push(p); groups.set(key, a); });
+    const order = [...WH.cust.map(c => c.id).filter(id => groups.has(id)), ...(groups.has('') ? [''] : [])];
+    groups.forEach((v, key) => { if (!order.includes(key)) order.push(key); });
+    order.forEach(key => {
+        const c = WH.cust.find(x => x.id === key), ps = groups.get(key); if (!ps) return;
+        h += `<div class="space-y-2"><p class="flex items-center gap-2 text-sm font-black text-white"><span class="w-3 h-3 rounded-full" style="background:${ps[0] ? whCol(ps[0]) : '#78716c'}"></span>${esc(c ? c.name : 'Uden kunde')}</p>`;
+        ps.forEach(p => {
+            const g = by.get(p.id), ws = [];
+            [...g.u.map(i => 'u:' + i), ...g.r.map(i => 'r:' + i)].forEach(k => (warns.get(k) || []).forEach(t => ws.push(whSubName(k[0], k.slice(2)) + ': ' + t)));
+            h += `<div class="bg-card border border-card rounded-2xl p-3 space-y-2" style="border-left:4px solid ${whCol(p)}"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="font-black text-white text-sm truncate">${esc(whPName(p))}</p>${p.address ? `<p class="text-[11px] text-gray-400 truncate">${esc(p.address)}</p>` : ''}</div><button type="button" data-act="wh-add" data-p="${esc(p.id)}" data-ds="${ds}" class="shrink-0 bg-gray-800 border border-gray-700 text-sky-300 px-3 h-10 rounded-xl text-xs font-black">+ Tilføj</button></div>` +
+                `<div class="flex flex-wrap gap-2">${g.u.map(i => whChip('u', i, ds, warns)).join('')}${g.r.map(i => whChip('r', i, ds, warns)).join('')}</div>` +
+                (ws.length ? `<div class="space-y-0.5">${ws.map(t => `<p class="text-[11px] text-amber-300"><i class="fa-solid fa-triangle-exclamation mr-1"></i>${esc(t)}</p>`).join('')}</div>` : '') + `</div>`;
+        });
+        h += `</div>`;
+    });
+    if (!by.size) h += `<p class="text-sm text-gray-400 text-center py-4">Ingen er sat på en sag denne dag. Tryk på en ledig person eller maskine nedenfor.</p>`;
+    const freeU = people.filter(p => !whAt('u', p.id, ds)), freeR = machs.filter(m => !whAt('r', m.id, ds));
+    h += `<div class="space-y-2"><p class="text-sm font-black text-white"><i class="fa-regular fa-circle-check text-emerald-400 mr-1.5"></i>Ledige ${freeU.length + freeR.length ? '(' + (freeU.length + freeR.length) + ')' : ''}</p><div class="flex flex-wrap gap-2">${[...freeU.map(p => whChip('u', p.id, ds, warns)), ...freeR.map(m => whChip('r', m.id, ds, warns))].join('') || '<p class="text-xs text-gray-500">Alle er på en sag.</p>'}</div></div>`;
+    const empty = projs.filter(p => !by.has(p.id));
+    if (empty.length) h += `<div class="space-y-2"><p class="text-sm font-black text-white">Sager uden folk denne dag</p><div class="flex flex-wrap gap-2">${empty.map(p => `<button type="button" data-act="wh-add" data-p="${esc(p.id)}" data-ds="${ds}" class="bg-gray-800 border border-gray-700 text-gray-200 px-3 h-10 rounded-xl text-xs font-bold max-w-full truncate"><span class="inline-block w-2.5 h-2.5 rounded-full mr-1.5" style="background:${whCol(p)}"></span>${esc(p.name)}</button>`).join('')}</div></div>`;
+    return `<div class="space-y-3">${h}</div>`;
+}
+function whWeekHtml() {
+    const mon = fmtDate(addDays(mondayOf(parseDate(whToday())), WH.wk * 7)), days = Array.from({ length: 7 }, (_, i) => fmtDate(addDays(parseDate(mon), i))), today = whToday();
+    let people = whPeople(), machs = whMachines();
+    const inWeek = (k, id) => days.map(d => whAt(k, id, d));
+    if (WH.filter) { const keep = (k, id) => inWeek(k, id).some(b => b && (proj(b.project_id) || {}).customer_id === WH.filter); people = people.filter(p => keep('u', p.id)); machs = machs.filter(m => keep('r', m.id)); }
+    const row = (k, id, name, sub) => {
+        let tds = '', i = 0;
+        while (i < 7) {
+            const d = days[i], b = whAt(k, id, d), wk = i >= 5;
+            if (!b) { tds += `<td data-act="wh-sheet" data-k="${k}" data-id="${esc(id)}" data-ds="${d}" ondragover="event.preventDefault()" ondrop="whDrop(event)" class="h-12 border-l border-gray-800 ${wk ? 'bg-gray-900/60' : ''} cursor-pointer"></td>`; i++; continue; }
+            let j = i; while (j + 1 < 7) { const nb = whAt(k, id, days[j + 1]); if (nb && nb.project_id === b.project_id) j++; else break; }
+            const p = proj(b.project_id), n = j - i + 1, c = whCol(p), cu = whCustOf(p);
+            tds += `<td colspan="${n}" data-act="wh-sheet" data-k="${k}" data-id="${esc(id)}" data-ds="${d}" data-from="${d}" data-to="${days[j]}" data-p="${esc(b.project_id)}" draggable="true" ondragstart="whDrag(event)" ondragover="event.preventDefault()" ondrop="whDrop(event)" class="h-12 p-0.5 border-l border-gray-800 cursor-pointer"><div class="h-full rounded-lg px-2 flex flex-col justify-center overflow-hidden" style="background:${c}2e;border:1px solid ${c}"><span class="text-[11px] font-black text-white truncate">${esc(p ? p.name : 'Sag')}</span>${cu ? `<span class="text-[9px] text-gray-300 truncate">${esc(cu.name)}</span>` : ''}</div></td>`;
+            i = j + 1;
+        }
+        return `<tr><th class="sticky left-0 z-10 bg-[#1c1917] text-left px-2 py-1 min-w-[110px] max-w-[130px] align-middle"><span class="block text-xs font-black text-white truncate">${esc(name)}</span>${sub ? `<span class="block text-[10px] text-gray-500 truncate">${esc(sub)}</span>` : ''}</th>${tds}</tr>`;
+    };
+    const head = `<tr><th class="sticky left-0 z-10 bg-[#1c1917]"></th>${days.map((d, i) => `<th class="px-1 py-1.5 text-center min-w-[58px] ${d === today ? 'text-orange-400' : 'text-gray-400'} ${i >= 5 ? 'bg-gray-900/60' : ''}"><span class="block text-[10px] font-bold uppercase">${whDName(d, { weekday: 'short' }).replace('.', '')}</span><span class="block text-xs font-black">${parseDate(d).getDate()}.</span></th>`).join('')}</tr>`;
+    const sec = t => `<tr><td colspan="8" class="pt-3 pb-1 px-2 text-[11px] font-black text-orange-300">${t}</td></tr>`;
+    const body = (people.length ? sec('Folk') + people.map(p => row('u', p.id, p.full_name, p.title || '')).join('') : '') + (machs.length ? sec('Maskiner') + machs.map(m => row('r', m.id, m.name, m.driver_id ? userName(m.driver_id) : '')).join('') : '');
+    const free = [];
+    [...people.map(p => ['u', p.id]), ...machs.map(m => ['r', m.id])].forEach(([k, id]) => { const n = days.slice(0, 5).filter(d => !whAt(k, id, d)).length; if (n) free.push([k, id, n]); });
+    const nav = `<div class="flex items-center gap-2"><button type="button" data-act="wh-wk" data-n="-1" class="w-12 h-12 rounded-xl bg-gray-800 border border-gray-700 text-white"><i class="fa-solid fa-chevron-left"></i></button><button type="button" data-act="wh-wk" data-n="0" class="flex-1 h-12 rounded-xl bg-gray-800 border border-gray-700 text-white font-black text-sm">Uge ${whWeekNo(parseDate(mon))} · ${whShort(mon)} – ${whShort(days[6])}</button><button type="button" data-act="wh-wk" data-n="1" class="w-12 h-12 rounded-xl bg-gray-800 border border-gray-700 text-white"><i class="fa-solid fa-chevron-right"></i></button></div>`;
+    const used = WH.cust.filter(c => (S.projects || []).some(p => p.customer_id === c.id));
+    const flt = used.length ? `<select class="inp" onchange="WH.filter=this.value;whRender()"><option value="">Alle kunder</option>${used.map(c => `<option value="${esc(c.id)}" ${c.id === WH.filter ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : '';
+    return `<div class="space-y-3">${nav}${flt}<div class="overflow-x-auto rounded-2xl border border-card bg-card"><table class="w-full border-collapse" style="min-width:560px">${head}${body || '<tr><td colspan="8" class="p-6 text-center text-sm text-gray-400">Ingen folk eller maskiner at vise.</td></tr>'}</table></div>` +
+        `<p class="text-[11px] text-gray-500">Tryk på en dag for at flytte eller sætte på en sag. På pc kan du trække en farvet blok til en anden dag.</p>` +
+        `<div class="space-y-2"><p class="text-sm font-black text-white"><i class="fa-regular fa-circle-check text-emerald-400 mr-1.5"></i>Ledigt i ugen (mandag–fredag)</p><div class="flex flex-wrap gap-2">${free.map(([k, id, n]) => `<button type="button" data-act="wh-sheet" data-k="${k}" data-id="${esc(id)}" data-ds="${days.slice(0, 5).find(d => !whAt(k, id, d))}" class="bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-xs text-gray-100"><b>${esc(whSubName(k, id))}</b> · ${n} ${n === 1 ? 'dag' : 'dage'}</button>`).join('') || '<p class="text-xs text-gray-500">Ingen ledige dage i denne uge.</p>'}</div></div></div>`;
+}
+function whMapHtml() {
+    const ds = whDayNow(), projs = whProjects(), bks = WH.bk.filter(b => b.d_from <= ds && b.d_to >= ds);
+    const noGeo = projs.filter(p => p.lat == null || p.lng == null);
+    return `<div class="space-y-3">${whDayNav((ds === whToday() ? 'I dag · ' : '') + whDName(ds))}<div id="wh-map" class="rounded-2xl border border-card overflow-hidden" style="height:min(62vh,560px);min-height:320px"></div>` +
+        (noGeo.length ? `<p class="text-[11px] text-gray-500">Uden placering på kortet: ${noGeo.map(p => esc(p.name)).join(', ')}. Åbn ${esc(placeW())}en og sæt adressen for at få den med.</p>` : '') +
+        `<p class="text-[11px] text-gray-500">${bks.length ? 'Tal på nålen = folk og maskiner på sagen.' : 'Ingen er sat på en sag denne dag.'} Tryk på en nål for at se hvem.</p></div>`;
+}
+function whMapInit() {
+    const el = $('wh-map'); if (!el) return;
+    if (typeof L === 'undefined') { el.innerHTML = '<p class="p-6 text-sm text-gray-400">Kortet kunne ikke indlæses.</p>'; return; }
+    const ds = whDayNow(), pts = whProjects().filter(p => p.lat != null && p.lng != null);
+    const m = L.map(el, {}); WH.map = m;
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
+    const bounds = [];
+    pts.forEach(p => {
+        const g = WH.bk.filter(b => b.project_id === p.id && b.d_from <= ds && b.d_to >= ds), n = g.length, c = whCol(p);
+        const names = g.map(b => (b.user_id ? '👷 ' : '🚜 ') + whSubName(b.user_id ? 'u' : 'r', b.user_id || b.resource_id));
+        const icon = L.divIcon({ className: '', iconSize: [38, 38], iconAnchor: [19, 19], html: `<div style="width:38px;height:38px;border-radius:50%;background:${n ? c : '#44403c'};border:3px solid #fff;color:#fff;font-weight:900;font-size:15px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.5)">${n}</div>` });
+        const cu = whCustOf(p);
+        L.marker([p.lat, p.lng], { icon }).addTo(m).bindPopup(`<b>${esc(p.name)}</b>${cu ? '<br>' + esc(cu.name) : ''}<br>${names.length ? names.map(esc).join('<br>') : 'Ingen i dag'}`);
+        bounds.push([p.lat, p.lng]);
+    });
+    if (bounds.length) m.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 }); else m.setView([55.9, 9.9], 7);
+    setTimeout(() => { try { m.invalidateSize(); } catch (e) { /* ignore */ } }, 120);
+}
+function whHtml() {
+    if (!WH.loaded) return '<p class="text-sm text-gray-400 py-6 text-center">Henter…</p>';
+    const tabs = [['today', 'I dag', 'fa-list-check'], ['week', 'Uge', 'fa-table-cells'], ['map', 'Kort', 'fa-map-location-dot']];
+    return `<div class="space-y-3"><div class="flex items-center justify-between gap-2"><h3 class="font-black text-xl text-white">Hvem er hvor</h3>${isAdmin() ? `<button type="button" data-act="wh-mach" class="bg-gray-800 border border-gray-700 text-gray-100 px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid fa-tractor mr-1.5"></i>Maskiner</button>` : ''}</div>` +
+        `<div class="grid grid-cols-3 gap-2">${tabs.map(([v, t, ic]) => `<button type="button" data-act="wh-view" data-v="${v}" class="h-12 rounded-xl text-sm font-black border ${WH.view === v ? 'brand-orange text-white border-transparent' : 'bg-gray-800 border-gray-700 text-gray-200'}"><i class="fa-solid ${ic} mr-1.5"></i>${t}</button>`).join('')}</div>` +
+        (WH.err ? `<p class="text-xs text-red-300">${esc(WH.err)}</p>` : '') + (WH.view === 'week' ? whWeekHtml() : WH.view === 'map' ? whMapHtml() : whTodayHtml()) + `</div>`;
+}
+function whRender() {
+    const roots = whRoots(); if (!roots.length) return;
+    if (WH.map) { try { WH.map.remove(); } catch (e) { /* ignore */ } WH.map = null; }
+    if (!hvhOn()) { roots.forEach(r => { r.innerHTML = ''; }); return; }
+    const vis = whRoot(), html = whHtml();
+    roots.forEach(r => { r.innerHTML = r === vis ? html : ''; });
+    if (WH.loaded && WH.view === 'map') setTimeout(whMapInit, 0);
+}
+
+/* ---- flyt / tilføj ---- */
+function whPeriod(s) {
+    const ds = s.ds;
+    if (s.per === 'run' && s.run) return [s.run.from, s.run.to];
+    if (s.per === 'week') return [ds, whFriday(ds)];
+    if (s.per === 'next') { const m = fmtDate(addDays(parseDate(whMonOf(ds)), 7)); return [m, fmtDate(addDays(parseDate(m), 4))]; }
+    if (s.per === 'custom') { const f = s.from || ds, t = s.to || f; return f <= t ? [f, t] : [t, f]; }
+    return [ds, ds];
+}
+function whRange(f, t) { return f === t ? whShort(f) : whShort(f) + ' – ' + whShort(t); }
+function whSheetHtml() {
+    const s = WH.sheet; if (!s) return '';
+    const [f, t] = whPeriod(s), projs = whProjects();
+    const per = [...(s.run ? [['run', 'Hele perioden']] : []), ['day', 'Kun ' + whShort(s.ds)], ['week', 'Resten af ugen'], ['next', 'Næste uge'], ['custom', 'Vælg datoer']];
+    let h = '';
+    const perHtml = `<div class="space-y-1.5"><p class="lbl !mb-0">Hvornår?</p><div class="grid grid-cols-2 gap-2">${per.map(([v, tx]) => `<button type="button" data-act="wh-per" data-per="${v}" class="h-11 rounded-xl text-xs font-black border ${s.per === v ? 'bg-sky-700 text-white border-sky-500' : 'bg-gray-800 border-gray-700 text-gray-200'}">${tx}</button>`).join('')}</div>` +
+        (s.per === 'custom' ? `<div class="grid grid-cols-2 gap-2"><input type="date" class="inp" value="${esc(s.from || s.ds)}" onchange="WH.sheet.from=this.value"><input type="date" class="inp" value="${esc(s.to || s.from || s.ds)}" onchange="WH.sheet.to=this.value"></div>` : '') + `<p class="text-[11px] text-gray-400">${esc(whRange(f, t))}</p></div>`;
+    const noteIn = `<input id="wh-note" class="inp" maxlength="120" placeholder="Note (valgfri)" value="${esc(s.note || '')}" oninput="WH.sheet.note=this.value">`;
+    if (s.mode === 'add') {
+        const p = proj(s.proj), people = whPeople(), machs = whMachines();
+        const li = (k, id) => { const b = whAt(k, id, s.ds), on = s.pick.has(k + ':' + id), at = b ? (b.project_id === s.proj ? 'Allerede her' : 'På ' + ((proj(b.project_id) || {}).name || 'anden sag')) : 'Ledig';
+            return `<button type="button" data-act="wh-tog" data-k="${k}" data-id="${esc(id)}" class="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 border text-left ${on ? 'bg-sky-900/50 border-sky-500' : 'bg-gray-800 border-gray-700'}"><i class="fa-solid ${on ? 'fa-square-check text-sky-300' : 'fa-square text-gray-500'} text-lg"></i><span class="flex-1 min-w-0"><span class="block text-sm font-black text-white truncate">${esc(whSubName(k, id))}</span></span><span class="text-[11px] ${b ? 'text-amber-300' : 'text-emerald-300'}">${esc(at)}</span></button>`; };
+        h = `<h3 class="font-black text-white text-lg">Tilføj til ${esc(p ? p.name : 'sagen')}</h3>${perHtml}<div class="space-y-1.5 max-h-[38vh] overflow-y-auto"><p class="lbl !mb-0">Folk</p>${people.map(x => li('u', x.id)).join('')}${machs.length ? '<p class="lbl !mb-0 mt-2">Maskiner</p>' + machs.map(x => li('r', x.id)).join('') : ''}</div>${noteIn}` +
+            `<button type="button" data-act="wh-save" class="w-full brand-orange text-white py-4 rounded-xl font-black">Gem${s.pick.size ? ' (' + s.pick.size + ')' : ''}</button>`;
+        return h;
+    }
+    const cur = whAt(s.k, s.id, s.ds), cp = cur ? proj(cur.project_id) : null, r = s.k === 'r' ? whRes(s.id) : null;
+    const byC = new Map(); projs.forEach(p => { const a = byC.get(p.customer_id || '') || []; a.push(p); byC.set(p.customer_id || '', a); });
+    const keys = [...WH.cust.map(c => c.id).filter(id => byC.has(id)), ...(byC.has('') ? [''] : [])]; byC.forEach((v, k) => { if (!keys.includes(k)) keys.push(k); });
+    const list = keys.map(key => `<div class="space-y-1.5" data-whg><p class="text-[11px] font-black text-gray-400 mt-1">${esc((WH.cust.find(c => c.id === key) || {}).name || 'Uden kunde')}</p>${byC.get(key).map(p => `<button type="button" data-act="wh-pick" data-p="${esc(p.id)}" data-q="${esc((p.name + ' ' + (p.address || '')).toLowerCase())}" class="w-full flex items-center gap-2.5 rounded-xl px-3 py-2.5 border text-left ${s.proj === p.id ? 'bg-sky-900/50 border-sky-500' : 'bg-gray-800 border-gray-700'}"><span class="w-3 h-3 rounded-full shrink-0" style="background:${whCol(p)}"></span><span class="flex-1 min-w-0"><span class="block text-sm font-black text-white truncate">${esc(whPName(p))}</span>${p.address ? `<span class="block text-[11px] text-gray-400 truncate">${esc(p.address)}</span>` : ''}</span>${s.proj === p.id ? '<i class="fa-solid fa-check text-sky-300"></i>' : ''}</button>`).join('')}</div>`).join('');
+    h = `<div><h3 class="font-black text-white text-lg">${esc(whSubName(s.k, s.id))}</h3><p class="text-xs text-gray-400">${cp ? 'Nu: ' + esc(whPName(cp)) + (whCustOf(cp) ? ' · ' + esc(whCustOf(cp).name) : '') : 'Ledig ' + esc(whShort(s.ds))}</p></div>${perHtml}` +
+        `<div class="space-y-1.5"><p class="lbl !mb-0">Sæt på sag</p>${projs.length > 8 ? `<input class="inp" placeholder="Søg sag" oninput="whFilterList(this.value)">` : ''}<div id="wh-list" class="space-y-1.5 max-h-[34vh] overflow-y-auto">${list || '<p class="text-sm text-gray-400">Der er ingen sager endnu.</p>'}</div></div>` +
+        (r && r.driver_id ? `<label class="flex items-center gap-2 text-sm text-gray-200"><input type="checkbox" ${s.withDriver !== false ? 'checked' : ''} onchange="WH.sheet.withDriver=this.checked" class="w-5 h-5 accent-orange-500">Flyt føreren (${esc(userName(r.driver_id))}) med</label>` : '') + noteIn +
+        `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="wh-free" class="bg-gray-800 border border-gray-700 text-gray-100 py-4 rounded-xl font-black text-sm">Gør ledig</button><button type="button" data-act="wh-save" class="brand-orange text-white py-4 rounded-xl font-black text-sm">Gem</button></div>`;
+    return h;
+}
+function whFilterList(q) { q = String(q || '').toLowerCase().trim(); document.querySelectorAll('#wh-list [data-q]').forEach(b => { b.style.display = !q || b.dataset.q.includes(q) ? '' : 'none'; }); document.querySelectorAll('#wh-list [data-whg]').forEach(g => { g.style.display = [...g.querySelectorAll('[data-q]')].some(b => b.style.display !== 'none') ? '' : 'none'; }); }
+function whOpenSheet(s) { WH.sheet = s; shareBody(whSheetHtml()); }
+function whSheetAct(k, id, ds, from, to) { whOpenSheet({ mode: 'move', k, id, ds, run: from ? { from, to } : null, per: from ? 'run' : 'day', proj: undefined, withDriver: true, note: '' }); }
+function whAddAct(pid, ds) { whOpenSheet({ mode: 'add', proj: pid, ds, run: null, per: 'day', pick: new Set(), note: '' }); }
+async function whSave() {
+    const s = WH.sheet; if (!s || WH.busy) return;
+    const [f, t] = whPeriod(s); let subs, pr;
+    if (s.mode === 'add') { subs = [...s.pick].map(x => [x[0], x.slice(2)]); pr = s.proj; if (!subs.length) return toast('Vælg mindst én person eller maskine.', 'info'); }
+    else { subs = [[s.k, s.id]]; pr = s.proj; if (pr === undefined) return toast('Vælg en sag, eller tryk "Gør ledig".', 'info'); }
+    if (s.mode === 'move' && s.k === 'r' && pr) { const r = whRes(s.id); if (r && r.driver_id && s.withDriver !== false && !subs.some(x => x[1] === r.driver_id)) subs.push(['u', r.driver_id]); }
+    WH.busy = true;
+    try {
+        for (const [k, id] of subs) { const r = await sb.rpc('wh_place', { p_user: k === 'u' ? id : null, p_resource: k === 'r' ? id : null, p_from: f, p_to: t, p_project: pr || null, p_note: (s.note || '').trim() || null }); if (r.error) throw r.error; }
+        show('modal-share', false); WH.sheet = null; WH.busy = false; await whReload(); toast(pr ? 'Gemt' : 'Sat som ledig', 'ok');
+    } catch (e) { WH.busy = false; fail(e); }
+}
+let whDragData = null;
+function whDrag(ev) { const td = ev.currentTarget; whDragData = { k: td.dataset.k, id: td.dataset.id, from: td.dataset.from, to: td.dataset.to, p: td.dataset.p }; try { ev.dataTransfer.setData('text/plain', 'wh'); ev.dataTransfer.effectAllowed = 'move'; } catch (e) { /* ignore */ } }
+async function whDrop(ev) {
+    ev.preventDefault(); const td = ev.currentTarget, d = whDragData; whDragData = null; if (!d || WH.busy) return;
+    if (td.dataset.k !== d.k || td.dataset.id !== d.id) return toast('Flyt blokken til en anden dag på samme række. Brug tryk for at flytte til en anden sag.', 'info');
+    const delta = Math.round((parseDate(td.dataset.ds) - parseDate(d.from)) / 864e5); if (!delta) return;
+    const nf = fmtDate(addDays(parseDate(d.from), delta)), nt = fmtDate(addDays(parseDate(d.to), delta)), a = { p_user: d.k === 'u' ? d.id : null, p_resource: d.k === 'r' ? d.id : null };
+    WH.busy = true;
+    try {
+        let r = await sb.rpc('wh_place', Object.assign({ p_from: d.from, p_to: d.to, p_project: null }, a)); if (r.error) throw r.error;
+        r = await sb.rpc('wh_place', Object.assign({ p_from: nf, p_to: nt, p_project: d.p }, a)); if (r.error) throw r.error;
+        WH.busy = false; await whReload(); toast('Flyttet', 'ok');
+    } catch (e) { WH.busy = false; fail(e); whReload(); }
+}
+
+/* ---- maskiner (kun admin) ---- */
+function whMachHtml() {
+    const ppl = whPeople(), opt = sel => `<option value="">Ingen fast fører</option>${ppl.map(p => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc(p.full_name)}</option>`).join('')}`;
+    return `<h3 class="font-black text-white text-lg">Maskiner</h3><p class="text-xs text-gray-400">Giv en maskine en fast fører, så kan du se, hvis maskinen og føreren ikke er samme sted.</p>` +
+        `<div class="space-y-2 max-h-[42vh] overflow-y-auto">${whMachines().map(m => `<div class="bg-gray-800 border border-gray-700 rounded-xl p-2.5 space-y-1.5"><div class="flex items-center gap-2"><p class="flex-1 min-w-0 font-black text-white text-sm truncate"><i class="fa-solid fa-tractor text-gray-400 mr-1.5"></i>${esc(m.name)}</p><button type="button" data-act="wh-mach-off" data-id="${esc(m.id)}" class="text-red-300 text-xs font-black px-2 h-9">Fjern</button></div><select class="inp" onchange="whMachDriver('${esc(m.id)}',this.value)">${opt(m.driver_id)}</select></div>`).join('') || '<p class="text-sm text-gray-400">Ingen maskiner endnu.</p>'}</div>` +
+        `<div class="space-y-2 border-t border-gray-800 pt-3"><p class="lbl !mb-0">Ny maskine</p><input id="wh-mn" class="inp" maxlength="60" placeholder="Fx Gravemaskine 22 t"><select id="wh-md" class="inp">${opt('')}</select><button type="button" data-act="wh-mach-add" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm">Tilføj maskine</button></div>`;
+}
+async function whMachDriver(id, uid) { const r = await sb.from('plan_resources').update({ driver_id: uid || null }).eq('id', id).select().single(); if (r.error) return fail(r.error); mergeRow(WH.res, r.data); whRender(); }
+async function whMachAdd() {
+    const n = ($('wh-mn').value || '').trim(); if (!n) return toast('Skriv et navn.', 'info');
+    const r = await sb.from('plan_resources').insert({ company_id: S.profile.company_id, name: n, kind: 'maskine', driver_id: $('wh-md').value || null }).select().single(); if (r.error) return fail(r.error);
+    WH.res.push(r.data); shareBody(whMachHtml()); whRender();
+}
+async function whMachOff(id) { const r = await sb.from('plan_resources').update({ active: false }).eq('id', id); if (r.error) return fail(r.error); WH.res = WH.res.filter(x => x.id !== id); shareBody(whMachHtml()); whRender(); }
+function whAct(act, d) {
+    switch (act) {
+        case 'wh-view': WH.view = d.v; if (whNeed()) { whReload(); } return whRender();
+        case 'wh-day': { const n = +d.n; WH.day = n === 0 ? '' : fmtDate(addDays(parseDate(whDayNow()), n)); if (whNeed()) return whReload(); return whRender(); }
+        case 'wh-wk': { const n = +d.n; WH.wk = n === 0 ? 0 : WH.wk + n; if (whNeed()) return whReload(); return whRender(); }
+        case 'wh-sheet': return whSheetAct(d.k, d.id, d.ds, d.from, d.to);
+        case 'wh-add': return whAddAct(d.p, d.ds);
+        case 'wh-per': WH.sheet.per = d.per; return shareBody(whSheetHtml());
+        case 'wh-pick': WH.sheet.proj = d.p; return shareBody(whSheetHtml());
+        case 'wh-tog': { const k = d.k + ':' + d.id, s = WH.sheet.pick; if (s.has(k)) s.delete(k); else s.add(k); return shareBody(whSheetHtml()); }
+        case 'wh-free': WH.sheet.proj = null; return whSave();
+        case 'wh-save': return whSave();
+        case 'wh-mach': return shareBody(whMachHtml());
+        case 'wh-mach-add': return whMachAdd();
+        case 'wh-mach-off': return whMachOff(d.id);
+    }
+}
+
 /* ---- FAKTURAKLADDE (tilvalg): timer og materialer fra en sag → kladde → fil til regnskabssystemet ---- */
 const invOn = () => kuOn() && !!(S.company && S.company.modules && typeof S.company.modules === 'object' && S.company.modules.invoice === true);
 const FK = { list: [], loaded: false, cur: null, busy: false, msg: '', view: 'start', sum: null, sumBusy: false, ex: { from: '', to: '' } };
@@ -10485,7 +10784,7 @@ function invListHtml() {
 }
 function invNewDraft() {
     const d = new Date(), first = new Date(d.getFullYear(), d.getMonth() - 1, 1), last = new Date(d.getFullYear(), d.getMonth(), 0);
-    return { id: null, status: 'kladde', project_id: S.currentProject || '', customer_id: '', invoice_date: fmtDate(d), due_date: '', reference: '', note: '', period_from: fmtDate(first), period_to: fmtDate(last), lines: [], opt: { timer: true, mat: true, byUser: true }, built: false };
+    return { id: null, status: 'kladde', project_id: S.currentProject || '', customer_id: '', invoice_date: fmtDate(d), due_date: '', reference: '', note: '', period_from: fmtDate(first), period_to: fmtDate(last), lines: [], opt: { timer: true, mat: true, byUser: true, mask: false }, built: false };
 }
 function invSetProject(pid) { const D = FK.cur, p = proj(pid); D.project_id = pid; if (p && p.customer_id) D.customer_id = p.customer_id; if (p && !D.reference) D.reference = [p.case_number, p.name].filter(Boolean).join(' – '); invDue(); fkRender(); }
 function invDue() { const D = FK.cur, c = KU.rows.find(x => x.id === D.customer_id), n = c && c.payment_days != null ? c.payment_days : 30; if (D.invoice_date) D.due_date = fmtDate(addDays(parseDate(D.invoice_date), n)); }
@@ -10507,6 +10806,12 @@ async function invBuild() {
             (r.data || []).forEach(m => { const k = [m.name, m.unit || '', m.item_no || ''].join('|').toLowerCase(); const g = grp.get(k) || { name: m.name, unit: m.unit || 'stk', item_no: m.item_no || '', q: 0, rows: [] }; g.q += Number(m.qty) || 0; g.rows.push({ d: m.used_on, q: invNum(m.qty) }); grp.set(k, g); });
             [...grp.values()].sort((a, b) => a.name.localeCompare(b.name, 'da')).forEach(g => lines.push({ kind: 'materiale', text: g.name, qty: invNum(g.q), unit: g.unit, item_no: g.item_no, unit_price: null, line_date: null, detail: { rows: g.rows } }));
         }
+        if (D.opt.mask && hvhOn()) {
+            const r = await sb.from('wh_bookings').select('resource_id,d_from,d_to').eq('project_id', D.project_id).not('resource_id', 'is', null).lte('d_from', D.period_to).gte('d_to', D.period_from).limit(2000); if (r.error) throw r.error;
+            const grp = new Map();
+            (r.data || []).forEach(b => { const g = grp.get(b.resource_id) || { rows: [] }; for (let d = parseDate(b.d_from < D.period_from ? D.period_from : b.d_from), e = parseDate(b.d_to > D.period_to ? D.period_to : b.d_to); d <= e; d = addDays(d, 1)) { if (d.getDay() === 0 || d.getDay() === 6) continue; const ds = fmtDate(d); if (!g.rows.some(x => x.d === ds)) g.rows.push({ d: ds, q: 1 }); } grp.set(b.resource_id, g); });
+            [...grp.entries()].forEach(([id, g]) => { if (!g.rows.length) return; g.rows.sort((a, b) => a.d.localeCompare(b.d)); lines.push({ kind: 'fri', text: 'Maskine: ' + ((WH.res.find(x => x.id === id) || {}).name || 'Maskine'), qty: g.rows.length, unit: 'dage', item_no: '', unit_price: null, line_date: null, detail: { rows: g.rows } }); });
+        }
         // allerede eksporteret for samme sag og periode?
         const ov = await sb.from('invoices').select('id,period_from,period_to,status').eq('project_id', D.project_id).eq('status', 'eksporteret').lte('period_from', D.period_to).gte('period_to', D.period_from).limit(5);
         D.overlap = ov && !ov.error ? (ov.data || []).filter(x => x.id !== D.id).length : 0;
@@ -10525,7 +10830,7 @@ function invEditHtml() {
         `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><div><label class="lbl">${esc(placeCap())}</label><select class="inp" onchange="invSetProject(this.value)"><option value="">Vælg …</option>${projs.map(p => `<option value="${esc(p.id)}" ${p.id === D.project_id ? 'selected' : ''}>${esc(projLabel(p))}</option>`).join('')}</select></div>` +
         `<div><label class="lbl">Kunde</label><select class="inp" onchange="FK.cur.customer_id=this.value;invDue();fkRender()"><option value="">Vælg …</option>${custs.map(c => `<option value="${esc(c.id)}" ${c.id === D.customer_id ? 'selected' : ''}>${esc(c.name)}${c.ext_no ? ' (' + esc(c.ext_no) + ')' : ''}</option>`).join('')}</select>${cu && !cu.ext_no ? `<p class="text-[11px] text-amber-300 mt-1">Kunden mangler kundenr. fra regnskabssystemet. Tilføj det på kundekortet, så filen passer.</p>` : ''}</div>` +
         `<div class="grid grid-cols-2 gap-2">${f('invoice_date', 'Fakturadato', 'date')}${f('due_date', 'Forfaldsdato', 'date')}</div>${f('reference', 'Reference / sag')}</div>` +
-        `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><p class="lbl !mb-0 text-orange-300">Hent fra ${esc(placeW())}en</p><div class="grid grid-cols-2 gap-2">${f('period_from', 'Fra', 'date')}${f('period_to', 'Til', 'date')}</div>${chk('timer', 'Timer')}${D.opt.timer ? chk('byUser', 'Én linje pr. medarbejder') : ''}${chk('mat', 'Materialer')}` +
+        `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><p class="lbl !mb-0 text-orange-300">Hent fra ${esc(placeW())}en</p><div class="grid grid-cols-2 gap-2">${f('period_from', 'Fra', 'date')}${f('period_to', 'Til', 'date')}</div>${chk('timer', 'Timer')}${D.opt.timer ? chk('byUser', 'Én linje pr. medarbejder') : ''}${chk('mat', 'Materialer')}${hvhOn() ? chk('mask', 'Maskindage (fra Hvem er hvor)') : ''}` +
         `<button type="button" data-act="inv-build" ${FK.busy ? 'disabled' : ''} class="w-full bg-gray-800 border border-gray-600 text-gray-100 py-3 rounded-xl text-sm font-black disabled:opacity-50">${FK.busy ? 'Henter …' : D.built ? 'Hent igen (erstatter linjerne)' : 'Hent timer og materialer'}</button>` +
         (D.overlap ? `<p class="text-xs text-amber-300 font-bold">Obs: der findes allerede en eksporteret kladde for denne ${esc(placeW())} i perioden. Tjek, at I ikke fakturerer det samme to gange.</p>` : '') + `</div>` +
         (FK.msg ? `<p class="text-xs text-red-300">${esc(FK.msg)}</p>` : '') +
@@ -12771,6 +13076,7 @@ async function handleAct(act, el) {
     const d = el.dataset;
     if (act.startsWith('sa-')) return saAct(act, el);
     if (act.startsWith('cal-')) return calAct(act, el);
+    if (act.startsWith('wh-')) return whAct(act, d);
     if (act.startsWith('cv-')) return cvAct(act, el);
     if (['open-photo', 'extra-time', 'extra-mat', 'place-task'].includes(act) && el.closest('#modal-task')) { closeModal('modal-task'); S.editTask = null; }
     switch (act) {
