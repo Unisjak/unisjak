@@ -638,7 +638,7 @@
                         <span class="text-[11px] font-bold text-amber-400 mt-1 block" id="pc-kpi-week-status">–</span>
                         <span class="text-[11px] font-bold text-gray-300 mt-0.5 block hidden" id="pc-kpi-ot"></span>
                     </div>
-                    <div role="button" tabindex="0" data-act="pc-goto" data-view="ks" data-filter="" class="bg-card border border-card rounded-2xl p-4 cursor-pointer hover:border-orange-500/60 hover:bg-gray-800/40 transition">
+                    <div id="pc-kpi-ks-tile" role="button" tabindex="0" data-act="pc-goto" data-view="ks" data-filter="" class="bg-card border border-card rounded-2xl p-4 cursor-pointer hover:border-orange-500/60 hover:bg-gray-800/40 transition">
                         <div class="flex justify-between items-start"><span class="text-xs font-bold text-gray-400">KS Dokumentation</span><div class="w-8 h-8 rounded-lg bg-orange-950/70 text-orange-400 flex items-center justify-center"><i class="fa-solid fa-camera"></i></div></div>
                         <p class="text-2xl font-black text-white mt-2" id="pc-kpi-ks">0 punkter</p>
                         <span class="text-[11px] text-gray-400 mt-1 block">På den valgte sag</span>
@@ -661,7 +661,7 @@
                     <div id="fak-ov" class="hidden col-span-12 bg-card border border-card rounded-2xl p-5 space-y-3"></div>
                     <div id="pc-overview-huse" class="hidden col-span-12"></div>
                     <div id="ug-ov" class="hidden col-span-12 bg-card border border-card rounded-2xl p-5 space-y-3"></div>
-                    <div class="col-span-7 bg-card border border-card rounded-2xl p-5 space-y-4">
+                    <div id="pc-ov-week-card" class="col-span-7 bg-card border border-card rounded-2xl p-5 space-y-4">
                         <div class="flex justify-between items-center border-b border-gray-800 pb-3">
                             <div class="flex items-center space-x-3">
                                 <button onclick="changeWeek(-1)" class="w-8 h-8 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300"><i class="fa-solid fa-chevron-left"></i></button>
@@ -680,7 +680,7 @@
                         </div>
                     </div>
 
-                    <div class="col-span-5 bg-card border border-card rounded-2xl p-5 space-y-4 flex flex-col">
+                    <div id="pc-ov-ks-card" class="col-span-5 bg-card border border-card rounded-2xl p-5 space-y-4 flex flex-col">
                         <div class="flex justify-between items-center border-b border-gray-800 pb-3">
                             <h3 class="font-black text-base text-white">Live KS-Kort</h3>
                             <button onclick="openExport('ks')" class="bg-orange-600 hover:bg-orange-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold flex items-center space-x-1.5"><i class="fa-solid fa-file-export"></i><span>Eksportér KS</span></button>
@@ -2838,6 +2838,11 @@ function renderKpis() {
 
 function renderPcOverview() {
     try { whOvRender(); fakOvRender(); } catch (e) { console.error(e); }
+    try {   // Hvem er hvor-kunder: KS hører til i sidemenuen, ikke på oversigten
+        const noKs = !!(S.company && S.company.modules && S.company.modules.hvh === true), wc = $('pc-ov-week-card');
+        $('pc-ov-ks-card') && $('pc-ov-ks-card').classList.toggle('hidden', noKs); $('pc-kpi-ks-tile') && $('pc-kpi-ks-tile').classList.toggle('hidden', noKs);
+        if (wc) { wc.classList.toggle('col-span-12', noKs); wc.classList.toggle('col-span-7', !noKs); }
+    } catch (e) { console.error(e); }
     { const e = $('pc-overview-huse'); if (e) { const h = bgHousesHtml() + lnPanelHtml();  e.innerHTML = h; e.classList.toggle('hidden', !h); } }
     const { mon, wk, sun } = weekRange();
     const iw = isoWeek(mon);
@@ -10551,7 +10556,7 @@ function whTodayHtml() {
 function whIdleRate(k, id) {   // kr. pr. ledig hverdag, eller null hvis prisen ikke kan regnes
     if (!priceOn() || !PQ.loaded) return null;
     if (k === 'r') { const a = PQ.assets.find(x => x.resource_id === id); return a ? pqAssetCalc(a).idle : null; }
-    const pp = PQ.pp.find(x => x.user_id === id), p = pp && PQ.cp.find(c => c.id === pp.profile_id); return p ? pqCpCalc(p).paid * 7.4 : null;
+    const pp = PQ.pp.find(x => x.user_id === id), p = pp && PQ.cp.find(c => c.id === pp.profile_id), car = pp && pp.car_asset_id ? PQ.assets.find(a => a.id === pp.car_asset_id) : null; return p ? pqCpCalc(p).paid * 7.4 + (car ? pqAssetCalc(car).idle : 0) : null;
 }
 function whSumData(mode, people, machs) {
     const ds = whDayNow(), mon = fmtDate(addDays(mondayOf(parseDate(whToday())), WH.wk * 7));
@@ -11396,7 +11401,7 @@ async function pqSaveAll() {
                 else if (ex && ex.id) r = await sb.from('price_customer_markups').update({ markup_pct: e.val }).eq('id', ex.id);
                 else { r = await sb.from('price_customer_markups').insert({ company_id: cid, customer_id: e.cust, group_id: e.grp, markup_pct: e.val }).select().single(); if (!r.error && ex) Object.assign(ex, r.data); }
             } else if (e.table === 'pp') {
-                r = e.profile ? await sb.from('price_person').upsert({ company_id: cid, user_id: e.id, profile_id: e.profile }, { onConflict: 'company_id,user_id' }) : await sb.from('price_person').delete().eq('user_id', e.id);
+                r = (e.profile || e.car) ? await sb.from('price_person').upsert({ company_id: cid, user_id: e.id, profile_id: e.profile || null, car_asset_id: e.car || null }, { onConflict: 'company_id,user_id' }) : await sb.from('price_person').delete().eq('user_id', e.id);
             } else r = await sb.from(e.table).update(e.patch).eq('id', e.id);
             if (r.error) throw r.error; PQ.dirty.delete(k);
         }
@@ -11433,7 +11438,18 @@ function pqCpPost(id, i, k, v) {
 }
 function pqCpPostAdd(id, label) { const p = PQ.cp.find(x => x.id === id); if (!p) return; p.posts = p.posts.concat([{ label: label || 'Ny post', kind: 'pct', value: 0 }]); pqMark('cost_profiles', id, { posts: p.posts }); fkRender(); }
 function pqCpPostDel(id, i) { const p = PQ.cp.find(x => x.id === id); if (!p) return; p.posts = p.posts.filter((_, j) => j !== i); pqMark('cost_profiles', id, { posts: p.posts }); fkRender(); }
-function pqPpSet(uid, pid) { const ex = PQ.pp.find(x => x.user_id === uid); if (ex) ex.profile_id = pid || null; else PQ.pp.push({ company_id: S.profile.company_id, user_id: uid, profile_id: pid || null }); PQ.dirty.set('pp|' + uid, { table: 'pp', id: uid, profile: pid || null }); fkRender(); }
+function pqPpSet(uid, pid, car) {   // car: undefined = uændret, '' = ingen bil, 'on' = har firmabil (vælg bil), ellers bilens id
+    let ex = PQ.pp.find(x => x.user_id === uid); if (!ex) { ex = { company_id: S.profile.company_id, user_id: uid, profile_id: null, car_asset_id: null }; PQ.pp.push(ex); }
+    if (pid !== undefined) ex.profile_id = pid || null;
+    if (car !== undefined) { ex.hasCar = car !== ''; ex.car_asset_id = car && car !== 'on' ? car : null; }
+    PQ.dirty.set('pp|' + uid, { table: 'pp', id: uid, profile: ex.profile_id, car: ex.car_asset_id }); fkRender();
+}
+function pqPersonCost(uid) {   // samlet kostpris pr. salgbar time for medarbejderen: løn + firmabil
+    const pp = PQ.pp.find(x => x.user_id === uid), p = pp && PQ.cp.find(c => c.id === pp.profile_id); if (!p) return null;
+    const car = pp.car_asset_id ? PQ.assets.find(a => a.id === pp.car_asset_id) : null, w = pqCpCalc(p).sold, sh = Number(p.sales_hours) || 1600, hd = car ? pqAssetCalc(car).hd : 7.4;
+    const cph = car ? pqAssetCalc(car).day / hd : 0;
+    return { wage: w, car: cph, total: w + cph, carName: car ? car.name : '' };
+}
 function pqLoenHtml() {
     const note = `<div class="bg-card border border-card rounded-2xl p-3 space-y-1"><p class="text-sm font-black text-white">Hvad koster en time, når alt er med?</p><p class="text-[11px] text-gray-400">Skriv timelønnen, og tilføj de poster din overenskomst kræver (Dansk Industri, 3F Byggeri …). Satserne taster du selv, for de skifter fra overenskomst til overenskomst og fra år til år. AM-bidrag lægges ikke på, for det betaler medarbejderen selv af sin løn.</p></div>`;
     const cards = PQ.cp.map(p => {
@@ -11449,7 +11465,7 @@ function pqLoenHtml() {
             `<label class="block text-center text-sky-300 text-sm font-bold py-1 cursor-pointer"><i class="fa-solid fa-file-pdf mr-1.5"></i>Foreslå poster fra overenskomst (PDF)<input type="file" accept="application/pdf,text/plain" class="hidden" onchange="pqOvFile('${id}',this.files[0]);this.value=''"></label>${ov}</div>`;
     }).join('');
     const ppl = (S.profiles || []).filter(u => u.active !== false && u.company_id === S.profile.company_id && u.role !== 'gaest');
-    const who = ppl.length && PQ.cp.length ? `<div class="bg-card border border-card rounded-2xl p-3 space-y-1.5"><p class="text-sm font-black text-white">Hvem har hvilken profil?</p><p class="text-[11px] text-gray-400">Bruges til at vise, hvad ledige dage koster i Hvem er hvor.</p>${ppl.map(u => { const x = PQ.pp.find(q => q.user_id === u.id); return `<div class="flex items-center gap-2"><p class="flex-1 min-w-0 text-sm text-white truncate">${esc(u.full_name || '')}</p><select class="inp !w-44" onchange="pqPpSet('${esc(u.id)}',this.value)"><option value="">Ingen</option>${PQ.cp.map(c => `<option value="${esc(c.id)}" ${x && x.profile_id === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>`; }).join('')}</div>` : '';
+    const who = ppl.length && PQ.cp.length ? `<div class="bg-card border border-card rounded-2xl p-3 space-y-1.5"><p class="text-sm font-black text-white">Hvem har hvilken profil?</p><p class="text-[11px] text-gray-400">Bruges til at vise, hvad ledige dage koster i Hvem er hvor. Tryk «Har firmabil» for at lægge bilens pris oven i medarbejderens.</p>${ppl.map(u => { const x = PQ.pp.find(q => q.user_id === u.id), has = !!(x && (x.hasCar || x.car_asset_id)), cars = PQ.assets.filter(a => a.kind === 'bil'), pc = pqPersonCost(u.id); return `<div class="rounded-xl border border-gray-800 p-2 space-y-1.5"><div class="flex items-center gap-2"><p class="flex-1 min-w-0 text-sm text-white truncate">${esc(u.full_name || '')}</p><select class="inp !w-44" onchange="pqPpSet('${esc(u.id)}',this.value)"><option value="">Ingen</option>${PQ.cp.map(c => `<option value="${esc(c.id)}" ${x && x.profile_id === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div><div class="flex items-center gap-2"><button type="button" onclick="pqPpSet('${esc(u.id)}',undefined,${has ? "''" : "'on'"})" class="px-3 h-10 rounded-xl text-xs font-black border ${has ? 'bg-sky-700 text-white border-sky-500' : 'bg-gray-800 border-gray-700 text-gray-200'}"><i class="fa-solid fa-car mr-1.5"></i>Har firmabil</button>${has ? `<select class="inp flex-1" onchange="pqPpSet('${esc(u.id)}',undefined,this.value||'on')"><option value="">${cars.length ? 'Vælg bil…' : 'Opret en bil under Maskiner først'}</option>${cars.map(a => `<option value="${esc(a.id)}" ${x && x.car_asset_id === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select>` : ''}</div>${pc ? `<div class="flex justify-between text-xs text-gray-300"><span>Løn ${pqKr(pc.wage)} kr.${pc.carName ? ' + bil ' + pqKr(pc.car) + ' kr.' : ''} pr. time</span><b class="text-emerald-300">Samlet ${pqKr(pc.total)} kr./t</b></div>` : ''}</div>`; }).join('')}</div>` : '';
     return note + `<button type="button" data-act="pq-cp-add" class="w-full brand-orange text-white py-3.5 rounded-xl text-sm font-black"><i class="fa-solid fa-plus mr-1.5"></i>Ny lønprofil</button>${cards}${who}`;
 }
 /* ---- overenskomst: forslag fra AI. Intet bruges, før du selv har sat flueben ---- */
