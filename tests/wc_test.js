@@ -12,8 +12,8 @@ const o=await p.evaluate(async()=>{
  S.projects=[{id:'p1',name:'E45 Kolding',case_number:'2001',status:'aktiv',address:'Haderslevvej 10, 6000 Kolding',lat:55.49,lng:9.47}]; S.currentProject='p1'; S.members=[];
  let ins=[], mem=0; sb.from=t=>({insert:o=>{ if(t==='work_cards') ins.push(o); else mem++; return {select:()=>({single:async()=>({data:{id:'c'+ins.length,created_at:new Date().toISOString(),...o}})})}}, select:()=>({order:()=>({limit:async()=>({data:ins.map((o,i)=>({id:'c'+(i+1),created_at:new Date().toISOString(),...o}))})})})});
  window.toast=()=>{};
- wcNew('e1'); r.modal=!!document.getElementById('wc-proj')&&document.querySelector('.wc-who:checked').value==='e1';
- document.querySelectorAll('.wc-who').forEach(x=>{x.checked=true}); document.querySelector('.wc-who[value="u1"]').checked=false;
+ S.profiles.push({id:'d1',full_name:'Draft Dan',role:'svend',active:true,is_draft:true}); wcNew('e1'); r.draft=[...document.querySelectorAll('.wc-who')].some(x=>x.value==='d1'); r.modal=!!document.getElementById('wc-proj')&&document.querySelector('.wc-who:checked').value==='e1';
+ document.querySelectorAll('.wc-who').forEach(x=>{x.checked=true}); document.querySelector('.wc-who[value="u1"]').checked=false; document.querySelector('.wc-who[value="d1"]').checked=false;
  document.getElementById('wc-task').value='Dræn'; await wcSend();
  r.to=ins.length===2&&ins[0].sag_address.includes('Kolding')&&ins[0].with_text==='Mette J'&&mem===2;
  const links=[...document.querySelectorAll('#wc-out a')].map(a=>a.getAttribute('href')); r.sms=links.length===2&&links[0].startsWith('sms:12345678')&&links[0].includes('body=')&&links[1].startsWith('sms:');
