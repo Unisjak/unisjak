@@ -577,6 +577,7 @@
 
                 <nav class="space-y-1.5 flex-1 min-h-0 overflow-y-auto pr-1" id="pc-nav-container">
                     <button onclick="switchPcView('overview')" id="pc-nav-overview" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent sidebar-active transition"><i class="fa-solid fa-gauge-high w-4 text-center"></i><span>Kontor Overblik</span></button>
+                    <button onclick="switchPcView('hvh')" id="pc-nav-hvh" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-location-dot w-4 text-center"></i><span>Hvem er hvor</span></button>
                     <button onclick="switchPcView('plan')" id="pc-nav-plan" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-chart-gantt w-4 text-center"></i><span id="pc-nav-plan-label">Planlægning</span></button>
                     <button onclick="switchPcView('timers')" id="pc-nav-timers" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-clock w-4 text-center"></i><span>Timer &amp; Løngodkendelse</span></button>
                     <button onclick="switchPcView('ks')" id="pc-nav-ks" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-map-location-dot w-4 text-center"></i><span>Kvalitetssikring</span></button>
@@ -594,7 +595,6 @@
                     <button onclick="switchPcView('conv')" id="pc-nav-conv" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-comments w-4 text-center"></i><span class="flex-1 text-left">Beskeder</span><span id="pc-conv-badge" class="hidden min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-black items-center justify-center">0</span></button>
                     <button onclick="switchPcView('kunder')" id="pc-nav-kunder" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-address-card w-4 text-center"></i><span>Kunder</span></button>
                     <button onclick="switchPcView('fak')" id="pc-nav-fak" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-file-invoice-dollar w-4 text-center"></i><span>Fakturering</span></button>
-                    <button onclick="switchPcView('hvh')" id="pc-nav-hvh" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-location-dot w-4 text-center"></i><span>Hvem er hvor</span></button>
                     <button onclick="switchPcView('web')" id="pc-nav-web" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-globe w-4 text-center"></i><span>Hjemmeside</span></button>
                     <button onclick="switchPcView('admin')" id="pc-nav-admin" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-users-gear w-4 text-center"></i><span>Hold &amp; Indstillinger</span></button>
                 </nav>
@@ -933,6 +933,7 @@
 
         <nav id="mob-nav" class="bg-card border-t border-card p-1.5 flex items-center shrink-0 z-10">
             <button onclick="switchTab('home')" id="nav-home" class="flex flex-col items-center active-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-house text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Hjem</span></button>
+            <button onclick="switchTab('hvh')" id="nav-hvh" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-location-dot text-xl"></i><span class="text-[11px] font-bold mt-1 truncate">Hvem er hvor</span></button>
             <button onclick="switchTab('overview')" id="nav-overview" style="display:none" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-chart-column text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Overblik</span></button>
             <button onclick="switchTab('ks')" id="nav-ks" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-camera text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">KS</span></button>
             <button onclick="switchTab('skover')" id="nav-skover" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-gauge text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Overblik</span></button>
@@ -951,7 +952,6 @@
             <button onclick="switchTab('conv')" id="nav-conv" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><span class="relative"><i class="fa-solid fa-comments text-xl"></i><span id="nav-conv-badge" class="hidden absolute -top-2 -right-3 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center">0</span></span><span class="text-[11px] font-bold mt-1 truncate max-w-full">Beskeder</span></button>
             <button onclick="switchTab('kunder')" id="nav-kunder" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-address-card text-xl"></i><span class="text-[11px] font-bold mt-1 truncate">Kunder</span></button>
             <button onclick="switchTab('fak')" id="nav-fak" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-file-invoice-dollar text-xl"></i><span class="text-[11px] font-bold mt-1 truncate">Fakturering</span></button>
-            <button onclick="switchTab('hvh')" id="nav-hvh" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-location-dot text-xl"></i><span class="text-[11px] font-bold mt-1 truncate">Hvem er hvor</span></button>
             <button onclick="switchTab('contacts')" id="nav-contacts" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-address-book text-xl"></i><span class="text-[11px] font-bold mt-1 truncate">Kontakt</span></button>
             <button onclick="navMore()" id="nav-more" style="display:none" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-grip text-xl"></i><span class="text-[11px] font-bold mt-1">Mere</span></button>
         </nav>
@@ -3539,7 +3539,7 @@ async function empCreate(sms) {
     } finally { btn.disabled = false; }
 }
 /* ---- Superadmin-Kontrolcenter: kunder (CRM), indbakke, kundeindstillinger (kun profiler med is_superadmin) ---- */
-const SA_MODULES = [['ks', 'KS / kvalitetssikring'], ['map', 'Byggepladskort'], ['safety', 'Sikkerhed (grøn/gul/rød)'], ['extra', 'Ekstraarbejde'], ['materials', 'Materialer'], ['time', 'Timer & stempling'], ['tasks', 'Opgaver'], ['plan', 'Planlægning'], ['kunder', 'Kunder (kundekartotek)'], ['conv', 'Beskeder'], ['voice', 'Indtaling (stemme)'], ['compact', 'Komprimeringskontrol (isotopmåler)'], ['website', 'Hjemmeside (tilvalg)'], ['invoice', 'Fakturagrundlag til regnskab (tilvalg)'], ['projekter', 'Projekter og entrepriser (Bygherre, tilvalg)'], ['hvh', 'Hvem er hvor – folk og maskiner (tilvalg)'], ['price', 'Priser og tilbud under Fakturering (tilvalg)']];
+const SA_MODULES = [['ks', 'KS / kvalitetssikring'], ['map', 'Byggepladskort'], ['safety', 'Sikkerhed (grøn/gul/rød)'], ['extra', 'Ekstraarbejde'], ['materials', 'Materialer'], ['time', 'Timer & stempling'], ['tasks', 'Opgaver'], ['plan', 'Planlægning'], ['kunder', 'Kunder (kundekartotek)'], ['conv', 'Beskeder'], ['voice', 'Indtaling (stemme)'], ['compact', 'Komprimeringskontrol (isotopmåler)'], ['website', 'Hjemmeside (tilvalg)'], ['invoice', 'Fakturagrundlag til regnskab (tilvalg)'], ['projekter', 'Projekter og entrepriser (Bygherre, tilvalg)'], ['hvh', 'Hvem er hvor – folk og maskiner (tilvalg)'], ['planning', 'Planlægning – ekstra, når Hvem er hvor er slået til'], ['price', 'Priser og tilbud under Fakturering (tilvalg)']];
 const SA_LABELS = [['sag', 'Sag (ental)'], ['sager', 'Sager (flertal)'], ['ks', 'KS'], ['opgaver', 'Opgaver']];
 const SA_STAGES = [['lead', 'Lead'], ['kontaktet', 'Kontaktet'], ['tilbud', 'Tilbud'], ['proeve', 'Prøve'], ['aktiv', 'Aktiv'], ['inaktiv', 'Inaktiv'], ['tabt', 'Tabt']];
 const SA_SEG = [['', 'Ikke valgt'], ['enkeltmand', 'Enkeltmand'], ['entreprenor', 'Entreprenør'], ['offentlig', 'Offentlig'], ['butik', 'Butik / restaurant'], ['andet', 'Andet']];
@@ -4149,7 +4149,7 @@ const SA_INFO = [['address', 'Adresse', 160], ['zip', 'Postnr.', 10], ['city', '
 const saPkgSelect = cur => `<select data-sa-f="plan" class="inp" onchange="saPkgPick(this.value)">${SA_PKG.map(([k, t, d]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${t} – ${d}</option>`).join('')}</select>`;
 function saPkgPick(p) {      // pakken bestemmer, hvilke funktioner der er slået til (tilvalg ændres ikke)
     const off = saPkgOff(p), B = $('sa-main'); if (!B) return;
-    B.querySelectorAll('[data-sa-mod]').forEach(e => { const k = e.dataset.saMod; if (k === 'compact' || k === 'website' || k === 'voice' || k === 'invoice' || k === 'projekter' || k === 'hvh' || k === 'price') return; e.checked = !off.includes(k); });
+    B.querySelectorAll('[data-sa-mod]').forEach(e => { const k = e.dataset.saMod; if (k === 'compact' || k === 'website' || k === 'voice' || k === 'invoice' || k === 'projekter' || k === 'hvh' || k === 'price' || k === 'planning') return; e.checked = !off.includes(k); });
 }
 const saInfoHtml = (i, withCvr) => {
     i = i || {};
@@ -4220,7 +4220,7 @@ function saMapHtml() {
 /* ---- Handlinger ---- */
 function saVals() {
     const B = $('sa-main'), f = n => { const e = B.querySelector('[data-sa-f="' + n + '"]'); return e ? e.value.trim() : ''; };
-    const modules = {}; B.querySelectorAll('[data-sa-mod]').forEach(e => { if (e.dataset.saMod === 'compact' || e.dataset.saMod === 'website' || e.dataset.saMod === 'invoice' || e.dataset.saMod === 'projekter' || e.dataset.saMod === 'hvh' || e.dataset.saMod === 'price') { if (e.checked) modules[e.dataset.saMod] = true; } else if (!e.checked) modules[e.dataset.saMod] = false; });
+    const modules = {}; B.querySelectorAll('[data-sa-mod]').forEach(e => { if (e.dataset.saMod === 'compact' || e.dataset.saMod === 'website' || e.dataset.saMod === 'invoice' || e.dataset.saMod === 'projekter' || e.dataset.saMod === 'hvh' || e.dataset.saMod === 'price' || e.dataset.saMod === 'planning') { if (e.checked) modules[e.dataset.saMod] = true; } else if (!e.checked) modules[e.dataset.saMod] = false; });
     modules.plan = ['standard', 'bygherre', 'skov'].includes(f('plan')) ? f('plan') : 'komplet';
     const dp = Math.round(Number(f('discount'))), ap = Math.round(Number(f('agreed')));
     if (dp > 0 && dp <= 90) modules.discount_pct = dp;
@@ -8496,7 +8496,7 @@ async function skPdf(btn) {
 
 /* ------------------------------ NAVIGATION ------------------------------ */
 /* Bundmenu: maks. 4 store faste knapper + "Mere" (ingen sidelæns rulning, så tryk aldrig tolkes som swipe) */
-const NAV_ORDER = ['home', 'ks', 'skover', 'skov', 'skmap', 'skkon', 'skpkt', 'comp', 'web', 'map', 'timer', 'cal', 'contacts', 'kunder', 'fak', 'hvh', 'tasks', 'plan', 'materials', 'overview', 'conv'];
+const NAV_ORDER = ['home', 'hvh', 'ks', 'skover', 'skov', 'skmap', 'skkon', 'skpkt', 'comp', 'web', 'map', 'timer', 'cal', 'contacts', 'kunder', 'fak', 'tasks', 'plan', 'materials', 'overview', 'conv'];
 const NAV_META = { web: ['fa-globe', 'Hjemmeside'], contacts: ['fa-address-book', 'Kontakt'], kunder: ['fa-address-card', 'Kunder'], fak: ['fa-file-invoice-dollar', 'Fakturering'], hvh: ['fa-location-dot', 'Hvem er hvor'], cal: ['fa-calendar-days', 'Kalender'], conv: ['fa-comments', 'Beskeder'], home: ['fa-house', 'Hjem'], overview: ['fa-chart-column', 'Overblik'], ks: ['fa-camera', 'KS'], comp: ['fa-gauge-high', 'Komprimering'], skover: ['fa-gauge', 'Overblik'], skov: ['fa-tree', 'Afdeling'], skmap: ['fa-map-location-dot', 'Kort'], skkon: ['fa-clipboard-check', 'Kontrol'], skpkt: ['fa-camera', 'Punkter'], map: ['fa-map', 'Kort'], timer: ['fa-clock', 'Timer'], plan: ['fa-chart-gantt', 'Planlægning'], materials: ['fa-boxes-stacked', 'Materiale'], tasks: ['fa-list-check', 'Opgaver'] };
 function navEnabled() { return NAV_ORDER.filter(t => { const e = $('nav-' + t); return e && e.style.display !== 'none'; }); }
 function navLayout() {
@@ -11884,7 +11884,7 @@ function resetUg() {
     Object.assign(U, { ready: false, zones: [], trades: [], crews: [], crewMembers: [], res: [], cells: [], cellRes: [], range: null, week: 0, fTrade: '', onlyConf: false, edit: null, rain: null, field: null, place: null, tpl: null, noFinish: new Set() });
     if (U.ch) { try { sb.removeChannel(U.ch); } catch (e) { /* ignore */ } U.ch = null; }
 }
-const hasPlan = () => industry() === 'haandvaerk' && modOn('plan') && canPlan();
+const hasPlan = () => industry() === 'haandvaerk' && modOn('plan') && canPlan() && !(S.company && S.company.modules && typeof S.company.modules === 'object' && S.company.modules.hvh === true && S.company.modules.planning !== true);
 const ugMonday = () => addDays(mondayOf(new Date()), U.week * 7);
 const safeColor = c => /^#[0-9a-fA-F]{6}$/.test(c || '') ? c : '#a8a29e';
 const tradeOf = id => U.trades.find(x => x.id === id);
