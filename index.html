@@ -10478,7 +10478,7 @@ function whSubscribe() {
         } catch (e) { console.error(e); }
     }).subscribe(() => {});
 }
-function whEnter() { if (!hvhOn()) return; whRender(); whLoad(); }
+function whEnter() { if (!hvhOn()) return; whRender(); whLoad(); if (priceOn() && !PQ.loaded) pqLoad().then(() => whRender()); }
 async function whReload() { WH.loading = false; await whLoad(); }
 function whNeed() {   // hent mere, hvis ugen ligger uden for det indlæste
     const mon = fmtDate(addDays(mondayOf(parseDate(whToday())), WH.wk * 7)), end = fmtDate(addDays(parseDate(mon), 6)), dd = whDayNow();
@@ -10571,7 +10571,7 @@ function whWeekHtml() {
     const flt = used.length ? `<select class="inp" onchange="WH.filter=this.value;whRender()"><option value="">Alle kunder</option>${used.map(c => `<option value="${esc(c.id)}" ${c.id === WH.filter ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : '';
     return `<div class="space-y-3">${nav}${flt}<div class="overflow-x-auto rounded-2xl border border-card bg-card"><table class="w-full border-collapse" style="min-width:560px">${head}${body || '<tr><td colspan="8" class="p-6 text-center text-sm text-gray-400">Ingen folk eller maskiner at vise.</td></tr>'}</table></div>` +
         `<p class="text-[11px] text-gray-500">Tryk på en dag for at flytte eller sætte på en sag. På pc kan du trække en farvet blok til en anden dag.</p>` +
-        `<div class="space-y-2"><p class="text-sm font-black text-white"><i class="fa-regular fa-circle-check text-emerald-400 mr-1.5"></i>Ledigt i ugen (mandag–fredag)</p><div class="flex flex-wrap gap-2">${free.map(([k, id, n]) => `<button type="button" data-act="wh-sheet" data-k="${k}" data-id="${esc(id)}" data-ds="${days.slice(0, 5).find(d => !whAt(k, id, d))}" class="bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-xs text-gray-100"><b>${esc(whSubName(k, id))}</b> · ${n} ${n === 1 ? 'dag' : 'dage'}</button>`).join('') || '<p class="text-xs text-gray-500">Ingen ledige dage i denne uge.</p>'}</div></div></div>`;
+        `<div class="space-y-2"><p class="text-sm font-black text-white"><i class="fa-regular fa-circle-check text-emerald-400 mr-1.5"></i>Ledigt i ugen (mandag–fredag)</p>${(() => { const t = free.reduce((a, [k, id, n]) => a + whIdleCost(k, id) * n, 0); return t > 0 ? `<p class="text-xs text-amber-300">Ledige dage koster ca. ${pqKr0(t)} kr. i løn og faste udgifter denne uge.</p>` : ''; })()}<div class="flex flex-wrap gap-2">${free.map(([k, id, n]) => `<button type="button" data-act="wh-sheet" data-k="${k}" data-id="${esc(id)}" data-ds="${days.slice(0, 5).find(d => !whAt(k, id, d))}" class="bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-xs text-gray-100"><b>${esc(whSubName(k, id))}</b> · ${n} ${n === 1 ? 'dag' : 'dage'}${whIdleCost(k, id) ? ' · ca. ' + pqKr0(whIdleCost(k, id) * n) + ' kr.' : ''}</button>`).join('') || '<p class="text-xs text-gray-500">Ingen ledige dage i denne uge.</p>'}</div></div></div>`;
 }
 function whMapHtml() {
     const ds = whDayNow(), projs = whProjects(), bks = WH.bk.filter(b => b.d_from <= ds && b.d_to >= ds);
@@ -10838,7 +10838,7 @@ function invEditHtml() {
         `<div class="space-y-2"><div class="flex items-center justify-between"><p class="lbl !mb-0">Linjer (${D.lines.length})</p><button type="button" data-act="inv-add-line" class="text-sky-300 text-xs font-black">+ Tilføj linje</button></div>${lines || '<p class="text-sm text-gray-400 text-center py-3">Ingen linjer endnu.</p>'}</div>` +
         `<div><label class="lbl">Note til regnskab (valgfri)</label><textarea class="inp" rows="2" maxlength="2000" onchange="invSet('note', this.value)">${esc(D.note || '')}</textarea></div>` +
         `<button type="button" data-act="inv-save" class="w-full brand-orange text-white py-4 rounded-xl text-base font-black"><i class="fa-solid fa-floppy-disk mr-2"></i>Gem kladde</button>` +
-        (D.lines.length ? `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="inv-csv" class="bg-emerald-700 text-white py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-file-csv mr-1.5"></i>Fil til regnskab</button><button type="button" data-act="inv-pdf" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-file-pdf mr-1.5"></i>Specifikation</button></div>` : '') +
+        (D.lines.length ? `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="inv-csv" class="bg-emerald-700 text-white py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-file-csv mr-1.5"></i>Fil til regnskab</button><button type="button" data-act="inv-pdf" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-eye mr-1.5"></i>Vis faktura</button></div>` : '') +
         (D.id ? `<div class="grid grid-cols-2 gap-2">${D.status === 'kladde' ? `<button type="button" data-act="inv-state" data-s="klar" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-sm font-bold">Markér klar</button>` : `<button type="button" data-act="inv-state" data-s="kladde" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-sm font-bold">Tilbage til kladde</button>`}<button type="button" data-act="inv-del" class="text-red-300 text-sm font-bold py-3">Slet kladde</button></div>` : '') + `</div>`;
 }
 function invSet(k, v) { FK.cur[k] = v; if (k === 'invoice_date') { invDue(); fkRender(); } }
@@ -10899,7 +10899,7 @@ async function invPdf() {
 /* ---- PRISER OG TILBUD (tilvalg under Fakturering): kostpris + avance → salgspris. Kun admin og projektchef ---- */
 const priceOn = () => invOn() && (isAdmin() || isPL()) && !!(S.company && S.company.modules && typeof S.company.modules === 'object' && S.company.modules.price === true);
 const PQ = { loaded: false, loading: false, set: { markup_pct: 25, target_pct: 15, vat_pct: 25, valid_days: 30 }, groups: [], items: [], cm: [], quotes: [], lines: [], cur: null, tab: 'varer', status: 'alle', kind: 'vare', pick: false, q: '', imp: null, msg: '', busy: false };
-function resetPq() { Object.assign(PQ, { loaded: false, loading: false, set: { markup_pct: 25, target_pct: 15, vat_pct: 25, valid_days: 30 }, groups: [], items: [], cm: [], quotes: [], lines: [], cur: null, tab: 'varer', status: 'alle', kind: 'vare', pick: false, q: '', imp: null, msg: '', busy: false }); }
+function resetPq() { Object.assign(PQ, { cp: [], assets: [], pp: [], res: [], ov: null, ovBusy: false, dirty: new Map(), loaded: false, loading: false, set: { markup_pct: 25, target_pct: 15, vat_pct: 25, valid_days: 30 }, groups: [], items: [], cm: [], quotes: [], lines: [], cur: null, tab: 'varer', status: 'alle', kind: 'vare', pick: false, q: '', imp: null, msg: '', busy: false }); }
 const pqNum = v => { let t = String(v == null ? '' : v).replace(/\s/g, '').replace('%', ''); if (!t) return null; if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.'); const n = parseFloat(t); return isFinite(n) ? n : null; };
 const pqQ = n => String(Math.round(Number(n) * 100) / 100).replace('.', ',');
 const pqR = n => Math.round(Number(n) * 100) / 100;
@@ -10918,7 +10918,7 @@ async function pqLoad(force) {
             sb.from('price_customer_markups').select('*').limit(5000), sb.from('quotes').select('*').order('no', { ascending: false }).limit(1000), sb.from('quote_lines').select('*').order('sort').limit(20000)]);
         const bad = [s, g, i, cm, q, l].find(x => x.error); if (bad) throw bad.error;
         if (s.data) PQ.set = Object.assign({}, PQ.set, { markup_pct: Number(s.data.markup_pct), target_pct: Number(s.data.target_pct), vat_pct: Number(s.data.vat_pct), valid_days: Number(s.data.valid_days) });
-        PQ.groups = g.data || []; PQ.items = i.data || []; PQ.cm = cm.data || []; PQ.quotes = q.data || []; PQ.lines = l.data || []; PQ.loaded = true; PQ.msg = '';
+        await pqCostLoad(); PQ.groups = g.data || []; PQ.items = i.data || []; PQ.cm = cm.data || []; PQ.quotes = q.data || []; PQ.lines = l.data || []; PQ.loaded = true; PQ.msg = ''; PQ.dirty.clear(); pqRelink();
     } catch (e) { console.error(e); PQ.msg = 'Priser og tilbud kunne ikke hentes.'; PQ.loaded = true; }
     PQ.loading = false; fkRender();
 }
@@ -10985,7 +10985,7 @@ function pqSetCustomer(id) {   // kunde skifter → linjer, der ikke er rettet i
 function pqAddItem(id) {
     const Q = PQ.cur, it = id ? PQ.items.find(x => x.id === id) : null;
     if (!it) Q.lines.push({ kind: 'fri', item_id: null, text: '', qty: 1, unit: 'stk', item_no: '', cost: 0, markup_pct: pqMarkup(null, Q.customer_id).pct, price: 0, manual: false, src: pqMarkup(null, Q.customer_id).src });
-    else { const m = pqMarkup(it, Q.customer_id); Q.lines.push({ kind: it.kind, item_id: it.id, text: it.name, qty: 1, unit: it.unit, item_no: it.item_no || '', cost: Number(it.cost), markup_pct: m.pct, price: pqR(Number(it.cost) * (1 + m.pct / 100)), manual: false, src: m.src }); }
+    else { const m = pqMarkup(it, Q.customer_id); Q.lines.push({ kind: it.kind, item_id: it.id, text: it.name, qty: 1, unit: it.unit, item_no: it.item_no || '', cost: pqCostOf(it), markup_pct: m.pct, price: pqR(Number(it.cost) * (1 + m.pct / 100)), manual: false, src: m.src }); }
     PQ.pick = false; PQ.q = ''; fkRender();
 }
 function pqTarget(v) {   // ønsket totalpris: alle priser skaleres, så summen rammer tallet
@@ -11066,7 +11066,7 @@ function pqEditHtml() {
         `<div class="rounded-xl p-2.5 ${low ? 'bg-amber-950/50 border border-amber-700/60' : 'bg-emerald-950/40 border border-emerald-800/50'}"><p class="text-xs text-gray-300">Din fortjeneste (kun synlig for dig)</p><p class="text-lg font-black ${low ? 'text-amber-300' : 'text-emerald-300'}">${pqKr(s.profit)} kr.</p><p class="text-[11px] text-gray-300">${pqPct(s.margin)} % af salgsprisen · ${pqPct(s.markup)} % oven på kostprisen · kost ${pqKr(s.cost)} kr.</p>${low ? `<p class="text-[11px] text-amber-300 mt-1">Under dit mål på ${pqPct(PQ.set.target_pct)} %. Du kan stadig sende tilbuddet.</p>` : ''}</div>` +
         `<div><label class="lbl">Ønsket totalpris ${Q.vat_incl ? 'inkl. moms' : 'uden moms'}</label><div class="flex gap-2"><input id="pq-target" inputmode="decimal" class="inp flex-1 text-right" placeholder="${esc(pqKr0(s.cust))}"><button type="button" data-act="pq-target" class="bg-gray-800 border border-gray-700 text-gray-100 px-4 rounded-xl text-sm font-black">Tilpas</button></div><p class="text-[10px] text-gray-500 mt-1">Alle priser justeres med samme procent, så summen rammer tallet.</p></div></div>` +
         `<div><label class="lbl">Bemærkninger på tilbuddet</label><textarea class="inp" rows="3" maxlength="2000" onchange="PQ.cur.note=this.value">${esc(Q.note || '')}</textarea></div>` +
-        `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="pq-save" class="brand-orange text-white py-3.5 rounded-xl text-sm font-black">Gem</button><button type="button" data-act="pq-pdf" class="bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl text-sm font-black"><i class="fa-solid fa-file-pdf mr-1.5"></i>Hent PDF</button></div>` +
+        `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="pq-save" class="brand-orange text-white py-3.5 rounded-xl text-sm font-black">Gem</button><button type="button" data-act="pq-pdf" class="bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl text-sm font-black"><i class="fa-solid fa-eye mr-1.5"></i>Vis tilbud</button></div>` +
         `<div class="grid grid-cols-2 gap-2">${Q.status === 'kladde' ? `<button type="button" data-act="pq-state" data-s="sendt" class="bg-sky-700 text-white py-3 rounded-xl text-sm font-black col-span-2">Markér som sendt</button>` : ''}${Q.status === 'sendt' ? `<button type="button" data-act="pq-state" data-s="godkendt" class="bg-emerald-700 text-white py-3 rounded-xl text-sm font-black">Godkendt</button><button type="button" data-act="pq-state" data-s="afvist" class="bg-red-800 text-white py-3 rounded-xl text-sm font-black">Afvist</button>` : ''}${Q.status === 'godkendt' && !lock ? `<button type="button" data-act="pq-invoice" class="bg-emerald-700 text-white py-3 rounded-xl text-sm font-black col-span-2"><i class="fa-solid fa-file-invoice mr-1.5"></i>Lav fakturakladde</button>` : ''}${lock ? `<p class="col-span-2 text-xs text-emerald-300 text-center">Fakturakladden er lavet. Find den under Kladder.</p>` : ''}${Q.status !== 'kladde' ? `<button type="button" data-act="pq-state" data-s="kladde" class="bg-gray-800 border border-gray-700 text-gray-300 py-2.5 rounded-xl text-xs font-bold col-span-2">Tilbage til kladde</button>` : ''}</div>` +
         `<div class="flex justify-between"><button type="button" data-act="pq-copy" class="text-sky-300 text-xs font-black px-1"><i class="fa-regular fa-copy mr-1"></i>Kopiér til nyt tilbud</button><button type="button" data-act="pq-del" class="text-red-300 text-xs font-black px-1">Slet</button></div></div>`;
 }
@@ -11075,24 +11075,25 @@ function pqPickerHtml() {
     const items = PQ.items.filter(x => x.kind === PQ.kind && (!q || (x.name + ' ' + (x.item_no || '')).toLowerCase().includes(q))).slice(0, 60);
     const m = x => pqMarkup(x, PQ.cur.customer_id);
     return `<div class="bg-gray-900 border border-gray-700 rounded-2xl p-3 space-y-2"><div class="grid grid-cols-3 gap-1.5">${kinds.map(([k, t]) => `<button type="button" data-act="pq-kind" data-k="${k}" class="h-10 rounded-xl text-xs font-black border ${PQ.kind === k ? 'bg-sky-700 text-white border-sky-500' : 'bg-gray-800 border-gray-700 text-gray-200'}">${t}</button>`).join('')}</div>` +
-        `<input class="inp" placeholder="Søg" value="${esc(PQ.q)}" oninput="PQ.q=this.value;pqPickFilter()"><div id="pq-pick-list" class="space-y-1.5 max-h-[40vh] overflow-y-auto">${items.map(x => `<button type="button" data-act="pq-add" data-id="${esc(x.id)}" class="w-full flex items-center justify-between gap-2 bg-gray-800 border border-gray-700 rounded-xl px-3 py-2.5 text-left"><span class="min-w-0"><span class="block text-sm font-black text-white truncate">${esc(x.name)}</span><span class="block text-[11px] text-gray-400">${esc(x.unit)} · kost ${pqKr(x.cost)}</span></span><span class="text-right shrink-0"><span class="block text-sm font-black text-emerald-300">${pqKr(Number(x.cost) * (1 + m(x).pct / 100))}</span><span class="block text-[10px] text-gray-500">${pqPct(m(x).pct)} %</span></span></button>`).join('') || '<p class="text-xs text-gray-500 text-center py-3">Ingen fundet. Opret dem under Varer og priser.</p>'}</div>` +
+        `<input class="inp" placeholder="Søg" value="${esc(PQ.q)}" oninput="PQ.q=this.value;pqPickFilter()"><div id="pq-pick-list" class="space-y-1.5 max-h-[40vh] overflow-y-auto">${items.map(x => `<button type="button" data-act="pq-add" data-id="${esc(x.id)}" class="w-full flex items-center justify-between gap-2 bg-gray-800 border border-gray-700 rounded-xl px-3 py-2.5 text-left"><span class="min-w-0"><span class="block text-sm font-black text-white truncate">${esc(x.name)}</span><span class="block text-[11px] text-gray-400">${esc(x.unit)} · kost ${pqKr(pqCostOf(x))}</span></span><span class="text-right shrink-0"><span class="block text-sm font-black text-emerald-300">${pqKr(pqCostOf(x) * (1 + m(x).pct / 100))}</span><span class="block text-[10px] text-gray-500">${pqPct(m(x).pct)} %</span></span></button>`).join('') || '<p class="text-xs text-gray-500 text-center py-3">Ingen fundet. Opret dem under Varer og priser.</p>'}</div>` +
         `<button type="button" data-act="pq-add" data-id="" class="w-full bg-gray-800 border border-gray-700 text-sky-300 py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-pen mr-1.5"></i>Fri linje uden vare</button></div>`;
 }
 function pqPickFilter() { const el = $('pq-pick-list'); if (!el) return; const root = el.parentElement; const h = pqPickerHtml(); const d = document.createElement('div'); d.innerHTML = h; el.innerHTML = d.querySelector('#pq-pick-list').innerHTML; }
 
 /* ---- varer og priser ---- */
 function pqPricesHtml() {
-    const back = `<button type="button" data-act="inv-start" class="text-sky-300 text-sm font-bold px-1"><i class="fa-solid fa-chevron-left mr-1"></i>Fakturering</button>`;
-    const tabs = [['varer', 'Varer'], ['grupper', 'Grupper'], ['kunder', 'Kunder'], ['import', 'Import']].map(([k, t]) => `<button type="button" data-act="pq-tab" data-t="${k}" class="h-11 rounded-xl text-sm font-black border ${PQ.tab === k ? 'bg-sky-700 text-white border-sky-500' : 'bg-gray-800 border-gray-700 text-gray-200'}">${t}</button>`).join('');
-    const body = PQ.tab === 'grupper' ? pqGroupsHtml() : PQ.tab === 'kunder' ? pqCustHtml() : PQ.tab === 'import' ? pqImportHtml() : pqItemsHtml();
-    return `<div class="space-y-3"><div>${back}</div><h3 class="font-black text-xl text-white">Varer og priser</h3><div class="grid grid-cols-4 gap-1.5">${tabs}</div>${PQ.msg ? `<p class="text-xs text-red-300">${esc(PQ.msg)}</p>` : ''}${body}</div>`;
+    const back = `<button type="button" data-act="pq-leave" class="text-sky-300 text-sm font-bold px-1"><i class="fa-solid fa-chevron-left mr-1"></i>Fakturering</button>`;
+    const tabs = [['varer', 'Varer'], ['loen', 'Løn'], ['maskiner', 'Maskiner'], ['grupper', 'Grupper'], ['kunder', 'Kunder'], ['import', 'Import']].map(([k, t]) => `<button type="button" data-act="pq-tab" data-t="${k}" class="h-11 rounded-xl text-sm font-black border ${PQ.tab === k ? 'bg-sky-700 text-white border-sky-500' : 'bg-gray-800 border-gray-700 text-gray-200'}">${t}</button>`).join('');
+    const body = PQ.tab === 'loen' ? pqLoenHtml() : PQ.tab === 'maskiner' ? pqAssetsHtml() : PQ.tab === 'grupper' ? pqGroupsHtml() : PQ.tab === 'kunder' ? pqCustHtml() : PQ.tab === 'import' ? pqImportHtml() : pqItemsHtml();
+    return `<div class="space-y-3"><div>${back}</div><h3 class="font-black text-xl text-white">Varer og priser</h3><div class="grid grid-cols-3 gap-1.5">${tabs}</div>${pqBarHtml()}${PQ.msg ? `<p class="text-xs text-red-300">${esc(PQ.msg)}</p>` : ''}${body}</div>`;
 }
 const pqPctIn = (v, ph, on) => `<input inputmode="decimal" class="inp !px-2 text-right" value="${v == null ? '' : esc(pqPct(v))}" placeholder="${esc(ph || '')}" onchange="${on}">`;
 function pqItemsHtml() {
     const g = PQ.groups, k = PQ.kind;
     const kinds = [['vare', 'Varer'], ['time', 'Timer'], ['maskine', 'Maskiner']].map(([v, t]) => `<button type="button" data-act="pq-kind" data-k="${v}" class="h-10 rounded-xl text-xs font-black border ${k === v ? 'bg-sky-700 text-white border-sky-500' : 'bg-gray-800 border-gray-700 text-gray-200'}">${t}</button>`).join('');
     const rows = PQ.items.filter(x => x.kind === k).map(x => { const m = pqMarkup(x, ''); return `<div class="bg-card border border-card rounded-xl p-2.5 space-y-1.5"><div class="flex items-center gap-2"><input class="inp flex-1 min-w-0" value="${esc(x.name)}" onchange="pqItemSet('${esc(x.id)}','name',this.value)"><button type="button" data-act="pq-item-del" data-id="${esc(x.id)}" class="text-red-300 w-10 h-11"><i class="fa-solid fa-trash"></i></button></div>` +
-        `<div class="grid grid-cols-4 gap-1.5"><div><label class="text-[10px] font-bold text-gray-400">Enhed</label><input class="inp !px-2" maxlength="20" value="${esc(x.unit)}" onchange="pqItemSet('${esc(x.id)}','unit',this.value)"></div><div><label class="text-[10px] font-bold text-gray-400">Kostpris</label><input inputmode="decimal" class="inp !px-2 text-right" value="${esc(String(Number(x.cost)).replace('.', ','))}" onchange="pqItemSet('${esc(x.id)}','cost',this.value)"></div><div><label class="text-[10px] font-bold text-gray-400">Avance %</label>${pqPctIn(x.markup_pct, pqPct(m.pct), `pqItemSet('${esc(x.id)}','markup_pct',this.value)`)}</div><div class="text-right"><label class="text-[10px] font-bold text-gray-400">Salg ekskl. moms</label><p class="h-11 flex items-center justify-end text-sm font-black text-emerald-300">${pqKr(Number(x.cost) * (1 + m.pct / 100))}</p></div></div>` +
+        `<div class="grid grid-cols-4 gap-1.5"><div><label class="text-[10px] font-bold text-gray-400">Enhed</label><input class="inp !px-2" maxlength="20" value="${esc(x.unit)}" onchange="pqItemSet('${esc(x.id)}','unit',this.value)"></div><div><label class="text-[10px] font-bold text-gray-400">Kostpris</label>${pqCostIn(x)}</div><div><label class="text-[10px] font-bold text-gray-400">Avance %</label>${pqPctIn(x.markup_pct, pqPct(m.pct), `pqItemSet('${esc(x.id)}','markup_pct',this.value)`)}</div><div class="text-right"><label class="text-[10px] font-bold text-gray-400">Salg ekskl. moms</label><p class="h-11 flex items-center justify-end text-sm font-black text-emerald-300">${pqKr(pqCostOf(x) * (1 + m.pct / 100))}</p></div></div>` +
+        pqItemSrcHtml(x) +
         `<div class="grid grid-cols-2 gap-1.5"><select class="inp" onchange="pqItemSet('${esc(x.id)}','group_id',this.value)"><option value="">Ingen gruppe</option>${g.map(y => `<option value="${esc(y.id)}" ${y.id === x.group_id ? 'selected' : ''}>${esc(y.name)}</option>`).join('')}</select><input class="inp" maxlength="60" placeholder="Varenr." value="${esc(x.item_no || '')}" onchange="pqItemSet('${esc(x.id)}','item_no',this.value)"></div><p class="text-[10px] text-gray-500">Avance: ${x.markup_pct != null ? 'egen på varen' : esc(m.src)}</p></div>`; }).join('');
     return `<div class="grid grid-cols-3 gap-1.5">${kinds}</div><button type="button" data-act="pq-item-add" class="w-full brand-orange text-white py-3.5 rounded-xl text-sm font-black"><i class="fa-solid fa-plus mr-1.5"></i>Ny ${esc(PQ_KIND[k][0].toLowerCase())}</button><div class="space-y-2">${rows || '<p class="text-sm text-gray-400 text-center py-4">Ingen endnu. Opret én, eller brug Import.</p>'}</div>`;
 }
@@ -11143,30 +11144,245 @@ async function pqItemSet(id, k, v) {
     const x = PQ.items.find(i => i.id === id); if (!x) return; let val = v;
     if (k === 'cost') { val = pqNum(v); if (val == null || val < 0) return toast('Skriv en kostpris som tal.', 'info'); }
     else if (k === 'markup_pct') { val = String(v).trim() === '' ? null : pqNum(v); if (val != null && val < 0) return; }
-    else if (k === 'group_id') val = v || null; else { val = String(v).trim(); if (k === 'name' && !val) return fkRender(); if (k === 'item_no' && !val) val = null; if (k === 'unit' && !val) val = 'stk'; }
-    const r = await sb.from('price_items').update({ [k]: val }).eq('id', id).select().single(); if (r.error) return fail(r.error); Object.assign(x, r.data); fkRender();
+    else if (k === 'with_driver' || k === 'include_pass') val = !!v;
+    else if (k === 'group_id' || k === 'profile_id' || k === 'asset_id') val = v || null; else { val = String(v).trim(); if (k === 'name' && !val) return fkRender(); if (k === 'item_no' && !val) val = null; if (k === 'unit' && !val) val = 'stk'; }
+    x[k] = val; const patch = { [k]: val }, a = pqItemAuto(x);
+    if (a) { x.cost = a.cost; patch.cost = a.cost; if (k === 'asset_id' && /^(maskine)$/.test(x.kind) && !x.unit) x.unit = 'dag'; }
+    pqMark('price_items', id, patch); fkRender();
 }
 async function pqItemAdd() {
     const r = await sb.from('price_items').insert({ company_id: S.profile.company_id, kind: PQ.kind, name: 'Ny ' + PQ_KIND[PQ.kind][0].toLowerCase(), unit: PQ.kind === 'time' ? 't' : PQ.kind === 'maskine' ? 'dag' : 'stk', cost: 0 }).select().single(); if (r.error) return fail(r.error); PQ.items.push(r.data); PQ.items.sort((a, b) => a.name.localeCompare(b.name, 'da')); fkRender();
 }
 async function pqItemDel(id) { if (!confirm('Fjern varen? Gamle tilbud ændres ikke.')) return; const r = await sb.from('price_items').delete().eq('id', id); if (r.error) return fail(r.error); PQ.items = PQ.items.filter(x => x.id !== id); fkRender(); }
 async function pqGroupAdd() { const r = await sb.from('price_groups').insert({ company_id: S.profile.company_id, name: 'Ny gruppe', markup_pct: PQ.set.markup_pct, sort: PQ.groups.length }).select().single(); if (r.error) return fail(r.error); PQ.groups.push(r.data); fkRender(); }
-async function pqGroupSet(id, k, v) {
+function pqGroupSet(id, k, v) {
     const g = PQ.groups.find(x => x.id === id); if (!g) return; let val = k === 'name' ? String(v).trim() : pqNum(v);
     if ((k === 'name' && !val) || (k !== 'name' && (val == null || val < 0))) return fkRender();
-    const r = await sb.from('price_groups').update({ [k]: val }).eq('id', id).select().single(); if (r.error) return fail(r.error); Object.assign(g, r.data); fkRender();
+    g[k] = val; pqMark('price_groups', id, { [k]: val }); fkRender();
 }
 async function pqGroupDel(id) { if (!confirm('Fjern gruppen? Varerne beholdes, men uden gruppe.')) return; const r = await sb.from('price_groups').delete().eq('id', id); if (r.error) return fail(r.error); PQ.groups = PQ.groups.filter(x => x.id !== id); PQ.cm = PQ.cm.filter(x => x.group_id !== id); PQ.items.forEach(x => { if (x.group_id === id) x.group_id = null; }); fkRender(); }
-async function pqSetSet(k, v) {
+function pqSetSet(k, v) {
     const n = pqNum(v); if (n == null || n < 0 || (k === 'target_pct' && n >= 100)) return fkRender(); PQ.set[k] = n;
-    const r = await sb.from('price_settings').upsert({ company_id: S.profile.company_id, markup_pct: PQ.set.markup_pct, target_pct: PQ.set.target_pct, vat_pct: PQ.set.vat_pct, valid_days: PQ.set.valid_days }, { onConflict: 'company_id' }); if (r.error) fail(r.error); fkRender();
+    pqMark('price_settings', 'x', { markup_pct: PQ.set.markup_pct, target_pct: PQ.set.target_pct, vat_pct: PQ.set.vat_pct, valid_days: PQ.set.valid_days }); fkRender();
 }
-async function pqCmSet(custId, groupId, v) {
-    const cid = S.profile.company_id, gid = groupId || null, ex = PQ.cm.find(m => m.customer_id === custId && (m.group_id || null) === gid), val = String(v).trim() === '' ? null : pqNum(v);
-    if (val == null) { if (ex) { const r = await sb.from('price_customer_markups').delete().eq('id', ex.id); if (r.error) return fail(r.error); PQ.cm = PQ.cm.filter(m => m.id !== ex.id); } return fkRender(); }
-    if (val < 0) return fkRender();
-    const r = ex ? await sb.from('price_customer_markups').update({ markup_pct: val }).eq('id', ex.id).select().single() : await sb.from('price_customer_markups').insert({ company_id: cid, customer_id: custId, group_id: gid, markup_pct: val }).select().single();
-    if (r.error) return fail(r.error); if (ex) Object.assign(ex, r.data); else PQ.cm.push(r.data); fkRender();
+function pqCmSet(custId, groupId, v) {
+    const gid = groupId || null, ex = PQ.cm.find(m => m.customer_id === custId && (m.group_id || null) === gid), val = String(v).trim() === '' ? null : pqNum(v);
+    if (val != null && val < 0) return fkRender();
+    const key = 'cm|' + custId + '|' + (gid || ''), old = PQ.dirty.get(key);
+    PQ.dirty.set(key, { table: 'cm', cust: custId, grp: gid, val, exId: (old && old.exId) || (ex && ex.id) || null });
+    if (val == null) PQ.cm = PQ.cm.filter(m => m !== ex); else if (ex) ex.markup_pct = val; else PQ.cm.push({ id: null, company_id: S.profile.company_id, customer_id: custId, group_id: gid, markup_pct: val });
+    fkRender();
+}
+/* ---- OMKOSTNINGER: lønprofiler, maskiner/biler → kostpris på varer. Ændringer gemmes først med Gem-knappen ---- */
+Object.assign(PQ, { cp: [], assets: [], pp: [], res: [], ov: null, ovBusy: false, dirty: new Map() });
+const PQ_LOEN_POSTS = ['Pension', 'Ferie og feriefridage', 'Særlig feriegodtgørelse', 'ATP', 'Barselsfond', 'Uddannelsesfond', 'Forsikring', 'Overhead og sygdom', 'Værktøj og arbejdstøj'];
+const PQ_ASSET_POSTS = ['Finansiering', 'Leasing', 'Forsikring', 'Grøn ejerafgift', 'Service og reparation', 'Dæk og sliddele', 'Afskrivning', 'Diesel', 'Smøreolie'];
+const PQ_AGR = ['Dansk Industri', '3F Byggeri', 'Andet'];
+const PQ_PER = [['time', 'pr. time'], ['dag', 'pr. dag'], ['md', 'pr. måned'], ['aar', 'pr. år']];
+const PQ_AKIND = { maskine: ['Maskine', 'fa-tractor'], bil: ['Bil', 'fa-truck-pickup'], andet: ['Andet', 'fa-wrench'] };
+const pqNumIn = (v, on, ph) => `<input inputmode="decimal" class="inp !px-2 text-right" value="${v == null || v === '' ? '' : esc(String(pqR(v)).replace('.', ','))}" placeholder="${esc(ph || '')}" onchange="${on}">`;
+/* løn: pct = procent af timelønnen, kr_t = kroner pr. time */
+function pqCpCalc(p) {
+    const w = Number(p.wage) || 0, posts = (p.posts || []).map(x => { const v = Number(x.value) || 0; return Object.assign({}, x, { amt: x.kind === 'pct' ? w * v / 100 : v }); });
+    const add = posts.reduce((a, x) => a + x.amt, 0), paid = w + add, ph = Number(p.paid_hours) || 1924, sh = Number(p.sales_hours) || 1600;
+    return { posts, add, paid, annual: paid * ph, sold: paid * ph / sh };
+}
+/* maskine/bil: faste poster (md/år) deles ud på brugsdage; pr. dag/time-poster kun på brugte dage; "kunden betaler" holdes for sig */
+function pqAssetCalc(a) {
+    const hd = Number(a.hours_day) || 7.4, ud = Number(a.use_days) || 21; let vr = 0, pass = 0, month = 0;
+    (a.posts || []).forEach(x => {
+        const v = Number(x.amount) || 0, perDay = x.per === 'time' ? v * hd : x.per === 'dag' ? v : x.per === 'aar' ? v / 12 / ud : v / ud;
+        if (x.pass) pass += perDay; else { if (x.per === 'time' || x.per === 'dag') vr += perDay; else month += x.per === 'aar' ? v / 12 : v; }
+    });
+    const day = vr + month / ud;
+    return { hd, ud, day, hour: day / hd, pass, passHour: pass / hd, month, idle: month / 21.7, vr };
+}
+function pqItemAuto(x) {
+    if (x.kind === 'time' && x.profile_id) { const p = PQ.cp.find(c => c.id === x.profile_id); if (p) return { cost: pqR(pqCpCalc(p).sold), note: 'Lønprofil ' + p.name }; }
+    if (x.kind === 'maskine' && x.asset_id) {
+        const a = PQ.assets.find(c => c.id === x.asset_id); if (!a) return null;
+        const c = pqAssetCalc(a), hr = /^t/i.test(x.unit || ''); let day = c.day + (x.include_pass ? c.pass : 0), note = a.name + (x.include_pass ? ' inkl. diesel mv.' : '');
+        if (x.with_driver) { const dp = PQ.cp.find(q => q.id === (x.driver_profile_id || a.driver_profile_id)); if (dp) { day += pqCpCalc(dp).sold * c.hd; note += ' + fører ' + dp.name; } }
+        return { cost: pqR(hr ? day / c.hd : day), note };
+    }
+    return null;
+}
+const pqCostOf = x => { const a = pqItemAuto(x); return a ? a.cost : Number(x.cost); };
+async function pqRelink() {
+    for (const x of PQ.items) { const a = pqItemAuto(x); if (a && Math.abs(Number(x.cost) - a.cost) > 0.004) { const r = await sb.from('price_items').update({ cost: a.cost }).eq('id', x.id).select().single(); if (!r.error) Object.assign(x, r.data); } }
+}
+/* ---- gem-knap: ændringer samles og gemmes samlet ---- */
+function pqMark(table, id, patch) { const k = table + '|' + id, e = PQ.dirty.get(k) || { table, id, patch: {} }; Object.assign(e.patch, patch); PQ.dirty.set(k, e); }
+function pqBarHtml() {
+    const n = PQ.dirty.size;
+    return `<div class="sticky top-0 z-20 -mx-1 px-1 py-2 bg-[#1c1917]/95"><button type="button" data-act="pq-save-all" class="w-full py-3.5 rounded-xl text-sm font-black ${n ? 'brand-orange text-white' : 'bg-gray-800 border border-gray-700 text-gray-400'}"><i class="fa-solid fa-floppy-disk mr-1.5"></i>${n ? 'Gem ændringer (' + n + ')' : 'Gem – alt er gemt'}</button>${n ? '<p class="text-[11px] text-amber-300 text-center mt-1">Du har ændringer, der ikke er gemt endnu.</p>' : ''}</div>`;
+}
+async function pqSaveAll() {
+    if (PQ.busy) return; if (!PQ.dirty.size) return toast('Alt er allerede gemt.', 'info');
+    PQ.busy = true; const cid = S.profile.company_id;
+    try {
+        for (const [k, e] of [...PQ.dirty.entries()]) {
+            let r;
+            if (e.table === 'price_settings') r = await sb.from('price_settings').upsert(Object.assign({ company_id: cid }, e.patch), { onConflict: 'company_id' });
+            else if (e.table === 'cm') {
+                const ex = PQ.cm.find(m => m.customer_id === e.cust && (m.group_id || null) === e.grp);
+                if (e.val == null) { r = e.exId ? await sb.from('price_customer_markups').delete().eq('id', e.exId) : { error: null }; }
+                else if (ex && ex.id) r = await sb.from('price_customer_markups').update({ markup_pct: e.val }).eq('id', ex.id);
+                else { r = await sb.from('price_customer_markups').insert({ company_id: cid, customer_id: e.cust, group_id: e.grp, markup_pct: e.val }).select().single(); if (!r.error && ex) Object.assign(ex, r.data); }
+            } else if (e.table === 'pp') {
+                r = e.profile ? await sb.from('price_person').upsert({ company_id: cid, user_id: e.id, profile_id: e.profile }, { onConflict: 'company_id,user_id' }) : await sb.from('price_person').delete().eq('user_id', e.id);
+            } else r = await sb.from(e.table).update(e.patch).eq('id', e.id);
+            if (r.error) throw r.error; PQ.dirty.delete(k);
+        }
+        await pqRelink(); PQ.busy = false; toast('Gemt', 'ok');
+    } catch (e) { PQ.busy = false; fail(e); }
+    fkRender();
+}
+async function pqLeave() {
+    if (PQ.dirty.size && !confirm('Du har ændringer, der ikke er gemt. Forlad uden at gemme?')) return;
+    const had = PQ.dirty.size; PQ.dirty.clear(); FK.view = 'start'; if (had) { PQ.loaded = false; await pqLoad(true); } else fkRender();
+}
+async function pqCostLoad() {
+    const [cp, as, pp, rs] = await Promise.all([sb.from('cost_profiles').select('*').eq('active', true).order('name'), sb.from('price_assets').select('*').eq('active', true).order('name'), sb.from('price_person').select('*'), sb.from('plan_resources').select('id,name,kind,active').order('name')]);
+    PQ.cp = cp.error ? [] : (cp.data || []); PQ.assets = as.error ? [] : (as.data || []); PQ.pp = pp.error ? [] : (pp.data || []); PQ.res = rs.error ? [] : (rs.data || []).filter(r => r.active !== false);
+}
+/* ---- løn ---- */
+async function pqCpAdd() {
+    const r = await sb.from('cost_profiles').insert({ company_id: S.profile.company_id, name: 'Ny lønprofil', agreement: 'Dansk Industri', wage: 0, posts: [] }).select().single(); if (r.error) return fail(r.error); PQ.cp.push(r.data); fkRender();
+}
+async function pqCpDel(id) {
+    if (!confirm('Fjern lønprofilen? Priser, der bruger den, beholder deres sidste kostpris.')) return;
+    const r = await sb.from('cost_profiles').delete().eq('id', id); if (r.error) return fail(r.error); PQ.cp = PQ.cp.filter(x => x.id !== id); PQ.pp.forEach(x => { if (x.profile_id === id) x.profile_id = null; }); PQ.items.forEach(x => { if (x.profile_id === id) x.profile_id = null; if (x.driver_profile_id === id) x.driver_profile_id = null; }); PQ.assets.forEach(x => { if (x.driver_profile_id === id) x.driver_profile_id = null; }); fkRender();
+}
+function pqCpSet(id, k, v) {
+    const p = PQ.cp.find(x => x.id === id); if (!p) return; let val;
+    if (k === 'name') { val = String(v).trim(); if (!val) return fkRender(); } else if (k === 'agreement') val = String(v).slice(0, 60);
+    else { val = pqNum(v); if (val == null || val < 0 || (k !== 'wage' && val <= 0)) return toast('Skriv et tal.', 'info'), fkRender(); }
+    p[k] = val; pqMark('cost_profiles', id, { [k]: val }); fkRender();
+}
+function pqCpPost(id, i, k, v) {
+    const p = PQ.cp.find(x => x.id === id); if (!p || !p.posts[i]) return; const x = p.posts[i];
+    if (k === 'value') { const n = pqNum(v); if (n == null || n < 0) return fkRender(); x.value = n; } else if (k === 'label') { x.label = String(v).trim().slice(0, 60) || x.label; } else x.kind = v === 'kr_t' ? 'kr_t' : 'pct';
+    pqMark('cost_profiles', id, { posts: p.posts }); fkRender();
+}
+function pqCpPostAdd(id, label) { const p = PQ.cp.find(x => x.id === id); if (!p) return; p.posts = p.posts.concat([{ label: label || 'Ny post', kind: 'pct', value: 0 }]); pqMark('cost_profiles', id, { posts: p.posts }); fkRender(); }
+function pqCpPostDel(id, i) { const p = PQ.cp.find(x => x.id === id); if (!p) return; p.posts = p.posts.filter((_, j) => j !== i); pqMark('cost_profiles', id, { posts: p.posts }); fkRender(); }
+function pqPpSet(uid, pid) { const ex = PQ.pp.find(x => x.user_id === uid); if (ex) ex.profile_id = pid || null; else PQ.pp.push({ company_id: S.profile.company_id, user_id: uid, profile_id: pid || null }); PQ.dirty.set('pp|' + uid, { table: 'pp', id: uid, profile: pid || null }); fkRender(); }
+function pqLoenHtml() {
+    const note = `<div class="bg-card border border-card rounded-2xl p-3 space-y-1"><p class="text-sm font-black text-white">Hvad koster en time, når alt er med?</p><p class="text-[11px] text-gray-400">Skriv timelønnen, og tilføj de poster din overenskomst kræver (Dansk Industri, 3F Byggeri …). Satserne taster du selv, for de skifter fra overenskomst til overenskomst og fra år til år. AM-bidrag lægges ikke på, for det betaler medarbejderen selv af sin løn.</p></div>`;
+    const cards = PQ.cp.map(p => {
+        const c = pqCpCalc(p), id = esc(p.id);
+        const posts = c.posts.map((x, i) => `<div class="grid grid-cols-12 gap-1.5 items-center"><input class="inp col-span-4 !px-2 min-w-0" maxlength="60" value="${esc(x.label)}" onchange="pqCpPost('${id}',${i},'label',this.value)"><input inputmode="decimal" class="inp col-span-2 !px-2 text-right" value="${esc(String(Number(x.value)).replace('.', ','))}" onchange="pqCpPost('${id}',${i},'value',this.value)"><select class="inp col-span-3 !px-1" onchange="pqCpPost('${id}',${i},'kind',this.value)"><option value="pct" ${x.kind === 'pct' ? 'selected' : ''}>% af løn</option><option value="kr_t" ${x.kind === 'kr_t' ? 'selected' : ''}>kr. pr. time</option></select><p class="col-span-2 text-right text-[11px] text-gray-300">${pqKr(x.amt)}</p><button type="button" data-act="pq-cp-post-del" data-id="${id}" data-i="${i}" class="col-span-1 text-gray-500"><i class="fa-solid fa-xmark"></i></button></div>`).join('');
+        const chips = PQ_LOEN_POSTS.filter(l => !p.posts.some(x => x.label === l)).map(l => `<button type="button" data-act="pq-cp-post-add" data-id="${id}" data-l="${esc(l)}" class="chip">${esc(l)}</button>`).join('') + `<button type="button" data-act="pq-cp-post-add" data-id="${id}" data-l="" class="chip">+ Egen post</button>`;
+        const ov = PQ.ov && PQ.ov.id === p.id ? pqOvHtml(p) : '';
+        return `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><div class="flex items-center gap-2"><input class="inp flex-1 min-w-0" maxlength="80" value="${esc(p.name)}" onchange="pqCpSet('${id}','name',this.value)"><button type="button" data-act="pq-cp-del" data-id="${id}" class="w-11 h-11 text-gray-500"><i class="fa-solid fa-trash"></i></button></div>` +
+            `<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Overenskomst</label><select class="inp" onchange="pqCpSet('${id}','agreement',this.value)">${PQ_AGR.map(a => `<option ${a === p.agreement ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></div><div><label class="lbl">Timeløn (kr.)</label>${pqNumIn(p.wage, `pqCpSet('${id}','wage',this.value)`)}</div></div>` +
+            `<div class="space-y-1.5"><div class="grid grid-cols-12 gap-1.5 text-[10px] font-bold text-gray-400"><span class="col-span-4">Post</span><span class="col-span-2 text-right">Sats</span><span class="col-span-3">Type</span><span class="col-span-2 text-right">kr./t</span></div>${posts || '<p class="text-xs text-gray-500">Ingen poster endnu. Tryk på en post herunder.</p>'}</div><div class="flex flex-wrap gap-1.5">${chips}</div>` +
+            `<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Betalte timer pr. år</label>${pqNumIn(p.paid_hours, `pqCpSet('${id}','paid_hours',this.value)`)}</div><div><label class="lbl">Salgbare timer pr. år</label>${pqNumIn(p.sales_hours, `pqCpSet('${id}','sales_hours',this.value)`)}</div></div><p class="text-[11px] text-gray-500">Salgbare timer er dem, du kan fakturere efter ferie, sygdom, kurser og kørsel. ${pqKr0(p.sales_hours)} er et bud, ret det til dit eget tal.</p>` +
+            `<div class="rounded-xl p-2.5 bg-emerald-950/40 border border-emerald-800/50 space-y-0.5"><div class="flex justify-between text-xs text-gray-300"><span>Pr. betalt time (løn + poster)</span><b class="text-white">${pqKr(c.paid)} kr.</b></div><div class="flex justify-between text-sm font-black text-emerald-300"><span>Kostpris pr. salgbar time</span><span>${pqKr(c.sold)} kr.</span></div></div>` +
+            `<label class="block text-center text-sky-300 text-sm font-bold py-1 cursor-pointer"><i class="fa-solid fa-file-pdf mr-1.5"></i>Foreslå poster fra overenskomst (PDF)<input type="file" accept="application/pdf,text/plain" class="hidden" onchange="pqOvFile('${id}',this.files[0]);this.value=''"></label>${ov}</div>`;
+    }).join('');
+    const ppl = (S.profiles || []).filter(u => u.active !== false && u.company_id === S.profile.company_id && u.role !== 'gaest');
+    const who = ppl.length && PQ.cp.length ? `<div class="bg-card border border-card rounded-2xl p-3 space-y-1.5"><p class="text-sm font-black text-white">Hvem har hvilken profil?</p><p class="text-[11px] text-gray-400">Bruges til at vise, hvad ledige dage koster i Hvem er hvor.</p>${ppl.map(u => { const x = PQ.pp.find(q => q.user_id === u.id); return `<div class="flex items-center gap-2"><p class="flex-1 min-w-0 text-sm text-white truncate">${esc(u.full_name || '')}</p><select class="inp !w-44" onchange="pqPpSet('${esc(u.id)}',this.value)"><option value="">Ingen</option>${PQ.cp.map(c => `<option value="${esc(c.id)}" ${x && x.profile_id === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>`; }).join('')}</div>` : '';
+    return note + `<button type="button" data-act="pq-cp-add" class="w-full brand-orange text-white py-3.5 rounded-xl text-sm font-black"><i class="fa-solid fa-plus mr-1.5"></i>Ny lønprofil</button>${cards}${who}`;
+}
+/* ---- overenskomst: forslag fra AI. Intet bruges, før du selv har sat flueben ---- */
+async function pqPdfText(file) {
+    if (/\.txt$/i.test(file.name) || file.type === 'text/plain') return (await file.text()).slice(0, 60000);
+    const lib = await mapLoadPdfJs(), doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise; let out = '';
+    for (let i = 1; i <= Math.min(doc.numPages, 60) && out.length < 60000; i++) { const pg = await doc.getPage(i), tc = await pg.getTextContent(); out += '\n[side ' + i + ']\n' + tc.items.map(t => t.str).join(' '); }
+    return out.slice(0, 60000);
+}
+async function pqOvFile(id, file) {
+    if (!file || PQ.ovBusy) return; PQ.ovBusy = true; PQ.ov = { id, items: [], notes: '', busy: true }; fkRender();
+    try {
+        const text = await pqPdfText(file); if (text.replace(/\s/g, '').length < 200) throw new Error('Filen har ingen tekst, der kan læses (måske et scannet billede). Indsæt satserne i hånden.');
+        const ses = await sb.auth.getSession(), tok = ses && ses.data && ses.data.session && ses.data.session.access_token;
+        const r = await fetch('/.netlify/functions/overenskomst-read', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+        const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(r.status === 503 ? 'AI-læsning er ikke slået til endnu.' : 'Overenskomsten kunne ikke læses lige nu.');
+        PQ.ov = { id, items: (j.items || []).map(x => Object.assign({ on: true }, x)), notes: j.notes || '', busy: false };
+    } catch (e) { PQ.ov = { id, items: [], notes: '', busy: false, err: e.message || 'Fejl' }; }
+    PQ.ovBusy = false; fkRender();
+}
+function pqOvHtml(p) {
+    const O = PQ.ov; if (O.busy) return '<p class="text-xs text-gray-400 text-center py-2"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Læser overenskomsten…</p>';
+    if (O.err) return `<p class="text-xs text-red-300">${esc(O.err)}</p>`;
+    if (!O.items.length) return `<p class="text-xs text-gray-400">Jeg fandt ingen satser, jeg kunne læse sikkert.${O.notes ? ' ' + esc(O.notes) : ''}</p>`;
+    return `<div class="border border-orange-500/40 rounded-xl p-2.5 space-y-2 bg-orange-950/10"><p class="text-sm font-black text-white">Forslag – tjek hver linje mod overenskomsten</p><p class="text-[11px] text-gray-400">Det er et AI-forslag, ikke en facitliste. Kun linjer med flueben lægges på profilen. Du kan rette tallet bagefter.</p>` +
+        O.items.map((x, i) => `<div class="flex gap-2"><input type="checkbox" ${x.on ? 'checked' : ''} class="w-6 h-6 accent-orange-500 shrink-0 mt-0.5" onchange="PQ.ov.items[${i}].on=this.checked"><div class="min-w-0"><p class="text-sm text-white">${esc(x.label)}: <b>${esc(pqPct(x.value))}${x.kind === 'pct' ? ' %' : ' kr./t'}</b></p>${x.quote ? `<p class="text-[11px] text-gray-400">“${esc(x.quote)}”${x.page ? ' (side ' + esc(x.page) + ')' : ''}</p>` : ''}</div></div>`).join('') +
+        (O.notes ? `<p class="text-[11px] text-gray-400">${esc(O.notes)}</p>` : '') + `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="pq-ov-no" class="bg-gray-800 border border-gray-700 text-gray-300 py-3 rounded-xl text-sm font-bold">Afvis</button><button type="button" data-act="pq-ov-use" data-id="${esc(p.id)}" class="brand-orange text-white py-3 rounded-xl text-sm font-black">Brug de valgte</button></div></div>`;
+}
+function pqOvUse(id) {
+    const p = PQ.cp.find(x => x.id === id); if (!p || !PQ.ov) return;
+    PQ.ov.items.filter(x => x.on).forEach(x => { const ex = p.posts.find(q => q.label.toLowerCase() === String(x.label).toLowerCase()); if (ex) { ex.value = x.value; ex.kind = x.kind; } else p.posts = p.posts.concat([{ label: x.label, kind: x.kind, value: x.value }]); });
+    pqMark('cost_profiles', id, { posts: p.posts }); PQ.ov = null; fkRender(); toast('Satserne er lagt på. Tryk Gem.', 'info');
+}
+/* ---- maskiner og biler ---- */
+async function pqAsAdd() {
+    const r = await sb.from('price_assets').insert({ company_id: S.profile.company_id, kind: 'maskine', name: 'Ny maskine', posts: [] }).select().single(); if (r.error) return fail(r.error); PQ.assets.push(r.data); fkRender();
+}
+async function pqAsDel(id) {
+    if (!confirm('Fjern den? Priser, der bruger den, beholder deres sidste kostpris.')) return;
+    const r = await sb.from('price_assets').delete().eq('id', id); if (r.error) return fail(r.error); PQ.assets = PQ.assets.filter(x => x.id !== id); PQ.items.forEach(x => { if (x.asset_id === id) x.asset_id = null; }); fkRender();
+}
+function pqAsSet(id, k, v) {
+    const a = PQ.assets.find(x => x.id === id); if (!a) return; let val;
+    if (k === 'name') { val = String(v).trim(); if (!val) return fkRender(); } else if (k === 'kind') val = PQ_AKIND[v] ? v : 'maskine'; else if (k === 'resource_id' || k === 'driver_profile_id') val = v || null;
+    else { val = pqNum(v); if (val == null || val <= 0 || (k === 'use_days' && val > 31) || (k === 'hours_day' && val > 24)) return toast('Skriv et tal.', 'info'), fkRender(); }
+    a[k] = val; pqMark('price_assets', id, { [k]: val }); fkRender();
+}
+function pqAsPost(id, i, k, v) {
+    const a = PQ.assets.find(x => x.id === id); if (!a || !a.posts[i]) return; const x = a.posts[i];
+    if (k === 'amount') { const n = pqNum(v); if (n == null || n < 0) return fkRender(); x.amount = n; } else if (k === 'label') x.label = String(v).trim().slice(0, 60) || x.label; else if (k === 'per') x.per = ['time', 'dag', 'md', 'aar'].includes(v) ? v : 'md'; else if (k === 'pass') x.pass = !!v;
+    pqMark('price_assets', id, { posts: a.posts }); fkRender();
+}
+function pqAsPostAdd(id, label) {
+    const a = PQ.assets.find(x => x.id === id); if (!a) return; const pass = /diesel|olie/i.test(label || '');
+    a.posts = a.posts.concat([{ label: label || 'Ny post', amount: 0, per: pass ? 'dag' : 'md', pass }]); pqMark('price_assets', id, { posts: a.posts }); fkRender();
+}
+function pqAsPostDel(id, i) { const a = PQ.assets.find(x => x.id === id); if (!a) return; a.posts = a.posts.filter((_, j) => j !== i); pqMark('price_assets', id, { posts: a.posts }); fkRender(); }
+async function pqAsItem(id, withDriver) {
+    const a = PQ.assets.find(x => x.id === id); if (!a) return;
+    if (PQ.dirty.size) return toast('Tryk først på Gem, så bruger prisen de nyeste tal.', 'info');
+    const row = { company_id: S.profile.company_id, kind: 'maskine', name: a.name + (withDriver ? ' med fører' : ' (uden fører)'), unit: 'dag', cost: 0, asset_id: id, with_driver: !!withDriver, driver_profile_id: null, include_pass: false };
+    const t = pqItemAuto(row); row.cost = t ? t.cost : 0;
+    const r = await sb.from('price_items').insert(row).select().single(); if (r.error) return fail(r.error); PQ.items.push(r.data); PQ.tab = 'varer'; PQ.kind = 'maskine'; fkRender(); toast('Prisen er oprettet under Varer → Maskiner.', 'ok');
+}
+function pqAssetsHtml() {
+    const note = `<div class="bg-card border border-card rounded-2xl p-3 space-y-1"><p class="text-sm font-black text-white">Hvad koster maskinen eller bilen at have?</p><p class="text-[11px] text-gray-400">Tast alt, der koster noget: finansiering, forsikring, service, diesel. Sæt flueben ved "kunden betaler", når fx diesel faktureres videre. Så regnes det ikke med i din egen kostpris, men kan altid tælles med, når du vil se den fulde pris.</p></div>`;
+    const cards = PQ.assets.map(a => {
+        const c = pqAssetCalc(a), id = esc(a.id), dp = PQ.cp.find(q => q.id === a.driver_profile_id), drv = dp ? pqCpCalc(dp).sold * c.hd : 0;
+        const posts = (a.posts || []).map((x, i) => `<div class="space-y-1 border-t border-gray-800 pt-1.5"><div class="grid grid-cols-12 gap-1.5 items-center"><input class="inp col-span-5 !px-2 min-w-0" maxlength="60" value="${esc(x.label)}" onchange="pqAsPost('${id}',${i},'label',this.value)"><input inputmode="decimal" class="inp col-span-3 !px-2 text-right" value="${esc(String(Number(x.amount)).replace('.', ','))}" onchange="pqAsPost('${id}',${i},'amount',this.value)"><select class="inp col-span-3 !px-1" onchange="pqAsPost('${id}',${i},'per',this.value)">${PQ_PER.map(([v, t]) => `<option value="${v}" ${x.per === v ? 'selected' : ''}>${t}</option>`).join('')}</select><button type="button" data-act="pq-as-post-del" data-id="${id}" data-i="${i}" class="col-span-1 text-gray-500"><i class="fa-solid fa-xmark"></i></button></div><label class="flex items-center gap-2 text-xs text-gray-300"><input type="checkbox" class="w-5 h-5 accent-orange-500" ${x.pass ? 'checked' : ''} onchange="pqAsPost('${id}',${i},'pass',this.checked)">Kunden betaler denne post</label></div>`).join('');
+        const chips = PQ_ASSET_POSTS.filter(l => !(a.posts || []).some(x => x.label === l)).map(l => `<button type="button" data-act="pq-as-post-add" data-id="${id}" data-l="${esc(l)}" class="chip">${esc(l)}</button>`).join('') + `<button type="button" data-act="pq-as-post-add" data-id="${id}" data-l="" class="chip">+ Egen post</button>`;
+        const lnk = PQ.items.filter(x => x.asset_id === a.id && !x.with_driver && /^d/i.test(x.unit || 'dag'))[0];
+        let be = ''; if (lnk && c.month > 0) { const sale = pqCostOf(lnk) * (1 + pqMarkup(lnk, '').pct / 100), margin = sale - c.vr; be = margin > 0 ? `<p class="text-[11px] text-gray-300">Ud fra salgsprisen ${pqKr0(sale)} kr. pr. dag skal den køre ca. <b class="text-white">${Math.ceil(c.month / margin)} dage om måneden</b> for at dække sine faste udgifter. Du har sat ${pqQ(c.ud)} dage.</p>` : ''; }
+        const res = PQ.res.filter(r => r.kind === 'maskine' || r.id === a.resource_id);
+        return `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><div class="flex items-center gap-2"><select class="inp !w-28" onchange="pqAsSet('${id}','kind',this.value)">${Object.entries(PQ_AKIND).map(([k, v]) => `<option value="${k}" ${k === a.kind ? 'selected' : ''}>${v[0]}</option>`).join('')}</select><input class="inp flex-1 min-w-0" maxlength="80" value="${esc(a.name)}" onchange="pqAsSet('${id}','name',this.value)"><button type="button" data-act="pq-as-del" data-id="${id}" class="w-11 h-11 text-gray-500"><i class="fa-solid fa-trash"></i></button></div>` +
+            `<div class="space-y-1.5">${posts || '<p class="text-xs text-gray-500">Ingen udgifter endnu. Tryk på en post herunder.</p>'}</div><div class="flex flex-wrap gap-1.5">${chips}</div>` +
+            `<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Dage i brug pr. måned</label>${pqNumIn(a.use_days, `pqAsSet('${id}','use_days',this.value)`)}</div><div><label class="lbl">Timer pr. dag</label>${pqNumIn(a.hours_day, `pqAsSet('${id}','hours_day',this.value)`)}</div></div>` +
+            `<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Fast fører (løn)</label><select class="inp" onchange="pqAsSet('${id}','driver_profile_id',this.value)"><option value="">Ingen</option>${PQ.cp.map(p => `<option value="${esc(p.id)}" ${p.id === a.driver_profile_id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div><div><label class="lbl">Vises i Hvem er hvor som</label><select class="inp" onchange="pqAsSet('${id}','resource_id',this.value)"><option value="">Ingen kobling</option>${res.map(r => `<option value="${esc(r.id)}" ${r.id === a.resource_id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div></div>` +
+            `<div class="rounded-xl p-2.5 bg-emerald-950/40 border border-emerald-800/50 space-y-0.5 text-xs text-gray-300"><div class="flex justify-between"><span>Faste udgifter pr. måned</span><b class="text-white">${pqKr0(c.month)} kr.</b></div><div class="flex justify-between"><span>Står stille, pr. hverdag</span><b class="text-white">${pqKr0(c.idle)} kr.</b></div><div class="flex justify-between text-sm font-black text-emerald-300"><span>Ren maskine pr. dag</span><span>${pqKr(c.day)} kr.</span></div><div class="flex justify-between"><span>Ren maskine pr. time</span><b class="text-white">${pqKr(c.hour)} kr.</b></div>${c.pass ? `<div class="flex justify-between"><span>Kunden betaler pr. dag (diesel mv.)</span><b class="text-white">${pqKr(c.pass)} kr.</b></div><div class="flex justify-between"><span>Fuld pris pr. dag inkl. det</span><b class="text-white">${pqKr(c.day + c.pass)} kr.</b></div>` : ''}${dp ? `<div class="flex justify-between"><span>Fører ${esc(dp.name)} pr. dag</span><b class="text-white">${pqKr(drv)} kr.</b></div><div class="flex justify-between text-sm font-black text-emerald-300"><span>Med fører pr. dag</span><span>${pqKr(c.day + drv)} kr.</span></div>` : ''}</div>${be}` +
+            `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="pq-as-item" data-id="${id}" data-d="0" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-xs font-black">Opret pris: uden fører</button>${dp ? `<button type="button" data-act="pq-as-item" data-id="${id}" data-d="1" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-xs font-black">Opret pris: med fører</button>` : '<span></span>'}</div></div>`;
+    }).join('');
+    return note + `<button type="button" data-act="pq-as-add" class="w-full brand-orange text-white py-3.5 rounded-xl text-sm font-black"><i class="fa-solid fa-plus mr-1.5"></i>Ny maskine eller bil</button>${cards}`;
+}
+/* kilde på en vare: lønprofil eller maskine styrer kostprisen */
+function pqItemSrcHtml(x) {
+    const id = esc(x.id);
+    if (x.kind === 'time') return `<div><label class="text-[10px] font-bold text-gray-400">Kostpris fra lønprofil</label><select class="inp" onchange="pqItemSet('${id}','profile_id',this.value)"><option value="">Tast selv</option>${PQ.cp.map(p => `<option value="${esc(p.id)}" ${p.id === x.profile_id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>`;
+    if (x.kind === 'maskine') {
+        const on = !!x.asset_id, a = pqItemAuto(x);
+        return `<div class="space-y-1.5"><label class="text-[10px] font-bold text-gray-400">Kostpris fra maskine eller bil</label><select class="inp" onchange="pqItemSet('${id}','asset_id',this.value)"><option value="">Tast selv</option>${PQ.assets.map(p => `<option value="${esc(p.id)}" ${p.id === x.asset_id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>` +
+            (on ? `<label class="flex items-center gap-2 text-xs text-gray-300"><input type="checkbox" class="w-5 h-5 accent-orange-500" ${x.with_driver ? 'checked' : ''} onchange="pqItemSet('${id}','with_driver',this.checked)">Med fører</label><label class="flex items-center gap-2 text-xs text-gray-300"><input type="checkbox" class="w-5 h-5 accent-orange-500" ${x.include_pass ? 'checked' : ''} onchange="pqItemSet('${id}','include_pass',this.checked)">Tæl det med, kunden betaler (diesel mv.)</label>${a ? `<p class="text-[11px] text-gray-500">${esc(a.note)}</p>` : ''}` : '') + `</div>`;
+    }
+    return '';
+}
+const pqCostIn = x => pqItemAuto(x) ? `<p class="h-11 flex items-center justify-end text-sm font-black text-sky-300" title="Regnes ud fra kilden">${esc(String(pqCostOf(x)).replace('.', ','))}</p>` : `<input inputmode="decimal" class="inp !px-2 text-right" value="${esc(String(Number(x.cost)).replace('.', ','))}" onchange="pqItemSet('${esc(x.id)}','cost',this.value)">`;
+/* ledige dage koster penge (Hvem er hvor) */
+function whIdleCost(k, id) {
+    if (!priceOn() || !PQ.loaded) return 0;
+    if (k === 'r') { const a = PQ.assets.find(x => x.resource_id === id); return a ? pqAssetCalc(a).idle : 0; }
+    const pp = PQ.pp.find(x => x.user_id === id), p = pp && PQ.cp.find(c => c.id === pp.profile_id); return p ? pqCpCalc(p).paid * 7.4 : 0;
 }
 function pqAct(act, d) {
     switch (act) {
@@ -11193,6 +11409,19 @@ function pqAct(act, d) {
         case 'pq-group-del': return pqGroupDel(d.id);
         case 'pq-imp-paste': { const t = ($('pq-paste') || {}).value || ''; if (t.trim().length < 3) return toast('Indsæt først varerne fra Excel.', 'info'); return pqImpRead(csvParse(t)); }
         case 'pq-imp-go': return pqImpGo();
+        case 'pq-save-all': return pqSaveAll();
+        case 'pq-leave': return pqLeave();
+        case 'pq-cp-add': return pqCpAdd();
+        case 'pq-cp-del': return pqCpDel(d.id);
+        case 'pq-cp-post-add': return pqCpPostAdd(d.id, d.l);
+        case 'pq-cp-post-del': return pqCpPostDel(d.id, +d.i);
+        case 'pq-as-add': return pqAsAdd();
+        case 'pq-as-del': return pqAsDel(d.id);
+        case 'pq-as-post-add': return pqAsPostAdd(d.id, d.l);
+        case 'pq-as-post-del': return pqAsPostDel(d.id, +d.i);
+        case 'pq-as-item': return pqAsItem(d.id, d.d === '1');
+        case 'pq-ov-no': PQ.ov = null; return fkRender();
+        case 'pq-ov-use': return pqOvUse(d.id);
     }
 }
 
