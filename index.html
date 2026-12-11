@@ -5845,7 +5845,7 @@ function wcNew(uid, editId) {
     const pj = ed && ed.project_id ? ed.project_id : S.currentProject;
     uiModal(ed ? 'Ret arbejdskort' : 'Send arbejdskort', `<div class="space-y-3">
         <div><label class="lbl">${esc(cap1(placeW()))}</label><select id="wc-proj" class="inp">${activeProjects().map(p => `<option value="${esc(p.id)}" ${p.id === pj ? 'selected' : ''}>${esc(projLabel(p))}</option>`).join('')}</select></div>
-        ${ed ? `<p class="text-sm font-bold text-white">${esc(userName(ed.user_id))}</p>` : `<div><span class="lbl">Hvem</span><div class="space-y-1 max-h-36 overflow-y-auto">${people.map(p => `<label class="flex items-center gap-3 rounded-xl p-2.5 border border-gray-800 bg-gray-900/80"><input type="checkbox" class="wc-who w-5 h-5" value="${esc(p.id)}" ${p.id === uid ? 'checked' : ''}><span class="text-sm font-bold text-white">${esc(p.full_name || '')}</span></label>`).join('')}</div></div>`}
+        ${ed ? `<p class="text-sm font-bold text-white">${esc(userName(ed.user_id))}</p>` : `<div><span class="lbl">Hvem (kobles automatisk til sagen)</span><div class="space-y-1 max-h-36 overflow-y-auto">${people.map(p => `<label class="flex items-center gap-3 rounded-xl p-2.5 border border-gray-800 bg-gray-900/80"><input type="checkbox" class="wc-who w-5 h-5" value="${esc(p.id)}" ${p.id === uid ? 'checked' : ''}><span class="text-sm font-bold text-white">${esc(p.full_name || '')}</span></label>`).join('')}</div></div>`}
         <div class="grid grid-cols-2 gap-2"><div><label class="lbl">Første dag</label><input type="date" id="wc-date" class="inp" value="${esc(ed ? ed.d_from : tom)}"></div><div><label class="lbl">Mødetid</label><input type="time" id="wc-time" class="inp" value="${esc(ed ? ed.meet_time || '' : '07:00')}"></div></div>
         <div><label class="lbl">Mødested (fx container ved rundkørslen)</label><input id="wc-place" class="inp" maxlength="300" value="${esc(ed ? ed.meet_place || '' : '')}"></div>
         <div><label class="lbl">Hvad skal laves?</label><textarea id="wc-task" rows="4" class="inp" maxlength="4000" placeholder="Fx: Nedlægning af drænrør strækning 2, ca. 120 m">${esc(ed ? ed.task || '' : '')}</textarea></div>
@@ -5879,6 +5879,11 @@ async function wcUpload(cid, cardId) {
     }
     return out;
 }
+async function wcEnsureMember(pid, u, cid) {   // arbejdskortet giver automatisk adgang til sagen
+    if (S.members.some(m => m.project_id === pid && m.user_id === u)) return;
+    const m = await sb.from('project_members').insert({ project_id: pid, user_id: u, company_id: cid }).select().single();
+    if (m.error) toast(userName(u) + ' kunne ikke kobles til ' + placeW() + 'en automatisk. Gør det under Sager & hold.'); else mergeRow(S.members, m.data);
+}
 async function wcSend() {
     const v = id => (($(id) || {}).value || '').trim(), pid = v('wc-proj'), p = proj(pid), edit = WCF.editId, who = edit ? [] : [...document.querySelectorAll('.wc-who:checked')].map(x => x.value);
     if (!p) return toast('Vælg ' + placeW() + '.'); if (!edit && !who.length) return toast('Vælg mindst én medarbejder.'); if (!v('wc-date')) return toast('Vælg første dag.');
@@ -5891,14 +5896,14 @@ async function wcSend() {
             const added = await wcUpload(cid, edit), files = WCF.keep.concat(added), gone = (old.files || []).filter(f => !WCF.keep.some(k => k.path === f.path)).map(f => f.path);
             const r = await sb.from('work_cards').update(Object.assign(base, { with_text: v('wc-with') || null, files, edited_at: new Date().toISOString(), ack_at: null })).eq('id', edit).select().single(); if (r.error) throw r.error;
             if (gone.length) await sb.storage.from('work-card-files').remove(gone);
-            made.push(r.data);
+            made.push(r.data); await wcEnsureMember(pid, old.user_id, cid);
         } else {
             const names = who.map(u => userName(u));
             for (const u of who) {
                 const id = crypto.randomUUID ? crypto.randomUUID() : null, others = names.filter(n => n !== userName(u)).join(', '), files = await wcUpload(cid, id || 'x');
                 const row = Object.assign({}, base, { company_id: cid, user_id: u, with_text: [v('wc-with'), others].filter(Boolean).join(', ') || null, files }); if (id) row.id = id;
                 const r = await sb.from('work_cards').insert(row).select().single(); if (r.error) throw r.error; made.push(r.data);
-                if (!S.members.some(m => m.project_id === pid && m.user_id === u)) { const m = await sb.from('project_members').insert({ project_id: pid, user_id: u, company_id: cid }).select().single(); if (!m.error) mergeRow(S.members, m.data); }
+                await wcEnsureMember(pid, u, cid);
             }
         }
     } catch (e) { out.innerHTML = ''; return fail(e); }
