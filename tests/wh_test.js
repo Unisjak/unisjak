@@ -26,10 +26,12 @@ const o=await p.evaluate(async()=>{
  let called=[]; sb.rpc=async(n,a)=>{called.push([n,a]);return {data:null,error:null}}; 
  WH.sheet={mode:'move',k:'r',id:'R1',ds:T,run:null,per:'day',proj:'P2',withDriver:true,note:''}; whReload=async()=>{}; await whSave(); r.saveCalls=called.length===2&&called[0][0]==='wh_place'&&called[1][1].p_user==='u3';
  WH.view='week'; WH.filter=''; { const calls=[]; sb.rpc=async(n,a)=>{calls.push([n,a]);return {data:null,error:null}}; whReload=async()=>{};
+ { WH.wmode='sag'; const wx=whWeekHtml(); r.dots=/data-days="[^"]+"/.test(wx)&&/>M<\/span>/.test(wx)&&/>F<\/span>/.test(wx); }
  { WH.wmode='sag'; const ws=whWeekHtml(); r.sag=/data-wh-drop="p:P1"/.test(ws)&&/Jens Rørlægger/.test(ws)&&/Ikke placeret/.test(ws)&&/wh-wmode/.test(ws); WH.wmode='skema'; }
  const w0=whWeekHtml(); r.selAct=/data-act="wh-sel"/.test(w0)&&!/wh-selgo/.test(w0);
  whAct('wh-sel',{k:'u',id:'u2',ds:T}); const w1=whWeekHtml(); r.tray=/wh-selgo/.test(w1)&&/Havnen/.test(w1)&&/Ikke placeret/.test(w1)&&/Ny sag/.test(w1)&&WH.sel.id==='u2';
  whAct('wh-selgo',{t:'p:P2'}); await new Promise(x=>setTimeout(x,50)); r.moved=calls.length===1&&calls[0][0]==='wh_place'&&calls[0][1].p_project==='P2'&&calls[0][1].p_user==='u2'&&WH.sel===null;
+ calls.length=0; const T2=fmtDate(addDays(parseDate(T),2)), T1=fmtDate(addDays(parseDate(T),1)); await whMoveDays('u','u2',[T2,T,T1],'p:P2'); await new Promise(x=>setTimeout(x,50)); const c1=calls.length===1&&calls[0][1].p_from===T&&calls[0][1].p_to===T2; calls.length=0; await whMoveDays('u','u2',[T,T2],'p:P2'); await new Promise(x=>setTimeout(x,50)); r.mdays=c1&&calls.length===2&&calls[1][1].p_from===T2&&calls[1][1].p_to===T2;
  whAct('wh-sel',{k:'u',id:'u2',ds:T}); whAct('wh-selx',{}); r.cancel=WH.sel===null; }
  WH.view='map'; whRender(); await new Promise(x=>setTimeout(x,300)); r.mapRendered=!!document.querySelector('#wh-map .leaflet-marker-icon')||/Kortet kunne ikke/.test($('wh-map')?$('wh-map').innerHTML:'');
  WH.view='week'; WH.filter='K2'; r.filt=!/Jens/.test(whWeekHtml())&&/Kasper/.test(whWeekHtml());
