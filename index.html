@@ -2190,6 +2190,33 @@ setInterval(() => { if (S.started && navigator.onLine && !S.offline) { outboxFlu
 /* ---- altid nyeste version: når der er lagt en ny version op, opdaterer appen sig selv, så snart intet er åbent ---- */
 const UPD = { tag: null, busy: false };
 const updTag = async () => { try { const r = await fetch('/', { method: 'HEAD', cache: 'no-store' }); return r.headers.get('etag') || r.headers.get('last-modified') || r.headers.get('content-length') || null; } catch (e) { return null; } };
+/* Opdaterer aldrig midt i en indtastning: først en rolig besked, og automatisk kun når man kommer tilbage fra en pause eller har været inaktiv */
+UPD.pending = false; UPD.last = Date.now(); UPD.hiddenAt = 0;
+['pointerdown', 'keydown', 'touchstart', 'input'].forEach(ev => document.addEventListener(ev, () => { UPD.last = Date.now(); }, { capture: true, passive: true }));
+async function updBusy() {
+    const open = [...document.querySelectorAll('[id^="modal-"], #ui-modal')].some(m => !m.classList.contains('hidden') && m.offsetParent !== null);
+    const ae = document.activeElement, typing = !!ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable) && !(ae.type === 'checkbox' || ae.type === 'radio' || ae.type === 'button');
+    let rec = false; try { rec = !!(CV && CV.rec) || !!(typeof VC !== 'undefined' && VC.rec); } catch (e) { /* ignore */ }
+    let shots = false; try { shots = tempShots.length > 0; } catch (e) { /* ignore */ }
+    return open || typing || rec || shots || OFF.busy || (await offAll('outbox')).length > 0;
+}
+function updBanner(show) {
+    let b = document.getElementById('upd-banner');
+    if (!show) { if (b) b.remove(); return; }
+    if (b) return;
+    b = document.createElement('div'); b.id = 'upd-banner';
+    b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:70;max-width:92vw';
+    b.innerHTML = '<div class="bg-gray-900 border border-orange-500/60 text-white rounded-2xl shadow-xl px-4 py-3 flex items-center gap-3 text-sm"><span class="font-bold">Ny version af UniSjak er klar</span><button type="button" id="upd-go" class="brand-orange text-white px-3.5 py-2 rounded-xl font-black text-xs">Opdater nu</button><button type="button" id="upd-x" class="text-gray-400 px-1 text-lg leading-none">&times;</button></div>';
+    document.body.appendChild(b);
+    document.getElementById('upd-go').onclick = () => location.reload();
+    document.getElementById('upd-x').onclick = () => b.remove();
+}
+async function updApply(afterPause) {   // kaldes, når der ligger en ny version klar
+    if (!UPD.pending) return;
+    const idle = Date.now() - UPD.last > 120000;
+    if (!(await updBusy()) && (afterPause || idle)) return location.reload();
+    updBanner(true);
+}
 async function updCheck() {
     if (UPD.busy || !S.started || S.offline || !navigator.onLine || document.visibilityState !== 'visible') return;
     UPD.busy = true;
@@ -2197,13 +2224,12 @@ async function updCheck() {
         if (!UPD.tag) { try { const c = await caches.open('unisjak-shell-v1'), m = await c.match('/'); UPD.tag = (m && m.headers.get('X-Shell-Tag')) || null; } catch (e) { /* ignore */ } }
         const t = await updTag(); if (!t) return;
         if (!UPD.tag) { UPD.tag = t; return; }
-        if (t === UPD.tag) return;
-        const open = [...document.querySelectorAll('[id^="modal-"]')].some(m => !m.classList.contains('hidden') && m.offsetParent !== null);
-        if ((await offAll('outbox')).length || open || OFF.busy) return;   // vent til næste gang
-        location.reload();
+        if (t !== UPD.tag) UPD.pending = true;
+        if (UPD.pending) await updApply(false);
     } finally { UPD.busy = false; }
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(updCheck, 1500); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') UPD.hiddenAt = Date.now(); else { const paused = UPD.hiddenAt && Date.now() - UPD.hiddenAt > 30000; setTimeout(async () => { if (UPD.pending && paused) await updApply(true); else updCheck(); }, 1500); } });
+setInterval(() => { if (UPD.pending && document.visibilityState === 'visible') updApply(false); }, 60000);
 setInterval(updCheck, 10 * 60 * 1000);
 setTimeout(updCheck, 20000);
 
