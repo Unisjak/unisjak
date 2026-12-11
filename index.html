@@ -1855,6 +1855,7 @@ function resetApp() {
     });
     if (typeof resetUg === 'function') resetUg();
     if (typeof resetWh === 'function') resetWh();
+    if (typeof resetPq === 'function') resetPq();
     if (typeof saStop === 'function') { saStop(); S.sa.list = []; S.sa.companies = []; S.sa.threads = []; S.sa.acct = null; S.sa.msgs = []; S.sa.view = 'list'; S.sa.logo = null; S.sa.al = null; S.sa.today = []; S.sa.queue = []; S.sa.tpls = []; S.sa.counts = {}; S.sa.pg = { rows: [], total: 0 }; S.sa.q = ''; S.sa.health = ''; S.sa.filter = 'alle'; S.sa.tab = 'idag'; S.sa.cal = null; S.sa.appt = null; }
 }
 
@@ -3538,7 +3539,7 @@ async function empCreate(sms) {
     } finally { btn.disabled = false; }
 }
 /* ---- Superadmin-Kontrolcenter: kunder (CRM), indbakke, kundeindstillinger (kun profiler med is_superadmin) ---- */
-const SA_MODULES = [['ks', 'KS / kvalitetssikring'], ['map', 'Byggepladskort'], ['safety', 'Sikkerhed (grøn/gul/rød)'], ['extra', 'Ekstraarbejde'], ['materials', 'Materialer'], ['time', 'Timer & stempling'], ['tasks', 'Opgaver'], ['plan', 'Planlægning'], ['kunder', 'Kunder (kundekartotek)'], ['conv', 'Beskeder'], ['voice', 'Indtaling (stemme)'], ['compact', 'Komprimeringskontrol (isotopmåler)'], ['website', 'Hjemmeside (tilvalg)'], ['invoice', 'Fakturagrundlag til regnskab (tilvalg)'], ['projekter', 'Projekter og entrepriser (Bygherre, tilvalg)'], ['hvh', 'Hvem er hvor – folk og maskiner (tilvalg)']];
+const SA_MODULES = [['ks', 'KS / kvalitetssikring'], ['map', 'Byggepladskort'], ['safety', 'Sikkerhed (grøn/gul/rød)'], ['extra', 'Ekstraarbejde'], ['materials', 'Materialer'], ['time', 'Timer & stempling'], ['tasks', 'Opgaver'], ['plan', 'Planlægning'], ['kunder', 'Kunder (kundekartotek)'], ['conv', 'Beskeder'], ['voice', 'Indtaling (stemme)'], ['compact', 'Komprimeringskontrol (isotopmåler)'], ['website', 'Hjemmeside (tilvalg)'], ['invoice', 'Fakturagrundlag til regnskab (tilvalg)'], ['projekter', 'Projekter og entrepriser (Bygherre, tilvalg)'], ['hvh', 'Hvem er hvor – folk og maskiner (tilvalg)'], ['price', 'Priser og tilbud under Fakturering (tilvalg)']];
 const SA_LABELS = [['sag', 'Sag (ental)'], ['sager', 'Sager (flertal)'], ['ks', 'KS'], ['opgaver', 'Opgaver']];
 const SA_STAGES = [['lead', 'Lead'], ['kontaktet', 'Kontaktet'], ['tilbud', 'Tilbud'], ['proeve', 'Prøve'], ['aktiv', 'Aktiv'], ['inaktiv', 'Inaktiv'], ['tabt', 'Tabt']];
 const SA_SEG = [['', 'Ikke valgt'], ['enkeltmand', 'Enkeltmand'], ['entreprenor', 'Entreprenør'], ['offentlig', 'Offentlig'], ['butik', 'Butik / restaurant'], ['andet', 'Andet']];
@@ -4140,7 +4141,7 @@ async function saToggleAllow(el) {
     S.sa.al = { cid: al.cid, keys: (r.data || []).map(t => t.key) };
     toast(el.checked ? 'Slået til for kunden.' : 'Slået fra for kunden.', 'ok');
 }
-const saModsHtml = m => SA_MODULES.filter(x => WEB_FEATURE || x[0] !== 'website').map(([k, t]) => `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl px-3 py-2.5 cursor-pointer"><span class="text-sm font-bold text-white">${t}</span><input type="checkbox" data-sa-mod="${k}" ${(k === 'compact' || k === 'website' || k === 'invoice' || k === 'projekter' || k === 'hvh' ? (m || {})[k] === true : (m || {})[k] !== false) ? 'checked' : ''} class="w-6 h-6 accent-orange-500"></label>`).join('');
+const saModsHtml = m => SA_MODULES.filter(x => WEB_FEATURE || x[0] !== 'website').map(([k, t]) => `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl px-3 py-2.5 cursor-pointer"><span class="text-sm font-bold text-white">${t}</span><input type="checkbox" data-sa-mod="${k}" ${(k === 'compact' || k === 'website' || k === 'invoice' || k === 'projekter' || k === 'hvh' || k === 'price' ? (m || {})[k] === true : (m || {})[k] !== false) ? 'checked' : ''} class="w-6 h-6 accent-orange-500"></label>`).join('');
 const saLabsHtml = l => SA_LABELS.map(([k, t]) => `<div><label class="lbl">${t}</label><input data-sa-lbl="${k}" maxlength="40" class="inp" value="${esc((l || {})[k] || '')}" placeholder="Standard"></div>`).join('');
 const SA_PKG = [['komplet', 'Udvidet', 'Alle funktioner: timer, KS, byggepladskort, materialer, opgaver, planlægning og beskeder'], ['standard', 'Standard', 'Timer og kvalitetssikring'], ['bygherre', 'Bygherre', 'Uden timer, løn og materialer'], ['skov', 'Skov', 'Afdelinger, kort og kontrol']];
 const saPkgOff = p => p === 'standard' ? PLAN_KOMPLET : p === 'bygherre' ? PLAN_FORS_OFF : p === 'skov' ? PLAN_SKOV_OFF : [];
@@ -4148,7 +4149,7 @@ const SA_INFO = [['address', 'Adresse', 160], ['zip', 'Postnr.', 10], ['city', '
 const saPkgSelect = cur => `<select data-sa-f="plan" class="inp" onchange="saPkgPick(this.value)">${SA_PKG.map(([k, t, d]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${t} – ${d}</option>`).join('')}</select>`;
 function saPkgPick(p) {      // pakken bestemmer, hvilke funktioner der er slået til (tilvalg ændres ikke)
     const off = saPkgOff(p), B = $('sa-main'); if (!B) return;
-    B.querySelectorAll('[data-sa-mod]').forEach(e => { const k = e.dataset.saMod; if (k === 'compact' || k === 'website' || k === 'voice' || k === 'invoice' || k === 'projekter' || k === 'hvh') return; e.checked = !off.includes(k); });
+    B.querySelectorAll('[data-sa-mod]').forEach(e => { const k = e.dataset.saMod; if (k === 'compact' || k === 'website' || k === 'voice' || k === 'invoice' || k === 'projekter' || k === 'hvh' || k === 'price') return; e.checked = !off.includes(k); });
 }
 const saInfoHtml = (i, withCvr) => {
     i = i || {};
@@ -4219,7 +4220,7 @@ function saMapHtml() {
 /* ---- Handlinger ---- */
 function saVals() {
     const B = $('sa-main'), f = n => { const e = B.querySelector('[data-sa-f="' + n + '"]'); return e ? e.value.trim() : ''; };
-    const modules = {}; B.querySelectorAll('[data-sa-mod]').forEach(e => { if (e.dataset.saMod === 'compact' || e.dataset.saMod === 'website' || e.dataset.saMod === 'invoice' || e.dataset.saMod === 'projekter' || e.dataset.saMod === 'hvh') { if (e.checked) modules[e.dataset.saMod] = true; } else if (!e.checked) modules[e.dataset.saMod] = false; });
+    const modules = {}; B.querySelectorAll('[data-sa-mod]').forEach(e => { if (e.dataset.saMod === 'compact' || e.dataset.saMod === 'website' || e.dataset.saMod === 'invoice' || e.dataset.saMod === 'projekter' || e.dataset.saMod === 'hvh' || e.dataset.saMod === 'price') { if (e.checked) modules[e.dataset.saMod] = true; } else if (!e.checked) modules[e.dataset.saMod] = false; });
     modules.plan = ['standard', 'bygherre', 'skov'].includes(f('plan')) ? f('plan') : 'komplet';
     const dp = Math.round(Number(f('discount'))), ap = Math.round(Number(f('agreed')));
     if (dp > 0 && dp <= 90) modules.discount_pct = dp;
@@ -10720,10 +10721,10 @@ const fkRoot = () => { const m = $('fk-root-m'), p = $('fk-root-pc'); return (m 
 function fkRender() {
     const roots = fkRoots(); if (!roots.length) return;
     if (!invOn()) { roots.forEach(r => { r.innerHTML = ''; }); return; }
-    const html = !KU.loaded ? '<p class="text-sm text-gray-400 py-6 text-center">Henter…</p>' : FK.view === 'list' ? invListHtml() : FK.view === 'edit' && FK.cur ? invEditHtml() : fkStartHtml();
+    const html = !KU.loaded ? '<p class="text-sm text-gray-400 py-6 text-center">Henter…</p>' : FK.view === 'list' ? invListHtml() : FK.view === 'edit' && FK.cur ? invEditHtml() : FK.view === 'q-edit' && PQ.cur && priceOn() ? pqEditHtml() : FK.view === 'q-prices' && priceOn() ? pqPricesHtml() : fkStartHtml();
     roots.forEach(r => { r.innerHTML = html; });
 }
-function fkEnter() { FK.view = FK.view === 'edit' && !FK.cur ? 'start' : FK.view; if (!KU.loaded) kuLoad().then(fkRender); fkRender(); if (FK.view === 'start') fkSumLoad(); if (!FK.loaded) invLoad(); }
+function fkEnter() { FK.view = (FK.view === 'edit' && !FK.cur) || (FK.view === 'q-edit' && !PQ.cur) ? 'start' : FK.view; if (priceOn()) pqLoad(); if (!KU.loaded) kuLoad().then(fkRender); fkRender(); if (FK.view === 'start') fkSumLoad(); if (!FK.loaded) invLoad(); }
 const fkToday = () => fmtDate(new Date());
 /* "Til fakturering": hvad er registreret på hver sag siden sidste eksporterede kladde */
 async function fkSumLoad() {
@@ -10748,7 +10749,7 @@ function fkStartHtml() {
         return `<div class="bg-card border border-card rounded-xl p-3"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="font-black text-white text-sm truncate">${esc(projLabel(p))}</p><p class="text-[11px] text-gray-400 truncate">${esc(c ? c.name : 'Ingen kunde på ' + placeW())} · ${dkFull(g.from)}–${dkFull(g.to)}${g.last ? ' · efter ' + dkFull(g.last) : ''}</p><p class="text-xs text-gray-200 mt-1"><b>${esc(hFmt(g.h))} t</b>${g.mat ? ' · ' + g.mat + ' materialelinjer' : ''}</p></div><button type="button" data-act="inv-from" data-pid="${esc(g.pid)}" class="shrink-0 brand-orange text-white px-3 py-2.5 rounded-xl text-xs font-black">Lav kladde</button></div></div>`; }).join('');
     const ex = FK.ex, d = new Date();
     if (!ex.from) { ex.from = fmtDate(new Date(d.getFullYear(), d.getMonth() - 1, 1)); ex.to = fmtDate(new Date(d.getFullYear(), d.getMonth(), 0)); }
-    return `<div class="space-y-4"><div class="flex items-center justify-between gap-2"><h3 class="font-black text-xl text-white">Fakturering</h3><button type="button" data-act="inv-list" class="bg-gray-800 border border-gray-700 text-gray-100 px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid fa-file-invoice mr-1.5"></i>Kladder (${FK.list.length})</button></div>` +
+    return `<div class="space-y-4"><div class="flex items-center justify-between gap-2"><h3 class="font-black text-xl text-white">Fakturering</h3><button type="button" data-act="inv-list" class="bg-gray-800 border border-gray-700 text-gray-100 px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid fa-file-invoice mr-1.5"></i>Kladder (${FK.list.length})</button></div>` + (priceOn() ? pqOverviewHtml() : '') +
         `<div class="space-y-2"><div class="flex items-center justify-between"><p class="lbl !mb-0 text-orange-300">Klar til fakturering</p><button type="button" data-act="inv-new" class="text-sky-300 text-xs font-black">+ Tom kladde</button></div><p class="text-[11px] text-gray-400">Timer og materialer, der ikke er med i en eksporteret kladde endnu (seneste 13 mdr.).</p>` +
         (FK.msg ? `<p class="text-xs text-red-300">${esc(FK.msg)}</p>` : '') + (FK.sum == null ? '<p class="text-sm text-gray-400 py-4 text-center">Henter…</p>' : rows || `<p class="text-sm text-gray-400 py-6 text-center">Alt er faktureret. Der er ingen nye timer eller materialer.</p>`) + `</div>` +
         `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><p class="lbl !mb-0 text-orange-300">Timer til løn og fakturering</p><p class="text-[11px] text-gray-400">Alle registrerede timer i perioden som fil til Excel eller lønsystem.</p><div class="grid grid-cols-2 gap-2"><div><label class="lbl">Fra</label><input type="date" class="inp" value="${esc(ex.from)}" onchange="FK.ex.from=this.value"></div><div><label class="lbl">Til</label><input type="date" class="inp" value="${esc(ex.to)}" onchange="FK.ex.to=this.value"></div></div><button type="button" data-act="fk-hours" class="w-full bg-emerald-700 text-white py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-file-csv mr-1.5"></i>Hent timer (CSV)</button></div></div>`;
@@ -10893,6 +10894,305 @@ async function invPdf() {
         else doc.table([{ title: 'Dato', w: 80 }, { title: 'Medarbejder', w: 130 }, { title: 'Timer', w: 60, align: 'right' }, { title: 'Note', w: 253 }], rows.map(r => [dkFull(r.d), r.u || '', hFmt(r.h), String(r.n || '').slice(0, 120)]));
     }
     saveBytes(doc.build(), 'application/pdf', 'UniSjak_Fakturaspecifikation_' + safeName(c.name || 'kunde') + '_' + fmtDate(new Date()) + '.pdf');
+}
+
+/* ---- PRISER OG TILBUD (tilvalg under Fakturering): kostpris + avance → salgspris. Kun admin og projektchef ---- */
+const priceOn = () => invOn() && (isAdmin() || isPL()) && !!(S.company && S.company.modules && typeof S.company.modules === 'object' && S.company.modules.price === true);
+const PQ = { loaded: false, loading: false, set: { markup_pct: 25, target_pct: 15, vat_pct: 25, valid_days: 30 }, groups: [], items: [], cm: [], quotes: [], lines: [], cur: null, tab: 'varer', status: 'alle', kind: 'vare', pick: false, q: '', imp: null, msg: '', busy: false };
+function resetPq() { Object.assign(PQ, { loaded: false, loading: false, set: { markup_pct: 25, target_pct: 15, vat_pct: 25, valid_days: 30 }, groups: [], items: [], cm: [], quotes: [], lines: [], cur: null, tab: 'varer', status: 'alle', kind: 'vare', pick: false, q: '', imp: null, msg: '', busy: false }); }
+const pqNum = v => { let t = String(v == null ? '' : v).replace(/\s/g, '').replace('%', ''); if (!t) return null; if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.'); const n = parseFloat(t); return isFinite(n) ? n : null; };
+const pqQ = n => String(Math.round(Number(n) * 100) / 100).replace('.', ',');
+const pqR = n => Math.round(Number(n) * 100) / 100;
+const pqKr = n => pqR(n).toLocaleString('da-DK', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pqKr0 = n => Math.round(Number(n) || 0).toLocaleString('da-DK');
+const pqPct = n => String(Math.round(Number(n) * 10) / 10).replace('.', ',');
+const PQ_KIND = { vare: ['Vare', 'fa-box'], time: ['Time', 'fa-clock'], maskine: ['Maskine', 'fa-tractor'], fri: ['Fri linje', 'fa-pen'] };
+const PQ_ST = { kladde: ['Kladde', 'bg-gray-700 text-gray-200'], sendt: ['Sendt', 'bg-sky-900 text-sky-200'], godkendt: ['Godkendt', 'bg-emerald-900 text-emerald-200'], afvist: ['Afvist', 'bg-red-900 text-red-200'] };
+
+async function pqLoad(force) {
+    if (!priceOn() || PQ.loading || (PQ.loaded && !force)) return;
+    PQ.loading = true;
+    try {
+        const [s, g, i, cm, q, l] = await Promise.all([
+            sb.from('price_settings').select('*').maybeSingle(), sb.from('price_groups').select('*').order('sort').order('name'), sb.from('price_items').select('*').eq('active', true).order('name').limit(5000),
+            sb.from('price_customer_markups').select('*').limit(5000), sb.from('quotes').select('*').order('no', { ascending: false }).limit(1000), sb.from('quote_lines').select('*').order('sort').limit(20000)]);
+        const bad = [s, g, i, cm, q, l].find(x => x.error); if (bad) throw bad.error;
+        if (s.data) PQ.set = Object.assign({}, PQ.set, { markup_pct: Number(s.data.markup_pct), target_pct: Number(s.data.target_pct), vat_pct: Number(s.data.vat_pct), valid_days: Number(s.data.valid_days) });
+        PQ.groups = g.data || []; PQ.items = i.data || []; PQ.cm = cm.data || []; PQ.quotes = q.data || []; PQ.lines = l.data || []; PQ.loaded = true; PQ.msg = '';
+    } catch (e) { console.error(e); PQ.msg = 'Priser og tilbud kunne ikke hentes.'; PQ.loaded = true; }
+    PQ.loading = false; fkRender();
+}
+
+/* avance: linje → kunde + gruppe → kunde → vare → gruppe → standard (mest specifikke vinder) */
+function pqMarkup(item, custId) {
+    const g = item && item.group_id ? PQ.groups.find(x => x.id === item.group_id) : null, cu = custId ? (KU.rows.find(c => c.id === custId) || {}) : null;
+    if (custId && g) { const x = PQ.cm.find(m => m.customer_id === custId && m.group_id === g.id); if (x) return { pct: Number(x.markup_pct), src: (cu.name || 'Kunden') + ', ' + g.name }; }
+    if (custId) { const x = PQ.cm.find(m => m.customer_id === custId && !m.group_id); if (x) return { pct: Number(x.markup_pct), src: 'Kunde ' + (cu.name || '') }; }
+    if (item && item.markup_pct != null) return { pct: Number(item.markup_pct), src: 'Varen' };
+    if (g) return { pct: Number(g.markup_pct), src: 'Gruppe ' + g.name };
+    return { pct: Number(PQ.set.markup_pct), src: 'Standard' };
+}
+const pqLineTotals = L => ({ cost: L.reduce((a, l) => a + (Number(l.qty) || 0) * (Number(l.cost) || 0), 0), sales: L.reduce((a, l) => a + (Number(l.qty) || 0) * (Number(l.price) || 0), 0) });
+function pqSums(L, vat) { const t = pqLineTotals(L), p = t.sales - t.cost; return { cost: t.cost, sales: t.sales, vat: t.sales * (Number(vat) || 0) / 100, total: t.sales * (1 + (Number(vat) || 0) / 100), profit: p, margin: t.sales > 0 ? p / t.sales * 100 : 0, markup: t.cost > 0 ? p / t.cost * 100 : 0 }; }
+const pqLinesOf = id => PQ.lines.filter(l => l.quote_id === id);
+const pqCust = id => KU.rows.find(c => c.id === id);
+
+/* ---- overblik (øverst i Fakturering) ---- */
+function pqOverviewHtml() {
+    if (!PQ.loaded) return '<p class="text-sm text-gray-400 py-4 text-center">Henter tilbud…</p>';
+    const now = Date.now(), day = 864e5, qs = PQ.quotes.map(q => Object.assign({ s: pqSums(pqLinesOf(q.id), q.vat_pct) }, q));
+    const open = qs.filter(q => q.status === 'sendt'), late = open.filter(q => q.sent_at && now - new Date(q.sent_at) > 7 * day);
+    const won = qs.filter(q => q.status === 'godkendt' && !q.invoice_id);
+    const sum = a => a.reduce((x, q) => x + q.s.sales, 0), profit = open.reduce((x, q) => x + q.s.profit, 0);
+    const tile = (v, l, c, sub) => `<div class="bg-card border border-card rounded-xl p-3"><p class="text-xl font-black ${c}">${v}</p><p class="text-[11px] text-gray-300 leading-tight">${l}</p>${sub ? `<p class="text-[10px] text-gray-500">${sub}</p>` : ''}</div>`;
+    const cnt = k => k === 'alle' ? qs.length : qs.filter(q => q.status === k).length;
+    const tabs = ['alle', 'kladde', 'sendt', 'godkendt', 'afvist'].map(k => `<button type="button" data-act="pq-status" data-s="${k}" class="px-3 h-10 rounded-xl text-xs font-black border whitespace-nowrap ${PQ.status === k ? 'bg-sky-700 text-white border-sky-500' : 'bg-gray-800 border-gray-700 text-gray-200'}">${k === 'alle' ? 'Alle' : PQ_ST[k][0]} ${cnt(k)}</button>`).join('');
+    const list = qs.filter(q => PQ.status === 'alle' || q.status === PQ.status).slice(0, 80).map(q => {
+        const c = pqCust(q.customer_id), st = PQ_ST[q.status], old = q.status === 'sendt' && q.sent_at ? Math.floor((now - new Date(q.sent_at)) / day) : null, low = q.s.sales > 0 && q.s.margin < Number(PQ.set.target_pct);
+        return `<div data-act="pq-open" data-id="${esc(q.id)}" class="bg-card border border-card rounded-xl p-3 cursor-pointer"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="font-black text-white text-sm truncate">#${q.no} · ${esc(c ? c.name : 'Uden kunde')}</p><p class="text-[11px] text-gray-400 truncate">${esc(q.title || '')}</p>${old != null && old > 7 ? `<p class="text-[11px] text-amber-300 font-bold"><i class="fa-solid fa-bell mr-1"></i>Sendt for ${old} dage siden – følg op</p>` : ''}</div><div class="text-right shrink-0"><span class="text-[10px] font-black px-2 py-0.5 rounded-lg ${st[1]}">${st[0]}</span><p class="text-sm font-black text-white mt-1">${pqKr0(q.s.sales)} kr.</p><p class="text-[11px] ${low ? 'text-amber-300' : 'text-emerald-300'}">${pqKr0(q.s.profit)} kr. · ${pqPct(q.s.margin)} %</p></div></div></div>`;
+    }).join('');
+    return `<div class="space-y-3"><div class="grid grid-cols-2 gap-2">${tile(pqKr0(sum(open)) + ' kr.', 'Tilbud i luften', 'text-sky-300', open.length + ' sendt · ' + pqKr0(profit) + ' kr. i forventet fortjeneste')}${tile(late.length, 'Afventer svar over 7 dage', late.length ? 'text-amber-300' : 'text-gray-300', late.length ? 'Ring og følg op' : 'Ingen at følge op')}${tile(pqKr0(sum(won)) + ' kr.', 'Godkendt, ikke faktureret', 'text-emerald-300', won.length + ' tilbud')}${tile(qs.filter(q => q.status === 'kladde').length, 'Kladder', 'text-gray-200', 'Ikke sendt endnu')}</div>` +
+        `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="pq-new" class="brand-orange text-white py-3.5 rounded-xl text-sm font-black"><i class="fa-solid fa-plus mr-1.5"></i>Nyt tilbud</button><button type="button" data-act="pq-prices" class="bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl text-sm font-black"><i class="fa-solid fa-tags mr-1.5"></i>Varer og priser</button></div>` +
+        `<div class="flex gap-2 overflow-x-auto pb-1">${tabs}</div><div class="space-y-2">${list || '<p class="text-sm text-gray-400 text-center py-5">Ingen tilbud her endnu.</p>'}</div></div>`;
+}
+
+/* ---- tilbud ---- */
+function pqNew() {
+    const t = new Date(); PQ.cur = { id: null, no: null, customer_id: '', project_id: '', title: '', status: 'kladde', vat_pct: PQ.set.vat_pct, valid_until: fmtDate(addDays(t, PQ.set.valid_days)), note: '', invoice_id: null, lines: [] };
+    PQ.pick = false; PQ.q = ''; FK.view = 'q-edit'; fkRender();
+}
+function pqOpen(id) {
+    const q = PQ.quotes.find(x => x.id === id); if (!q) return;
+    PQ.cur = Object.assign({}, q, { lines: pqLinesOf(id).map(l => Object.assign({}, l)) }); PQ.pick = false; FK.view = 'q-edit'; fkRender();
+}
+function pqRecalc(l, from) {   // kostpris, avance og pris hænger sammen
+    const c = Number(l.cost) || 0;
+    if (from === 'price') { l.markup_pct = c > 0 ? pqR((Number(l.price) / c - 1) * 100) : 0; l.manual = true; l.src = 'Rettet på linjen'; }
+    else { if (from === 'markup') { l.manual = true; l.src = 'Rettet på linjen'; } l.price = pqR(c * (1 + (Number(l.markup_pct) || 0) / 100)); }
+}
+function pqLineSet(i, k, v, el) {
+    const l = PQ.cur.lines[i]; if (!l) return;
+    if (k === 'text' || k === 'unit') l[k] = String(v).trim();
+    else { const n = pqNum(v); l[k === 'avance' ? 'markup_pct' : k] = n == null ? 0 : n; if (k === 'cost') pqRecalc(l, 'cost'); if (k === 'avance') pqRecalc(l, 'markup'); if (k === 'price') pqRecalc(l, 'price'); }
+    fkRender();
+}
+function pqSetCustomer(id) {   // kunde skifter → linjer, der ikke er rettet i hånden, får kundens avance
+    const Q = PQ.cur; Q.customer_id = id;
+    Q.lines.forEach(l => { if (l.manual) return; const it = l.item_id ? PQ.items.find(x => x.id === l.item_id) : null, m = pqMarkup(it, id); l.markup_pct = m.pct; l.src = m.src; l.price = pqR((Number(l.cost) || 0) * (1 + m.pct / 100)); });
+    fkRender();
+}
+function pqAddItem(id) {
+    const Q = PQ.cur, it = id ? PQ.items.find(x => x.id === id) : null;
+    if (!it) Q.lines.push({ kind: 'fri', item_id: null, text: '', qty: 1, unit: 'stk', item_no: '', cost: 0, markup_pct: pqMarkup(null, Q.customer_id).pct, price: 0, manual: false, src: pqMarkup(null, Q.customer_id).src });
+    else { const m = pqMarkup(it, Q.customer_id); Q.lines.push({ kind: it.kind, item_id: it.id, text: it.name, qty: 1, unit: it.unit, item_no: it.item_no || '', cost: Number(it.cost), markup_pct: m.pct, price: pqR(Number(it.cost) * (1 + m.pct / 100)), manual: false, src: m.src }); }
+    PQ.pick = false; PQ.q = ''; fkRender();
+}
+function pqTarget(v) {   // ønsket totalpris: alle priser skaleres, så summen rammer tallet
+    const Q = PQ.cur, want = pqNum(v); if (want == null || want <= 0) return;
+    const t = pqLineTotals(Q.lines).sales; if (t <= 0) return toast('Tilføj først linjer med pris.', 'info');
+    const f = want / t; Q.lines.forEach(l => { l.price = pqR(Number(l.price) * f); pqRecalc(l, 'price'); l.src = 'Tilpasset ønsket totalpris'; });
+    fkRender();
+}
+async function pqSave(quiet) {
+    const Q = PQ.cur; if (!Q || PQ.busy) return false;
+    if (!Q.customer_id) { toast('Vælg en kunde.', 'info'); return false; }
+    if (!Q.lines.length) { toast('Tilføj mindst én linje.', 'info'); return false; }
+    if (Q.lines.some(l => !String(l.text || '').trim())) { toast('Alle linjer skal have en tekst.', 'info'); return false; }
+    PQ.busy = true;
+    try {
+        const cid = S.profile.company_id;
+        if (!Q.no) { const n = await sb.rpc('next_quote_no'); if (n.error) throw n.error; Q.no = n.data; }
+        const head = { company_id: cid, no: Q.no, customer_id: Q.customer_id, project_id: Q.project_id || null, title: (Q.title || '').trim() || null, status: Q.status, vat_pct: Number(Q.vat_pct) || 0, valid_until: Q.valid_until || null, note: (Q.note || '').trim() || null, sent_at: Q.sent_at || null, decided_at: Q.decided_at || null, invoice_id: Q.invoice_id || null, updated_at: new Date().toISOString() };
+        const r = Q.id ? await sb.from('quotes').update(head).eq('id', Q.id).select().single() : await sb.from('quotes').insert(head).select().single();
+        if (r.error) throw r.error; Q.id = r.data.id;
+        const dl = await sb.from('quote_lines').delete().eq('quote_id', Q.id); if (dl.error) throw dl.error;
+        const rows = Q.lines.map((l, i) => ({ quote_id: Q.id, company_id: cid, sort: i, kind: l.kind || 'fri', item_id: l.item_id || null, text: String(l.text).slice(0, 300), qty: Number(l.qty) || 0, unit: l.unit || null, item_no: l.item_no || null, cost: Number(l.cost) || 0, markup_pct: Number(l.markup_pct) || 0, price: Number(l.price) || 0, manual: !!l.manual, src: l.src || null }));
+        const il = await sb.from('quote_lines').insert(rows).select(); if (il.error) throw il.error;
+        const ix = PQ.quotes.findIndex(x => x.id === Q.id); if (ix >= 0) PQ.quotes[ix] = r.data; else PQ.quotes.unshift(r.data);
+        PQ.lines = PQ.lines.filter(l => l.quote_id !== Q.id).concat(il.data || []);
+        PQ.busy = false; if (!quiet) toast('Tilbuddet er gemt', 'ok'); return true;
+    } catch (e) { PQ.busy = false; fail(e); return false; }
+}
+async function pqState(s) {
+    const Q = PQ.cur; Q.status = s; const now = new Date().toISOString();
+    if (s === 'sendt') Q.sent_at = now; if (s === 'godkendt' || s === 'afvist') Q.decided_at = now; if (s === 'kladde') { Q.sent_at = null; Q.decided_at = null; }
+    if (await pqSave(true)) { toast(s === 'sendt' ? 'Markeret som sendt' : s === 'godkendt' ? 'Tilbuddet er godkendt' : s === 'afvist' ? 'Markeret som afvist' : 'Tilbage til kladde', 'ok'); fkRender(); }
+}
+async function pqToInvoice() {
+    const Q = PQ.cur; if (!(await pqSave(true))) return;
+    const D = invNewDraft(); D.customer_id = Q.customer_id; D.project_id = Q.project_id || ''; D.reference = 'Tilbud #' + Q.no + (Q.title ? ' – ' + Q.title : ''); D.invoice_date = fmtDate(new Date());
+    const c = pqCust(Q.customer_id); D.due_date = fmtDate(addDays(new Date(), c && c.payment_days != null ? c.payment_days : 30));
+    D.lines = Q.lines.map(l => ({ kind: 'fri', text: l.text, qty: Number(l.qty) || 0, unit: l.unit || '', item_no: l.item_no || '', unit_price: pqR(l.price), line_date: null, detail: null })); D.built = true;
+    FK.cur = D; if (!(await invSave(true))) return;
+    Q.invoice_id = D.id; await pqSave(true); FK.view = 'edit'; fkRender(); toast('Fakturakladden er lavet ud fra tilbuddet', 'ok');
+}
+async function pqCopy() {
+    const Q = PQ.cur, c = Object.assign({}, Q, { id: null, no: null, status: 'kladde', sent_at: null, decided_at: null, invoice_id: null, valid_until: fmtDate(addDays(new Date(), PQ.set.valid_days)), lines: Q.lines.map(l => { const x = Object.assign({}, l); delete x.id; delete x.quote_id; return x; }) });
+    PQ.cur = c; fkRender(); toast('Kopi som ny kladde. Husk at gemme.', 'info');
+}
+async function pqDelete() {
+    const Q = PQ.cur; if (!Q.id) { FK.view = 'start'; return fkRender(); } if (!confirm('Slet tilbuddet? Det kan ikke fortrydes.')) return;
+    const r = await sb.from('quotes').delete().eq('id', Q.id); if (r.error) return fail(r.error);
+    PQ.quotes = PQ.quotes.filter(x => x.id !== Q.id); PQ.lines = PQ.lines.filter(l => l.quote_id !== Q.id); PQ.cur = null; FK.view = 'start'; fkRender(); toast('Tilbuddet er slettet', 'ok');
+}
+function pqPdf() {   // til kunden: kun salgspriser, aldrig kostpris eller avance
+    const Q = PQ.cur, c = pqCust(Q.customer_id) || {}, pr = proj(Q.project_id), s = pqSums(Q.lines, Q.vat_pct);
+    const doc = newReport({ company: reportCompany(), title: 'Tilbud nr. ' + (Q.no || ''), sub: (c.name || '') + (pr ? ' · ' + projLabel(pr) : ''), sub2: (Q.title || '') + (Q.valid_until ? (Q.title ? ' · ' : '') + 'Gælder til ' + dkFull(Q.valid_until) : '') }, false);
+    doc.table([{ title: 'Beskrivelse', w: 230 }, { title: 'Antal', w: 50, align: 'right' }, { title: 'Enhed', w: 45 }, { title: 'Pris', w: 80, align: 'right' }, { title: 'Beløb', w: 88, align: 'right' }],
+        Q.lines.map(l => [l.text, pqQ(l.qty), l.unit || '', pqKr(l.price), { t: pqKr((Number(l.qty) || 0) * (Number(l.price) || 0)), bold: true }]));
+    doc.y += 10; doc.ensure(70);
+    doc.table([{ title: '', w: 405 }, { title: '', w: 88, align: 'right' }], [['I alt uden moms', pqKr(s.sales)], ['Moms ' + pqPct(Q.vat_pct) + ' %', pqKr(s.vat)], [{ t: 'I alt med moms', bold: true }, { t: pqKr(s.total), bold: true }]]);
+    if ((Q.note || '').trim()) { doc.y += 12; doc.ensure(40); doc.text(doc.margin, doc.y, 'Bemærkninger', { size: 10, bold: true }); doc.y += 14; String(Q.note).split('\n').forEach(t => { doc.ensure(16); doc.text(doc.margin, doc.y, t.slice(0, 110), { size: 10 }); doc.y += 13; }); }
+    saveBytes(doc.build(), 'application/pdf', 'UniSjak_Tilbud_' + (Q.no || '') + '_' + safeName(c.name || 'kunde') + '.pdf');
+}
+function pqEditHtml() {
+    const Q = PQ.cur; if (!Q) return '';
+    const back = `<button type="button" data-act="pq-back" class="text-sky-300 text-sm font-bold px-1"><i class="fa-solid fa-chevron-left mr-1"></i>Tilbud</button>`, st = PQ_ST[Q.status], s = pqSums(Q.lines, Q.vat_pct), low = s.sales > 0 && s.margin < Number(PQ.set.target_pct);
+    const custs = KU.rows.filter(c => c.status === 'aktiv').slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'da')), projs = (S.projects || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'da'));
+    const inp = (i, k, v, lbl, extra) => `<div><label class="text-[10px] font-bold text-gray-400">${lbl}</label><input inputmode="decimal" class="inp !px-2 text-right" value="${esc(v)}" onchange="pqLineSet(${i},'${k}',this.value)" ${extra || ''}></div>`;
+    const lines = Q.lines.map((l, i) => { const k = PQ_KIND[l.kind] || PQ_KIND.fri, prof = (Number(l.price) - Number(l.cost)) * (Number(l.qty) || 0);
+        return `<div class="bg-card border border-card rounded-xl p-2.5 space-y-2"><div class="flex items-start gap-2"><i class="fa-solid ${k[1]} text-gray-500 mt-3 w-4 text-center"></i><input class="inp flex-1 min-w-0" maxlength="300" value="${esc(l.text)}" placeholder="Beskrivelse" onchange="pqLineSet(${i},'text',this.value)"><button type="button" data-act="pq-del-line" data-i="${i}" class="text-red-300 w-10 h-11"><i class="fa-solid fa-trash"></i></button></div>` +
+            `<div class="grid grid-cols-4 gap-1.5">${inp(i, 'qty', pqQ(l.qty), 'Antal')}<div><label class="text-[10px] font-bold text-gray-400">Enhed</label><input class="inp !px-2" maxlength="20" value="${esc(l.unit || '')}" onchange="pqLineSet(${i},'unit',this.value)"></div>${inp(i, 'cost', pqKr(l.cost).replace(/\./g, ''), 'Kostpris')}${inp(i, 'avance', pqPct(l.markup_pct), 'Avance %')}</div>` +
+            `<div class="grid grid-cols-2 gap-1.5 items-end">${inp(i, 'price', pqKr(l.price).replace(/\./g, ''), 'Salgspris pr. enhed')}<div class="text-right"><p class="text-sm font-black text-white">${pqKr((Number(l.qty) || 0) * (Number(l.price) || 0))} kr.</p><p class="text-[10px] ${prof < 0 ? 'text-red-300' : 'text-emerald-300'}">fortjeneste ${pqKr(prof)} kr.</p></div></div>${l.src ? `<p class="text-[10px] text-gray-500">Avance: ${esc(l.src)}</p>` : ''}</div>`; }).join('');
+    const picker = PQ.pick ? pqPickerHtml() : '';
+    const lock = Q.status === 'godkendt' && Q.invoice_id;
+    return `<div class="space-y-3"><div class="flex items-center justify-between gap-2">${back}<span class="text-[11px] font-black px-2 py-1 rounded-lg ${st[1]}">${st[0]}</span></div><h3 class="font-black text-xl text-white">Tilbud${Q.no ? ' nr. ' + Q.no : ''}</h3>` +
+        `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><div><label class="lbl">Kunde</label><select class="inp" onchange="pqSetCustomer(this.value)"><option value="">Vælg …</option>${custs.map(c => `<option value="${esc(c.id)}" ${c.id === Q.customer_id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>` +
+        `<div><label class="lbl">${esc(placeCap())} (valgfri)</label><select class="inp" onchange="PQ.cur.project_id=this.value"><option value="">Ingen</option>${projs.map(p => `<option value="${esc(p.id)}" ${p.id === Q.project_id ? 'selected' : ''}>${esc(projLabel(p))}</option>`).join('')}</select></div>` +
+        `<div><label class="lbl">Overskrift</label><input class="inp" maxlength="200" value="${esc(Q.title || '')}" placeholder="Fx Ny kloak, Skovvej 12" onchange="PQ.cur.title=this.value"></div><div class="grid grid-cols-2 gap-2"><div><label class="lbl">Gælder til</label><input type="date" class="inp" value="${esc(Q.valid_until || '')}" onchange="PQ.cur.valid_until=this.value"></div><div><label class="lbl">Moms %</label><input inputmode="decimal" class="inp text-right" value="${esc(pqPct(Q.vat_pct))}" onchange="PQ.cur.vat_pct=pqNum(this.value)||0;fkRender()"></div></div></div>` +
+        `<div class="flex items-center justify-between"><p class="lbl !mb-0">Linjer (${Q.lines.length})</p><button type="button" data-act="pq-pick" class="brand-orange text-white px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid fa-plus mr-1"></i>Tilføj</button></div>${picker}${lines || '<p class="text-sm text-gray-400 text-center py-4">Tryk Tilføj for at vælge varer, timer eller maskiner.</p>'}` +
+        `<div class="bg-card border border-card rounded-2xl p-3 space-y-1.5"><div class="flex justify-between text-sm text-gray-300"><span>Salg uden moms</span><b class="text-white">${pqKr(s.sales)} kr.</b></div><div class="flex justify-between text-xs text-gray-400"><span>Moms ${pqPct(Q.vat_pct)} %</span><span>${pqKr(s.vat)} kr.</span></div><div class="flex justify-between text-base font-black text-white border-t border-gray-700 pt-1.5"><span>I alt</span><span>${pqKr(s.total)} kr.</span></div>` +
+        `<div class="rounded-xl p-2.5 ${low ? 'bg-amber-950/50 border border-amber-700/60' : 'bg-emerald-950/40 border border-emerald-800/50'}"><p class="text-xs text-gray-300">Din fortjeneste (kun synlig for dig)</p><p class="text-lg font-black ${low ? 'text-amber-300' : 'text-emerald-300'}">${pqKr(s.profit)} kr.</p><p class="text-[11px] text-gray-300">${pqPct(s.margin)} % af salgsprisen · ${pqPct(s.markup)} % oven på kostprisen · kost ${pqKr(s.cost)} kr.</p>${low ? `<p class="text-[11px] text-amber-300 mt-1">Under dit mål på ${pqPct(PQ.set.target_pct)} %. Du kan stadig sende tilbuddet.</p>` : ''}</div>` +
+        `<div><label class="lbl">Ønsket totalpris uden moms</label><div class="flex gap-2"><input id="pq-target" inputmode="decimal" class="inp flex-1 text-right" placeholder="${esc(pqKr0(s.sales))}"><button type="button" data-act="pq-target" class="bg-gray-800 border border-gray-700 text-gray-100 px-4 rounded-xl text-sm font-black">Tilpas</button></div><p class="text-[10px] text-gray-500 mt-1">Alle priser justeres med samme procent, så summen rammer tallet.</p></div></div>` +
+        `<div><label class="lbl">Bemærkninger på tilbuddet</label><textarea class="inp" rows="3" maxlength="2000" onchange="PQ.cur.note=this.value">${esc(Q.note || '')}</textarea></div>` +
+        `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="pq-save" class="brand-orange text-white py-3.5 rounded-xl text-sm font-black">Gem</button><button type="button" data-act="pq-pdf" class="bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl text-sm font-black"><i class="fa-solid fa-file-pdf mr-1.5"></i>Hent PDF</button></div>` +
+        `<div class="grid grid-cols-2 gap-2">${Q.status === 'kladde' ? `<button type="button" data-act="pq-state" data-s="sendt" class="bg-sky-700 text-white py-3 rounded-xl text-sm font-black col-span-2">Markér som sendt</button>` : ''}${Q.status === 'sendt' ? `<button type="button" data-act="pq-state" data-s="godkendt" class="bg-emerald-700 text-white py-3 rounded-xl text-sm font-black">Godkendt</button><button type="button" data-act="pq-state" data-s="afvist" class="bg-red-800 text-white py-3 rounded-xl text-sm font-black">Afvist</button>` : ''}${Q.status === 'godkendt' && !lock ? `<button type="button" data-act="pq-invoice" class="bg-emerald-700 text-white py-3 rounded-xl text-sm font-black col-span-2"><i class="fa-solid fa-file-invoice mr-1.5"></i>Lav fakturakladde</button>` : ''}${lock ? `<p class="col-span-2 text-xs text-emerald-300 text-center">Fakturakladden er lavet. Find den under Kladder.</p>` : ''}${Q.status !== 'kladde' ? `<button type="button" data-act="pq-state" data-s="kladde" class="bg-gray-800 border border-gray-700 text-gray-300 py-2.5 rounded-xl text-xs font-bold col-span-2">Tilbage til kladde</button>` : ''}</div>` +
+        `<div class="flex justify-between"><button type="button" data-act="pq-copy" class="text-sky-300 text-xs font-black px-1"><i class="fa-regular fa-copy mr-1"></i>Kopiér til nyt tilbud</button><button type="button" data-act="pq-del" class="text-red-300 text-xs font-black px-1">Slet</button></div></div>`;
+}
+function pqPickerHtml() {
+    const q = PQ.q.toLowerCase().trim(), kinds = [['vare', 'Varer'], ['time', 'Timer'], ['maskine', 'Maskiner']];
+    const items = PQ.items.filter(x => x.kind === PQ.kind && (!q || (x.name + ' ' + (x.item_no || '')).toLowerCase().includes(q))).slice(0, 60);
+    const m = x => pqMarkup(x, PQ.cur.customer_id);
+    return `<div class="bg-gray-900 border border-gray-700 rounded-2xl p-3 space-y-2"><div class="grid grid-cols-3 gap-1.5">${kinds.map(([k, t]) => `<button type="button" data-act="pq-kind" data-k="${k}" class="h-10 rounded-xl text-xs font-black border ${PQ.kind === k ? 'bg-sky-700 text-white border-sky-500' : 'bg-gray-800 border-gray-700 text-gray-200'}">${t}</button>`).join('')}</div>` +
+        `<input class="inp" placeholder="Søg" value="${esc(PQ.q)}" oninput="PQ.q=this.value;pqPickFilter()"><div id="pq-pick-list" class="space-y-1.5 max-h-[40vh] overflow-y-auto">${items.map(x => `<button type="button" data-act="pq-add" data-id="${esc(x.id)}" class="w-full flex items-center justify-between gap-2 bg-gray-800 border border-gray-700 rounded-xl px-3 py-2.5 text-left"><span class="min-w-0"><span class="block text-sm font-black text-white truncate">${esc(x.name)}</span><span class="block text-[11px] text-gray-400">${esc(x.unit)} · kost ${pqKr(x.cost)}</span></span><span class="text-right shrink-0"><span class="block text-sm font-black text-emerald-300">${pqKr(Number(x.cost) * (1 + m(x).pct / 100))}</span><span class="block text-[10px] text-gray-500">${pqPct(m(x).pct)} %</span></span></button>`).join('') || '<p class="text-xs text-gray-500 text-center py-3">Ingen fundet. Opret dem under Varer og priser.</p>'}</div>` +
+        `<button type="button" data-act="pq-add" data-id="" class="w-full bg-gray-800 border border-gray-700 text-sky-300 py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-pen mr-1.5"></i>Fri linje uden vare</button></div>`;
+}
+function pqPickFilter() { const el = $('pq-pick-list'); if (!el) return; const root = el.parentElement; const h = pqPickerHtml(); const d = document.createElement('div'); d.innerHTML = h; el.innerHTML = d.querySelector('#pq-pick-list').innerHTML; }
+
+/* ---- varer og priser ---- */
+function pqPricesHtml() {
+    const back = `<button type="button" data-act="inv-start" class="text-sky-300 text-sm font-bold px-1"><i class="fa-solid fa-chevron-left mr-1"></i>Fakturering</button>`;
+    const tabs = [['varer', 'Varer'], ['grupper', 'Grupper'], ['kunder', 'Kunder'], ['import', 'Import']].map(([k, t]) => `<button type="button" data-act="pq-tab" data-t="${k}" class="h-11 rounded-xl text-sm font-black border ${PQ.tab === k ? 'bg-sky-700 text-white border-sky-500' : 'bg-gray-800 border-gray-700 text-gray-200'}">${t}</button>`).join('');
+    const body = PQ.tab === 'grupper' ? pqGroupsHtml() : PQ.tab === 'kunder' ? pqCustHtml() : PQ.tab === 'import' ? pqImportHtml() : pqItemsHtml();
+    return `<div class="space-y-3"><div>${back}</div><h3 class="font-black text-xl text-white">Varer og priser</h3><div class="grid grid-cols-4 gap-1.5">${tabs}</div>${PQ.msg ? `<p class="text-xs text-red-300">${esc(PQ.msg)}</p>` : ''}${body}</div>`;
+}
+const pqPctIn = (v, ph, on) => `<input inputmode="decimal" class="inp !px-2 text-right" value="${v == null ? '' : esc(pqPct(v))}" placeholder="${esc(ph || '')}" onchange="${on}">`;
+function pqItemsHtml() {
+    const g = PQ.groups, k = PQ.kind;
+    const kinds = [['vare', 'Varer'], ['time', 'Timer'], ['maskine', 'Maskiner']].map(([v, t]) => `<button type="button" data-act="pq-kind" data-k="${v}" class="h-10 rounded-xl text-xs font-black border ${k === v ? 'bg-sky-700 text-white border-sky-500' : 'bg-gray-800 border-gray-700 text-gray-200'}">${t}</button>`).join('');
+    const rows = PQ.items.filter(x => x.kind === k).map(x => { const m = pqMarkup(x, ''); return `<div class="bg-card border border-card rounded-xl p-2.5 space-y-1.5"><div class="flex items-center gap-2"><input class="inp flex-1 min-w-0" value="${esc(x.name)}" onchange="pqItemSet('${esc(x.id)}','name',this.value)"><button type="button" data-act="pq-item-del" data-id="${esc(x.id)}" class="text-red-300 w-10 h-11"><i class="fa-solid fa-trash"></i></button></div>` +
+        `<div class="grid grid-cols-4 gap-1.5"><div><label class="text-[10px] font-bold text-gray-400">Enhed</label><input class="inp !px-2" maxlength="20" value="${esc(x.unit)}" onchange="pqItemSet('${esc(x.id)}','unit',this.value)"></div><div><label class="text-[10px] font-bold text-gray-400">Kostpris</label><input inputmode="decimal" class="inp !px-2 text-right" value="${esc(String(Number(x.cost)).replace('.', ','))}" onchange="pqItemSet('${esc(x.id)}','cost',this.value)"></div><div><label class="text-[10px] font-bold text-gray-400">Avance %</label>${pqPctIn(x.markup_pct, pqPct(m.pct), `pqItemSet('${esc(x.id)}','markup_pct',this.value)`)}</div><div class="text-right"><label class="text-[10px] font-bold text-gray-400">Salg</label><p class="h-11 flex items-center justify-end text-sm font-black text-emerald-300">${pqKr(Number(x.cost) * (1 + m.pct / 100))}</p></div></div>` +
+        `<div class="grid grid-cols-2 gap-1.5"><select class="inp" onchange="pqItemSet('${esc(x.id)}','group_id',this.value)"><option value="">Ingen gruppe</option>${g.map(y => `<option value="${esc(y.id)}" ${y.id === x.group_id ? 'selected' : ''}>${esc(y.name)}</option>`).join('')}</select><input class="inp" maxlength="60" placeholder="Varenr." value="${esc(x.item_no || '')}" onchange="pqItemSet('${esc(x.id)}','item_no',this.value)"></div><p class="text-[10px] text-gray-500">Avance: ${x.markup_pct != null ? 'egen på varen' : esc(m.src)}</p></div>`; }).join('');
+    return `<div class="grid grid-cols-3 gap-1.5">${kinds}</div><button type="button" data-act="pq-item-add" class="w-full brand-orange text-white py-3.5 rounded-xl text-sm font-black"><i class="fa-solid fa-plus mr-1.5"></i>Ny ${esc(PQ_KIND[k][0].toLowerCase())}</button><div class="space-y-2">${rows || '<p class="text-sm text-gray-400 text-center py-4">Ingen endnu. Opret én, eller brug Import.</p>'}</div>`;
+}
+function pqGroupsHtml() {
+    const s = PQ.set;
+    return `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><p class="lbl !mb-0 text-orange-300">Standard for virksomheden</p><div class="grid grid-cols-3 gap-2"><div><label class="lbl">Avance %</label>${pqPctIn(s.markup_pct, '', "pqSetSet('markup_pct',this.value)")}</div><div><label class="lbl">Mål for fortjeneste %</label>${pqPctIn(s.target_pct, '', "pqSetSet('target_pct',this.value)")}</div><div><label class="lbl">Moms %</label>${pqPctIn(s.vat_pct, '', "pqSetSet('vat_pct',this.value)")}</div></div><p class="text-[11px] text-gray-400">Avance er oven på kostprisen. Målet er andelen af salgsprisen, du mindst vil tjene. Under målet får du en gul advarsel.</p></div>` +
+        `<button type="button" data-act="pq-group-add" class="w-full brand-orange text-white py-3.5 rounded-xl text-sm font-black"><i class="fa-solid fa-plus mr-1.5"></i>Ny gruppe</button>` +
+        PQ.groups.map(g => `<div class="bg-card border border-card rounded-xl p-2.5"><div class="flex items-end gap-2"><div class="flex-1 min-w-0"><label class="text-[10px] font-bold text-gray-400">Gruppe</label><input class="inp" maxlength="60" value="${esc(g.name)}" onchange="pqGroupSet('${esc(g.id)}','name',this.value)"></div><div class="w-24"><label class="text-[10px] font-bold text-gray-400">Avance %</label>${pqPctIn(g.markup_pct, '', `pqGroupSet('${esc(g.id)}','markup_pct',this.value)`)}</div><button type="button" data-act="pq-group-del" data-id="${esc(g.id)}" class="text-red-300 w-10 h-11"><i class="fa-solid fa-trash"></i></button></div><p class="text-[10px] text-gray-500 mt-1">${PQ.items.filter(x => x.group_id === g.id).length} varer i gruppen</p></div>`).join('') || '<p class="text-sm text-gray-400 text-center py-3">Ingen grupper endnu. Fx Rør, Fittings, Timer.</p>';
+}
+function pqCustHtml() {
+    const custs = KU.rows.filter(c => c.status === 'aktiv').slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'da'));
+    return `<p class="text-xs text-gray-400">Giv en kunde sin egen avance. Den gælder for alle varer hos kunden, medmindre du sætter en særskilt avance for en gruppe. Kundens avance går forud for varens og gruppens.</p>` +
+        (custs.map(c => { const all = PQ.cm.find(m => m.customer_id === c.id && !m.group_id), per = PQ.cm.filter(m => m.customer_id === c.id && m.group_id);
+            return `<div class="bg-card border border-card rounded-xl p-2.5 space-y-1.5"><div class="flex items-center gap-2"><p class="flex-1 min-w-0 font-black text-white text-sm truncate">${esc(c.name)}</p><div class="w-28"><label class="text-[10px] font-bold text-gray-400">Alle varer %</label>${pqPctIn(all ? all.markup_pct : null, 'Standard', `pqCmSet('${esc(c.id)}','',this.value)`)}</div></div>` +
+                PQ.groups.map(g => { const x = per.find(m => m.group_id === g.id); return `<div class="flex items-center gap-2"><p class="flex-1 min-w-0 text-xs text-gray-300 truncate">${esc(g.name)}</p><div class="w-28">${pqPctIn(x ? x.markup_pct : null, 'Som ovenfor', `pqCmSet('${esc(c.id)}','${esc(g.id)}',this.value)`)}</div></div>`; }).join('') + `</div>`; }).join('') || '<p class="text-sm text-gray-400 text-center py-4">Ingen kunder endnu. Opret dem under Kunder.</p>');
+}
+function pqImportHtml() {
+    const I = PQ.imp;
+    return `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><p class="text-sm font-black text-white">Hent varer fra Excel</p><p class="text-[11px] text-gray-400">Første række er overskrifter, fx: Navn, Enhed, Kostpris, Avance, Gruppe, Varenr. Kopiér fra Excel og indsæt her, eller vælg en fil.</p><textarea id="pq-paste" class="inp" rows="5" placeholder="Navn;Enhed;Kostpris;Avance;Gruppe&#10;PE-rør 110 mm;m;38,50;;Rør"></textarea><div class="grid grid-cols-2 gap-2"><button type="button" data-act="pq-imp-paste" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-sm font-black">Læs det indsatte</button><label class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-sm font-black text-center cursor-pointer">Vælg fil<input type="file" accept=".csv,.txt,.xlsx,.xls" class="hidden" onchange="pqImpFile(this.files[0]);this.value=''"></label></div></div>` +
+        (I ? `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><p class="text-sm font-black text-white">${I.rows.length} varer klar</p><div class="max-h-[30vh] overflow-y-auto space-y-1">${I.rows.slice(0, 40).map(r => `<p class="text-xs text-gray-300 truncate">${esc(r.name)} · ${esc(r.unit)} · kost ${pqKr(r.cost)}${r.markup_pct != null ? ' · ' + pqPct(r.markup_pct) + ' %' : ''}${r.group ? ' · ' + esc(r.group) : ''}</p>`).join('')}</div>${I.rows.length > 40 ? `<p class="text-[11px] text-gray-500">…og ${I.rows.length - 40} flere</p>` : ''}<button type="button" data-act="pq-imp-go" class="w-full brand-orange text-white py-3.5 rounded-xl text-sm font-black">Importér ${I.rows.length} varer</button></div>` : '') + (PQ.impMsg ? `<p class="text-xs text-amber-300">${esc(PQ.impMsg)}</p>` : '');
+}
+const PQ_ALIAS = { name: ['navn', 'vare', 'varenavn', 'beskrivelse', 'tekst', 'artikel', 'name'], unit: ['enhed', 'unit', 'enh'], cost: ['kostpris', 'kost', 'indkobspris', 'indkøbspris', 'koebspris', 'købspris', 'pris', 'cost'], markup_pct: ['avance', 'avance%', 'avance %', 'markup', 'dækningsgrad'], group: ['gruppe', 'varegruppe', 'kategori', 'group'], item_no: ['varenr', 'varenr.', 'varenummer', 'nr', 'nummer', 'artikelnr', 'sku'] };
+function pqImpRead(rows) {
+    PQ.impMsg = ''; if (rows.length < 2) { PQ.imp = null; PQ.impMsg = 'Filen har ingen rækker med varer.'; return fkRender(); }
+    const head = rows[0].map(h => String(h).toLowerCase().trim()), idx = {}; Object.entries(PQ_ALIAS).forEach(([k, al]) => { const i = head.findIndex(h => al.includes(h)); if (i >= 0) idx[k] = i; });
+    if (idx.name == null) { PQ.imp = null; PQ.impMsg = 'Jeg kan ikke finde en kolonne med navn. Første række skal have overskrifter som Navn og Kostpris.'; return fkRender(); }
+    const out = rows.slice(1).map(r => { const g = k => idx[k] == null ? '' : String(r[idx[k]] == null ? '' : r[idx[k]]).trim(); const c = pqNum(g('cost')), m = g('markup_pct') ? pqNum(g('markup_pct').replace('%', '')) : null; return { name: g('name').slice(0, 200), unit: (g('unit') || 'stk').slice(0, 20), cost: c == null || c < 0 ? 0 : c, markup_pct: m != null && m >= 0 ? m : null, group: g('group').slice(0, 60), item_no: g('item_no').slice(0, 60) }; }).filter(r => r.name);
+    PQ.imp = out.length ? { rows: out } : null; if (!out.length) PQ.impMsg = 'Ingen varer fundet i filen.'; fkRender();
+}
+async function pqImpFile(file) {
+    if (!file) return;
+    try {
+        if (/\.xlsx?$/i.test(file.name)) { const X = await kiLoadXlsx(), wb = X.read(await file.arrayBuffer(), { type: 'array' }); return pqImpRead(csvParse(X.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]], { FS: ';' }))); }
+        const buf = new Uint8Array(await file.arrayBuffer()); let t = new TextDecoder('utf-8', { fatal: false }).decode(buf); if (t.includes('�')) t = new TextDecoder('windows-1252').decode(buf); pqImpRead(csvParse(t));
+    } catch (e) { PQ.impMsg = 'Filen kunne ikke læses. Gem den som CSV, eller kopiér fra Excel og indsæt.'; fkRender(); }
+}
+async function pqImpGo() {
+    const I = PQ.imp; if (!I || PQ.busy) return; PQ.busy = true;
+    try {
+        const cid = S.profile.company_id, gmap = new Map(PQ.groups.map(g => [g.name.toLowerCase(), g.id]));
+        for (const name of [...new Set(I.rows.map(r => r.group).filter(Boolean))]) { if (gmap.has(name.toLowerCase())) continue; const r = await sb.from('price_groups').insert({ company_id: cid, name, markup_pct: PQ.set.markup_pct }).select().single(); if (r.error) throw r.error; PQ.groups.push(r.data); gmap.set(name.toLowerCase(), r.data.id); }
+        const have = new Set(PQ.items.map(x => (x.kind + '|' + x.name).toLowerCase())), rows = I.rows.filter(r => !have.has(('vare|' + r.name).toLowerCase())).map(r => ({ company_id: cid, kind: 'vare', name: r.name, unit: r.unit, cost: r.cost, markup_pct: r.markup_pct, group_id: r.group ? gmap.get(r.group.toLowerCase()) : null, item_no: r.item_no || null }));
+        for (let i = 0; i < rows.length; i += 200) { const r = await sb.from('price_items').insert(rows.slice(i, i + 200)).select(); if (r.error) throw r.error; PQ.items.push(...(r.data || [])); }
+        PQ.imp = null; PQ.busy = false; PQ.tab = 'varer'; PQ.kind = 'vare'; fkRender(); toast(rows.length + ' varer importeret' + (I.rows.length > rows.length ? ', ' + (I.rows.length - rows.length) + ' fandtes allerede' : ''), 'ok');
+    } catch (e) { PQ.busy = false; fail(e); }
+}
+async function pqItemSet(id, k, v) {
+    const x = PQ.items.find(i => i.id === id); if (!x) return; let val = v;
+    if (k === 'cost') { val = pqNum(v); if (val == null || val < 0) return toast('Skriv en kostpris som tal.', 'info'); }
+    else if (k === 'markup_pct') { val = String(v).trim() === '' ? null : pqNum(v); if (val != null && val < 0) return; }
+    else if (k === 'group_id') val = v || null; else { val = String(v).trim(); if (k === 'name' && !val) return fkRender(); if (k === 'item_no' && !val) val = null; if (k === 'unit' && !val) val = 'stk'; }
+    const r = await sb.from('price_items').update({ [k]: val }).eq('id', id).select().single(); if (r.error) return fail(r.error); Object.assign(x, r.data); fkRender();
+}
+async function pqItemAdd() {
+    const r = await sb.from('price_items').insert({ company_id: S.profile.company_id, kind: PQ.kind, name: 'Ny ' + PQ_KIND[PQ.kind][0].toLowerCase(), unit: PQ.kind === 'time' ? 't' : PQ.kind === 'maskine' ? 'dag' : 'stk', cost: 0 }).select().single(); if (r.error) return fail(r.error); PQ.items.push(r.data); PQ.items.sort((a, b) => a.name.localeCompare(b.name, 'da')); fkRender();
+}
+async function pqItemDel(id) { if (!confirm('Fjern varen? Gamle tilbud ændres ikke.')) return; const r = await sb.from('price_items').delete().eq('id', id); if (r.error) return fail(r.error); PQ.items = PQ.items.filter(x => x.id !== id); fkRender(); }
+async function pqGroupAdd() { const r = await sb.from('price_groups').insert({ company_id: S.profile.company_id, name: 'Ny gruppe', markup_pct: PQ.set.markup_pct, sort: PQ.groups.length }).select().single(); if (r.error) return fail(r.error); PQ.groups.push(r.data); fkRender(); }
+async function pqGroupSet(id, k, v) {
+    const g = PQ.groups.find(x => x.id === id); if (!g) return; let val = k === 'name' ? String(v).trim() : pqNum(v);
+    if ((k === 'name' && !val) || (k !== 'name' && (val == null || val < 0))) return fkRender();
+    const r = await sb.from('price_groups').update({ [k]: val }).eq('id', id).select().single(); if (r.error) return fail(r.error); Object.assign(g, r.data); fkRender();
+}
+async function pqGroupDel(id) { if (!confirm('Fjern gruppen? Varerne beholdes, men uden gruppe.')) return; const r = await sb.from('price_groups').delete().eq('id', id); if (r.error) return fail(r.error); PQ.groups = PQ.groups.filter(x => x.id !== id); PQ.cm = PQ.cm.filter(x => x.group_id !== id); PQ.items.forEach(x => { if (x.group_id === id) x.group_id = null; }); fkRender(); }
+async function pqSetSet(k, v) {
+    const n = pqNum(v); if (n == null || n < 0 || (k === 'target_pct' && n >= 100)) return fkRender(); PQ.set[k] = n;
+    const r = await sb.from('price_settings').upsert({ company_id: S.profile.company_id, markup_pct: PQ.set.markup_pct, target_pct: PQ.set.target_pct, vat_pct: PQ.set.vat_pct, valid_days: PQ.set.valid_days }, { onConflict: 'company_id' }); if (r.error) fail(r.error); fkRender();
+}
+async function pqCmSet(custId, groupId, v) {
+    const cid = S.profile.company_id, gid = groupId || null, ex = PQ.cm.find(m => m.customer_id === custId && (m.group_id || null) === gid), val = String(v).trim() === '' ? null : pqNum(v);
+    if (val == null) { if (ex) { const r = await sb.from('price_customer_markups').delete().eq('id', ex.id); if (r.error) return fail(r.error); PQ.cm = PQ.cm.filter(m => m.id !== ex.id); } return fkRender(); }
+    if (val < 0) return fkRender();
+    const r = ex ? await sb.from('price_customer_markups').update({ markup_pct: val }).eq('id', ex.id).select().single() : await sb.from('price_customer_markups').insert({ company_id: cid, customer_id: custId, group_id: gid, markup_pct: val }).select().single();
+    if (r.error) return fail(r.error); if (ex) Object.assign(ex, r.data); else PQ.cm.push(r.data); fkRender();
+}
+function pqAct(act, d) {
+    switch (act) {
+        case 'pq-new': return pqNew();
+        case 'pq-open': return pqOpen(d.id);
+        case 'pq-back': FK.view = 'start'; PQ.cur = null; return fkRender();
+        case 'pq-status': PQ.status = d.s; return fkRender();
+        case 'pq-prices': FK.view = 'q-prices'; fkRender(); return pqLoad(true);
+        case 'pq-tab': PQ.tab = d.t; return fkRender();
+        case 'pq-kind': PQ.kind = d.k; return fkRender();
+        case 'pq-pick': PQ.pick = !PQ.pick; return fkRender();
+        case 'pq-add': return pqAddItem(d.id);
+        case 'pq-del-line': PQ.cur.lines.splice(+d.i, 1); return fkRender();
+        case 'pq-target': return pqTarget(($('pq-target') || {}).value);
+        case 'pq-save': return pqSave().then(ok => { if (ok) fkRender(); });
+        case 'pq-state': return pqState(d.s);
+        case 'pq-pdf': return pqPdf();
+        case 'pq-invoice': return pqToInvoice();
+        case 'pq-copy': return pqCopy();
+        case 'pq-del': return pqDelete();
+        case 'pq-item-add': return pqItemAdd();
+        case 'pq-item-del': return pqItemDel(d.id);
+        case 'pq-group-add': return pqGroupAdd();
+        case 'pq-group-del': return pqGroupDel(d.id);
+        case 'pq-imp-paste': { const t = ($('pq-paste') || {}).value || ''; if (t.trim().length < 3) return toast('Indsæt først varerne fra Excel.', 'info'); return pqImpRead(csvParse(t)); }
+        case 'pq-imp-go': return pqImpGo();
+    }
 }
 
 /* ---- MATERIALEFORBRUG: hvad er brugt på sagen (uden priser) – hurtigvalg, stemme, følgeseddel, eksport ---- */
@@ -13077,6 +13377,7 @@ async function handleAct(act, el) {
     if (act.startsWith('sa-')) return saAct(act, el);
     if (act.startsWith('cal-')) return calAct(act, el);
     if (act.startsWith('wh-')) return whAct(act, d);
+    if (act.startsWith('pq-')) return pqAct(act, d);
     if (act.startsWith('cv-')) return cvAct(act, el);
     if (['open-photo', 'extra-time', 'extra-mat', 'place-task'].includes(act) && el.closest('#modal-task')) { closeModal('modal-task'); S.editTask = null; }
     switch (act) {
