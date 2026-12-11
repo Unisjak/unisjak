@@ -3525,7 +3525,7 @@ function empBoxHtml(box) {
     const u = userCounts();
     const lim = c && 'max_interne_brugere' in c ? `<p class="text-[11px] text-gray-500">${u.n} af ${c.max_interne_brugere} brugere · ${u.g} af ${c.max_gaestebrugere} gæster</p>` : '';
     let h = `<div class="${box} md:col-span-2"><div class="flex items-center justify-between gap-2"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-users text-orange-500 mr-2"></i>${pl ? 'Medarbejdere på dine sager' : ld ? 'Medarbejdere i dine områder' : 'Medarbejdere'}</h3>` +
-        ((admin || pl || ld) ? `<button type="button" data-act="emp-new" class="brand-orange text-white px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid fa-user-plus mr-1.5"></i>Opret medarbejder</button>` : '') + `</div>` + lim +
+        ((admin || pl || ld) ? `<button type="button" data-act="emp-new" class="brand-orange text-white px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid fa-user-plus mr-1.5"></i>Opret medarbejder</button>` : '') + (admin ? `<button type="button" data-act="emp-import" class="bg-gray-800 border border-gray-600 text-white px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid fa-file-import mr-1.5"></i>Importer</button>` : '') + `</div>` + lim +
         `<input data-f="emp-search" type="search" autocomplete="off" oninput="empFilter(this)" placeholder="Søg medarbejder…" aria-label="Søg medarbejder" class="inp"><div class="space-y-1.5" data-emp-list>` +
         people.map(p => `<button type="button" data-act="emp-open" data-user="${p.id}" data-name="${esc(p.full_name.toLowerCase())}" class="emp-row w-full flex items-center justify-between gap-2 bg-gray-900/80 border border-gray-800 rounded-xl px-3.5 py-3 text-left active:scale-[.99] transition ${p.active ? '' : 'opacity-50'}"><span class="font-bold text-white text-sm min-w-0 truncate">${esc(p.full_name)}${titleOf(p) ? ' <span class="text-sky-300 font-semibold text-xs">· ' + esc(titleOf(p)) + '</span>' : ''}${p.id === me.id ? ' <span class="text-gray-500 font-semibold">(dig)</span>' : ''}</span><span class="shrink-0 flex items-center gap-1.5">${staffBadge(p)}${p.active ? '' : '<span class="text-[10px] text-gray-500">inaktiv</span>'}${roleBadge(p.role, p.guest_kind)}<i class="fa-solid fa-chevron-right text-gray-600 text-[10px]"></i></span></button>`).join('') +
         `</div><p data-emp-none class="hidden text-xs text-gray-500 text-center py-2">Ingen medarbejdere matcher.</p>`;
@@ -3600,6 +3600,71 @@ function empNewRole(r) {
     const gh = $('emp-n-guesthint');
     gh.textContent = r === 'tilsyn' ? 'Bygherre/tilsyn ser kun de punkter og opdateringer, du som admin deler eller tildeler. Kan oprette fejl og mangler og sikkerhed, godkende eller afvise udbedring og se byggepladskortet.' : 'Gæstebrugere er til eksterne samarbejdspartnere. De ser kun opgaver, de er tildelt, og kan dokumentere arbejdet med billeder, kommentar og status.';
     show('emp-n-guesthint', r === 'gaest' || r === 'tilsyn');
+}
+
+/* ---- Import af medarbejdere (CSV / indsæt fra Excel). Opretter kun kladder – der sendes aldrig noget ---- */
+const IMP_ROLES = { medarbejder: 'svend', svend: 'svend', 'svend/lærling': 'svend', lærling: 'svend', projektleder: 'projektleder', pl: 'projektleder', projektchef: 'projektchef', chef: 'projektchef' };
+function impParse(txt) {
+    txt = String(txt || '').replace(/^﻿/, '').replace(/\r/g, '');
+    const lines = txt.split('\n').filter(l => l.trim()); if (!lines.length) return [];
+    const cnt = (l, ch) => l.split(ch).length - 1, first = lines[0];
+    const d = cnt(first, '\t') ? '\t' : (cnt(first, ';') >= cnt(first, ',') ? ';' : ',');
+    const split = l => { const out = []; let cur = '', q = false; for (let i = 0; i < l.length; i++) { const c = l[i]; if (c === '"') { if (q && l[i + 1] === '"') { cur += '"'; i++; } else q = !q; } else if (c === d && !q) { out.push(cur); cur = ''; } else cur += c; } out.push(cur); return out.map(x => x.trim()); };
+    let rows = lines.map(split), cols = { navn: 0, mail: 1, tlf: 2, rolle: 3, titel: 4 };
+    const h = rows[0].map(x => x.toLowerCase());
+    const isHead = h.some(x => /^(navn|name|fulde navn|medarbejder)$/.test(x));
+    if (isHead) {
+        cols = { navn: -1, mail: -1, tlf: -1, rolle: -1, titel: -1 };
+        h.forEach((x, i) => { if (/navn|name|medarbejder/.test(x) && cols.navn < 0) cols.navn = i; else if (/mail/.test(x)) cols.mail = i; else if (/tlf|telefon|mobil|phone/.test(x)) cols.tlf = i; else if (/rolle|role/.test(x)) cols.rolle = i; else if (/stilling|titel|title/.test(x)) cols.titel = i; });
+        if (cols.navn < 0) cols.navn = 0; rows = rows.slice(1);
+    }
+    const g = (r, k) => cols[k] >= 0 ? (r[cols[k]] || '').trim() : '';
+    return rows.map(r => {
+        const name = g(r, 'navn'); let mailRaw = g(r, 'mail'), telRaw = g(r, 'tlf');
+        let mail = loginId(mailRaw), tel = loginId(telRaw);
+        if (mail && isPhoneId(mail)) { if (!tel) tel = mail; mail = ''; }
+        if (tel && !isPhoneId(tel)) { if (!mail) mail = tel; tel = ''; }
+        const rr = g(r, 'rolle').toLowerCase(), role = IMP_ROLES[rr] || 'svend';
+        const warn = []; if (name.length < 2) warn.push('mangler navn'); if (mailRaw && !mail && !tel) warn.push('ugyldig e-mail'); if (telRaw && !tel && !mail) warn.push('ugyldigt telefonnummer'); if (rr && !IMP_ROLES[rr]) warn.push('ukendt rolle – bliver medarbejder');
+        return { name, mail, tel, role, title: g(r, 'titel').slice(0, 60), warn, bad: name.length < 2 };
+    });
+}
+function impHtml() {
+    return `<p class="text-sm text-gray-300">Vælg en fil (CSV fra Excel) eller indsæt rækker kopieret fra Excel. Kolonner: <b>Navn, E-mail, Telefon, Rolle, Stilling</b> – kun navn er nødvendigt. Der sendes <b>ingen</b> invitationer.</p>
+    <input type="file" id="imp-file" accept=".csv,.txt,.tsv,text/csv,text/plain" class="inp">
+    <textarea id="imp-txt" rows="5" class="inp" placeholder="Navn;E-mail;Telefon;Rolle&#10;Anders Clausen;;12345678;Medarbejder"></textarea>
+    <div class="flex gap-2"><button type="button" data-act="imp-preview" class="flex-1 bg-gray-800 border border-gray-600 text-white py-3 rounded-xl font-black text-sm">Vis overblik</button><button type="button" data-act="imp-template" class="px-4 bg-gray-900 border border-gray-700 text-gray-300 rounded-xl text-sm font-bold">Hent skabelon</button></div>
+    <div id="imp-out"></div>`;
+}
+function impOpen() { if (!isAdmin()) return; S.impRows = []; uiModal('Importer medarbejdere', impHtml()); const f = $('imp-file'); if (f) f.onchange = async () => { const fl = f.files[0]; if (!fl) return; let t = ''; try { t = await fl.text(); } catch (e) { return toast('Filen kunne ikke læses.'); } $('imp-txt').value = t; impPreview(); }; }
+function impPreview() {
+    const rows = impParse(($('imp-txt') || {}).value); S.impRows = rows;
+    const ok = rows.filter(r => !r.bad), out = $('imp-out'); if (!out) return;
+    if (!rows.length) { out.innerHTML = '<p class="text-xs text-amber-300">Ingen rækker fundet.</p>'; return; }
+    out.innerHTML = `<div class="space-y-1 max-h-60 overflow-y-auto">` + rows.map(r => `<div class="text-xs rounded-lg p-2 border ${r.bad ? 'border-red-800 bg-red-950/30 text-red-300' : 'border-gray-700 bg-gray-900/60 text-gray-200'}"><b>${esc(r.name || '(uden navn)')}</b> · ${esc(r.role)}${r.mail ? ' · ' + esc(showId(r.mail)) : ''}${r.tel ? ' · ' + esc(showId(r.tel)) : ''}${r.warn.length ? `<div class="text-amber-300">${esc(r.warn.join(', '))}</div>` : ''}</div>`).join('') + `</div>` +
+        `<button type="button" data-act="imp-run" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm mt-3" ${ok.length ? '' : 'disabled'}>Importer ${ok.length} medarbejder${ok.length === 1 ? '' : 'e'}</button>`;
+}
+function impTemplate() {
+    const t = '﻿Navn;E-mail;Telefon;Rolle;Stilling\r\nAnders Clausen;;12345678;Medarbejder;Rørlægger\r\nMette Jensen;mette@firma.dk;;Projektleder;\r\n';
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'text/csv' })); a.download = 'medarbejdere_skabelon.csv'; document.body.appendChild(a); a.click(); a.remove();
+}
+async function impRun() {
+    const rows = (S.impRows || []).filter(r => !r.bad); if (!rows.length) return;
+    if (!draftsReady()) return toast('Kør den nyeste unisjak_pro.sql i Supabase først.');
+    const out = $('imp-out'); let done = 0, stop = '';
+    for (const r of rows) {
+        const lm = limitMsg(r.role); if (lm) { stop = lm; break; }
+        if (out) out.innerHTML = `<p class="text-sm text-gray-300">Opretter ${done + 1} af ${rows.length}…</p>`;
+        const c = await sb.rpc('create_draft_employee', { p_name: r.name, p_role: r.role, p_lang: 'da' });
+        if (c.error) { stop = 'Fejl ved ' + r.name + ': ' + (c.error.message || ''); break; }
+        const patch = {}; if (r.tel) patch.phone = showId(r.tel); if (r.title) patch.title = r.title;
+        if (Object.keys(patch).length) await sb.from('profiles').update(patch).eq('id', c.data);
+        if (r.mail) { S.draftHint = S.draftHint || {}; S.draftHint[c.data] = showId(r.mail); }
+        done++;
+    }
+    const pr = await sb.from('profiles').select('*'); if (!pr.error) S.profiles = pr.data || S.profiles;
+    renderTeam(); scheduleRender();
+    if (out) out.innerHTML = `<p class="text-sm font-bold ${stop ? 'text-amber-300' : 'text-emerald-300'}">${done} medarbejdere oprettet – ingen invitationer sendt.${stop ? ' Stoppede: ' + esc(stop) : ''}</p><p class="text-xs text-gray-400">Åbn en person og tryk Inviter, når invitationen skal sendes. E-mails huskes kun, til du lukker appen – telefonnumre gemmes.</p>`;
 }
 async function empCreate(sms) {
     const name = $('emp-n-name').value.trim(), role = S.empNewRole, lang = $('emp-n-lang').value || 'da';
@@ -13998,6 +14063,10 @@ async function handleAct(act, el) {
         case 'logo-del': return logoRemove();
         case 'draft-create': return draftCreate(el);
         case 'emp-new': return openEmpNew();
+        case 'emp-import': return impOpen();
+        case 'imp-preview': return impPreview();
+        case 'imp-template': return impTemplate();
+        case 'imp-run': return impRun();
         case 'emp-create-mail': return empCreate('mail');
         case 'emp-n-role': return empNewRole(d.r);
         case 'emp-create-sms': return empCreate(true);
