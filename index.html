@@ -10585,13 +10585,14 @@ function whFreeSheetHtml(mode, f) {
     if (on.length) h += `<div class="space-y-1.5"><p class="lbl !mb-0">På sager (${on.length})</p><div class="space-y-1 max-h-[24vh] overflow-y-auto">${on.map(r => { const pn = [...new Set(r.projs)].map(id => (proj(id) || {}).name).filter(Boolean).join(', '); return `<p class="text-sm text-gray-300 truncate"><b class="text-white">${esc(whSubName(r.k, r.id))}</b> · ${esc(pn)}</p>`; }).join('')}</div></div>`;
     return h;
 }
+const ovLazy = (key, fn) => { if (ovLazy[key]) return; ovLazy[key] = 1; setTimeout(() => { ovLazy[key] = 0; try { fn(); } catch (e) { console.error(e); } }, 2500); };   // Kontor Overblik henter først efter første visning, så siden ikke venter på det
 /* Kontor Overblik: Fakturering */
 function fakOvRender() {
     const el = $('fak-ov'); if (!el) return;
     const nav = $('pc-nav-fak'), on = invOn() && S.pcView === 'overview' && !!nav && nav.style.display !== 'none' && !nav.classList.contains('hidden'); el.classList.toggle('hidden', !on); if (!on) return;
-    if (!KU.loaded) { kuLoad().then(fakOvRender); el.innerHTML = '<p class="text-sm text-gray-400">Henter Fakturering…</p>'; return; }
-    if (priceOn() && !PQ.loaded) pqLoad().then(fakOvRender);
-    if (FK.sum == null && !FK.sumBusy && !FK.ovTried) { FK.ovTried = true; fkSumLoad().then(fakOvRender); }
+    if (!KU.loaded) { ovLazy('ku', () => kuLoad().then(fakOvRender)); el.innerHTML = '<p class="text-sm text-gray-400">Henter Fakturering…</p>'; return; }
+    if (priceOn() && !PQ.loaded) ovLazy('pq', () => pqLoad().then(fakOvRender));
+    if (FK.sum == null && !FK.sumBusy && !FK.ovTried) { FK.ovTried = true; ovLazy('fk', () => fkSumLoad().then(fakOvRender)); }
     const ready = (FK.sum || []).filter(g => proj(g.pid)).length;
     el.innerHTML = `<div class="flex items-center justify-between gap-3"><div><h3 class="font-black text-white text-lg"><i class="fa-solid fa-file-invoice-dollar text-orange-400 mr-2"></i>Fakturering</h3><p class="text-xs text-gray-400">${FK.sum == null ? 'Henter…' : ready ? ready + (ready === 1 ? ' sag har' : ' sager har') + ' timer eller materialer klar til fakturering' : 'Intet er klar til fakturering lige nu'}</p></div><button type="button" onclick="switchPcView('fak')" class="brand-orange text-white px-4 py-2.5 rounded-xl text-sm font-black">Åbn Fakturering</button></div>` + (priceOn() ? pqOverviewHtml(true) : '');
 }
@@ -10599,8 +10600,8 @@ function fakOvRender() {
 function whOvRender() {
     const el = $('wh-ov'); if (!el) return;
     const on = hvhOn() && S.pcView === 'overview'; el.classList.toggle('hidden', !on); if (!on) return;
-    if (!WH.loaded) { el.innerHTML = '<p class="text-sm text-gray-400">Henter Hvem er hvor…</p>'; if (!WH.loading) { whLoad(); } return; }
-    if (priceOn() && !PQ.loaded) pqLoad().then(() => whOvRender());
+    if (!WH.loaded) { el.innerHTML = '<p class="text-sm text-gray-400">Henter Hvem er hvor…</p>'; ovLazy('wh', () => { if (!WH.loading && !WH.loaded) whLoad(); }); return; }
+    if (priceOn() && !PQ.loaded) ovLazy('pq', () => pqLoad().then(() => whOvRender()));
     const ds = whToday(), warns = whWarns(ds);
     el.innerHTML = `<div class="flex items-center justify-between gap-3"><div><h3 class="font-black text-white text-lg"><i class="fa-solid fa-location-dot text-orange-400 mr-2"></i>Hvem er hvor</h3><p class="text-xs text-gray-400">I dag · ${esc(whDName(ds))}${warns.size ? ' · <span class="text-amber-300">' + warns.size + ' ' + (warns.size === 1 ? 'advarsel' : 'advarsler') + '</span>' : ''}</p></div><button type="button" onclick="switchPcView('hvh')" class="brand-orange text-white px-4 py-2.5 rounded-xl text-sm font-black">Åbn Hvem er hvor</button></div>${whSummaryHtml('day')}`;
 }
