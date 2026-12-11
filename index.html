@@ -976,6 +976,7 @@
             <div id="new-case-cust-wrap" class="hidden"><label class="lbl">Kunde</label><select id="new-case-cust" class="inp" onchange="caseCustChanged()"></select></div>
             <div><label class="lbl">Adresse på sagen (hvor arbejdet udføres)</label><input type="text" id="new-case-addr" class="inp" autocomplete="off" placeholder="Begynd at skrive en adresse…" oninput="caseAddrType()"><div id="new-case-sug" class="space-y-1 mt-1"></div><p id="new-case-loc" class="text-[11px] text-gray-400 mt-1"></p><div class="flex flex-wrap gap-x-4 gap-y-1 mt-1"><button type="button" data-act="case-usegps" class="text-xs text-orange-400 font-bold">Brug min nuværende position</button><button type="button" id="new-case-samecust" data-act="case-addr-cust" class="hidden text-xs text-orange-400 font-bold">Samme adresse som kunden</button></div></div>
             <button onclick="saveNewCase(this)" id="btn-save-place" class="w-full brand-orange text-white py-4 rounded-xl font-black shadow-lg">Opret &amp; vælg sag</button>
+            <button type="button" id="btn-area-place" data-act="area-open" class="hidden w-full bg-gray-800 border border-gray-600 text-white py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-draw-polygon mr-2"></i>Arbejdsområde på kortet</button>
             <button type="button" id="btn-del-place" data-act="case-delete" class="hidden w-full bg-gray-900 border border-gray-700 text-red-400 py-2.5 rounded-xl text-sm font-bold">Slet sag</button>
         </div>
     </div>
@@ -5618,6 +5619,7 @@ function openNewCaseModal(editId) {
     } else cw.classList.add('hidden');
     $('title-new-place').textContent = ed ? 'Rediger ' + placeW() : 'Opret ny ' + placeW();
     $('btn-save-place').textContent = ed ? 'Gem ændringer' : 'Opret & vælg ' + placeW();
+    const ap = $('btn-area-place'); if (ap) ap.classList.toggle('hidden', !ed);
     const dp = $('btn-del-place'); if (dp) dp.classList.toggle('hidden', !(ed && isAdmin()));
     caseLocText(); show('modal-case', true);
 }
@@ -5704,6 +5706,69 @@ async function saveNewCase(btn) {
     } catch (e) { fail(e.code === '23505' ? { message: 'Sagsnummeret findes allerede.' } : e); }
     btn.disabled = false;
 }
+/* ---- Sagens arbejdsområde (linje/punkt + afstand) og automatisk valg af sag ud fra GPS ---- */
+function areaMetric(pts, lat0, lng0) { const k = Math.cos(lat0 * Math.PI / 180) * 111320; return pts.map(([la, ln]) => [(ln - lng0) * k, (la - lat0) * 110540]); }
+function areaDist(lat, lng, area) {   // meter fra position til områdets linje/punkt
+    const pts = (area && area.pts) || []; if (!pts.length) return Infinity;
+    const m = areaMetric(pts, lat, lng); let best = Infinity;
+    if (m.length === 1) return Math.hypot(m[0][0], m[0][1]);
+    for (let i = 0; i < m.length - 1; i++) {
+        const [ax, ay] = m[i], [bx, by] = m[i + 1], dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+        let t = l2 ? ((0 - ax) * dx + (0 - ay) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t));
+        best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+    }
+    return best;
+}
+function areaHit(pos, p) { if (!p || !p.area || !pos) return null; const d = areaDist(pos.lat, pos.lng, p.area); const tol = Math.min(Number(pos.accuracy) || 0, 100); return d - tol <= (Number(p.area.w) || 150) ? d : null; }
+let SAGAUTO = { busy: false, warned: 0 };
+async function sagAuto() {
+    if (SAGAUTO.busy || S.timerRef || isGuest()) return; const cands = activeProjects().filter(p => p.area && p.area.pts && p.area.pts.length); if (!cands.length) return;
+    SAGAUTO.busy = true;
+    try {
+        let g = S.gps && Date.now() - S.gps.ts < 120000 ? S.gps : await Promise.race([acquireGps(), new Promise(r => setTimeout(() => r(null), 9000))]);
+        if (!g) return;
+        const hits = cands.map(p => ({ p, d: areaHit(g, p) })).filter(x => x.d != null).sort((a, b) => a.d - b.d);
+        if (hits.length) {
+            const best = hits[0].p;
+            if (best.id !== S.currentProject) { changeProject(best.id); const l = $('timer-project-label'); if (l && !$('modal-timer').classList.contains('hidden')) l.textContent = placeCap() + ': ' + projLabel(best); toast(placeCap() + ' valgt automatisk ud fra din position: ' + projLabel(best), 'ok'); }
+            return;
+        }
+        const cur = curProj(); if (!cur || !cur.area || Date.now() - SAGAUTO.warned < 60000) return;
+        SAGAUTO.warned = Date.now();
+        uiModal('Du er uden for ' + placeW() + 'ens område', `<p class="text-sm text-gray-200">Din position ligger uden for området for <b>${esc(projLabel(cur))}</b>, og ingen anden ${esc(placeW())} passer. <b>Vælg ${esc(placeW())} manuelt</b>, så registreringen kommer det rigtige sted hen.</p><select class="inp" onchange="if(this.value){changeProject(this.value);uiClose();}"><option value="">Vælg ${esc(placeW())} …</option>${activeProjects().map(p => `<option value="${esc(p.id)}">${esc(projLabel(p))}</option>`).join('')}</select><button type="button" onclick="uiClose()" class="w-full bg-gray-800 border border-gray-600 text-white py-3 rounded-xl font-black text-sm">Behold ${esc(projLabel(cur))}</button>`);
+    } finally { SAGAUTO.busy = false; }
+}
+let AREA = { id: null, pts: [], w: 150, map: null, layer: null };
+function areaOpen(id) {
+    const p = proj(id); if (!p) return; if (!isManager()) return;
+    AREA = { id, pts: ((p.area && p.area.pts) || []).map(x => x.slice()), w: (p.area && p.area.w) || 150, map: null, layer: null };
+    closeModal('modal-case');
+    uiModal('Arbejdsområde: ' + p.name, `<p class="text-sm text-gray-300">Tryk på kortet langs strækningen (ét punkt = cirkel). Træk i punkterne for at flytte dem. Når nogen registrerer timer eller KS inden for området, vælges ${esc(placeW())}en automatisk.</p><div id="area-map" style="height:48vh" class="rounded-xl border border-gray-700"></div><div><label class="lbl">Afstand fra linjen (hvor langt ude må man stå)</label><select id="area-w" class="inp" onchange="AREA.w=+this.value;areaDraw()">${[50, 100, 150, 300, 500, 1000, 2000].map(v => `<option value="${v}" ${v === AREA.w ? 'selected' : ''}>${v >= 1000 ? v / 1000 + ' km' : v + ' m'}</option>`).join('')}</select></div><div class="grid grid-cols-2 gap-2"><button type="button" data-act="area-undo" class="bg-gray-800 border border-gray-700 text-gray-200 py-3 rounded-xl text-sm font-bold">Fortryd sidste punkt</button><button type="button" data-act="area-clear" class="bg-gray-800 border border-gray-700 text-red-300 py-3 rounded-xl text-sm font-bold">Ryd alt</button></div><button type="button" data-act="area-save" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm">Gem arbejdsområde</button>`);
+    setTimeout(() => {
+        const el = $('area-map'); if (!el || typeof L === 'undefined') return;
+        const c = AREA.pts.length ? { lat: AREA.pts[0][0], lng: AREA.pts[0][1] } : (p.lat != null ? { lat: p.lat, lng: p.lng } : DEFAULT_CENTER);
+        const m = AREA.map = L.map(el, { zoomControl: true }).setView([c.lat, c.lng], AREA.pts.length ? 13 : 14);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
+        AREA.layer = L.layerGroup().addTo(m); m.on('click', e => { AREA.pts.push([e.latlng.lat, e.latlng.lng]); areaDraw(); });
+        areaDraw(true); setTimeout(() => m.invalidateSize(), 150);
+    }, 80);
+}
+function areaDraw(fit) {
+    if (!AREA.map || !AREA.layer) return; AREA.layer.clearLayers(); const pts = AREA.pts, w = AREA.w, st = { color: '#f97316', weight: 1, fillColor: '#f97316', fillOpacity: 0.25 };
+    if (pts.length) {
+        const lat0 = pts[0][0], lng0 = pts[0][1], k = Math.cos(lat0 * Math.PI / 180) * 111320, back = ([x, y]) => [lat0 + y / 110540, lng0 + x / k], mm = areaMetric(pts, lat0, lng0);
+        mm.forEach(([x, y]) => L.circle(back([x, y]), Object.assign({ radius: w }, st)).addTo(AREA.layer));
+        for (let i = 0; i < mm.length - 1; i++) { const [ax, ay] = mm[i], [bx, by] = mm[i + 1], dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1, nx = -dy / l * w, ny = dx / l * w; L.polygon([back([ax + nx, ay + ny]), back([bx + nx, by + ny]), back([bx - nx, by - ny]), back([ax - nx, ay - ny])], st).addTo(AREA.layer); }
+        if (pts.length > 1) L.polyline(pts, { color: '#c2410c', weight: 3 }).addTo(AREA.layer);
+        pts.forEach((pt, i) => { const mk = L.marker(pt, { draggable: true, icon: L.divIcon({ className: '', html: '<div style="width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid #c2410c"></div>', iconSize: [14, 14], iconAnchor: [7, 7] }) }).addTo(AREA.layer); mk.on('dragend', e => { const ll = e.target.getLatLng(); AREA.pts[i] = [ll.lat, ll.lng]; areaDraw(); }); });
+        if (fit) AREA.map.fitBounds(L.latLngBounds(pts).pad(0.3), { maxZoom: 16 });
+    }
+}
+async function areaSave() {
+    const id = AREA.id; if (!id) return; const area = AREA.pts.length ? { pts: AREA.pts.map(([a, b]) => [+a.toFixed(6), +b.toFixed(6)]), w: AREA.w } : null;
+    const r = await sb.from('projects').update({ area }).eq('id', id).select().single(); if (r.error) return fail(r.error);
+    mergeRow(S.projects, r.data); uiClose(); toast(area ? 'Arbejdsområdet er gemt.' : 'Arbejdsområdet er fjernet.', 'ok');
+}
 function closeModal(id) { if (id === 'modal-timer') S.timerOther = null; const hoBack = id === 'modal-photo-note' && S.hoNew && !CV.saving ? S.currentProject : null; if (id === 'modal-photo-note') S.hoNew = false; show(id, false); cancelVoice(); if (hoBack) bgHandover(hoBack); if (id === 'modal-photo-note' && CV.wantNew && !CV.saving) { CV.wantNew = false; const o = $('cv-form'); if (o && CV.form) { o.classList.remove('hidden'); cvFormRender(); } } }
 
 /* ------------------------------ TIMER ------------------------------ */
@@ -5712,6 +5777,7 @@ function openTimerModalForDate(dateObj, ref) {
     S.timerRef = ref || null; S.timerOther = null;
     if (!S.currentProject) return toast(isManager() ? 'Opret først en ' + placeW() + '.' : 'Du er ikke tildelt nogen ' + placeW(true) + ' endnu.');
     $('timer-project-label').textContent = placeCap() + ': ' + projLabel(curProj());
+    if (!ref) sagAuto();
     $('timer-date-input').value = fmtDate(dateObj);
     $('timer-extra').checked = !!S.timerRef;
     S.absMode = false; S.absKind = 'syg';
@@ -6183,7 +6249,7 @@ function openPhotoModal(kind) {
         extraFormReset(kind); safeFormReset(); skPreApply();
         renderVoiceBoxes();
         renderGpsStatus();
-        show('modal-photo-note', true);
+        show('modal-photo-note', true); sagAuto();
     }
     renderShotGallery();
 }
@@ -14417,6 +14483,10 @@ async function handleAct(act, el) {
         case 'edit-project': return S.currentProject ? openNewCaseModal(S.currentProject) : toast('Vælg først en sag.');
         case 'case-usegps': return caseUseGps();
         case 'case-delete': return caseDelete();
+        case 'area-open': return areaOpen(CASEF.id);
+        case 'area-undo': AREA.pts.pop(); return areaDraw();
+        case 'area-clear': AREA.pts = []; return areaDraw();
+        case 'area-save': return areaSave();
         case 'case-delete-go': return caseDeleteGo();
         case 'case-addr-pick': return caseAddrPick(+d.i);
         case 'case-addr-cust': return caseAddrCust();
