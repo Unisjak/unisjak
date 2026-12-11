@@ -19,7 +19,7 @@ const o=await p.evaluate(async()=>{
  const h=whTodayHtml(); r.today=/Munck/.test(h)&&/Loxam/.test(h)&&/E45 Kolding/.test(h); r.free=/Ikke placeret \(1\)/.test(h);
  r.warnDriver=/Kasper Fører \(fører\) er på Havnen/.test(h); r.warnAct=/Har registreret på Havnen/.test(h);
  r.kpi=/2<span class="text-gray-500 text-base"> af 3/.test(h)&&/1<span class="text-gray-500 text-base"> af 1/.test(h);
- const w=whWeekHtml(); r.week=/Ledigt i ugen/.test(w)&&/draggable="true"/.test(w)&&/Rørlægger/.test(w)&&/Cat 22 t/.test(w);
+ const w=whWeekHtml(); r.week=/Folk på sager i ugen/.test(w)&&/draggable="true"/.test(w)&&/Rørlægger/.test(w)&&/Cat 22 t/.test(w);
  whOpenSheet({mode:'move',k:'r',id:'R1',ds:T,run:null,per:'day',proj:undefined,withDriver:true,note:''}); const sh=$('share-body').innerHTML; r.sheet=/Flyt føreren \(Kasper Fører\)/.test(sh)&&/Gør ledig/.test(sh)&&/Kun /.test(sh);
  whAct('wh-pick',{p:'P2'}); r.picked=WH.sheet.proj==='P2'; whAct('wh-per',{per:'week'}); r.per=whPeriod(WH.sheet)[1]>=T;
  whAddAct('P1',T); r.add=/Tilføj til E45 Kolding/.test($('share-body').innerHTML); whAct('wh-tog',{k:'u',id:'u1'}); r.tog=WH.sheet.pick.has('u:u1');
