@@ -14,5 +14,6 @@ const o=await p.evaluate(async()=>{
  sb.rpc=async()=>({data:'p'+(++created)}); sb.from=()=>({update:()=>({eq:async()=>{phones++;return {}}}),select:async()=>({data:[]})});
  window.renderTeam=()=>{}; window.scheduleRender=()=>{}; S.profiles=[{id:'x',is_draft:false,company_id:'c1',role:'admin',active:true}];
  S.impRows=a; await impRun(); r.oprettet=created===3&&phones===1;
+ const L=liParse(csvParse('Navn;CVR;Telefon;Segment;E-mail\nFirma A;12345678;11223344;Entreprenør;a@a.dk\nB;123;;;x\n;;;;')); r.li=L.length===2&&L[0].cvr==='12345678'&&L[0].segment==='entreprenor'&&L[1].bad===true&&L[1].warn.length===2;
  return r});
 console.log(JSON.stringify(o),errs);await b.close()})()

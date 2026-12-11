@@ -3920,7 +3920,7 @@ function saTodayHtml() {
     const pushCard = saPushHtml();
     const tile = (n, t, cls, k) => `<button type="button" data-act="sa-kpi" data-k="${k}" class="bg-gray-900/80 border border-gray-800 rounded-xl md:rounded-2xl p-3 md:p-5 text-left active:scale-[.98]"><p class="text-2xl md:text-4xl font-black ${cls}">${Number(n) || 0}</p><p class="text-[10px] md:text-xs text-gray-400 font-bold leading-tight mt-0.5 md:mt-1">${t}</p></button>`;
     return saTodayApptsHtml() + pushCard + `<div class="grid grid-cols-4 gap-2">${tile(c.new_30d, 'Nye<br>30 dage', 'text-white', 'nye')}${tile(c.active, 'Aktive<br>kunder', 'text-emerald-400', 'groen')}${tile(c.at_risk, 'I fare', 'text-red-400', 'roed')}${tile(c.churned_30d, 'Sprunget<br>fra', 'text-gray-300', 'inaktiv')}</div>` +
-        `<div class="grid grid-cols-2 gap-2 md:max-w-md"><button type="button" data-act="sa-new-lead" class="bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-user-plus mr-1.5"></i>Nyt lead</button><button type="button" data-act="sa-new" class="brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-building-circle-check mr-1.5"></i>Ny kunde</button></div>` + saPipelineHtml() +
+        `<div class="grid grid-cols-2 gap-2 md:max-w-md"><button type="button" data-act="sa-new-lead" class="bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-user-plus mr-1.5"></i>Nyt lead</button><button type="button" data-act="sa-lead-imp" class="col-span-2 bg-gray-900 border border-gray-700 text-gray-200 py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-file-import mr-1.5"></i>Importer leads fra Excel</button><button type="button" data-act="sa-new" class="brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-building-circle-check mr-1.5"></i>Ny kunde</button></div>` + saPipelineHtml() +
         ((S.sa.queue || []).length ? `<button type="button" data-act="sa-tab" data-tab="godkend" class="w-full bg-violet-950/60 border border-violet-700/50 text-violet-200 rounded-xl p-3.5 text-left font-black text-sm"><i class="fa-solid fa-circle-check mr-1.5"></i>${S.sa.queue.length} udkast venter på dit ok</button>` : '') +
         (T.length ? `<h3 class="font-black text-white text-sm pt-1">${T.length >= 40 ? '40+' : T.length} ting kræver dig</h3>` : '') +
         `<div class="grid md:grid-cols-2 gap-3 items-start">` + (T.map(a => {
@@ -3957,7 +3957,7 @@ function saChipsHtml() {
 }
 function saRenderRows() { const r = $('sa-rows'), c = $('sa-chips'); if (r) r.innerHTML = saRowsHtml(); if (c) c.innerHTML = saChipsHtml(); }
 function saListHtml() {
-    return `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="sa-new-lead" class="bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-user-plus mr-1.5"></i>Nyt lead</button><button type="button" data-act="sa-new" class="brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-building-circle-check mr-1.5"></i>Ny kunde</button></div>` +
+    return `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="sa-new-lead" class="bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-user-plus mr-1.5"></i>Nyt lead</button><button type="button" data-act="sa-lead-imp" class="col-span-2 bg-gray-900 border border-gray-700 text-gray-200 py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-file-import mr-1.5"></i>Importer leads fra Excel</button><button type="button" data-act="sa-new" class="brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-building-circle-check mr-1.5"></i>Ny kunde</button></div>` +
         `<div class="relative"><i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500 text-sm"></i><input data-sa-q type="search" autocomplete="off" maxlength="80" placeholder="Søg navn, CVR eller e-mail" value="${esc(S.sa.q)}" class="inp !pl-10"></div>` +
         `<div id="sa-chips" class="space-y-2">${saChipsHtml()}</div><div id="sa-rows" class="space-y-2">${saRowsHtml()}</div>`;
 }
@@ -4426,6 +4426,46 @@ async function saInvLink(cid, name, email) {   // opsætningslink: kunden er opr
     uiModal('Opsætningslink' + (name ? ' – ' + name : ''), `<p class="text-sm text-gray-300">Åbn linket i et <b>privat vindue</b>, vælg en adgangskode, og du er logget ind som første admin${email ? ' (<b>' + esc(email) + '</b>)' : ''}. Så kan du sætte alt op, før kunden hører fra dig.</p>` +
         `<input id="ui-link" readonly class="inp text-xs" value="${esc(link)}" onclick="this.select()"><div class="grid grid-cols-2 gap-2"><button type="button" onclick="uiCopy('ui-link')" class="brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-copy mr-1.5"></i>Kopiér link</button><a href="${esc(link)}" target="_blank" rel="noopener" class="bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black text-sm text-center">Åbn linket</a></div>` +
         `<p class="text-[11px] text-gray-400">Når opsætningen er færdig, giver du kunden e-mail og adgangskode. Kunden kan selv skifte koden eller bruge "Glemt adgangskode". Linket findes også under kundens kort: Opsætningslink.</p>`);
+}
+
+/* ---- Superadmin: importer leads (virksomheder) fra Excel/CSV – kun kartotek, ingen konti eller mails ---- */
+const LI_SEG = { enkeltmand: 'enkeltmand', entreprenør: 'entreprenor', entreprenor: 'entreprenor', offentlig: 'offentlig', butik: 'butik', restaurant: 'butik', andet: 'andet' };
+function liParse(rows) {
+    if (!rows || !rows.length) return [];
+    const h = rows[0].map(x => String(x).trim().toLowerCase()), has = h.some(x => /^(navn|firma|virksomhed|name)/.test(x));
+    let c = { navn: 0, cvr: 1, tlf: 2, kilde: 3, seg: 4, kon: 5, mail: 6 };
+    if (has) { c = { navn: -1, cvr: -1, tlf: -1, kilde: -1, seg: -1, kon: -1, mail: -1 }; h.forEach((x, i) => { if (/^(navn|firma|virksomhed|name)/.test(x) && c.navn < 0) c.navn = i; else if (/cvr/.test(x)) c.cvr = i; else if (/mail/.test(x)) c.mail = i; else if (/tlf|telefon|mobil/.test(x)) c.tlf = i; else if (/kilde|source/.test(x)) c.kilde = i; else if (/segment|branche|type/.test(x)) c.seg = i; else if (/kontakt/.test(x)) c.kon = i; }); if (c.navn < 0) c.navn = 0; rows = rows.slice(1); }
+    const g = (r, k) => c[k] >= 0 ? String(r[c[k]] == null ? '' : r[c[k]]).trim() : '';
+    return rows.map(r => {
+        const name = g(r, 'navn').slice(0, 160), cvr = g(r, 'cvr').replace(/\D/g, ''), mail = g(r, 'mail').toLowerCase(), warn = [];
+        if (g(r, 'cvr') && !/^\d{8}$/.test(cvr)) warn.push('CVR er ikke 8 cifre – udelades');
+        if (mail && !saEmailOk(mail)) warn.push('ugyldig e-mail – udelades');
+        return { name, bad: name.length < 2, cvr: /^\d{8}$/.test(cvr) ? cvr : '', phone: g(r, 'tlf').slice(0, 40), source: g(r, 'kilde').slice(0, 80), segment: LI_SEG[g(r, 'seg').toLowerCase()] || null, contact: g(r, 'kon').slice(0, 120), mail: mail && saEmailOk(mail) ? mail : '', warn };
+    }).filter(r => r.name || r.cvr || r.phone);
+}
+function liOpen() {
+    S.liRows = [];
+    uiModal('Importer leads', `<p class="text-sm text-gray-300">Excel- eller CSV-fil, eller indsæt fra Excel. Kolonner: <b>Navn, CVR, Telefon, Kilde, Segment, Kontaktperson, E-mail</b> – kun navn er nødvendigt. Leads oprettes i kartoteket. Der laves <b>ingen kundekonti</b> og sendes <b>ingen mails</b>.</p><input type="file" id="li-file" accept=".csv,.txt,.tsv,.xlsx,.xls" class="inp"><textarea id="li-txt" rows="5" class="inp" placeholder="Navn;CVR;Telefon;Kilde"></textarea><button type="button" data-act="li-preview" class="w-full bg-gray-800 border border-gray-600 text-white py-3 rounded-xl font-black text-sm">Vis overblik</button><div id="li-out"></div>`);
+    const f = $('li-file'); if (f) f.onchange = async () => { const fl = f.files[0]; if (!fl) return; try { let t; if (/\.xlsx?$/i.test(fl.name)) { const X = await kiLoadXlsx(), wb = X.read(await fl.arrayBuffer(), { type: 'array' }); t = X.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]], { FS: ';' }); } else { const buf = new Uint8Array(await fl.arrayBuffer()); t = new TextDecoder('utf-8', { fatal: false }).decode(buf); if (t.includes('�')) t = new TextDecoder('windows-1252').decode(buf); } $('li-txt').value = t; liPreview(); } catch (e) { toast('Filen kunne ikke læses. Gem som CSV, eller indsæt fra Excel.'); } };
+}
+function liPreview() {
+    const rows = liParse(csvParse(($('li-txt') || {}).value || '')); S.liRows = rows; const ok = rows.filter(r => !r.bad), out = $('li-out'); if (!out) return;
+    const have = new Set((S.sa.list || []).map(a => (a.name || '').toLowerCase())); rows.forEach(r => { r.dup = have.has(r.name.toLowerCase()); });
+    if (!rows.length) { out.innerHTML = '<p class="text-xs text-amber-300">Ingen rækker fundet.</p>'; return; }
+    out.innerHTML = '<div class="space-y-1 max-h-60 overflow-y-auto mt-2">' + rows.map(r => `<div class="text-xs rounded-lg p-2 border ${r.bad ? 'border-red-800 bg-red-950/30 text-red-300' : 'border-gray-700 bg-gray-900/60 text-gray-200'}"><b>${esc(r.name || '(uden navn)')}</b>${r.cvr ? ' · CVR ' + esc(r.cvr) : ''}${r.phone ? ' · ' + esc(r.phone) : ''}${r.dup ? '<div class="text-amber-300">findes allerede i kartoteket – springes over</div>' : ''}${r.warn.length ? `<div class="text-amber-300">${esc(r.warn.join(', '))}</div>` : ''}</div>`).join('') + '</div>' +
+        `<button type="button" data-act="li-run" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm mt-3" ${ok.some(r => !r.dup) ? '' : 'disabled'}>Importer ${ok.filter(r => !r.dup).length} leads</button>`;
+}
+async function liRun() {
+    const rows = (S.liRows || []).filter(r => !r.bad && !r.dup); if (!rows.length) return; const out = $('li-out'); let n = 0, stop = '';
+    for (const r of rows) {
+        if (out) out.innerHTML = `<p class="text-sm text-gray-300">Opretter ${n + 1} af ${rows.length}…</p>`;
+        const a = await sb.from('crm_accounts').insert({ name: r.name, stage: 'lead', segment: r.segment, cvr: r.cvr || null, source: r.source || 'Import', phone: r.phone || null }).select().single();
+        if (a.error) { stop = a.error.message || 'fejl'; break; }
+        if (r.contact || r.mail) await sb.from('crm_contacts').insert({ account_id: a.data.id, name: r.contact || r.mail, email: r.mail || null, phone: r.phone || null });
+        n++;
+    }
+    saAudit('leads importeret', n + ' stk.', {}); await saReload();
+    if (out) out.innerHTML = `<p class="text-sm font-bold ${stop ? 'text-amber-300' : 'text-emerald-300'}">${n} leads oprettet.${stop ? ' Stoppede: ' + esc(stop) : ''}</p>`;
 }
 async function saCreate() {
     const { f, modules, labels, info } = saVals(), email = f('admin_email').toLowerCase();
@@ -14062,6 +14102,9 @@ async function handleAct(act, el) {
         case 'push-off': return pushDisable();
         case 'logo-del': return logoRemove();
         case 'draft-create': return draftCreate(el);
+        case 'sa-lead-imp': return liOpen();
+        case 'li-preview': return liPreview();
+        case 'li-run': return liRun();
         case 'emp-new': return openEmpNew();
         case 'emp-import': return impOpen();
         case 'imp-preview': return impPreview();
