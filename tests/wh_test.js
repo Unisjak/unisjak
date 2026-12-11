@@ -34,6 +34,7 @@ const o=await p.evaluate(async()=>{
   whAct('wh-pickday',{k:'u',id:'u2',day:T}); r.pk2=whPickCount()===0;
   whAct('wh-pickchip',{k:'u',id:'u2',days:T}); whAct('wh-pickchip',{k:'r',id:'R1',days:T}); r.pk3=whPickCount()===2&&/2 valgt/.test(whWeekHtml());
   whAct('wh-pickgo',{t:'p:P2'}); await new Promise(x=>setTimeout(x,80)); r.pk4=calls.length===2&&calls.every(c=>c[1].p_project==='P2')&&whPickCount()===0; calls.length=0;
+  WH.fag='Rørlægger'; const wf=whWeekHtml(); r.fag=/wh-fag/.test(wf)&&!/Cat 22 t/.test(wf)&&/Jens/.test(wf); WH.fag='__m'; const wm=whWeekHtml(); r.fagm=/Cat 22 t/.test(wm)&&!/Jens/.test(wm); WH.fag=''; WH.ledig=true; const wl=whWeekHtml(); r.ledig=typeof wl==='string'; WH.ledig=false;
   WH.q='jens'; const wq=whWeekHtml(); r.srch=/Jens/.test(wq)&&!/Cat 22 t/.test(wq); WH.q=''; WH.wmode='skema'; }
  const w0=whWeekHtml(); r.selAct=/data-act="wh-sel"/.test(w0)&&!/wh-selgo/.test(w0);
  whAct('wh-sel',{k:'u',id:'u2',ds:T}); const w1=whWeekHtml(); r.tray=/wh-selgo/.test(w1)&&/Havnen/.test(w1)&&/Ikke placeret/.test(w1)&&/Ny sag/.test(w1)&&WH.sel.id==='u2';
