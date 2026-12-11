@@ -5866,7 +5866,7 @@ function wcNew(uid, editId, opt) {
     WCF = { editId: ed ? ed.id : null, keep: ed ? (ed.files || []).slice() : [], files: [] };
     const people = S.profiles.filter(p => p.active !== false && !p.is_superadmin && p.role !== 'gaest').sort((a, b) => String(a.full_name).localeCompare(String(b.full_name), 'da'));
     const pj = ed && ed.project_id ? ed.project_id : (opt.project || S.currentProject);
-    uiModal(ed ? 'Ret arbejdskort' : 'Send arbejdskort', `<div class="space-y-3">
+    uiModal(ed ? 'Ret arbejdskort' : 'Nyt arbejdskort', `<div class="space-y-3">
         <div><label class="lbl">${esc(cap1(placeW()))}</label><select id="wc-proj" class="inp">${activeProjects().map(p => `<option value="${esc(p.id)}" ${p.id === pj ? 'selected' : ''}>${esc(projLabel(p))}</option>`).join('')}</select></div>
         ${ed ? `<p class="text-sm font-bold text-white">${esc(userName(ed.user_id))}</p>` : `<div><span class="lbl">Hvem (kobles automatisk til sagen)</span><div class="space-y-1 max-h-36 overflow-y-auto">${people.map(p => `<label class="flex items-center gap-3 rounded-xl p-2.5 border border-gray-800 bg-gray-900/80"><input type="checkbox" class="wc-who w-5 h-5" value="${esc(p.id)}" ${p.id === uid ? 'checked' : ''}><span class="text-sm font-bold text-white">${esc(p.full_name || '')}${p.is_draft ? ' <span class="text-[10px] font-black text-amber-300">ikke inviteret endnu</span>' : ''}</span></label>`).join('')}</div></div>`}
         <div class="grid grid-cols-2 gap-2"><div><label class="lbl">Første dag</label><input type="date" id="wc-date" class="inp" value="${esc(ed ? ed.d_from : (opt.date || tom))}"></div><div><label class="lbl">Mødetid</label><input type="time" id="wc-time" class="inp" value="${esc(ed ? ed.meet_time || '' : '07:00')}"></div></div>
@@ -5876,7 +5876,7 @@ function wcNew(uid, editId, opt) {
         <div><label class="lbl">Medbring / regler</label><textarea id="wc-bring" rows="2" class="inp" maxlength="1500" placeholder="Fx sikkerhedssko, hjelm, Safe-Job">${esc(ed ? ed.bring || '' : '')}</textarea></div>
         <div class="grid grid-cols-2 gap-2"><div><label class="lbl">Kontaktperson</label><input id="wc-cn" class="inp" maxlength="120" value="${esc(ed ? ed.contact_name || '' : me.full_name || '')}"></div><div><label class="lbl">Kontakt-telefon</label><input id="wc-cp" type="tel" class="inp" maxlength="40" value="${esc(ed ? ed.contact_phone || '' : me.phone || '')}"></div></div>
         <div><label class="lbl">Vedhæft tegning, PDF eller billede (højst 5, 10 MB pr. fil)</label><div id="wc-keep" class="space-y-1 mb-1"></div><input type="file" id="wc-files" multiple accept="application/pdf,image/*" class="inp" onchange="wcPick(this)"><div id="wc-picked" class="text-xs text-gray-300 mt-1"></div></div>
-        <button type="button" data-act="wc-send" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm">${ed ? 'Gem ændringer' : 'Send arbejdskort'}</button>
+        <button type="button" data-act="wc-send" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm">${ed ? 'Gem ændringer' : 'Gem arbejdskort'}</button>
         <div id="wc-out"></div>${wcSentHtml()}</div>`);
     wcKeepRender();
 }
@@ -5889,6 +5889,10 @@ function wcPick(inp) {
 function wcSentHtml() {
     const rows = WC.rows.filter(c => c.created_by === myId() || isAdmin()).slice().sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 8);
     return rows.length ? `<div class="pt-2 border-t border-gray-800 space-y-1"><p class="text-xs font-black text-gray-400">Sendt for nylig</p>${rows.map(c => `<div class="flex items-center justify-between gap-2 text-xs text-gray-300"><span class="min-w-0 truncate">${esc(userName(c.user_id))} · ${esc(c.sag_name)} · ${esc(c.d_from)} · ${c.ack_at ? '<span class="text-emerald-400 font-bold">læst ✓</span>' : '<span class="text-amber-300 font-bold">ikke læst</span>'}</span><span class="shrink-0 flex gap-3"><button type="button" data-act="wc-edit" data-id="${esc(c.id)}" class="text-orange-400 font-black">Ret</button><button type="button" data-act="wc-del" data-id="${esc(c.id)}" class="text-red-400 font-black">Slet</button></span></div>`).join('')}</div>` : '';
+}
+function wcSmsBody(c) {
+    const prof = S.profiles.find(x => x.id === c.user_id) || {}, fn = String(prof.full_name || '').split(' ')[0], when = wcDay(c.d_from) + (c.meet_time ? ' kl. ' + c.meet_time : '');
+    return c.edited_at ? `Hej ${fn}! Dit arbejdskort for ${c.sag_name} er ændret (${when}). Tjek det i UniSjak: ${location.origin}` : `Hej ${fn}! Du skal starte på ${c.sag_name} ${when}.${c.sag_address ? ' Adresse: ' + c.sag_address + '.' : ''} Se dit arbejdskort i UniSjak: ${location.origin}`;
 }
 function wcSmsHref(phone, body) { const n = String(phone || '').replace(/[^\d+]/g, ''), ios = /iPhone|iPad|iPod/i.test(navigator.userAgent); return 'sms:' + n + (ios ? '&' : '?') + 'body=' + encodeURIComponent(body); }
 async function wcUpload(cid, cardId) {
@@ -5931,10 +5935,9 @@ async function wcSend() {
         }
     } catch (e) { out.innerHTML = ''; return fail(e); }
     await wcLoad();
-    out.innerHTML = `<p class="text-sm font-bold text-emerald-300">${edit ? 'Arbejdskortet er rettet og står igen som ulæst hos medarbejderen.' : 'Arbejdskort sendt til ' + made.length + (made.length === 1 ? ' medarbejder' : ' medarbejdere') + '. De er også givet adgang til ' + esc(placeW()) + 'en.'} Giv besked på SMS:</p><div class="space-y-2 mt-2">` + made.map(c => {
-        const prof = S.profiles.find(x => x.id === c.user_id) || {}, fn = String(prof.full_name || '').split(' ')[0], when = wcDay(c.d_from) + (c.meet_time ? ' kl. ' + c.meet_time : '');
-        const body = edit ? `Hej ${fn}! Dit arbejdskort for ${c.sag_name} er ændret (${when}). Tjek det i UniSjak: ${location.origin}` : `Hej ${fn}! Du skal starte på ${c.sag_name} ${when}.${c.sag_address ? ' Adresse: ' + c.sag_address + '.' : ''} Se dit arbejdskort i UniSjak: ${location.origin}`;
-        return `<a href="${esc(wcSmsHref(prof.phone, body))}" class="block text-center bg-emerald-700 text-white py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-comment-sms mr-1.5"></i>SMS til ${esc(prof.full_name || '')}${prof.phone ? '' : ' (vælg nummer)'}</a>`;
+    out.innerHTML = `<p class="text-sm font-bold text-emerald-300">${edit ? 'Arbejdskortet er gemt og står igen som ulæst hos medarbejderen.' : 'Arbejdskort gemt til ' + made.length + (made.length === 1 ? ' medarbejder' : ' medarbejdere') + '. De er også givet adgang til ' + esc(placeW()) + 'en.'}</p><p class="text-xs text-gray-300">Medarbejderen ser kortet i appen. Vil du give besked på SMS, kan du gøre det nu på telefonen – eller senere fra Arbejdskort-menuen: åbn den på din telefon og tryk "Send på SMS" ved kortet.</p><div class="space-y-2 mt-2">` + made.map(c => {
+        const prof = S.profiles.find(x => x.id === c.user_id) || {};
+        return `<a href="${esc(wcSmsHref(prof.phone, wcSmsBody(c)))}" class="block text-center bg-emerald-700 text-white py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-comment-sms mr-1.5"></i>SMS til ${esc(prof.full_name || '')}${prof.phone ? '' : ' (vælg nummer)'}</a>`;
     }).join('') + '</div>';
 }
 async function wcDelete(id) {
@@ -5951,10 +5954,6 @@ async function wcFile(id, i) {
 }
 function wcEnter() { wcRender(); wcLoad(); }
 let WCV = { f: 'alle', proj: '' };
-function wcRemindHref(c) {
-    const p = S.profiles.find(x => x.id === c.user_id) || {}, fn = String(p.full_name || '').split(' ')[0];
-    return wcSmsHref(p.phone, `Hej ${fn}! Husk at åbne UniSjak og trykke Forstået på dit arbejdskort til ${c.sag_name} (${wcDay(c.d_from)}${c.meet_time ? ' kl. ' + c.meet_time : ''}). ${location.origin}`);
-}
 function wcSentOverview() {
     const today = fmtDate(new Date()), tom = fmtDate(addDays(new Date(), 1)), wk = fmtDate(addDays(new Date(), 7));
     const all = WC.rows.filter(c => c.created_by === myId() || isAdmin());
@@ -5968,7 +5967,7 @@ function wcSentOverview() {
     rows.sort((a, b) => WCV.f === 'tidligere' ? b.d_from.localeCompare(a.d_from) : a.d_from.localeCompare(b.d_from) || (a.meet_time || '').localeCompare(b.meet_time || ''));
     const groups = [['I dag', c => c.d_from === today], ['I morgen', c => c.d_from === tom], ['Senere', c => c.d_from > tom], ['Tidligere', c => c.d_from < today]];
     const when = ts => { try { return new Date(ts).toLocaleString('da-DK', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
-    const row = c => `<div class="bg-card border ${c.ack_at ? 'border-card' : 'border-amber-600/50'} rounded-xl p-3 space-y-2"><button type="button" data-act="wc-view" data-id="${esc(c.id)}" class="w-full text-left"><div class="flex items-center justify-between gap-2"><p class="text-sm font-black text-white truncate">${esc(userName(c.user_id))}</p>${c.ack_at ? `<span class="shrink-0 text-[11px] font-black text-emerald-400">læst ${esc(when(c.ack_at))} ✓</span>` : '<span class="shrink-0 text-[11px] font-black text-amber-300">ikke læst</span>'}</div><p class="text-xs text-gray-300 truncate">${esc(c.sag_name)} · ${esc(wcDay(c.d_from))}${c.meet_time ? ' kl. ' + esc(c.meet_time) : ''}</p>${c.edited_at ? '<p class="text-[11px] text-amber-300">Rettet ' + esc(when(c.edited_at)) + '</p>' : ''}${(c.files || []).length ? `<p class="text-[11px] text-gray-500"><i class="fa-solid fa-paperclip mr-1"></i>${c.files.length} bilag</p>` : ''}</button><div class="flex gap-4 text-xs font-black">${!c.ack_at ? `<a href="${esc(wcRemindHref(c))}" class="text-emerald-400"><i class="fa-solid fa-comment-sms mr-1"></i>Påmind på SMS</a>` : ''}<button type="button" data-act="wc-edit" data-id="${esc(c.id)}" class="text-orange-400">Ret</button><button type="button" data-act="wc-del" data-id="${esc(c.id)}" class="text-red-400">Slet</button></div></div>`;
+    const row = c => `<div class="bg-card border ${c.ack_at ? 'border-card' : 'border-amber-600/50'} rounded-xl p-3 space-y-2"><button type="button" data-act="wc-view" data-id="${esc(c.id)}" class="w-full text-left"><div class="flex items-center justify-between gap-2"><p class="text-sm font-black text-white truncate">${esc(userName(c.user_id))}</p>${c.ack_at ? `<span class="shrink-0 text-[11px] font-black text-emerald-400">læst ${esc(when(c.ack_at))} ✓</span>` : '<span class="shrink-0 text-[11px] font-black text-amber-300">ikke læst</span>'}</div><p class="text-xs text-gray-300 truncate">${esc(c.sag_name)} · ${esc(wcDay(c.d_from))}${c.meet_time ? ' kl. ' + esc(c.meet_time) : ''}</p>${c.edited_at ? '<p class="text-[11px] text-amber-300">Rettet ' + esc(when(c.edited_at)) + '</p>' : ''}${(c.files || []).length ? `<p class="text-[11px] text-gray-500"><i class="fa-solid fa-paperclip mr-1"></i>${c.files.length} bilag</p>` : ''}</button><div class="flex gap-4 text-xs font-black"><a href="${esc(wcSmsHref((S.profiles.find(x => x.id === c.user_id) || {}).phone, c.ack_at ? wcSmsBody(c) : wcSmsBody(c)))}" class="text-emerald-400"><i class="fa-solid fa-comment-sms mr-1"></i>${c.ack_at ? 'Send SMS igen' : 'Send på SMS'}</a><button type="button" data-act="wc-copy" data-id="${esc(c.id)}" class="text-gray-300">Kopiér tekst</button><button type="button" data-act="wc-edit" data-id="${esc(c.id)}" class="text-orange-400">Ret</button><button type="button" data-act="wc-del" data-id="${esc(c.id)}" class="text-red-400">Slet</button></div></div>`;
     const chip = (v, t) => `<button type="button" data-act="wc-f" data-v="${v}" class="px-3 py-2 rounded-xl text-xs font-black border ${WCV.f === v ? 'border-orange-500 bg-orange-950/40 text-white' : 'border-gray-700 text-gray-300'}">${t}</button>`;
     const projs = [...new Set(all.map(c => c.project_id).filter(Boolean))].map(id => proj(id)).filter(Boolean);
     const miss = (WC.missing || []).filter(b => proj(b.project_id)); const missH = miss.length ? `<div class="bg-amber-950/30 border border-amber-700/50 rounded-2xl p-3 space-y-2"><p class="text-sm font-black text-amber-200"><i class="fa-solid fa-triangle-exclamation mr-1.5"></i>Mangler arbejdskort (${miss.length})</p><p class="text-xs text-gray-300">Planlagt i Hvem er hvor de næste 7 dage, men uden arbejdskort på sagen.</p>${miss.map(b => `<div class="flex items-center justify-between gap-3"><span class="min-w-0 text-xs text-gray-100 truncate"><b>${esc(userName(b.user_id))}</b> · ${esc(projLabel(proj(b.project_id)))} · fra ${esc(b.d_from < fmtDate(new Date()) ? 'i dag' : b.d_from)}</span><button type="button" data-act="wc-miss" data-u="${esc(b.user_id)}" data-p="${esc(b.project_id)}" data-d="${esc(b.d_from < fmtDate(new Date()) ? fmtDate(new Date()) : b.d_from)}" class="shrink-0 brand-orange text-white px-3 py-2 rounded-xl text-xs font-black">Send kort</button></div>`).join('')}</div>` : '';
@@ -14724,6 +14723,7 @@ async function handleAct(act, el) {
         case 'wc-mine': return wcShowMine();
         case 'wc-miss': return wcNew(d.u, null, { project: d.p, date: d.d });
         case 'sag-pick': S.panelProject = d.id; return renderTeam();
+        case 'wc-copy': { const c = WC.rows.find(x => x.id === d.id); if (!c) return; try { await navigator.clipboard.writeText(wcSmsBody(c)); toast('Teksten er kopieret – sæt den ind i en besked.', 'ok'); } catch (e) { prompt('Kopiér teksten:', wcSmsBody(c)); } return; }
         case 'wc-f': WCV.f = d.v; return wcRender();
         case 'wc-view': { const c = WC.rows.find(x => x.id === d.id); return c ? uiModal('Arbejdskort', wcCardHtml(c)) : null; }
         case 'wc-sag': uiClose(); return changeProject(d.id);
