@@ -3630,13 +3630,13 @@ function impParse(txt) {
     });
 }
 function impHtml() {
-    return `<p class="text-sm text-gray-300">Vælg en fil (CSV fra Excel) eller indsæt rækker kopieret fra Excel. Kolonner: <b>Navn, E-mail, Telefon, Rolle, Stilling</b> – kun navn er nødvendigt. Der sendes <b>ingen</b> invitationer.</p>
-    <input type="file" id="imp-file" accept=".csv,.txt,.tsv,text/csv,text/plain" class="inp">
+    return `<p class="text-sm text-gray-300">Vælg en Excel- eller CSV-fil eller indsæt rækker kopieret fra Excel. Kolonner: <b>Navn, E-mail, Telefon, Rolle, Stilling</b> – kun navn er nødvendigt. Der sendes <b>ingen</b> invitationer.</p>
+    <input type="file" id="imp-file" accept=".csv,.txt,.tsv,.xlsx,.xls,text/csv,text/plain" class="inp">
     <textarea id="imp-txt" rows="5" class="inp" placeholder="Navn;E-mail;Telefon;Rolle&#10;Anders Clausen;;12345678;Medarbejder"></textarea>
     <div class="flex gap-2"><button type="button" data-act="imp-preview" class="flex-1 bg-gray-800 border border-gray-600 text-white py-3 rounded-xl font-black text-sm">Vis overblik</button><button type="button" data-act="imp-template" class="px-4 bg-gray-900 border border-gray-700 text-gray-300 rounded-xl text-sm font-bold">Hent skabelon</button></div>
     <div id="imp-out"></div>`;
 }
-function impOpen() { if (!isAdmin()) return; S.impRows = []; uiModal('Importer medarbejdere', impHtml()); const f = $('imp-file'); if (f) f.onchange = async () => { const fl = f.files[0]; if (!fl) return; let t = ''; try { t = await fl.text(); } catch (e) { return toast('Filen kunne ikke læses.'); } $('imp-txt').value = t; impPreview(); }; }
+function impOpen() { if (!isAdmin()) return; S.impRows = []; uiModal('Importer medarbejdere', impHtml()); const f = $('imp-file'); if (f) f.onchange = async () => { const fl = f.files[0]; if (!fl) return; let t = ''; try { if (/\.xlsx?$/i.test(fl.name)) { const X = await kiLoadXlsx(), wb = X.read(await fl.arrayBuffer(), { type: 'array' }); t = X.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]], { FS: ';' }); } else { const buf = new Uint8Array(await fl.arrayBuffer()); t = new TextDecoder('utf-8', { fatal: false }).decode(buf); if (t.includes('\ufffd')) t = new TextDecoder('windows-1252').decode(buf); } } catch (e) { return toast('Filen kunne ikke læses. Gem den som CSV, eller indsæt fra Excel.'); } $('imp-txt').value = t; impPreview(); }; }
 function impPreview() {
     const rows = impParse(($('imp-txt') || {}).value); S.impRows = rows;
     const ok = rows.filter(r => !r.bad), out = $('imp-out'); if (!out) return;
