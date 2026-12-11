@@ -12,7 +12,7 @@ const o=await p.evaluate(async()=>{
  KU.rows=[{id:'K1',name:'Munck',status:'aktiv'}]; KU.loaded=true; PQ.loaded=true; FK.sum=[]; FK.ovTried=true; S.pcView='overview';
  PQ.quotes=[{id:'Q1',no:1,customer_id:'K1',title:'Kloak',status:'sendt',vat_pct:25,sent_at:new Date(Date.now()-9*864e5).toISOString()},{id:'Q2',no:2,customer_id:'K1',title:'Fjernvarme',status:'godkendt',vat_pct:25}];
  PQ.lines=[{quote_id:'Q1',qty:10,cost:100,price:120},{quote_id:'Q2',qty:1,cost:1000,price:1100}];
-   fakOvRender(); const h=$('fak-ov').innerHTML; r.shown=!$('fak-ov').classList.contains('hidden')&&/Åbn Fakturering/.test(h)&&/Tilbud i luften/.test(h)&&/#1 ·/.test(h)&&/Intet er klar til fakturering/.test(h);
+   fakOvRender(); const h=$('fak-ov').innerHTML; r.shown=!$('fak-ov').classList.contains('hidden')&&/Åbn Fakturering/.test(h)&&/Tilbud i luften/.test(h)&&!/#1 ·/.test(h)&&/afventer svar/.test(h)&&/Intet er klar til fakturering/.test(h);
  r.compact=!/Nyt tilbud/.test(h)&&!/data-act="pq-status"/.test(h); r.full=/Nyt tilbud/.test(pqOverviewHtml())&&/pq-status/.test(pqOverviewHtml());
  S.pcView='fak'; fakOvRender(); r.hidden=$('fak-ov').classList.contains('hidden');
  return r});
