@@ -570,7 +570,7 @@
                 <div class="bg-gray-900/90 border border-gray-800 rounded-xl p-3 space-y-2 shrink-0">
                     <div class="flex justify-between items-center">
                         <label id="lbl-active-place" class="text-[10px] font-bold uppercase text-gray-400">Aktiv Sag</label>
-                        <button id="btn-new-place" onclick="openNewCaseModal()" class="mgr-only hidden text-[10px] text-orange-400 hover:underline font-bold">+ Opret sag</button>
+                        <span class="flex gap-3"><button id="btn-edit-place" onclick="openNewCaseModal(S.currentProject)" class="mgr-only hidden text-[10px] text-gray-400 hover:underline font-bold">Rediger</button><button id="btn-new-place" onclick="openNewCaseModal()" class="mgr-only hidden text-[10px] text-orange-400 hover:underline font-bold">+ Opret sag</button></span>
                     </div>
                     <select id="pc-case-selector" onchange="changeProject(this.value)" class="w-full bg-gray-950 text-xs font-bold text-white border border-gray-700 rounded-lg px-2.5 py-2 focus:outline-none focus:border-orange-500"></select>
                 </div>
@@ -972,9 +972,11 @@
             </div>
             <div data-voicebox="case"></div>
             <div><label class="lbl">Sagsnummer (f.eks. 1001)</label><input type="text" id="new-case-id" placeholder="1001" class="inp"></div>
-            <div><label class="lbl">Navn / Adresse</label><input type="text" id="new-case-name" placeholder="F.eks. Hovedgade 12, Randers" class="inp"></div>
-            <p class="text-[11px] text-gray-500">Sagens placering sættes til din nuværende GPS-position, hvis den er tilgængelig.</p>
+            <div><label class="lbl">Navn på sagen</label><input type="text" id="new-case-name" placeholder="F.eks. E45 Kolding" class="inp"></div>
+            <div id="new-case-cust-wrap" class="hidden"><label class="lbl">Kunde</label><select id="new-case-cust" class="inp" onchange="caseCustChanged()"></select></div>
+            <div><label class="lbl">Adresse på sagen (hvor arbejdet udføres)</label><input type="text" id="new-case-addr" class="inp" autocomplete="off" placeholder="Begynd at skrive en adresse…" oninput="caseAddrType()"><div id="new-case-sug" class="space-y-1 mt-1"></div><p id="new-case-loc" class="text-[11px] text-gray-400 mt-1"></p><div class="flex flex-wrap gap-x-4 gap-y-1 mt-1"><button type="button" data-act="case-usegps" class="text-xs text-orange-400 font-bold">Brug min nuværende position</button><button type="button" id="new-case-samecust" data-act="case-addr-cust" class="hidden text-xs text-orange-400 font-bold">Samme adresse som kunden</button></div></div>
             <button onclick="saveNewCase(this)" id="btn-save-place" class="w-full brand-orange text-white py-4 rounded-xl font-black shadow-lg">Opret &amp; vælg sag</button>
+            <button type="button" id="btn-del-place" data-act="case-delete" class="hidden w-full bg-gray-900 border border-gray-700 text-red-400 py-2.5 rounded-xl text-sm font-bold">Slet sag</button>
         </div>
     </div>
 
@@ -3288,7 +3290,7 @@ function teamHtml() {
         const projs = S.projects;
         const pid = (S.panelProject && proj(S.panelProject)) ? S.panelProject : (S.currentProject || (projs[0] && projs[0].id) || '');
         const sp = proj(pid);
-        h += `<div class="${box} md:col-span-2"><div class="flex justify-between items-center"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-diagram-project text-orange-500 mr-2"></i>Sager &amp; hold</h3><button data-act="new-project" class="bg-gray-800 border border-gray-700 text-orange-400 px-3.5 py-2 rounded-xl text-xs font-bold">+ Ny sag</button></div>`;
+        h += `<div class="${box} md:col-span-2"><div class="flex justify-between items-center"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-diagram-project text-orange-500 mr-2"></i>Sager &amp; hold</h3><div class="flex gap-2"><button data-act="edit-project" class="bg-gray-800 border border-gray-700 text-gray-300 px-3.5 py-2 rounded-xl text-xs font-bold">Rediger valgt sag</button><button data-act="new-project" class="bg-gray-800 border border-gray-700 text-orange-400 px-3.5 py-2 rounded-xl text-xs font-bold">+ Ny sag</button></div></div>`;
         if (!sp) {
             h += '<p class="text-xs text-gray-500">Ingen sager endnu. Opret den første med "+ Ny sag".</p>';
         } else {
@@ -5597,23 +5599,96 @@ async function bgReceiptPdf() {
     saveBytes(doc.build(), 'application/pdf', 'UniSjak_Afleveringskvittering_' + safeName(pr.case_number || pr.name) + '.pdf');
 }
 function bgOpenHouse(id) { changeProject(id); try { if (mapPcMode()) switchPcView('ks'); else switchTab('home'); } catch (e) { /* ignore */ } }
-function openNewCaseModal() {
-    refreshGps();
+/* Sag = stedet arbejdet udføres (egen adresse). Kunde = hvem der betaler (egen adresse i kartoteket). De to hænger kun sammen via kunde-valget. */
+let CASEF = { id: null, lat: null, lng: null, address: '', gps: false, t: 0 };
+function openNewCaseModal(editId) {
+    const ed = typeof editId === 'string' ? proj(editId) : null;
+    CASEF = { id: ed ? ed.id : null, lat: ed ? ed.lat : null, lng: ed ? ed.lng : null, address: ed ? (ed.address || '') : '', gps: false, t: 0 };
+    if (!ed) refreshGps();
     const nm = $('new-case-name'); let sel = $('new-case-parent');
     const prj = projOn() ? (BP.rows || []).filter(r => r.kind === 'projekt') : [];
     if (nm && !sel && prj.length) { const d = document.createElement('div'); d.innerHTML = '<label class="lbl">Hører til projekt</label><select id="new-case-parent" class="inp"></select>'; nm.parentElement.insertAdjacentElement('beforebegin', d); sel = d.querySelector('select'); }
-    if (sel) { sel.parentElement.style.display = prj.length ? '' : 'none'; sel.innerHTML = prj.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join(''); }
-    show('modal-case', true);
+    if (sel) { sel.parentElement.style.display = prj.length && !ed ? '' : 'none'; sel.innerHTML = prj.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join(''); }
+    $('new-case-id').value = ed ? (ed.case_number || '') : ''; nm.value = ed ? ed.name : '';
+    $('new-case-addr').value = CASEF.address; $('new-case-sug').innerHTML = '';
+    const cw = $('new-case-cust-wrap'), cs = $('new-case-cust');
+    if (kuOn()) {
+        if (!KU.loaded) kuLoad().then(() => caseFillCust(ed && ed.customer_id)); else caseFillCust(ed && ed.customer_id);
+        cw.classList.remove('hidden');
+    } else cw.classList.add('hidden');
+    $('title-new-place').textContent = ed ? 'Rediger ' + placeW() : 'Opret ny ' + placeW();
+    $('btn-save-place').textContent = ed ? 'Gem ændringer' : 'Opret & vælg ' + placeW();
+    const dp = $('btn-del-place'); if (dp) dp.classList.toggle('hidden', !(ed && isAdmin()));
+    caseLocText(); show('modal-case', true);
+}
+function caseFillCust(cur) { const cs = $('new-case-cust'); if (!cs) return; cs.innerHTML = '<option value="">Ingen kunde valgt</option>' + (KU.rows || []).map(c => `<option value="${esc(c.id)}" ${c.id === cur ? 'selected' : ''}>${esc(c.name)}</option>`).join(''); caseCustChanged(); }
+function caseCustChanged() { const c = (KU.rows || []).find(x => x.id === ($('new-case-cust') || {}).value), b = $('new-case-samecust'); if (b) b.classList.toggle('hidden', !(c && c.address)); }
+function caseLocText() {
+    const el = $('new-case-loc'); if (!el) return;
+    el.textContent = CASEF.lat != null && CASEF.address && !CASEF.gps ? 'Placering på kortet sat ud fra adressen.' : CASEF.gps ? 'Placering sat til din nuværende position.' : CASEF.lat != null ? 'Placering er gemt på kortet.' : 'Vælg en adresse fra listen for at få sagen placeret på kortet – eller brug din position.';
+}
+function caseAddrType() {
+    const v = $('new-case-addr').value.trim(); CASEF.address = v; CASEF.lat = null; CASEF.lng = null; CASEF.gps = false; caseLocText();
+    const my = ++CASEF.t, box = $('new-case-sug'); if (v.length < 3) { box.innerHTML = ''; return; }
+    setTimeout(async () => {
+        if (my !== CASEF.t) return;
+        try {
+            const r = await fetch('https://api.dataforsyningen.dk/autocomplete?type=adresse&fuzzy=&per_side=5&q=' + encodeURIComponent(v)); const j = await r.json(); if (my !== CASEF.t) return;
+            CASEF.sug = (j || []).map(x => ({ t: x.tekst, x: x.data && x.data.x, y: x.data && x.data.y, id: x.data && x.data.id }));
+            box.innerHTML = CASEF.sug.map((x, i) => `<button type="button" data-act="case-addr-pick" data-i="${i}" class="w-full text-left bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-100">${esc(x.t)}</button>`).join('');
+        } catch (e) { box.innerHTML = ''; }
+    }, 250);
+}
+async function caseAddrPick(i) {
+    const x = (CASEF.sug || [])[i]; if (!x) return; CASEF.t++; $('new-case-sug').innerHTML = '';
+    let lng = x.x, lat = x.y;
+    if ((lat == null || lng == null) && x.id) { try { const j = await (await fetch('https://api.dataforsyningen.dk/adresser/' + encodeURIComponent(x.id))).json(); const k = j && j.adgangsadresse && j.adgangsadresse.adgangspunkt && j.adgangsadresse.adgangspunkt.koordinater; if (k) { lng = k[0]; lat = k[1]; } } catch (e) { /* ignore */ } }
+    CASEF.address = x.t; CASEF.lat = lat != null ? Number(lat) : null; CASEF.lng = lng != null ? Number(lng) : null; CASEF.gps = false;
+    $('new-case-addr').value = x.t; caseLocText();
+}
+function caseUseGps() {
+    const g = S.gps; if (!g) { refreshGps(); return toast('Henter din position … prøv igen om et øjeblik.', 'info'); }
+    CASEF.lat = g.lat; CASEF.lng = g.lng; CASEF.gps = true; caseLocText();
+}
+function caseAddrCust() { const c = (KU.rows || []).find(x => x.id === $('new-case-cust').value); if (!c) return; const t = [c.address, [c.zip, c.city].filter(Boolean).join(' ')].filter(Boolean).join(', '); $('new-case-addr').value = t; caseAddrType(); }
+async function caseDelete() {
+    const id = CASEF.id, p = id && proj(id); if (!p || !isAdmin()) return;
+    const cnt = async t => { const r = await sb.from(t).select('id', { count: 'exact', head: true }).eq('project_id', id); return r.error ? 0 : (r.count || 0); };
+    const [tm, ph, mat, inv, qt] = await Promise.all(['time_entries', 'photo_entries', 'material_usage', 'invoices', 'quotes'].map(cnt));
+    if (tm || ph) {
+        closeModal('modal-case');
+        return uiModal('Sagen kan ikke slettes', `<p class="text-sm text-gray-200"><b>${esc(p.name)}</b> har ${[tm ? tm + ' timeregistreringer' : '', ph ? ph + ' billeder/KS-punkter' : ''].filter(Boolean).join(' og ')}. Dem må du ikke miste.</p><p class="text-sm text-gray-300">Afslut i stedet sagen, så er den væk fra den daglige liste, men historikken bliver stående (Hold &amp; indstillinger → Sager &amp; hold → Afslut).</p><button type="button" onclick="uiClose()" class="w-full bg-gray-800 border border-gray-600 text-white py-3 rounded-xl font-black text-sm">Forstået</button>`);
+    }
+    closeModal('modal-case');
+    const extra = [mat ? mat + ' materialeregistreringer' : '', inv ? inv + ' fakturaer mister koblingen til sagen' : '', qt ? qt + ' tilbud mister koblingen til sagen' : ''].filter(Boolean);
+    uiModal('Slet sag?', `<p class="text-sm text-gray-200">Du er ved at slette <b>${esc(projLabel(p))}</b> permanent. Opgaver, planlægning, hold og kort på sagen forsvinder, og det kan ikke fortrydes.${extra.length ? '</p><p class="text-sm text-amber-300">' + esc(extra.join(', ')) + '.' : ''}</p><button type="button" data-act="case-delete-go" class="w-full bg-red-700 text-white py-3.5 rounded-xl font-black text-sm">Ja, slet sagen permanent</button><button type="button" onclick="uiClose()" class="w-full bg-gray-800 border border-gray-600 text-white py-3 rounded-xl font-black text-sm">Behold sagen</button>`);
+}
+async function caseDeleteGo() {
+    const id = CASEF.id; if (!id || !isAdmin()) return;
+    const r = await sb.from('projects').delete().eq('id', id); if (r.error) return fail(r.error);
+    S.projects = S.projects.filter(x => x.id !== id);
+    if (S.currentProject === id) { const nx = activeProjects()[0] || S.projects[0]; S.currentProject = nx ? nx.id : null; try { if (nx) changeProject(nx.id); else localStorage.removeItem('unisjak_project'); } catch (e) { /* ignore */ } }
+    uiClose(); try { if (projOn()) bpLoad(true); renderProjectSelectors(); } catch (e) { /* ignore */ } scheduleRender(); toast('Sagen er slettet.', 'ok');
 }
 async function saveNewCase(btn) {
-    const num = $('new-case-id').value.trim(), name = $('new-case-name').value.trim();
-    if (!name) return toast('Skriv et navn eller en adresse.');
+    const num = $('new-case-id').value.trim(), name = $('new-case-name').value.trim(), custId = kuOn() && $('new-case-cust') ? ($('new-case-cust').value || null) : undefined;
+    if (!name) return toast('Skriv et navn til ' + placeW() + 'en.');
+    const addr = ($('new-case-addr').value || '').trim();
     btn.disabled = true;
     try {
-        const g = S.gps;
+        if (CASEF.id) {
+            const upd = { name, case_number: num || null, address: addr || null, lat: CASEF.lat, lng: CASEF.lng };
+            if (custId !== undefined) upd.customer_id = custId;
+            const r = await sb.from('projects').update(upd).eq('id', CASEF.id).select().single(); if (r.error) throw r.error;
+            mergeRow(S.projects, r.data); closeModal('modal-case'); try { renderProjectSelectors && renderProjectSelectors(); } catch (e) { /* ignore */ }
+            try { lastMapSig = ''; } catch (e) { /* ignore */ } scheduleRender(); toast('Gemt.', 'ok'); btn.disabled = false; return;
+        }
+        let lat = CASEF.lat, lng = CASEF.lng;
+        if (lat == null && !addr && S.gps) { lat = S.gps.lat; lng = S.gps.lng; }   // uden adresse: som før, din position
         const { data, error } = await sb.from('projects').insert({
-            company_id: S.profile.company_id, name, case_number: num || null,
-            lat: g ? g.lat : null, lng: g ? g.lng : null, created_by: myId(),
+            company_id: S.profile.company_id, name, case_number: num || null, address: addr || null,
+            lat: lat != null ? lat : null, lng: lng != null ? lng : null, created_by: myId(),
+            ...(custId ? { customer_id: custId } : {}),
             ...(projOn() && $('new-case-parent') && $('new-case-parent').value ? { kind: 'entreprise', parent_id: $('new-case-parent').value } : {})
         }).select().single();
         if (error) throw error;
@@ -5625,6 +5700,7 @@ async function saveNewCase(btn) {
         changeProject(data.id);
         closeModal('modal-case');
         $('new-case-id').value = ''; $('new-case-name').value = '';
+        if (addr && lat == null) toast('Sagen er oprettet, men adressen kunne ikke placeres på kortet. Vælg en adresse fra listen næste gang.', 'info');
     } catch (e) { fail(e.code === '23505' ? { message: 'Sagsnummeret findes allerede.' } : e); }
     btn.disabled = false;
 }
@@ -14338,6 +14414,12 @@ async function handleAct(act, el) {
         case 'share-leave': return shareRemove(d.project, S.profile.company_id, true);
         case 'project-status': return setProjectStatus(d.project);
         case 'new-project': return openNewCaseModal();
+        case 'edit-project': return S.currentProject ? openNewCaseModal(S.currentProject) : toast('Vælg først en sag.');
+        case 'case-usegps': return caseUseGps();
+        case 'case-delete': return caseDelete();
+        case 'case-delete-go': return caseDeleteGo();
+        case 'case-addr-pick': return caseAddrPick(+d.i);
+        case 'case-addr-cust': return caseAddrCust();
         case 'toggle-active': return setActive(d.user, d.val === '1');
         case 'invite': return invite(el);
         case 'edit-inv': return editInvitationEmail(d.id);
