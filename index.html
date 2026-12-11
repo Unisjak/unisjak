@@ -3364,6 +3364,7 @@ function teamHtml(part) {
     const box = 'bg-card border border-card rounded-2xl p-4 md:p-6 space-y-3';
     let h = pushBoxHtml(box);
     if (mgr) h += homeBoxHtml(box);
+    if (priceOn()) h += `<div class="${box}"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-tractor text-orange-500 mr-2"></i>Maskiner og biler – kostpriser</h3><p class="text-xs text-gray-400">Skriv finansiering, forsikring, service og diesel, så regner UniSjak timeprisen ud til tilbud og fakturaer.</p><button type="button" data-act="pq-machines" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm">Åbn maskiner og biler</button></div>`;
     if (admin) h += `<div class="${box} md:col-span-2"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-image text-orange-500 mr-2"></i>Virksomhedslogo</h3>` +
         logoBoxHtml(S.logo && S.logo.b64, 'logo-file', 'logo-del', 'Vises øverst på tilbud, fakturaer og rapporter sammen med virksomhedsnavnet. PNG eller JPG.') + `</div>`;
     if (admin && invOn()) { h += `<div id="acc-card" class="${box} md:col-span-2">${accHtml()}</div>`; if (!ACC.loaded) accLoad(); }
@@ -11541,7 +11542,7 @@ function whDockHtml() {
 /* ---- maskiner (kun admin) ---- */
 function whMachHtml() {
     const ppl = whPeople(), opt = sel => `<option value="">Ingen fast fører</option>${ppl.map(p => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc(p.full_name)}</option>`).join('')}`;
-    return `<h3 class="font-black text-white text-lg">Maskiner</h3><p class="text-xs text-gray-400">Giv en maskine en fast fører, så kan du se, hvis maskinen og føreren ikke er samme sted.</p>` +
+    return `<h3 class="font-black text-white text-lg">Maskiner</h3><p class="text-xs text-gray-400">Giv en maskine en fast fører, så kan du se, hvis maskinen og føreren ikke er samme sted.</p>`(priceOn() ? `<button type="button" data-act="pq-machines" class="w-full bg-gray-800 border border-orange-500/60 text-orange-300 py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-coins mr-1.5"></i>Kostpriser på maskiner og biler</button>` : '') +
         `<div class="space-y-2 max-h-[42vh] overflow-y-auto">${whMachines().map(m => `<div class="bg-gray-800 border border-gray-700 rounded-xl p-2.5 space-y-1.5"><div class="flex items-center gap-2"><p class="flex-1 min-w-0 font-black text-white text-sm truncate"><i class="fa-solid fa-tractor text-gray-400 mr-1.5"></i>${esc(m.name)}</p><button type="button" data-act="wh-mach-off" data-id="${esc(m.id)}" class="text-red-300 text-xs font-black px-2 h-9">Fjern</button></div><select class="inp" onchange="whMachDriver('${esc(m.id)}',this.value)">${opt(m.driver_id)}</select></div>`).join('') || '<p class="text-sm text-gray-400">Ingen maskiner endnu.</p>'}</div>` +
         `<div class="space-y-2 border-t border-gray-800 pt-3"><p class="lbl !mb-0">Ny maskine</p><input id="wh-mn" class="inp" maxlength="60" placeholder="Fx Gravemaskine 22 t"><select id="wh-md" class="inp">${opt('')}</select><button type="button" data-act="wh-mach-add" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm">Tilføj maskine</button></div>`;
 }
@@ -11585,6 +11586,7 @@ function fkRender() {
     if (!invOn()) { roots.forEach(r => { r.innerHTML = ''; }); return; }
     const html = !KU.loaded ? '<p class="text-sm text-gray-400 py-6 text-center">Henter…</p>' : FK.view === 'list' ? invListHtml() : FK.view === 'edit' && FK.cur ? invEditHtml() : FK.view === 'q-edit' && PQ.cur && priceOn() ? pqEditHtml() : FK.view === 'q-prices' && priceOn() ? pqPricesHtml() : fkStartHtml();
     roots.forEach(r => { r.innerHTML = html; });
+    try { pqFloat(); } catch (e) { /* ignore */ }
 }
 function fkEnter() { FK.view = (FK.view === 'edit' && !FK.cur) || (FK.view === 'q-edit' && !PQ.cur) ? 'start' : FK.view; if (priceOn()) pqLoad(); if (!KU.loaded) kuLoad().then(fkRender); fkRender(); if (FK.view === 'start') fkSumLoad(); if (!FK.loaded) invLoad(); }
 const fkToday = () => fmtDate(new Date());
@@ -12050,7 +12052,7 @@ function pqCmSet(custId, groupId, v) {
     const gid = groupId || null, ex = PQ.cm.find(m => m.customer_id === custId && (m.group_id || null) === gid), val = String(v).trim() === '' ? null : pqNum(v);
     if (val != null && val < 0) return fkRender();
     const key = 'cm|' + custId + '|' + (gid || ''), old = PQ.dirty.get(key);
-    PQ.dirty.set(key, { table: 'cm', cust: custId, grp: gid, val, exId: (old && old.exId) || (ex && ex.id) || null });
+    PQ.dirty.set(key, { table: 'cm', cust: custId, grp: gid, val, exId: (old && old.exId) || (ex && ex.id) || null }); setTimeout(pqFloat, 0);
     if (val == null) PQ.cm = PQ.cm.filter(m => m !== ex); else if (ex) ex.markup_pct = val; else PQ.cm.push({ id: null, company_id: S.profile.company_id, customer_id: custId, group_id: gid, markup_pct: val });
     fkRender();
 }
@@ -12093,7 +12095,20 @@ async function pqRelink() {
     for (const x of PQ.items) { const a = pqItemAuto(x); if (a && Math.abs(Number(x.cost) - a.cost) > 0.004) { const r = await sb.from('price_items').update({ cost: a.cost }).eq('id', x.id).select().single(); if (!r.error) Object.assign(x, r.data); } }
 }
 /* ---- gem-knap: ændringer samles og gemmes samlet ---- */
-function pqMark(table, id, patch) { const k = table + '|' + id, e = PQ.dirty.get(k) || { table, id, patch: {} }; Object.assign(e.patch, patch); PQ.dirty.set(k, e); }
+function pqGoMachines() {   // genvej: Varer og priser › Maskiner
+    if (!priceOn()) return toast('Priser og tilbud er ikke slået til hos jer.', 'info');
+    try { uiClose(); } catch (e) { /* ignore */ }
+    if (window.matchMedia('(min-width:768px)').matches) switchPcView('fak'); else switchTab('fak');
+    PQ.tab = 'maskiner'; FK.view = 'q-prices'; fkRender(); pqLoad(true);
+}
+function pqFloat() {   // altid synlig gem-knap nederst, så længe der er ændringer
+    let b = $('pq-float'); const n = (typeof PQ !== 'undefined' && PQ.dirty) ? PQ.dirty.size : 0;
+    const on = n > 0 && typeof FK !== 'undefined' && FK.view === 'q-prices' && typeof priceOn === 'function' && priceOn();
+    if (!on) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement('button'); b.id = 'pq-float'; b.type = 'button'; b.setAttribute('data-act', 'pq-save-all'); b.className = 'fixed z-[60] left-4 right-4 md:left-auto md:right-8 md:w-80 brand-orange text-white py-4 rounded-2xl font-black text-base shadow-2xl'; b.style.bottom = 'calc(88px + env(safe-area-inset-bottom, 0px))'; document.body.appendChild(b); }
+    b.innerHTML = '<i class="fa-solid fa-floppy-disk mr-2"></i>Gem ændringer (' + n + ')';
+}
+function pqMark(table, id, patch) { const k = table + '|' + id, e = PQ.dirty.get(k) || { table, id, patch: {} }; Object.assign(e.patch, patch); PQ.dirty.set(k, e); setTimeout(pqFloat, 0); }
 function pqBarHtml() {
     const n = PQ.dirty.size;
     return `<div class="sticky top-0 z-20 -mx-1 px-1 py-2 bg-card"><button type="button" data-act="pq-save-all" class="w-full py-3.5 rounded-xl text-sm font-black ${n ? 'brand-orange text-white' : 'bg-gray-800 border border-gray-700 text-gray-400'}"><i class="fa-solid fa-floppy-disk mr-1.5"></i>${n ? 'Gem ændringer (' + n + ')' : 'Gem – alt er gemt'}</button>${n ? '<p class="text-[11px] text-amber-300 text-center mt-1">Du har ændringer, der ikke er gemt endnu.</p>' : ''}</div>`;
@@ -12278,6 +12293,7 @@ function pqAct(act, d) {
         case 'pq-open': return pqOpen(d.id);
         case 'pq-back': FK.view = 'start'; PQ.cur = null; return fkRender();
         case 'pq-status': PQ.status = d.s; return fkRender();
+        case 'pq-machines': return pqGoMachines();
         case 'pq-prices': FK.view = 'q-prices'; fkRender(); return pqLoad(true);
         case 'pq-tab': PQ.tab = d.t; return fkRender();
         case 'pq-kind': PQ.kind = d.k; return fkRender();
