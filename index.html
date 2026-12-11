@@ -5917,8 +5917,20 @@ function wcSentHtml() {
     return rows.length ? `<div class="pt-2 border-t border-gray-800 space-y-1"><p class="text-xs font-black text-gray-400">Sendt for nylig</p>${rows.map(c => `<div class="flex items-center justify-between gap-2 text-xs text-gray-300"><span class="min-w-0 truncate">${esc(userName(c.user_id))} · ${esc(c.sag_name)} · ${esc(c.d_from)} · ${c.ack_at ? '<span class="text-emerald-400 font-bold">læst ✓</span>' : '<span class="text-amber-300 font-bold">ikke læst</span>'}</span><span class="shrink-0 flex gap-3"><button type="button" data-act="wc-edit" data-id="${esc(c.id)}" class="text-orange-400 font-black">Ret</button><button type="button" data-act="wc-del" data-id="${esc(c.id)}" class="text-red-400 font-black">Slet</button></span></div>`).join('')}</div>` : '';
 }
 function wcSmsBody(c) {
-    const prof = S.profiles.find(x => x.id === c.user_id) || {}, fn = String(prof.full_name || '').split(' ')[0], when = wcDay(c.d_from) + (c.meet_time ? ' kl. ' + c.meet_time : '');
-    return c.edited_at ? `Hej ${fn}! Dit arbejdskort for ${c.sag_name} er ændret (${when}). Tjek det i UniSjak: ${location.origin}` : `Hej ${fn}! Du skal starte på ${c.sag_name} ${when}.${c.sag_address ? ' Adresse: ' + c.sag_address + '.' : ''} Se dit arbejdskort i UniSjak: ${location.origin}`;
+    const prof = S.profiles.find(x => x.id === c.user_id) || {}, fn = String(prof.full_name || '').split(' ')[0], when = wcDay(c.d_from).replace(/^./, m => m.toUpperCase()) + (c.meet_time ? ' kl. ' + c.meet_time : '');
+    const cut = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trim() + '…' : t; };
+    const L = ['Hej ' + fn + ',', ''];
+    if (c.edited_at) L.push('Dit arbejdskort er ændret – tjek det igen.', '');
+    else L.push('Du har fået et nyt arbejdskort.', '');
+    L.push('Sag: ' + c.sag_name, 'Start: ' + when);
+    const place = c.meet_place || c.sag_address;
+    if (place) L.push('Mødested: ' + place);
+    if (c.sag_address && c.meet_place && c.meet_place !== c.sag_address) L.push('Adresse: ' + c.sag_address);
+    if (place && !c.edited_at) L.push('Rute: https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(c.sag_address || c.meet_place));
+    if (c.task && !c.edited_at) L.push('Opgave: ' + cut(c.task, 200));
+    if (c.contact_name || c.contact_phone) L.push('Kontakt: ' + [c.contact_name, c.contact_phone].filter(Boolean).join(' '));
+    L.push('', 'Se hele kortet og tryk Forstået i UniSjak: ' + location.origin);
+    return L.join('\n');
 }
 function wcSmsHref(phone, body) { const n = String(phone || '').replace(/[^\d+]/g, ''), ios = /iPhone|iPad|iPod/i.test(navigator.userAgent); return 'sms:' + n + (ios ? '&' : '?') + 'body=' + encodeURIComponent(body); }
 async function wcUpload(cid, cardId) {
