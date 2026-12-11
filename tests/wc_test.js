@@ -29,5 +29,9 @@ const o=await p.evaluate(async()=>{
  wcNew(null,'c1'); r.retFyldt=document.getElementById('wc-time').value==='07:00'&&document.querySelectorAll('#wc-keep button').length===2;
  WCF.keep.splice(1,1); wcKeepRender(); document.getElementById('wc-task').value='Ny opgave'; await wcSend();
  r.retGemt=upd&&upd.task==='Ny opgave'&&upd.ack_at===null&&!!upd.edited_at&&upd.files.length===1&&rem&&rem[0]==='c1/c1/b.pdf';
+ document.body.insertAdjacentHTML('beforeend','<div id="wc-root-pc"></div><div id="wc-root-m"></div>');
+ S.session={user:{id:'u1'}}; WC.rows=[{id:'c9',user_id:'e1',created_by:'u1',created_at:new Date().toISOString(),d_from:fmtDate(new Date()),sag_name:'E45',ack_at:null,files:[]}];
+ wcRender(); const t=document.getElementById('wc-root-pc').innerText; r.view=t.includes('Nyt arbejdskort')&&t.includes('E45')&&t.includes('ikke læst')&&!!document.getElementById('pc-nav-wc')&&!!document.getElementById('nav-wc')&&!!document.getElementById('tab-wc')&&!!document.getElementById('pc-view-wc');
+ S.profile.role='svend'; wcRender(); r.medarb=!document.getElementById('wc-root-m').innerText.includes('Nyt arbejdskort')&&document.getElementById('wc-root-m').innerText.includes('Dine arbejdskort');
  return r});
 console.log(JSON.stringify(o),errs);await b.close()})()

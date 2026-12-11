@@ -578,6 +578,7 @@
                 <nav class="space-y-1.5 flex-1 min-h-0 overflow-y-auto pr-1" id="pc-nav-container">
                     <button onclick="switchPcView('overview')" id="pc-nav-overview" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent sidebar-active transition"><i class="fa-solid fa-gauge-high w-4 text-center"></i><span>Kontor Overblik</span></button>
                     <button onclick="switchPcView('hvh')" id="pc-nav-hvh" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-location-dot w-4 text-center"></i><span>Hvem er hvor</span></button>
+                    <button onclick="switchPcView('wc')" id="pc-nav-wc" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-clipboard-list w-4 text-center"></i><span>Arbejdskort</span><span data-wc-badge class="hidden bg-orange-600 text-white text-[10px] rounded-full px-1.5 py-0.5"></span></button>
                     <button onclick="switchPcView('plan')" id="pc-nav-plan" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-chart-gantt w-4 text-center"></i><span id="pc-nav-plan-label">Planlægning</span></button>
                     <button onclick="switchPcView('timers')" id="pc-nav-timers" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-clock w-4 text-center"></i><span>Timer &amp; Løngodkendelse</span></button>
                     <button onclick="switchPcView('ks')" id="pc-nav-ks" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-map-location-dot w-4 text-center"></i><span>Kvalitetssikring</span></button>
@@ -611,7 +612,7 @@
                     </div>
                     <span id="pc-cloud-badge" class="text-[10px] px-2 py-0.5 rounded bg-gray-800 text-gray-400 font-mono font-bold">…</span>
                 </div>
-                <button onclick="isManager() ? wcNew() : wcShowMine()" class="w-full bg-gray-800 hover:bg-gray-700 text-gray-100 py-2 rounded-lg text-[11px] font-bold transition">Arbejdskort <span data-wc-badge class="hidden ml-1 bg-orange-600 text-white text-[10px] rounded-full px-1.5 py-0.5"></span></button>
+                
                 <button onclick="helpOpen()" class="w-full bg-gray-800 hover:bg-gray-700 text-gray-100 py-2 rounded-lg text-[11px] font-bold transition flex items-center justify-center space-x-1.5"><i class="fa-solid fa-circle-question"></i><span>Hjælp</span></button>
                 <button onclick="forceMobilePreview(true)" class="w-full bg-gray-800 hover:bg-gray-700 text-gray-300 py-2 rounded-lg text-[11px] font-bold transition flex items-center justify-center space-x-1.5"><i class="fa-solid fa-mobile-screen-button"></i><span>Vis Mobil-app visning</span></button>
                 <button onclick="doLogout()" class="w-full bg-red-950/40 hover:bg-red-900/50 text-red-400 py-2 rounded-lg text-[11px] font-bold transition flex items-center justify-center space-x-1.5"><i class="fa-solid fa-right-from-bracket"></i><span>Log ud</span></button>
@@ -759,6 +760,7 @@
                 <!-- HOLD & INDSTILLINGER -->
                 <div id="pc-view-kunder" class="hidden max-w-3xl" style="display:none"><div id="ku-root-pc"></div></div>
                 <div id="pc-view-fak" class="hidden max-w-3xl" style="display:none"><div id="fk-root-pc"></div></div>
+                <div id="pc-view-wc" class="hidden max-w-3xl" style="display:none"><div id="wc-root-pc"></div></div>
                 <div id="pc-view-hvh" class="hidden max-w-5xl" style="display:none"><div id="hvh-root-pc"></div></div>
                 <div id="pc-view-web" class="hidden" style="display:none"><div id="web-root"></div></div>
                 <div id="pc-view-admin" class="hidden"><div id="pc-admin-root" data-teamroot="1" class="grid grid-cols-2 gap-6 items-start"></div></div>
@@ -922,6 +924,7 @@
             <div id="tab-comp" class="hidden"><div class="comp-root"></div></div>
             <div id="tab-kunder" class="hidden" style="display:none"><div id="ku-root-m"></div></div>
             <div id="tab-fak" class="hidden" style="display:none"><div id="fk-root-m"></div></div>
+            <div id="tab-wc" class="hidden" style="display:none"><div id="wc-root-m" class="space-y-3"></div></div>
             <div id="tab-hvh" class="hidden" style="display:none"><div id="hvh-root-m"></div></div>
             <div id="tab-web" class="hidden"><div id="web-root-m"></div></div>
             <input id="skov-imp" type="file" accept=".geojson,.json,.zip,application/json,application/zip" class="hidden" onchange="skImport(this)">
@@ -937,6 +940,7 @@
 
         <nav id="mob-nav" class="bg-card border-t border-card p-1.5 flex items-center shrink-0 z-10">
             <button onclick="switchTab('home')" id="nav-home" class="flex flex-col items-center active-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-house text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Hjem</span></button>
+            <button onclick="switchTab('wc')" id="nav-wc" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-clipboard-list text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Arbejdskort <b data-wc-badge class="hidden bg-orange-600 text-white rounded-full px-1.5">0</b></span></button>
             <button onclick="switchTab('hvh')" id="nav-hvh" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-location-dot text-xl"></i><span class="text-[11px] font-bold mt-1 truncate">Hvem er hvor</span></button>
             <button onclick="switchTab('overview')" id="nav-overview" style="display:none" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-chart-column text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Overblik</span></button>
             <button onclick="switchTab('ks')" id="nav-ks" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-camera text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">KS</span></button>
@@ -975,7 +979,7 @@
             <div><label class="lbl">Sagsnummer (f.eks. 1001)</label><input type="text" id="new-case-id" placeholder="1001" class="inp"></div>
             <div><label class="lbl">Navn på sagen</label><input type="text" id="new-case-name" placeholder="F.eks. E45 Kolding" class="inp"></div>
             <div id="new-case-cust-wrap" class="hidden"><label class="lbl">Kunde</label><select id="new-case-cust" class="inp" onchange="caseCustChanged()"></select></div>
-            <div><label class="lbl">Adresse på sagen (hvor arbejdet udføres)</label><input type="text" id="new-case-addr" class="inp" autocomplete="off" placeholder="Begynd at skrive en adresse…" oninput="caseAddrType()"><div id="new-case-sug" class="space-y-1 mt-1"></div><p id="new-case-loc" class="text-[11px] text-gray-400 mt-1"></p><div class="flex flex-wrap gap-x-4 gap-y-1 mt-1"><button type="button" data-act="case-usegps" class="text-xs text-orange-400 font-bold">Brug min nuværende position</button><button type="button" id="new-case-samecust" data-act="case-addr-cust" class="hidden text-xs text-orange-400 font-bold">Samme adresse som kunden</button></div></div>
+            <div><label class="lbl">Adresse – hvor man møder op (fx skurvogne). Sendes med på arbejdskortet</label><input type="text" id="new-case-addr" class="inp" autocomplete="off" placeholder="Begynd at skrive en adresse…" oninput="caseAddrType()"><div id="new-case-sug" class="space-y-1 mt-1"></div><p id="new-case-loc" class="text-[11px] text-gray-400 mt-1"></p><div class="flex flex-wrap gap-x-4 gap-y-1 mt-1"><button type="button" data-act="case-usegps" class="text-xs text-orange-400 font-bold">Brug min nuværende position</button><button type="button" id="new-case-samecust" data-act="case-addr-cust" class="hidden text-xs text-orange-400 font-bold">Samme adresse som kunden</button></div></div>
             <button onclick="saveNewCase(this)" id="btn-save-place" class="w-full brand-orange text-white py-4 rounded-xl font-black shadow-lg">Opret &amp; vælg sag</button>
             <button type="button" id="btn-area-place" data-act="area-open" class="hidden w-full bg-gray-800 border border-gray-600 text-white py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-draw-polygon mr-2"></i>Arbejdsområde på kortet</button>
             <button type="button" id="btn-del-place" data-act="case-delete" class="hidden w-full bg-gray-900 border border-gray-700 text-red-400 py-2.5 rounded-xl text-sm font-bold">Slet sag</button>
@@ -1490,6 +1494,7 @@ function applyIndustry() {
     ['nav-fak', 'tab-fak', 'pc-nav-fak', 'pc-view-fak'].forEach(id => set($(id), invOn()));
     if (!invOn() && S.mobTab === 'fak') switchTab('home');
     if (!invOn() && S.pcView === 'fak') switchPcView('overview');
+    ['nav-wc', 'tab-wc', 'pc-nav-wc', 'pc-view-wc'].forEach(id => set($(id), !!S.profile && !isGuest() && !skovCo()));
     ['nav-hvh', 'tab-hvh', 'pc-nav-hvh', 'pc-view-hvh'].forEach(id => set($(id), hvhOn()));
     if (!hvhOn() && S.mobTab === 'hvh') switchTab('home');
     if (!hvhOn() && S.pcView === 'hvh') switchPcView('overview');
@@ -3323,7 +3328,7 @@ function teamHtml() {
         `<p class="text-[11px] text-gray-500">Din rolle: <b class="text-orange-400">${roleLabel(me.role)}</b></p>` +
         (isGuest() && !isTilsyn() ? `<a href="https://unisjak.dk/?ref=${encodeURIComponent('gaest-' + String((S.company && S.company.name) || '').replace(/[^\p{L}\p{N} ]+/gu, '').trim().slice(0, 40))}" target="_blank" rel="noopener" class="block w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm text-center"><i class="fa-solid fa-rocket mr-1.5"></i>Brug UniSjak til dine egne sager<span class="block text-[11px] font-semibold opacity-90">30 dages gratis prøve</span></a>` : '') +
         (me.is_superadmin === true ? `<button data-act="sa-open" class="w-full bg-violet-950/50 border border-violet-700/60 text-violet-200 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-crown mr-1.5"></i>Superadmin</button>` : '') +
-        `<button type="button" onclick="isManager() ? wcNew() : wcShowMine()" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-bold text-sm"><i class="fa-solid fa-clipboard-list mr-1.5"></i>Arbejdskort <span data-wc-badge class="hidden ml-1 bg-orange-600 text-white text-xs rounded-full px-2 py-0.5"></span></button>
+        `
         <button type="button" onclick="helpOpen()" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-bold text-sm"><i class="fa-solid fa-circle-question mr-1.5"></i>Hjælp – søg i vejledninger</button>` +
         `<button data-act="logout" class="w-full bg-red-950/60 border border-red-800 text-red-400 py-3.5 rounded-xl font-bold text-sm">Log ud</button></div>`;
     return h;
@@ -5806,6 +5811,7 @@ let WC = { rows: [], loaded: false, shown: false };
 async function wcLoad() {
     try { const r = await sb.from('work_cards').select('*').order('d_from', { ascending: false }).limit(200); if (r.error) throw r.error; WC.rows = r.data || []; WC.loaded = true; } catch (e) { WC.rows = []; WC.loaded = true; }
     const n = wcMine().filter(c => !c.ack_at).length; document.querySelectorAll('[data-wc-badge]').forEach(b => { b.textContent = n ? n : ''; b.classList.toggle('hidden', !n); });
+    try { wcRender(); } catch (e) { /* ignore */ }
     return WC.rows;
 }
 const wcMine = () => WC.rows.filter(c => c.user_id === myId() && c.d_from >= fmtDate(addDays(new Date(), -3)));
@@ -5908,12 +5914,24 @@ async function wcDelete(id) {
     if (!confirm('Slet arbejdskortet til ' + userName(c.user_id) + '? Det forsvinder også hos medarbejderen.')) return;
     const r = await sb.from('work_cards').delete().eq('id', id); if (r.error) return fail(r.error);
     if ((c.files || []).length) await sb.storage.from('work-card-files').remove(c.files.map(f => f.path));
-    await wcLoad(); wcNew(); toast('Arbejdskortet er slettet.', 'ok');
+    await wcLoad(); if (S.pcView === 'wc' || S.mobTab === 'wc') uiClose(); else wcNew(); toast('Arbejdskortet er slettet.', 'ok');
 }
 async function wcFile(id, i) {
     const c = WC.rows.find(x => x.id === id), f = c && (c.files || [])[i]; if (!f) return;
     const u = await sb.storage.from('work-card-files').createSignedUrl(f.path, 3600); if (u.error) return toast('Kunne ikke åbne filen.');
     window.open(u.data.signedUrl, '_blank');
+}
+function wcEnter() { wcRender(); wcLoad(); }
+function wcRender() {
+    const roots = ['wc-root-pc', 'wc-root-m'].map(id => $(id)).filter(Boolean); if (!roots.length) return;
+    const mgr = isManager(), mine = wcMine().slice().sort((a, b) => (a.ack_at ? 1 : 0) - (b.ack_at ? 1 : 0) || a.d_from.localeCompare(b.d_from));
+    let h = `<div class="flex items-center justify-between gap-3"><h3 class="font-black text-white text-xl"><i class="fa-solid fa-clipboard-list text-orange-400 mr-2"></i>Arbejdskort</h3>${mgr ? '<button type="button" data-act="wc-new" class="brand-orange text-white px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid fa-plus mr-1.5"></i>Nyt arbejdskort</button>' : ''}</div>`;
+    if (mine.length || !mgr) h += `<div class="space-y-3"><p class="text-xs font-black text-gray-400">${mgr ? 'Til dig' : 'Dine arbejdskort'}</p>${mine.length ? mine.map(wcCardHtml).join('') : '<div class="bg-card border border-card rounded-2xl p-5 text-center"><i class="fa-solid fa-clipboard-check text-3xl text-gray-600"></i><p class="text-sm text-gray-400 mt-2">Du har ingen arbejdskort lige nu. Her kommer besked, når din leder sætter dig på en ny sag.</p></div>'}</div>`;
+    if (mgr) {
+        const sent = WC.rows.filter(c => c.created_by === myId() || isAdmin()).slice().sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 40);
+        h += `<div class="space-y-2"><p class="text-xs font-black text-gray-400">Sendt</p>${sent.length ? sent.map(c => `<div class="bg-card border border-card rounded-xl p-3 flex items-center justify-between gap-3"><button type="button" data-act="wc-view" data-id="${esc(c.id)}" class="min-w-0 text-left"><p class="text-sm font-black text-white truncate">${esc(userName(c.user_id))} · ${esc(c.sag_name)}</p><p class="text-xs text-gray-400">${esc(c.d_from)}${c.meet_time ? ' kl. ' + esc(c.meet_time) : ''} · ${c.ack_at ? '<span class="text-emerald-400 font-bold">læst ✓</span>' : '<span class="text-amber-300 font-bold">ikke læst</span>'}${c.edited_at ? ' · rettet' : ''}</p></button><span class="shrink-0 flex gap-3 text-xs font-black"><button type="button" data-act="wc-edit" data-id="${esc(c.id)}" class="text-orange-400">Ret</button><button type="button" data-act="wc-del" data-id="${esc(c.id)}" class="text-red-400">Slet</button></span></div>`).join('') : '<p class="text-sm text-gray-500">Du har ikke sendt nogen arbejdskort endnu. Tryk "Nyt arbejdskort" for at give en medarbejder besked om, hvor han skal hen, og hvad han skal lave.</p>'}</div>`;
+    }
+    roots.forEach(r => { r.innerHTML = h; });
 }
 function closeModal(id) { if (id === 'modal-timer') S.timerOther = null; const hoBack = id === 'modal-photo-note' && S.hoNew && !CV.saving ? S.currentProject : null; if (id === 'modal-photo-note') S.hoNew = false; show(id, false); cancelVoice(); if (hoBack) bgHandover(hoBack); if (id === 'modal-photo-note' && CV.wantNew && !CV.saving) { CV.wantNew = false; const o = $('cv-form'); if (o && CV.form) { o.classList.remove('hidden'); cvFormRender(); } } }
 
@@ -9022,8 +9040,8 @@ async function skPdf(btn) {
 
 /* ------------------------------ NAVIGATION ------------------------------ */
 /* Bundmenu: maks. 4 store faste knapper + "Mere" (ingen sidelæns rulning, så tryk aldrig tolkes som swipe) */
-const NAV_ORDER = ['home', 'hvh', 'ks', 'skover', 'skov', 'skmap', 'skkon', 'skpkt', 'comp', 'web', 'map', 'timer', 'cal', 'contacts', 'kunder', 'fak', 'tasks', 'plan', 'materials', 'overview', 'conv'];
-const NAV_META = { web: ['fa-globe', 'Hjemmeside'], contacts: ['fa-address-book', 'Kontakt'], kunder: ['fa-address-card', 'Kunder'], fak: ['fa-file-invoice-dollar', 'Fakturering'], hvh: ['fa-location-dot', 'Hvem er hvor'], cal: ['fa-calendar-days', 'Kalender'], conv: ['fa-comments', 'Beskeder'], home: ['fa-house', 'Hjem'], overview: ['fa-chart-column', 'Overblik'], ks: ['fa-camera', 'KS'], comp: ['fa-gauge-high', 'Komprimering'], skover: ['fa-gauge', 'Overblik'], skov: ['fa-tree', 'Afdeling'], skmap: ['fa-map-location-dot', 'Kort'], skkon: ['fa-clipboard-check', 'Kontrol'], skpkt: ['fa-camera', 'Punkter'], map: ['fa-map', 'Kort'], timer: ['fa-clock', 'Timer'], plan: ['fa-chart-gantt', 'Planlægning'], materials: ['fa-boxes-stacked', 'Materiale'], tasks: ['fa-list-check', 'Opgaver'] };
+const NAV_ORDER = ['home', 'wc', 'hvh', 'ks', 'skover', 'skov', 'skmap', 'skkon', 'skpkt', 'comp', 'web', 'map', 'timer', 'cal', 'contacts', 'kunder', 'fak', 'tasks', 'plan', 'materials', 'overview', 'conv'];
+const NAV_META = { wc: ['fa-clipboard-list', 'Arbejdskort'], web: ['fa-globe', 'Hjemmeside'], contacts: ['fa-address-book', 'Kontakt'], kunder: ['fa-address-card', 'Kunder'], fak: ['fa-file-invoice-dollar', 'Fakturering'], hvh: ['fa-location-dot', 'Hvem er hvor'], cal: ['fa-calendar-days', 'Kalender'], conv: ['fa-comments', 'Beskeder'], home: ['fa-house', 'Hjem'], overview: ['fa-chart-column', 'Overblik'], ks: ['fa-camera', 'KS'], comp: ['fa-gauge-high', 'Komprimering'], skover: ['fa-gauge', 'Overblik'], skov: ['fa-tree', 'Afdeling'], skmap: ['fa-map-location-dot', 'Kort'], skkon: ['fa-clipboard-check', 'Kontrol'], skpkt: ['fa-camera', 'Punkter'], map: ['fa-map', 'Kort'], timer: ['fa-clock', 'Timer'], plan: ['fa-chart-gantt', 'Planlægning'], materials: ['fa-boxes-stacked', 'Materiale'], tasks: ['fa-list-check', 'Opgaver'] };
 function navEnabled() { return NAV_ORDER.filter(t => { const e = $('nav-' + t); return e && e.style.display !== 'none'; }); }
 function navLayout() {
     const en = navEnabled(), over = en.length > 5 ? en.slice(4) : [];
@@ -9222,7 +9240,7 @@ function switchTab(tab) {
     if (skovCo() && tab !== 'skov' && tab !== 'admin' && tab !== 'conv' && tab !== 'kunder' && tab !== 'fak') tab = 'skov';
     skXLeave(SK_ALIAS[tab] ? 'skov' : tab);
     S.mobTab = tab;
-    ['home', 'overview', 'ks', 'skov', 'comp', 'web', 'map', 'timer', 'plan', 'materials', 'tasks', 'conv', 'cal', 'contacts', 'kunder', 'fak', 'hvh', 'admin'].forEach(t => {
+    ['home', 'overview', 'ks', 'skov', 'comp', 'web', 'map', 'timer', 'plan', 'materials', 'tasks', 'conv', 'cal', 'contacts', 'kunder', 'fak', 'hvh', 'wc', 'admin'].forEach(t => {
         const el = $('tab-' + t); if (el) el.classList.toggle('hidden', t !== tab);
         const nav = $('nav-' + t); if (nav) { nav.className = 'flex flex-col items-center flex-1 min-w-0 py-2 justify-center ' + (t === tab ? 'active-tab' : 'inactive-tab'); }
     });
@@ -9239,6 +9257,7 @@ function switchTab(tab) {
     if (tab === 'kunder') kuEnter();
     if (tab === 'fak') fkEnter();
     if (tab === 'hvh') whEnter();
+    if (tab === 'wc') wcEnter();
     if (tab === 'skov') { skXPick(); SK.sig = ''; renderSkov(); skovEnsure(); } else skMapStop();
     if (tab === 'plan') { U.week = 0; U.day = null; ugEnsure().then(scheduleRender).catch(() => {}); }
     const c = $('app-content'); if (c) c.scrollTop = 0;
@@ -9253,7 +9272,7 @@ function switchPcView(view) {
     }
     skXLeave(view);
     S.pcView = view;
-    const titles = { overview: 'Kontor Overblik', plan: 'Planlægning', timers: 'Timer & Løngodkendelse', ks: 'Kvalitetssikring', skov: 'Skov', comp: 'Komprimering', web: 'Hjemmeside', kunder: 'Kunder', fak: 'Fakturering', hvh: 'Hvem er hvor', map: 'Byggepladskort', materials: 'Materialemodtagelse', tasks: 'Opgaver & Pakkeliste', conv: 'Beskeder', cal: 'Kalender', contacts: 'Kontakt', admin: 'Hold & Indstillinger' };
+    const titles = { wc: 'Arbejdskort', overview: 'Kontor Overblik', plan: 'Planlægning', timers: 'Timer & Løngodkendelse', ks: 'Kvalitetssikring', skov: 'Skov', comp: 'Komprimering', web: 'Hjemmeside', kunder: 'Kunder', fak: 'Fakturering', hvh: 'Hvem er hvor', map: 'Byggepladskort', materials: 'Materialemodtagelse', tasks: 'Opgaver & Pakkeliste', conv: 'Beskeder', cal: 'Kalender', contacts: 'Kontakt', admin: 'Hold & Indstillinger' };
     Object.keys(titles).forEach(v => {
         const el = $('pc-view-' + v); if (el) el.classList.toggle('hidden', v !== view);
         const nav = $('pc-nav-' + v);
@@ -9272,6 +9291,7 @@ function switchPcView(view) {
     if (view === 'kunder') kuEnter();
     if (view === 'fak') fkEnter();
     if (view === 'hvh') whEnter();
+    if (view === 'wc') wcEnter();
     if (view === 'skov') { skXPick(); SK.sig = ''; renderSkov(); skovEnsure(); } else skMapStop();
     if (view === 'map') { if (MP.sa) mapSaReset(); mapOpen(); } else mapStopLocate();
     if (view === 'plan') { ugEnsure().then(() => isAdmin() ? ensureRange('time', ugMonday(), addDays(ugMonday(), 6)) : null).then(scheduleRender).catch(() => {}); scheduleRender(); }
@@ -14636,6 +14656,7 @@ async function handleAct(act, el) {
         case 'wc-keep-del': WCF.keep.splice(+d.i, 1); return wcKeepRender();
         case 'wc-ack': return wcAck(d.id);
         case 'wc-mine': return wcShowMine();
+        case 'wc-view': { const c = WC.rows.find(x => x.id === d.id); return c ? uiModal('Arbejdskort', wcCardHtml(c)) : null; }
         case 'wc-sag': uiClose(); return changeProject(d.id);
         case 'case-delete': return caseDelete();
         case 'area-open': return areaOpen(CASEF.id);
