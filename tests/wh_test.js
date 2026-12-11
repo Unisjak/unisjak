@@ -19,13 +19,14 @@ const o=await p.evaluate(async()=>{
  const h=whTodayHtml(); r.today=/Munck/.test(h)&&/Loxam/.test(h)&&/E45 Kolding/.test(h); r.free=/Ikke placeret \(1\)/.test(h);
  r.warnDriver=/Kasper Fører \(fører\) er på Havnen/.test(h); r.warnAct=/Har registreret på Havnen/.test(h);
  r.kpi=/2<span class="text-gray-500 text-base"> af 3/.test(h)&&/1<span class="text-gray-500 text-base"> af 1/.test(h);
- const w=whWeekHtml(); r.week=/Folk på sager i ugen/.test(w)&&/data-act="wh-ledige"/.test(w)&&/draggable="true"/.test(w)&&/Rørlægger/.test(w)&&/Cat 22 t/.test(w);
+ WH.wmode='skema'; const w=whWeekHtml(); r.week=/Folk på sager i ugen/.test(w)&&/data-act="wh-ledige"/.test(w)&&/draggable="true"/.test(w)&&/Rørlægger/.test(w)&&/Cat 22 t/.test(w);
  whOpenSheet({mode:'move',k:'r',id:'R1',ds:T,run:null,per:'day',proj:undefined,withDriver:true,note:''}); const sh=$('share-body').innerHTML; r.sheet=/Flyt føreren \(Kasper Fører\)/.test(sh)&&/Gør ledig/.test(sh)&&/Kun /.test(sh);
  whAct('wh-pick',{p:'P2'}); r.picked=WH.sheet.proj==='P2'; whAct('wh-per',{per:'week'}); r.per=whPeriod(WH.sheet)[1]>=T;
  whAddAct('P1',T); r.add=/Tilføj til E45 Kolding/.test($('share-body').innerHTML); whAct('wh-tog',{k:'u',id:'u1'}); r.tog=WH.sheet.pick.has('u:u1');
  let called=[]; sb.rpc=async(n,a)=>{called.push([n,a]);return {data:null,error:null}}; 
  WH.sheet={mode:'move',k:'r',id:'R1',ds:T,run:null,per:'day',proj:'P2',withDriver:true,note:''}; whReload=async()=>{}; await whSave(); r.saveCalls=called.length===2&&called[0][0]==='wh_place'&&called[1][1].p_user==='u3';
  WH.view='week'; WH.filter=''; { const calls=[]; sb.rpc=async(n,a)=>{calls.push([n,a]);return {data:null,error:null}}; whReload=async()=>{};
+ { WH.wmode='sag'; const ws=whWeekHtml(); r.sag=/data-wh-drop="p:P1"/.test(ws)&&/Jens Rørlægger/.test(ws)&&/Ikke placeret/.test(ws)&&/wh-wmode/.test(ws); WH.wmode='skema'; }
  const w0=whWeekHtml(); r.selAct=/data-act="wh-sel"/.test(w0)&&!/wh-selgo/.test(w0);
  whAct('wh-sel',{k:'u',id:'u2',ds:T}); const w1=whWeekHtml(); r.tray=/wh-selgo/.test(w1)&&/Havnen/.test(w1)&&/Ikke placeret/.test(w1)&&/Ny sag/.test(w1)&&WH.sel.id==='u2';
  whAct('wh-selgo',{t:'p:P2'}); await new Promise(x=>setTimeout(x,50)); r.moved=calls.length===1&&calls[0][0]==='wh_place'&&calls[0][1].p_project==='P2'&&calls[0][1].p_user==='u2'&&WH.sel===null;

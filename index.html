@@ -11303,6 +11303,32 @@ function whOvRender() {
     const ds = whToday(), warns = whWarns(ds);
     el.innerHTML = `<div class="flex items-center justify-between gap-3"><div><h3 class="font-black text-white text-lg"><i class="fa-solid fa-location-dot text-orange-400 mr-2"></i>Hvem er hvor</h3><p class="text-xs text-gray-400">I dag · ${esc(whDName(ds))}${warns.size ? ' · <span class="text-amber-300">' + warns.size + ' ' + (warns.size === 1 ? 'advarsel' : 'advarsler') + '</span>' : ''}</p></div><button type="button" onclick="switchPcView('hvh')" class="brand-orange text-white px-4 py-2.5 rounded-xl text-sm font-black">Åbn Hvem er hvor</button></div>${whSummaryHtml('day')}`;
 }
+
+/* Uge · Sager: sager for ugen med folk og maskiner på – flyt som i "I dag" (træk, eller tryk og vælg sag nederst) */
+function whWeekSagHtml(days, people, machs) {
+    const wd = days.slice(0, 5), dn = d => whDName(d, { weekday: 'short' }).replace('.', '');
+    const span = ds => { if (ds.length === 5) return ''; if (ds.length === 1) return dn(ds[0]); const i0 = wd.indexOf(ds[0]), contiguous = ds.every((d, i) => wd.indexOf(d) === i0 + i); return contiguous ? dn(ds[0]) + '–' + dn(ds[ds.length - 1]) : ds.map(dn).join(', '); };
+    const by = new Map(), free = [];
+    [...people.map(p => ['u', p.id]), ...machs.map(m => ['r', m.id])].forEach(([k, id]) => {
+        const mine = new Map(), fd = [];
+        wd.forEach(d => { const b = whAt(k, id, d); if (b) { const a = mine.get(b.project_id) || []; a.push(d); mine.set(b.project_id, a); } else fd.push(d); });
+        mine.forEach((ds, pid) => { const g = by.get(pid) || []; g.push({ k, id, ds }); by.set(pid, g); });
+        if (fd.length) free.push({ k, id, ds: fd });
+    });
+    const sel = x => WH.sel && WH.sel.k === x.k && WH.sel.id === x.id && WH.sel.ds === x.ds[0];
+    const chip = (x, what) => { const sub = x.k === 'u' ? ((S.profiles || []).find(p => p.id === x.id) || {}).title || '' : (whRes(x.id) && whRes(x.id).driver_id ? 'Fører: ' + userName(whRes(x.id).driver_id) : ''), sp = span(x.ds), tag = what === 'free' ? 'ledig ' + (sp || 'hele ugen') : sp;
+        return `<button type="button" data-act="${isManager() ? 'wh-sel' : 'wh-sheet'}" data-wh-drag="${x.k}:${esc(x.id)}" data-k="${x.k}" data-id="${esc(x.id)}" data-ds="${x.ds[0]}" class="flex items-center gap-2.5 bg-gray-800 border ${sel(x) ? 'border-orange-400 ring-2 ring-orange-500/60' : 'border-gray-700'} rounded-xl px-3 py-2 text-left min-h-[48px] max-w-full"><i class="fa-solid ${x.k === 'u' ? 'fa-user' : 'fa-tractor'} text-gray-400 w-4 text-center"></i><span class="min-w-0"><span class="block text-sm font-black text-white truncate">${esc(whSubName(x.k, x.id))}</span>${sub || tag ? `<span class="block text-[11px] ${tag ? 'text-orange-300' : 'text-gray-400'} truncate">${esc(tag ? (sub ? sub + ' · ' : '') + tag : sub)}</span>` : ''}</span></button>`; };
+    const projs = whProjects(), withP = projs.filter(p => by.has(p.id)), empty = projs.filter(p => !by.has(p.id));
+    let h = '';
+    withP.forEach(p => {
+        const g = by.get(p.id), nU = g.filter(x => x.k === 'u').length, nR = g.length - nU;
+        h += `<div data-wh-drop="p:${esc(p.id)}" class="bg-card border border-card rounded-2xl p-3 space-y-2" style="border-left:4px solid ${whCol(p)}"><div class="min-w-0"><p class="font-black text-white text-sm truncate">${esc(whPName(p))}</p><p class="text-[11px] text-gray-400 truncate">${esc((whCustOf(p) || {}).name || 'Uden kunde')} · ${nU} ${nU === 1 ? 'mand' : 'mand'}${nR ? ' · ' + nR + (nR === 1 ? ' maskine' : ' maskiner') : ''}</p></div><div class="flex flex-wrap gap-2">${g.map(x => chip(x, 'on')).join('')}</div></div>`;
+    });
+    if (!withP.length) h += `<p class="text-sm text-gray-400 text-center py-4">Ingen er sat på en sag i denne uge. Tryk på en person eller maskine nedenfor.</p>`;
+    h += `<div data-wh-drop="free" class="rounded-2xl border border-dashed border-gray-600 p-3 space-y-2"><p class="text-sm font-black text-white"><i class="fa-regular fa-circle-check text-emerald-400 mr-1.5"></i>Ikke placeret${free.length ? ' (' + free.length + ')' : ''}</p><div class="flex flex-wrap gap-2">${free.map(x => chip(x, 'free')).join('') || '<p class="text-[11px] text-gray-500">Alle er sat på en sag hele ugen. Slip her for at gøre en ledig.</p>'}</div></div>`;
+    h += `<div class="space-y-2"><p class="text-sm font-black text-white">Sager uden folk denne uge</p><div class="flex flex-wrap gap-2">${empty.map(p => `<div data-wh-drop="p:${esc(p.id)}" class="bg-gray-800 border border-gray-700 text-gray-200 px-3 h-10 rounded-xl text-xs font-bold max-w-full truncate flex items-center"><span class="w-2.5 h-2.5 rounded-full mr-2 shrink-0" style="background:${whCol(p)}"></span><span class="truncate">${esc(p.name)}</span></div>`).join('')}${isManager() ? `<div data-wh-drop="new" data-act="wh-newp" class="px-3 h-10 rounded-xl border border-dashed border-orange-500/60 text-xs font-black text-orange-300 flex items-center cursor-pointer"><i class="fa-solid fa-plus mr-1.5"></i>Ny sag</div>` : ''}</div></div>`;
+    return `<div class="space-y-3">${h}</div>`;
+}
 function whWeekHtml() {
     const mon = fmtDate(addDays(mondayOf(parseDate(whToday())), WH.wk * 7)), days = Array.from({ length: 7 }, (_, i) => fmtDate(addDays(parseDate(mon), i))), today = whToday();
     let people = whPeople(), machs = whMachines();
@@ -11328,7 +11354,9 @@ function whWeekHtml() {
     const nav = `<div class="flex items-center gap-2"><button type="button" data-act="wh-wk" data-n="-1" class="w-12 h-12 rounded-xl bg-gray-800 border border-gray-700 text-white"><i class="fa-solid fa-chevron-left"></i></button><button type="button" data-act="wh-wk" data-n="0" class="flex-1 h-12 rounded-xl bg-gray-800 border border-gray-700 text-white font-black text-sm">Uge ${whWeekNo(parseDate(mon))} · ${whShort(mon)} – ${whShort(days[6])}</button><button type="button" data-act="wh-wk" data-n="1" class="w-12 h-12 rounded-xl bg-gray-800 border border-gray-700 text-white"><i class="fa-solid fa-chevron-right"></i></button></div>`;
     const used = WH.cust.filter(c => (S.projects || []).some(p => p.customer_id === c.id));
     const flt = used.length ? `<select class="inp" onchange="WH.filter=this.value;whRender()"><option value="">Alle kunder</option>${used.map(c => `<option value="${esc(c.id)}" ${c.id === WH.filter ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : '';
-    return `<div class="space-y-3">${nav}${flt}${whSummaryHtml('week', people, machs)}${whDockHtml()}<div class="overflow-x-auto rounded-2xl border border-card bg-card"><table class="w-full border-collapse" style="min-width:560px">${head}${body || '<tr><td colspan="8" class="p-6 text-center text-sm text-gray-400">Ingen folk eller maskiner at vise.</td></tr>'}</table></div>` +
+    const wm = WH.wmode === 'skema' ? 'skema' : 'sag', tg = `<div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-gray-800 border border-gray-700">${[['sag', 'Sager'], ['skema', 'Skema']].map(([v, l]) => `<button type="button" data-act="wh-wmode" data-v="${v}" class="h-10 rounded-lg text-sm font-black ${wm === v ? 'bg-orange-600 text-white' : 'text-gray-300'}">${l}</button>`).join('')}</div>`;
+    if (wm === 'sag') return `<div class="space-y-3">${nav}${tg}${flt}${whSummaryHtml('week', people, machs)}${whWeekSagHtml(days, people, machs)}<p class="text-[11px] text-gray-500">${isManager() ? 'Hold en person eller maskine og træk til en anden sag eller til Ikke placeret. Eller tryk på dem og vælg sagen nederst.' : ''}</p>${whSelTrayHtml()}</div>`;
+    return `<div class="space-y-3">${nav}${tg}${flt}${whSummaryHtml('week', people, machs)}${whDockHtml()}<div class="overflow-x-auto rounded-2xl border border-card bg-card"><table class="w-full border-collapse" style="min-width:560px">${head}${body || '<tr><td colspan="8" class="p-6 text-center text-sm text-gray-400">Ingen folk eller maskiner at vise.</td></tr>'}</table></div>` +
         `<p class="text-[11px] text-gray-500">${isManager() ? 'Tryk på en person, maskine eller dag. Vælg derefter sagen nederst.' : 'Tryk på en dag for at se detaljer.'}</p>` + whSelTrayHtml() +
         `</div>`;
 }
@@ -11581,6 +11609,7 @@ function whAct(act, d) {
         case 'wh-day': { const n = +d.n; WH.day = n === 0 ? '' : fmtDate(addDays(parseDate(whDayNow()), n)); if (whNeed()) return whReload(); return whRender(); }
         case 'wh-wk': { WH.sel = null; const n = +d.n; WH.wk = n === 0 ? 0 : WH.wk + n; if (whNeed()) return whReload(); return whRender(); }
         case 'wh-sheet': return whSheetAct(d.k, d.id, d.ds, d.from, d.to);
+        case 'wh-wmode': WH.wmode = d.v; WH.sel = null; return whRender();
         case 'wh-sel': { const x = WH.sel; if (x && x.k === d.k && x.id === d.id && x.ds === d.ds) WH.sel = null; else WH.sel = { k: d.k, id: d.id, ds: d.ds }; return whRender(); }
         case 'wh-selx': WH.sel = null; return whRender();
         case 'wh-selmore': { const x = WH.sel; WH.sel = null; whRender(); return whSheetAct(x.k, x.id, x.ds); }
