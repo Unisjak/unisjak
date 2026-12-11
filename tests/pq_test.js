@@ -37,5 +37,12 @@ const o=await p.evaluate(async()=>{
  pqImpRead(csvParse('Navn;Enhed;Kostpris;Avance;Gruppe\nPE-rør 63;m;12,50;;Rør\nVentil;stk;80;40;Fittings')); r.imp=PQ.imp&&PQ.imp.rows.length===2&&PQ.imp.rows[0].cost===12.5&&PQ.imp.rows[1].markup_pct===40;
  r.pricesHtml=/Varer og priser/.test(pqPricesHtml())&&/Kostpris/.test(pqPricesHtml()); PQ.tab='kunder'; r.custTab=/Alle varer %/.test(pqPricesHtml()); PQ.tab='grupper'; r.grpTab=/Mål for fortjeneste/.test(pqPricesHtml());
  S.profile.role='projektleder'; r.plBlocked=!priceOn(); S.profile.role='admin';
+ // moms: privat vs erhverv
+ KU.rows.push({id:'K3',name:'Familien Hansen',status:'aktiv',cust_type:'b2c'}); r.incl=pqIncl('K3')===true&&pqIncl('K1')===false;
+ pqNew(); const B=PQ.cur; pqSetCustomer('K3'); r.setIncl=B.vat_incl===true; pqAddItem('I1'); B.lines[0].qty=10; const sb2=pqSums(B.lines,25,true); r.b2cSums=Math.abs(sb2.cust-sb2.total)<0.01&&Math.abs(sb2.total-(B.lines[0].price*10*1.25))<0.01;
+ const eh=pqEditHtml(); r.b2cEdit=/I alt inkl\. moms/.test(eh)&&/Heraf moms/.test(eh)&&/inkl\. moms<\/p>/.test(eh)&&/Ønsket totalpris inkl\. moms/.test(eh)&&/Privatkunde: tilbuddet viser priser inkl\. moms/.test(eh);
+ pqTarget('1000'); r.b2cTarget=Math.abs(pqSums(B.lines,25,true).total-1000)<0.5;
+ let cap2=[]; window.saveBytes=()=>{}; window.newReport=(info)=>({margin:40,y:100,ensure(){},text(){},table(c,rows){cap2.push(JSON.stringify([c,rows]))},build(){return new Uint8Array()}}); pqPdf(); const d2=cap2.join('|'); r.b2cPdf=/Pris inkl\. moms/.test(d2)&&/Heraf moms/.test(d2)&&/I alt inkl\. moms/.test(d2)&&!/Kostpris|Avance/i.test(d2);
+ pqSetCustomer('K1'); r.b2bBack=B.vat_incl===false; r.listTag=/inkl\. moms|ekskl\. moms/.test(pqOverviewHtml());
  return r});
 console.log(JSON.stringify(o),errs);await b.close()})()

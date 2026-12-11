@@ -104,3 +104,8 @@ begin
 end $$;
 revoke all on function public.next_quote_no() from public, anon;
 grant execute on function public.next_quote_no() to authenticated;
+
+-- Kundetype: erhverv (priser ekskl. moms + moms) eller privat (priser vist inkl. moms)
+alter table public.customers add column if not exists cust_type text default 'b2b' check (cust_type is null or cust_type in ('b2b','b2c'));
+alter table public.quotes add column if not exists vat_incl boolean not null default false;
+update public.customers set cust_type='b2b' where cust_type is null;
