@@ -657,6 +657,7 @@
 
                 <!-- OVERBLIK -->
                 <div id="pc-view-overview" class="grid grid-cols-12 gap-6">
+                    <div id="wh-ov" class="hidden col-span-12 bg-card border border-card rounded-2xl p-5 space-y-3"></div>
                     <div id="pc-overview-huse" class="hidden col-span-12"></div>
                     <div id="ug-ov" class="hidden col-span-12 bg-card border border-card rounded-2xl p-5 space-y-3"></div>
                     <div class="col-span-7 bg-card border border-card rounded-2xl p-5 space-y-4">
@@ -2835,6 +2836,7 @@ function renderKpis() {
 }
 
 function renderPcOverview() {
+    try { whOvRender(); } catch (e) { console.error(e); }
     { const e = $('pc-overview-huse'); if (e) { const h = bgHousesHtml() + lnPanelHtml();  e.innerHTML = h; e.classList.toggle('hidden', !h); } }
     const { mon, wk, sun } = weekRange();
     const iw = isoWeek(mon);
@@ -10520,7 +10522,7 @@ function whTodayHtml() {
     bks.forEach(b => { const g = by.get(b.project_id) || { u: [], r: [] }; (b.user_id ? g.u : g.r).push(b.user_id || b.resource_id); by.set(b.project_id, g); });
     const outU = people.filter(p => whAt('u', p.id, ds)).length, outR = machs.filter(m => whAt('r', m.id, ds)).length;
     const lbl = (ds === whToday() ? 'I dag · ' : '') + whDName(ds);
-    let h = whDayNav(lbl) + `<div class="grid grid-cols-2 gap-2"><div class="bg-card border border-card rounded-xl p-3 text-center"><p class="text-2xl font-black text-white">${outU}<span class="text-gray-500 text-base"> af ${people.length}</span></p><p class="text-[11px] text-gray-400">Folk på sager</p></div><div class="bg-card border border-card rounded-xl p-3 text-center"><p class="text-2xl font-black text-white">${outR}<span class="text-gray-500 text-base"> af ${machs.length}</span></p><p class="text-[11px] text-gray-400">Maskiner på sager</p></div></div>`;
+    let h = whDayNav(lbl) + whSummaryHtml('day');
     const groups = new Map();
     projs.forEach(p => { if (!by.has(p.id)) return; const key = p.customer_id || ''; const a = groups.get(key) || []; a.push(p); groups.set(key, a); });
     const order = [...WH.cust.map(c => c.id).filter(id => groups.has(id)), ...(groups.has('') ? [''] : [])];
@@ -10544,13 +10546,52 @@ function whTodayHtml() {
     if (empty.length || isManager()) h += `<div class="space-y-2"><p class="text-sm font-black text-white">Sager uden folk denne dag</p><div class="flex flex-wrap gap-2">${empty.map(p => `<button type="button" data-wh-drop="p:${esc(p.id)}" data-act="wh-add" data-p="${esc(p.id)}" data-ds="${ds}" class="bg-gray-800 border border-gray-700 text-gray-200 px-3 h-10 rounded-xl text-xs font-bold max-w-full truncate"><span class="inline-block w-2.5 h-2.5 rounded-full mr-1.5" style="background:${whCol(p)}"></span>${esc(p.name)}</button>`).join('')}${isManager() ? `<button type="button" data-wh-drop="new" data-act="wh-newp" class="border border-dashed border-orange-500/60 text-orange-300 px-3 h-10 rounded-xl text-xs font-black"><i class="fa-solid fa-plus mr-1"></i>Ny sag</button>` : ''}</div></div>`;
     return `<div class="space-y-3">${h}</div>`;
 }
-function whWeekSummary(days, people, machs, free) {
-    const wd = days.slice(0, 5), onP = people.filter(p => wd.some(d => whAt('u', p.id, d))).length, onR = machs.filter(m => wd.some(d => whAt('r', m.id, d))).length;
-    const freeDays = free.reduce((a, [, , n]) => a + n, 0), rows = free.map(([k, id, n]) => ({ k, id, n, kr: whIdleCost(k, id) * n })).filter(x => x.kr > 0).sort((a, b) => b.kr - a.kr), total = rows.reduce((a, x) => a + x.kr, 0);
-    const tile = (v, l, c) => `<div class="bg-card border border-card rounded-xl p-3 text-center"><p class="text-2xl font-black ${c || 'text-white'}">${v}</p><p class="text-[11px] text-gray-400 leading-tight">${l}</p></div>`;
-    let h = `<div class="grid grid-cols-${total > 0 ? 3 : 2} gap-2">${tile(onP + '<span class="text-gray-500 text-base"> af ' + people.length + '</span>', 'Folk på sager i ugen')}${tile(onR + '<span class="text-gray-500 text-base"> af ' + machs.length + '</span>', 'Maskiner på sager i ugen')}${total > 0 ? tile('ca. ' + pqKr0(total) + ' kr.', freeDays + ' ledige dage koster', 'text-amber-300') : ''}</div>`;
-    if (total > 0) h += `<div class="bg-card border border-card rounded-2xl p-3 space-y-1.5"><p class="text-sm font-black text-white"><i class="fa-solid fa-coins text-amber-400 mr-1.5"></i>Det koster, når de står ledige</p>${rows.slice(0, 5).map(x => `<div class="flex items-center justify-between gap-2 text-sm"><span class="min-w-0 truncate text-gray-200"><i class="fa-solid ${x.k === 'u' ? 'fa-user' : 'fa-tractor'} text-gray-500 w-4 mr-1"></i>${esc(whSubName(x.k, x.id))} <span class="text-gray-500 text-xs">· ${x.n} ${x.n === 1 ? 'dag' : 'dage'}</span></span><b class="text-white shrink-0">${pqKr0(x.kr)} kr.</b></div>`).join('')}<p class="text-[10px] text-gray-500">Løn og faste udgifter pr. hverdag. Kunden-betalt diesel er ikke med.</p></div>`;
+/* ---- overblik: folk og maskiner på sager / ledige / hvad ledige dage koster (bruges i I dag, Uge og Kontor Overblik) ---- */
+function whIdleRate(k, id) {   // kr. pr. ledig hverdag, eller null hvis prisen ikke kan regnes
+    if (!priceOn() || !PQ.loaded) return null;
+    if (k === 'r') { const a = PQ.assets.find(x => x.resource_id === id); return a ? pqAssetCalc(a).idle : null; }
+    const pp = PQ.pp.find(x => x.user_id === id), p = pp && PQ.cp.find(c => c.id === pp.profile_id); return p ? pqCpCalc(p).paid * 7.4 : null;
+}
+function whSumData(mode, people, machs) {
+    const ds = whDayNow(), mon = fmtDate(addDays(mondayOf(parseDate(whToday())), WH.wk * 7));
+    const days = mode === 'week' ? Array.from({ length: 5 }, (_, i) => fmtDate(addDays(parseDate(mon), i))) : [ds];
+    people = people || whPeople(); machs = machs || whMachines();
+    const rows = [...people.map(p => ['u', p.id]), ...machs.map(m => ['r', m.id])].map(([k, id]) => {
+        const free = days.filter(d => !whAt(k, id, d)), rate = whIdleRate(k, id);
+        return { k, id, n: free.length, on: days.length - free.length, first: free[0] || days[0], kr: rate == null ? null : rate * free.length, projs: days.map(d => whAt(k, id, d)).filter(Boolean).map(b => b.project_id) };
+    });
+    const fr = rows.filter(r => r.n > 0), priced = fr.filter(r => r.kr != null);
+    return { mode, days, rows, onP: rows.filter(r => r.k === 'u' && r.on > 0).length, totP: people.length, onR: rows.filter(r => r.k === 'r' && r.on > 0).length, totR: machs.length,
+        freeDays: fr.reduce((a, r) => a + r.n, 0), total: priced.reduce((a, r) => a + r.kr, 0), missing: fr.filter(r => r.kr == null).length, pricedN: priced.length, show: priceOn() && PQ.loaded };
+}
+function whSummaryHtml(mode, people, machs) {
+    const D = whSumData(mode, people, machs), sfx = mode === 'week' ? ' i ugen' : '';
+    const tile = (f, v, l, sub, c) => `<button type="button" data-act="wh-ledige" data-m="${mode}" data-f="${f}" class="bg-card border border-card rounded-xl p-3 text-center w-full"><p class="text-2xl font-black ${c || 'text-white'}">${v}</p><p class="text-[11px] text-gray-300 leading-tight">${l}</p>${sub ? `<p class="text-[10px] ${/mangler/.test(sub) ? 'text-amber-300' : 'text-gray-500'} leading-tight mt-0.5">${sub}</p>` : ''}</button>`;
+    const nFree = D.rows.filter(r => r.n > 0).length;
+    const t3 = D.show && D.total > 0 ? tile('all', 'ca. ' + pqKr0(D.total) + ' kr.', 'Ledige dage koster' + sfx, D.missing ? 'Mangler pris på ' + D.missing + ' af ' + nFree + ' ledige' : 'Tryk for at se hvem') : tile('all', D.freeDays, D.freeDays === 1 ? 'Ledig dag' + sfx : 'Ledige dage' + sfx, D.show && D.missing ? 'Mangler pris på ' + D.missing : 'Tryk for at se hvem', D.freeDays ? 'text-emerald-400' : '');
+    return `<div class="grid grid-cols-3 gap-2">${tile('u', D.onP + '<span class="text-gray-500 text-base"> af ' + D.totP + '</span>', 'Folk på sager' + sfx, 'Tryk for at se')}${tile('r', D.onR + '<span class="text-gray-500 text-base"> af ' + D.totR + '</span>', 'Maskiner på sager' + sfx, 'Tryk for at se')}${t3}</div>`;
+}
+function whFreeSheetHtml(mode, f) {
+    const D = whSumData(mode), ttl = { u: 'Folk', r: 'Maskiner', all: 'Ledige' }[f], per = mode === 'week' ? 'denne uge (man–fre)' : whDName(whDayNow());
+    const rows = D.rows.filter(r => f === 'all' || r.k === f), fr = rows.filter(r => r.n > 0).sort((a, b) => (b.kr || 0) - (a.kr || 0) || whSubName(a.k, a.id).localeCompare(whSubName(b.k, b.id), 'da')), on = rows.filter(r => r.on > 0);
+    const rowH = r => { const sub = r.k === 'u' ? (((S.profiles || []).find(x => x.id === r.id) || {}).title || '') : (whRes(r.id) && whRes(r.id).driver_id ? 'Fører: ' + userName(whRes(r.id).driver_id) : '');
+        const cost = D.show ? (r.kr != null ? `<b class="text-amber-300 shrink-0">${pqKr0(r.kr)} kr.</b>` : `<span class="text-[10px] text-gray-500 shrink-0">pris mangler</span>`) : '';
+        return `<button type="button" data-act="wh-sheet" data-k="${r.k}" data-id="${esc(r.id)}" data-ds="${r.first}" class="w-full flex items-center gap-3 bg-gray-800 border border-gray-700 rounded-xl px-3 py-2.5 text-left"><i class="fa-solid ${r.k === 'u' ? 'fa-user' : 'fa-tractor'} text-gray-400 w-4 text-center"></i><span class="flex-1 min-w-0"><span class="block text-sm font-black text-white truncate">${esc(whSubName(r.k, r.id))}</span><span class="block text-[11px] text-gray-400 truncate">${esc(sub)}${sub ? ' · ' : ''}${r.n} ${r.n === 1 ? 'dag' : 'dage'} ledig${r.n === 1 ? '' : 'e'}</span></span>${cost}</button>`; };
+    const tot = fr.filter(r => r.kr != null).reduce((a, r) => a + r.kr, 0), miss = fr.filter(r => r.kr == null).length;
+    let h = `<div><h3 class="font-black text-white text-lg">${esc(ttl)} · ${esc(per)}</h3><p class="text-xs text-gray-400">Tryk på en for at sætte den på en sag.</p></div>`;
+    if (D.show && tot > 0) h += `<div class="rounded-xl p-3 bg-amber-950/40 border border-amber-700/50"><p class="text-lg font-black text-amber-300">ca. ${pqKr0(tot)} kr.</p><p class="text-[11px] text-gray-300">koster de ledige i løn og faste udgifter${miss ? '. Pris mangler på ' + miss + ' – tilføj lønprofil eller maskinpris under Fakturering → Varer og priser.' : '.'}</p></div>`;
+    h += `<div class="space-y-1.5"><p class="lbl !mb-0">Ledige (${fr.length})</p><div class="space-y-1.5 max-h-[40vh] overflow-y-auto">${fr.map(rowH).join('') || '<p class="text-sm text-gray-400">Ingen er ledige.</p>'}</div></div>`;
+    if (on.length) h += `<div class="space-y-1.5"><p class="lbl !mb-0">På sager (${on.length})</p><div class="space-y-1 max-h-[24vh] overflow-y-auto">${on.map(r => { const pn = [...new Set(r.projs)].map(id => (proj(id) || {}).name).filter(Boolean).join(', '); return `<p class="text-sm text-gray-300 truncate"><b class="text-white">${esc(whSubName(r.k, r.id))}</b> · ${esc(pn)}</p>`; }).join('')}</div></div>`;
     return h;
+}
+/* Kontor Overblik: Hvem er hvor i dag */
+function whOvRender() {
+    const el = $('wh-ov'); if (!el) return;
+    const on = hvhOn() && S.pcView === 'overview'; el.classList.toggle('hidden', !on); if (!on) return;
+    if (!WH.loaded) { el.innerHTML = '<p class="text-sm text-gray-400">Henter Hvem er hvor…</p>'; if (!WH.loading) { whLoad(); } return; }
+    if (priceOn() && !PQ.loaded) pqLoad().then(() => whOvRender());
+    const ds = whToday(), warns = whWarns(ds);
+    el.innerHTML = `<div class="flex items-center justify-between gap-3"><div><h3 class="font-black text-white text-lg"><i class="fa-solid fa-location-dot text-orange-400 mr-2"></i>Hvem er hvor</h3><p class="text-xs text-gray-400">I dag · ${esc(whDName(ds))}${warns.size ? ' · <span class="text-amber-300">' + warns.size + ' ' + (warns.size === 1 ? 'advarsel' : 'advarsler') + '</span>' : ''}</p></div><button type="button" onclick="switchPcView('hvh')" class="brand-orange text-white px-4 py-2.5 rounded-xl text-sm font-black">Åbn Hvem er hvor</button></div>${whSummaryHtml('day')}`;
 }
 function whWeekHtml() {
     const mon = fmtDate(addDays(mondayOf(parseDate(whToday())), WH.wk * 7)), days = Array.from({ length: 7 }, (_, i) => fmtDate(addDays(parseDate(mon), i))), today = whToday();
@@ -10577,7 +10618,7 @@ function whWeekHtml() {
     const nav = `<div class="flex items-center gap-2"><button type="button" data-act="wh-wk" data-n="-1" class="w-12 h-12 rounded-xl bg-gray-800 border border-gray-700 text-white"><i class="fa-solid fa-chevron-left"></i></button><button type="button" data-act="wh-wk" data-n="0" class="flex-1 h-12 rounded-xl bg-gray-800 border border-gray-700 text-white font-black text-sm">Uge ${whWeekNo(parseDate(mon))} · ${whShort(mon)} – ${whShort(days[6])}</button><button type="button" data-act="wh-wk" data-n="1" class="w-12 h-12 rounded-xl bg-gray-800 border border-gray-700 text-white"><i class="fa-solid fa-chevron-right"></i></button></div>`;
     const used = WH.cust.filter(c => (S.projects || []).some(p => p.customer_id === c.id));
     const flt = used.length ? `<select class="inp" onchange="WH.filter=this.value;whRender()"><option value="">Alle kunder</option>${used.map(c => `<option value="${esc(c.id)}" ${c.id === WH.filter ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : '';
-    return `<div class="space-y-3">${nav}${flt}${whWeekSummary(days, people, machs, free)}${whDockHtml()}<div class="overflow-x-auto rounded-2xl border border-card bg-card"><table class="w-full border-collapse" style="min-width:560px">${head}${body || '<tr><td colspan="8" class="p-6 text-center text-sm text-gray-400">Ingen folk eller maskiner at vise.</td></tr>'}</table></div>` +
+    return `<div class="space-y-3">${nav}${flt}${whSummaryHtml('week', people, machs)}${whDockHtml()}<div class="overflow-x-auto rounded-2xl border border-card bg-card"><table class="w-full border-collapse" style="min-width:560px">${head}${body || '<tr><td colspan="8" class="p-6 text-center text-sm text-gray-400">Ingen folk eller maskiner at vise.</td></tr>'}</table></div>` +
         `<p class="text-[11px] text-gray-500">Tryk på en dag for at flytte eller sætte på en sag. På pc kan du trække en farvet blok til en anden dag.</p>` +
         `</div>`;
 }
@@ -10620,6 +10661,7 @@ function whRender() {
     const vis = whRoot(), html = whHtml();
     roots.forEach(r => { r.innerHTML = r === vis ? html : ''; });
     if (WH.loaded && WH.view === 'map') setTimeout(whMapInit, 0);
+    try { whOvRender(); } catch (e) { /* ignore */ }
 }
 
 /* ---- flyt / tilføj ---- */
@@ -10813,6 +10855,7 @@ function whAct(act, d) {
         case 'wh-tog': { const k = d.k + ':' + d.id, s = WH.sheet.pick; if (s.has(k)) s.delete(k); else s.add(k); return shareBody(whSheetHtml()); }
         case 'wh-free': WH.sheet.proj = null; return whSave();
         case 'wh-save': return whSave();
+        case 'wh-ledige': return shareBody(whFreeSheetHtml(d.m, d.f));
         case 'wh-with': return whCommitMove(d.v === '1');
         case 'wh-newp': WH.mv = { k: '', id: '', proj: null, partner: null, name: '', cust: '', standalone: true }; return whNewSheet();
         case 'wh-newgo': return whNewGo();
@@ -11489,11 +11532,7 @@ function pqItemSrcHtml(x) {
 }
 const pqCostIn = x => pqItemAuto(x) ? `<p class="h-11 flex items-center justify-end text-sm font-black text-sky-300" title="Regnes ud fra kilden">${esc(String(pqCostOf(x)).replace('.', ','))}</p>` : `<input inputmode="decimal" class="inp !px-2 text-right" value="${esc(String(Number(x.cost)).replace('.', ','))}" onchange="pqItemSet('${esc(x.id)}','cost',this.value)">`;
 /* ledige dage koster penge (Hvem er hvor) */
-function whIdleCost(k, id) {
-    if (!priceOn() || !PQ.loaded) return 0;
-    if (k === 'r') { const a = PQ.assets.find(x => x.resource_id === id); return a ? pqAssetCalc(a).idle : 0; }
-    const pp = PQ.pp.find(x => x.user_id === id), p = pp && PQ.cp.find(c => c.id === pp.profile_id); return p ? pqCpCalc(p).paid * 7.4 : 0;
-}
+function whIdleCost(k, id) { const r = whIdleRate(k, id); return r == null ? 0 : r; }
 function pqAct(act, d) {
     switch (act) {
         case 'pq-new': return pqNew();
