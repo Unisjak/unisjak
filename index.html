@@ -2473,6 +2473,7 @@ async function startApp() {
     switchPcView('overview');
     cvReset(); cvInit().catch(() => {});
     try { mapDeepParse(); } catch (e) { /* ignore */ }
+    accReturn().catch(() => {});
     try { const q = new URLSearchParams(location.search), o = q.get('open'), tt = q.get('t'); if (o || tt) history.replaceState(null, '', location.pathname); if (o) setTimeout(() => pushOpen(o), 300); if (tt && /^[0-9a-f-]{36}$/i.test(tt)) setTimeout(() => cvDeep(tt), 600); } catch (e) { /* ignore */ }
 }
 
@@ -3267,7 +3268,8 @@ function teamHtml() {
     const box = 'bg-card border border-card rounded-2xl p-4 md:p-6 space-y-3';
     let h = pushBoxHtml(box);
     if (admin) h += `<div class="${box} md:col-span-2"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-image text-orange-500 mr-2"></i>Virksomhedslogo</h3>` +
-        logoBoxHtml(S.logo && S.logo.b64, 'logo-file', 'logo-del', 'Vises øverst på alle PDF\'er sammen med virksomhedsnavnet og teksten "Genereret af UniSjak.dk". PNG eller JPG.') + `</div>`;
+        logoBoxHtml(S.logo && S.logo.b64, 'logo-file', 'logo-del', 'Vises øverst på tilbud, fakturaer og rapporter sammen med virksomhedsnavnet. PNG eller JPG.') + `</div>`;
+    if (admin && invOn()) { h += `<div id="acc-card" class="${box} md:col-span-2">${accHtml()}</div>`; if (!ACC.loaded) accLoad(); }
     if (mgr) {
         if ((admin || loen) && !skovCo() && modOn('time')) h += `<div class="${box}"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-file-invoice-dollar text-orange-500 mr-2"></i>Løn &amp; fravær</h3>` +
             (S.payReady ? `<p class="text-xs text-gray-400">Registrér syg, ferie m.m. og hent godkendte timer som data til lønsystemet. Medarbejdernummer skrives på hver medarbejder nedenfor.</p><div class="grid grid-cols-1 gap-2">${loen ? '' : `<button data-act="open-absence" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-bold text-sm"><i class="fa-solid fa-umbrella-beach mr-1.5 text-orange-400"></i>Registrér fravær</button>`}<button data-act="open-payexp" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-file-arrow-down mr-1.5"></i>Løn-eksport</button></div>` : '<p class="text-xs text-amber-300 font-bold">Kør den nyeste unisjak_pro.sql i Supabase for at aktivere løn og fravær.</p>') + `</div>`;
@@ -3353,6 +3355,42 @@ function shareSubHtml(sp) {
 }
 const shareBody = h => { $('share-body').innerHTML = h; show('modal-share', true); };
 
+
+/* ---- REGNSKABSPROGRAM (e-conomic): forbind, og send faktura-kladde ---- */
+const ACC = { loaded: false, busy: false, connected: false, configured: true, name: '', no: '' };
+async function accCall(action, extra) {
+    const tok = (await sb.auth.getSession()).data.session.access_token;
+    const r = await fetch('/.netlify/functions/economic', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(Object.assign({ action }, extra || {})) });
+    let j = {}; try { j = await r.json(); } catch (e) { /* tomt svar */ } j.http = r.status; return j;
+}
+async function accLoad() { if (ACC.busy) return; ACC.busy = true; try { const j = await accCall('status'); if (j.ok) Object.assign(ACC, { connected: !!j.connected, configured: j.configured !== false, name: j.name || '', no: j.no || '' }); ACC.loaded = true; } catch (e) { /* ingen forbindelse */ } ACC.busy = false; accRender(); }
+function accHtml() {
+    const b = 'w-full py-3.5 rounded-xl font-black text-sm';
+    return `<h3 class="font-black text-white flex items-center"><i class="fa-solid fa-plug text-orange-500 mr-2"></i>Regnskabsprogram</h3>` + (!ACC.loaded ? '<p class="text-sm text-gray-400">Henter…</p>' : ACC.connected
+        ? `<div class="rounded-xl border border-emerald-700/50 bg-emerald-950/30 p-3"><p class="font-black text-emerald-300"><i class="fa-solid fa-circle-check mr-1.5"></i>Forbundet til e-conomic</p><p class="text-xs text-gray-300">${esc(ACC.name || 'Regnskab')}${ACC.no ? ' · aftale ' + esc(ACC.no) : ''}</p></div><p class="text-xs text-gray-400">På en faktura kan du nu trykke <b>Send til e-conomic</b>. Så ligger den som en kladde, som din bogholder godkender i e-conomic.</p><button type="button" onclick="accDisconnect()" class="${b} bg-gray-900 border border-gray-700 text-red-300">Afbryd forbindelsen</button>`
+        : `<p class="text-sm text-gray-300">Forbind UniSjak til e-conomic, så fakturaer kan sendes direkte som kladder. Du bliver sendt til e-conomic for at give tilladelse, og kommer tilbage hertil bagefter.</p>${ACC.configured ? '' : '<p class="text-xs text-amber-300">Forbindelsen er ikke sat op på serveren endnu.</p>'}<button type="button" onclick="accConnect()" class="${b} brand-orange text-white" ${ACC.configured ? '' : 'disabled'}><i class="fa-solid fa-link mr-1.5"></i>Forbind til e-conomic</button>`);
+}
+function accEnsure() { if (!ACC.loaded && !ACC.busy) setTimeout(accLoad, 0); return ''; }
+function accRender() { if (typeof FK !== 'undefined' && FK.cur && S.pcView === 'fak') { try { fkRender(); } catch (e) { /* */ } } const el = $('acc-card'); if (el) el.innerHTML = accHtml(); }
+async function accConnect() { const j = await accCall('connect_url'); if (!j.ok) return toast('Forbindelsen kunne ikke startes.', 'info'); location.href = j.url; }
+async function accDisconnect() { if (!confirm('Afbryd forbindelsen til e-conomic? Fakturaer, der allerede er sendt, ligger stadig i e-conomic.')) return; const j = await accCall('disconnect'); if (!j.ok) return toast('Kunne ikke afbryde.', 'info'); Object.assign(ACC, { connected: false, name: '', no: '' }); accRender(); toast('Forbindelsen er afbrudt.', 'ok'); }
+async function accReturn() {   // brugeren kommer tilbage fra e-conomic med ?econ=1&token=…
+    let t = null; try { t = sessionStorage.getItem('unisjak_econ_token'); sessionStorage.removeItem('unisjak_econ_token'); } catch (e) { /* */ }
+    if (!t || !isAdmin()) return;
+    const j = await accCall('save', { token: t });
+    if (j.ok) { Object.assign(ACC, { loaded: true, connected: true, name: j.name || '', no: j.no || '' }); toast('Forbundet til e-conomic.', 'ok'); } else toast('e-conomic afviste forbindelsen. Prøv igen.', 'info');
+    accRender();
+}
+async function accSendInvoice() {
+    const D = FK.cur; if (!D.customer_id) return toast('Vælg en kunde.', 'info');
+    if (!(await invSave(true))) return;
+    if (D.ext_ref) return toast('Fakturaen er allerede sendt til e-conomic (kladde ' + D.ext_ref + ').', 'info');
+    const j = await accCall('send_invoice', { invoice_id: D.id });
+    const msg = { notconnected: 'Forbind først til e-conomic under Hold & Indstillinger.', nocustomer: 'Kunden findes ikke i e-conomic. Skriv kundens kundenummer fra e-conomic på kunden i UniSjak, eller sørg for, at CVR-nummeret er ens begge steder.', setup: 'Kunden mangler betalingsbetingelser, momszone eller layout i e-conomic. Ret det dér, og prøv igen.', rejected: 'e-conomic afviste fakturaen. Tjek kunde og linjer, og prøv igen.', customer: 'Kunden blev ikke fundet.', nolines: 'Fakturaen har ingen linjer.', forbidden: 'Du har ikke adgang til at sende fakturaer.', already: 'Fakturaen er allerede sendt.' };
+    if (!j.ok) return toast(msg[j.error] || 'Kunne ikke sende til e-conomic. Prøv igen om lidt.', 'info');
+    D.ext_ref = j.ref; D.ext_sent_at = new Date().toISOString(); fkRender(); toast('Sendt til e-conomic som kladde ' + j.ref + '.', 'ok');
+}
+(function () { try { const q = new URLSearchParams(location.search); if (q.get('econ') && q.get('token')) { sessionStorage.setItem('unisjak_econ_token', q.get('token')); history.replaceState(null, '', location.pathname); } } catch (e) { /* */ } })();
 /* ---- lille generisk dialog + kopiér ---- */
 function uiModal(title, html) {
     let m = document.getElementById('ui-modal');
@@ -3365,7 +3403,7 @@ async function uiCopy(id) { const el = $(id); if (!el) return; try { await navig
 
 /* ---- HJÆLP: søg i vejledninger ---- */
 const HELP = [
-    { t: 'Forbind til regnskabsprogram', k: 'regnskab regnskabsprogram regnskabssystem e-conomic economic dinero navision business central visma billy integration forbindelse eksport fil csv faktura fakturering', b: '<p>UniSjak har ikke en direkte forbindelse til regnskabsprogrammer endnu. I stedet henter du en <b>fil</b>, som dit regnskabsprogram kan læse. Regnskabsprogrammet laver selve fakturaen.</p><ol><li>Åbn <b>Fakturering</b> og vælg <b>Ny fakturakladde</b> på den sag, der skal faktureres.</li><li>Vælg kunde og periode. Timer og materialer fra sagen kommer automatisk ind som linjer.</li><li>Ret linjerne, hvis noget skal ændres, og tryk <b>Fil til regnskab</b>.</li><li>Importér filen i regnskabsprogrammet. Spørg din bogholder, hvilket format det skal have.</li></ol><p>Skal der laves en direkte forbindelse til jeres program, så skriv til os. Vi kigger på det.</p>' },
+    { t: 'Forbind til regnskabsprogram', k: 'regnskab regnskabsprogram regnskabssystem e-conomic economic dinero navision business central visma billy integration forbindelse eksport fil csv faktura fakturering', b: '<p><b>e-conomic:</b> Under <b>Hold &amp; Indstillinger › Regnskabsprogram</b> trykker du <b>Forbind til e-conomic</b> og giver tilladelse. Bagefter har fakturaen en knap, <b>Send til e-conomic</b>, som lægger den som kladde i e-conomic. Din bogholder godkender den dér. Kunden findes via kundenummer (på kunden i UniSjak) eller CVR-nummer.</p><p><b>Andre regnskabsprogrammer:</b> Her henter du en <b>fil</b>, som programmet kan læse. Regnskabsprogrammet laver selve fakturaen.</p><ol><li>Åbn <b>Fakturering</b> og vælg <b>Ny fakturakladde</b> på den sag, der skal faktureres.</li><li>Vælg kunde og periode. Timer og materialer fra sagen kommer automatisk ind som linjer.</li><li>Ret linjerne, hvis noget skal ændres, og tryk <b>Fil til regnskab</b>.</li><li>Importér filen i regnskabsprogrammet. Spørg din bogholder, hvilket format det skal have.</li></ol><p>Mangler dit program en direkte forbindelse, så skriv til os.</p>' },
     { t: 'Se fakturaen, før du sender den', k: 'faktura vis faktura pdf forhåndsvis udskriv', b: '<p>Under Fakturering kan du trykke <b>Vis faktura</b>. Så åbner UniSjak fakturaen som en pdf, med dit logo og dine firmaoplysninger. Derfra kan du hente den eller printe den.</p>' },
     { t: 'Hent kunder ind fra dit regnskabsprogram', k: 'kunder import importér kundeliste excel csv regnskab e-conomic kartotek', b: '<ol><li>Hent kundelisten ud af dit regnskabsprogram som Excel eller CSV.</li><li>Åbn <b>Kunder</b> og vælg <b>Importér</b>.</li><li>Vælg filen, eller kopiér fra Excel og indsæt i feltet.</li><li>Tjek, at kolonnerne passer, og gennemfør importen.</li></ol>' },
     { t: 'Hent timer til løn', k: 'løn lønsystem danløn timer eksport fil løneksport uge godkend', b: '<p>Under <b>Fakturering</b> finder du <b>Timer til løn og fakturering</b>. Vælg perioden og hent timerne som fil. Godkendte dage er låst, så få timerne godkendt først.</p>' },
@@ -4136,6 +4174,7 @@ function saAcctHtml() {
         (sig.length ? `<div class="flex flex-wrap gap-1.5">${sig.map(s => saChip(s[2], s[1])).join('')}</div>` : '') +
         `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="sa-compose" data-acct="${a.id}" class="brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-envelope mr-1.5"></i>Skriv mail</button>` +
         (a.company_id ? `<button type="button" data-act="sa-cust" class="bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-sliders mr-1.5"></i>Indstillinger</button>` : `<button type="button" data-act="sa-make-customer" class="bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-building mr-1.5"></i>Opret som kunde</button>`) + `</div>` +
+        (a.company_id ? `<button type="button" data-act="sa-admmail" class="w-full bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-at mr-1.5"></i>Skift admins e-mail</button>` : '') +
         (a.company_id ? `<button type="button" data-act="sa-invlink" class="w-full bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-link mr-1.5"></i>Opsætningslink (log ind som kunden)</button>` : '') +
         (a.company_id ? `<button type="button" data-act="sa-map" class="w-full bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-map mr-1.5"></i>Byggepladskort</button>` : '') +
         `<div><span class="lbl">Fase</span><div class="flex flex-wrap gap-1.5">${stageBtns}</div></div>`;
@@ -4291,6 +4330,20 @@ const saEmailOk = e => /^[^@\s<>",;]+@[^@\s<>",;]+\.[^@\s<>",;]+$/.test(e);
 async function saGo(view, extra) { Object.assign(S.sa, { view }, extra || {}); saRender(); }
 async function saOpenAcct(id) { S.sa.sel = id; S.sa.acct = null; S.sa.tab = 'kunder'; S.sa.view = 'acct'; saRender(); await saLoadAcct(); saRender(); window.scrollTo(0, 0); }
 async function saOpenThread(id) { S.sa.files = []; S.sa.selThread = id; S.sa.tab = 'indbakke'; S.sa.msgs = []; S.sa.view = 'thread'; saRender(); await saLoadThread(); saRender(); window.scrollTo(0, 0); }
+async function saFn(body) { const tok = (await sb.auth.getSession()).data.session.access_token; const r = await fetch('/.netlify/functions/sa-admin-email', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(body) }); let j = {}; try { j = await r.json(); } catch (e) { /* */ } j.http = r.status; return j; }
+async function saAdminMail(cid, name) {
+    const j = await saFn({ company_id: cid });
+    if (j.error === 'noadmin') return toast('Ingen har oprettet login endnu. Brug opsætningslinket først.', 'info');
+    if (!j.ok) return toast('Kunne ikke hente admin.', 'info');
+    uiModal('Admins e-mail – ' + name, `<p class="text-sm text-gray-300">Første admin: <b>${esc(j.name || '')}</b><br>Nuværende e-mail: <b>${esc(j.email)}</b></p><input id="sa-newmail" type="email" class="inp" placeholder="Ny e-mail" autocomplete="off"><button type="button" onclick="saAdminMailSave('${cid}')" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm">Skift e-mail</button><p class="text-[11px] text-gray-400">Ændres med det samme, og adgangskoden er den samme. Der sendes ingen mail.</p>`);
+}
+async function saAdminMailSave(cid) {
+    const v = String(($('sa-newmail') || {}).value || '').trim().toLowerCase(); if (!saEmailOk(v)) return toast('Skriv en gyldig e-mail.', 'info');
+    const j = await saFn({ company_id: cid, email: v });
+    if (j.error === 'exists') return toast('E-mailen bruges allerede af en anden bruger.', 'info');
+    if (!j.ok) return toast('E-mailen kunne ikke skiftes.', 'info');
+    saAudit('admin-e-mail skiftet', cid, { email: v }); uiClose(); toast('E-mailen er skiftet til ' + v + '.', 'ok');
+}
 async function saInvLink(cid, name, email) {   // opsætningslink: kunden er oprettet uden mail, så Morten kan logge ind og sætte alt op først
     const r = await sb.rpc('sa_open_invite', { p_company: cid }); if (r.error) return fail(r.error);
     if (!r.data) return toast('Invitationen er allerede brugt – kunden har en login.', 'info');
@@ -4762,6 +4815,7 @@ async function saAct(act, el) {
         case 'sa-cust': { const a = S.sa.list.find(x => x.id === S.sa.sel); if (a) await saLoadCompany(a.company_id); S.sa.al = null; saGo('cust'); saLoadAllow(); return saLoadLogo(); }
         case 'sa-logo-del': return saLogoDel();
         case 'sa-create': return saCreate();
+        case 'sa-admmail': { const a = S.sa.list.find(x => x.id === S.sa.sel); if (a && a.company_id) return saAdminMail(a.company_id, a.name); return; }
         case 'sa-invlink': { const a = S.sa.list.find(x => x.id === S.sa.sel); if (a && a.company_id) return saInvLink(a.company_id, a.name, ''); return; }
         case 'sa-save': return saSave();
         case 'sa-del-company': return saDeleteCompany();
@@ -11070,6 +11124,7 @@ function invEditHtml() {
         `<div><label class="lbl">Note til regnskab (valgfri)</label><textarea class="inp" rows="2" maxlength="2000" onchange="invSet('note', this.value)">${esc(D.note || '')}</textarea></div>` +
         `<button type="button" data-act="inv-save" class="w-full brand-orange text-white py-4 rounded-xl text-base font-black"><i class="fa-solid fa-floppy-disk mr-2"></i>Gem kladde</button>` +
         (D.lines.length ? `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="inv-csv" class="bg-emerald-700 text-white py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-file-csv mr-1.5"></i>Fil til regnskab</button><button type="button" data-act="inv-pdf" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-eye mr-1.5"></i>Vis faktura</button></div>` : '') +
+        (D.lines.length && (isAdmin() || (S.profile && S.profile.role === 'projektchef')) ? accEnsure() + (ACC.connected ? (D.ext_ref ? `<p class="text-xs text-emerald-300 text-center"><i class="fa-solid fa-circle-check mr-1"></i>Sendt til e-conomic som kladde ${esc(D.ext_ref)}</p>` : `<button type="button" onclick="accSendInvoice()" class="w-full bg-sky-700 text-white py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-paper-plane mr-1.5"></i>Send til e-conomic</button>`) : '') : '') +
         (D.id ? `<div class="grid grid-cols-2 gap-2">${D.status === 'kladde' ? `<button type="button" data-act="inv-state" data-s="klar" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-sm font-bold">Markér klar</button>` : `<button type="button" data-act="inv-state" data-s="kladde" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-sm font-bold">Tilbage til kladde</button>`}<button type="button" data-act="inv-del" class="text-red-300 text-sm font-bold py-3">Slet kladde</button></div>` : '') + `</div>`;
 }
 function invSet(k, v) { FK.cur[k] = v; if (k === 'invoice_date') { invDue(); fkRender(); } }
