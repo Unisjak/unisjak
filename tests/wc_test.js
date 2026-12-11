@@ -21,5 +21,13 @@ const o=await p.evaluate(async()=>{
  S.session={user:{id:'e1'}}; WC.rows=[{id:'c1',user_id:'e1',d_from:fmtDate(new Date()),sag_name:'E45 Kolding',sag_address:'Haderslevvej',sag_lat:55.49,sag_lng:9.47,meet_time:'07:00',task:'Dræn',contact_phone:'11223344',contact_name:'Torben',project_id:'p1',ack_at:null}];
  wcShowMine(); const m=document.getElementById('ui-modal').innerText; r.kort=m.includes('E45 Kolding')&&m.includes('Dræn')&&m.includes('Forstået');
  r.links=!!document.querySelector('#ui-modal a[href^="tel:"]')&&!!document.querySelector('#ui-modal a[href*="google.com/maps"]');
+ // ret + bilag
+ S.session={user:{id:'u1'}}; let upd=null, rem=null, upl=0;
+ WC.rows=[{id:'c1',user_id:'e1',project_id:'p1',d_from:'2026-12-14',meet_time:'07:00',sag_name:'E45',created_by:'u1',created_at:new Date().toISOString(),ack_at:'x',files:[{path:'c1/c1/a.pdf',name:'a.pdf',type:'application/pdf'},{path:'c1/c1/b.pdf',name:'b.pdf',type:'application/pdf'}]}];
+ sb.from=t=>({update:o=>{upd=o;return {eq:()=>({select:()=>({single:async()=>({data:{id:'c1',user_id:'e1',...o}})})})}},select:()=>({order:()=>({limit:async()=>({data:WC.rows})})})});
+ sb.storage={from:()=>({remove:async p=>{rem=p;return {}},upload:async()=>{upl++;return {}}})};
+ wcNew(null,'c1'); r.retFyldt=document.getElementById('wc-time').value==='07:00'&&document.querySelectorAll('#wc-keep button').length===2;
+ WCF.keep.splice(1,1); wcKeepRender(); document.getElementById('wc-task').value='Ny opgave'; await wcSend();
+ r.retGemt=upd&&upd.task==='Ny opgave'&&upd.ack_at===null&&!!upd.edited_at&&upd.files.length===1&&rem&&rem[0]==='c1/c1/b.pdf';
  return r});
 console.log(JSON.stringify(o),errs);await b.close()})()

@@ -5802,9 +5802,10 @@ function wcCardHtml(c) {
     const dest = c.sag_lat != null ? c.sag_lat + ',' + c.sag_lng : (c.sag_address || '');
     const row = (ic, t, v) => v ? `<div class="flex gap-3"><i class="fa-solid ${ic} text-orange-400 mt-1 w-4 text-center"></i><div class="min-w-0"><p class="text-[11px] font-black text-gray-400">${t}</p><p class="text-sm text-gray-100 whitespace-pre-wrap break-words">${v}</p></div></div>` : '';
     return `<div class="bg-gray-900/80 border ${c.ack_at ? 'border-gray-800' : 'border-orange-500/60'} rounded-2xl p-4 space-y-3">
-        <div><p class="font-black text-white text-lg leading-tight">${esc(c.sag_name || 'Ny sag')}</p><p class="text-sm text-orange-300 font-bold">${esc(wcDay(c.d_from))}${c.meet_time ? ' kl. ' + esc(c.meet_time) : ''}</p></div>
+        <div><p class="font-black text-white text-lg leading-tight">${esc(c.sag_name || 'Ny sag')}</p><p class="text-sm text-orange-300 font-bold">${esc(wcDay(c.d_from))}${c.meet_time ? ' kl. ' + esc(c.meet_time) : ''}</p>${c.edited_at ? '<p class="text-[11px] font-black text-amber-300">Ændret – tjek igen</p>' : ''}</div>
         ${row('fa-location-dot', 'Adresse', esc(c.sag_address || ''))}${row('fa-flag', 'Mød op', esc(c.meet_place || ''))}${row('fa-list-check', 'Du skal', esc(c.task || ''))}${row('fa-people-group', 'Sammen med', esc(c.with_text || ''))}${row('fa-toolbox', 'Medbring', esc(c.bring || ''))}
         ${c.contact_name || c.contact_phone ? row('fa-phone', 'Kontakt', esc(c.contact_name || '')) : ''}
+        ${(c.files || []).length ? `<div class="space-y-1"><p class="text-[11px] font-black text-gray-400">Bilag</p>${c.files.map((f, i) => `<button type="button" data-act="wc-file" data-id="${esc(c.id)}" data-i="${i}" class="w-full text-left bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white truncate"><i class="fa-solid ${/pdf/.test(f.type || '') ? 'fa-file-pdf' : 'fa-image'} text-orange-400 mr-2"></i>${esc(f.name)}</button>`).join('')}</div>` : ''}
         <div class="grid grid-cols-2 gap-2">${dest ? `<a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}" target="_blank" rel="noopener" class="text-center bg-gray-800 border border-gray-700 text-white py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-route mr-1.5"></i>Rute</a>` : ''}${c.contact_phone ? `<a href="tel:${esc(String(c.contact_phone).replace(/[^\d+]/g, ''))}" class="text-center bg-gray-800 border border-gray-700 text-white py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-phone mr-1.5"></i>Ring</a>` : ''}${c.project_id && proj(c.project_id) ? `<button type="button" data-act="wc-sag" data-id="${esc(c.project_id)}" class="bg-gray-800 border border-gray-700 text-white py-3 rounded-xl font-black text-sm">Åbn sagen</button>` : ''}</div>
         ${c.ack_at ? '<p class="text-xs font-bold text-emerald-400"><i class="fa-solid fa-check mr-1"></i>Du har kvitteret</p>' : `<button type="button" data-act="wc-ack" data-id="${esc(c.id)}" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm">Forstået</button>`}</div>`;
 }
@@ -5816,45 +5817,90 @@ async function wcAck(id) {
     const r = await sb.rpc('wc_ack', { p_id: id }); if (r.error) return fail(r.error);
     const c = WC.rows.find(x => x.id === id); if (c) c.ack_at = new Date().toISOString(); await wcLoad(); wcShowMine(); toast('Tak – din leder kan se, at du har set det.', 'ok');
 }
-function wcNew(uid) {
+let WCF = { editId: null, keep: [], files: [] };
+function wcNew(uid, editId) {
     if (!isManager()) return;
-    const me = S.profile || {}, tom = fmtDate(addDays(new Date(), 1));
+    const ed = editId ? WC.rows.find(x => x.id === editId) : null, me = S.profile || {}, tom = fmtDate(addDays(new Date(), 1));
+    WCF = { editId: ed ? ed.id : null, keep: ed ? (ed.files || []).slice() : [], files: [] };
     const people = S.profiles.filter(p => p.active !== false && !p.is_draft && !p.is_superadmin && p.role !== 'gaest');
-    uiModal('Send arbejdskort', `<div class="space-y-3">
-        <div><label class="lbl">${esc(cap1(placeW()))}</label><select id="wc-proj" class="inp">${activeProjects().map(p => `<option value="${esc(p.id)}" ${p.id === S.currentProject ? 'selected' : ''}>${esc(projLabel(p))}</option>`).join('')}</select></div>
-        <div><span class="lbl">Hvem</span><div class="space-y-1 max-h-36 overflow-y-auto">${people.map(p => `<label class="flex items-center gap-3 rounded-xl p-2.5 border border-gray-800 bg-gray-900/80"><input type="checkbox" class="wc-who w-5 h-5" value="${esc(p.id)}" ${p.id === uid ? 'checked' : ''}><span class="text-sm font-bold text-white">${esc(p.full_name || '')}</span></label>`).join('')}</div></div>
-        <div class="grid grid-cols-2 gap-2"><div><label class="lbl">Første dag</label><input type="date" id="wc-date" class="inp" value="${esc(tom)}"></div><div><label class="lbl">Mødetid</label><input type="time" id="wc-time" class="inp" value="07:00"></div></div>
-        <div><label class="lbl">Mødested (fx container ved rundkørslen)</label><input id="wc-place" class="inp" maxlength="300"></div>
-        <div><label class="lbl">Hvad skal laves?</label><textarea id="wc-task" rows="4" class="inp" maxlength="4000" placeholder="Fx: Nedlægning af drænrør strækning 2, ca. 120 m"></textarea></div>
-        <div><label class="lbl">Sammen med</label><input id="wc-with" class="inp" maxlength="500" placeholder="Fx Jan og Mette"></div>
-        <div><label class="lbl">Medbring / regler</label><textarea id="wc-bring" rows="2" class="inp" maxlength="1500" placeholder="Fx sikkerhedssko, hjelm, Safe-Job"></textarea></div>
-        <div class="grid grid-cols-2 gap-2"><div><label class="lbl">Kontaktperson</label><input id="wc-cn" class="inp" maxlength="120" value="${esc(me.full_name || '')}"></div><div><label class="lbl">Kontakt-telefon</label><input id="wc-cp" type="tel" class="inp" maxlength="40" value="${esc(me.phone || '')}"></div></div>
-        <button type="button" data-act="wc-send" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm">Send arbejdskort</button>
+    const pj = ed && ed.project_id ? ed.project_id : S.currentProject;
+    uiModal(ed ? 'Ret arbejdskort' : 'Send arbejdskort', `<div class="space-y-3">
+        <div><label class="lbl">${esc(cap1(placeW()))}</label><select id="wc-proj" class="inp">${activeProjects().map(p => `<option value="${esc(p.id)}" ${p.id === pj ? 'selected' : ''}>${esc(projLabel(p))}</option>`).join('')}</select></div>
+        ${ed ? `<p class="text-sm font-bold text-white">${esc(userName(ed.user_id))}</p>` : `<div><span class="lbl">Hvem</span><div class="space-y-1 max-h-36 overflow-y-auto">${people.map(p => `<label class="flex items-center gap-3 rounded-xl p-2.5 border border-gray-800 bg-gray-900/80"><input type="checkbox" class="wc-who w-5 h-5" value="${esc(p.id)}" ${p.id === uid ? 'checked' : ''}><span class="text-sm font-bold text-white">${esc(p.full_name || '')}</span></label>`).join('')}</div></div>`}
+        <div class="grid grid-cols-2 gap-2"><div><label class="lbl">Første dag</label><input type="date" id="wc-date" class="inp" value="${esc(ed ? ed.d_from : tom)}"></div><div><label class="lbl">Mødetid</label><input type="time" id="wc-time" class="inp" value="${esc(ed ? ed.meet_time || '' : '07:00')}"></div></div>
+        <div><label class="lbl">Mødested (fx container ved rundkørslen)</label><input id="wc-place" class="inp" maxlength="300" value="${esc(ed ? ed.meet_place || '' : '')}"></div>
+        <div><label class="lbl">Hvad skal laves?</label><textarea id="wc-task" rows="4" class="inp" maxlength="4000" placeholder="Fx: Nedlægning af drænrør strækning 2, ca. 120 m">${esc(ed ? ed.task || '' : '')}</textarea></div>
+        <div><label class="lbl">Sammen med</label><input id="wc-with" class="inp" maxlength="500" placeholder="Fx Jan og Mette" value="${esc(ed ? ed.with_text || '' : '')}"></div>
+        <div><label class="lbl">Medbring / regler</label><textarea id="wc-bring" rows="2" class="inp" maxlength="1500" placeholder="Fx sikkerhedssko, hjelm, Safe-Job">${esc(ed ? ed.bring || '' : '')}</textarea></div>
+        <div class="grid grid-cols-2 gap-2"><div><label class="lbl">Kontaktperson</label><input id="wc-cn" class="inp" maxlength="120" value="${esc(ed ? ed.contact_name || '' : me.full_name || '')}"></div><div><label class="lbl">Kontakt-telefon</label><input id="wc-cp" type="tel" class="inp" maxlength="40" value="${esc(ed ? ed.contact_phone || '' : me.phone || '')}"></div></div>
+        <div><label class="lbl">Vedhæft tegning, PDF eller billede (højst 5, 10 MB pr. fil)</label><div id="wc-keep" class="space-y-1 mb-1"></div><input type="file" id="wc-files" multiple accept="application/pdf,image/*" class="inp" onchange="wcPick(this)"><div id="wc-picked" class="text-xs text-gray-300 mt-1"></div></div>
+        <button type="button" data-act="wc-send" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm">${ed ? 'Gem ændringer' : 'Send arbejdskort'}</button>
         <div id="wc-out"></div>${wcSentHtml()}</div>`);
+    wcKeepRender();
+}
+function wcKeepRender() { const k = $('wc-keep'); if (k) k.innerHTML = WCF.keep.map((f, i) => `<div class="flex items-center justify-between bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs text-gray-200"><span class="truncate">${esc(f.name)}</span><button type="button" data-act="wc-keep-del" data-i="${i}" class="text-red-400 font-black ml-3">Fjern</button></div>`).join(''); const p = $('wc-picked'); if (p) p.textContent = WCF.files.length ? 'Nye filer: ' + WCF.files.map(f => f.name).join(', ') : ''; }
+function wcPick(inp) {
+    const fl = [...(inp.files || [])]; const bad = fl.filter(f => f.size > 10 * 1048576 && !/^image\//.test(f.type));
+    if (bad.length) toast('Filen "' + bad[0].name + '" er over 10 MB og er ikke med.');
+    WCF.files = fl.filter(f => !bad.includes(f)).slice(0, Math.max(0, 5 - WCF.keep.length)); if (fl.length > WCF.files.length + bad.length) toast('Højst 5 filer pr. arbejdskort.'); wcKeepRender();
 }
 function wcSentHtml() {
     const rows = WC.rows.filter(c => c.created_by === myId() || isAdmin()).slice().sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 8);
-    return rows.length ? `<div class="pt-2 border-t border-gray-800"><p class="text-xs font-black text-gray-400 mb-1">Sendt for nylig</p>${rows.map(c => `<p class="text-xs text-gray-300">${esc(userName(c.user_id))} · ${esc(c.sag_name)} · ${esc(c.d_from)} · ${c.ack_at ? '<span class="text-emerald-400 font-bold">læst ✓</span>' : '<span class="text-amber-300 font-bold">ikke læst</span>'}</p>`).join('')}</div>` : '';
+    return rows.length ? `<div class="pt-2 border-t border-gray-800 space-y-1"><p class="text-xs font-black text-gray-400">Sendt for nylig</p>${rows.map(c => `<div class="flex items-center justify-between gap-2 text-xs text-gray-300"><span class="min-w-0 truncate">${esc(userName(c.user_id))} · ${esc(c.sag_name)} · ${esc(c.d_from)} · ${c.ack_at ? '<span class="text-emerald-400 font-bold">læst ✓</span>' : '<span class="text-amber-300 font-bold">ikke læst</span>'}</span><span class="shrink-0 flex gap-3"><button type="button" data-act="wc-edit" data-id="${esc(c.id)}" class="text-orange-400 font-black">Ret</button><button type="button" data-act="wc-del" data-id="${esc(c.id)}" class="text-red-400 font-black">Slet</button></span></div>`).join('')}</div>` : '';
 }
 function wcSmsHref(phone, body) { const n = String(phone || '').replace(/[^\d+]/g, ''), ios = /iPhone|iPad|iPod/i.test(navigator.userAgent); return 'sms:' + n + (ios ? '&' : '?') + 'body=' + encodeURIComponent(body); }
-async function wcSend() {
-    const v = id => (($(id) || {}).value || '').trim(), pid = v('wc-proj'), p = proj(pid), who = [...document.querySelectorAll('.wc-who:checked')].map(x => x.value);
-    if (!p) return toast('Vælg ' + placeW() + '.'); if (!who.length) return toast('Vælg mindst én medarbejder.'); if (!v('wc-date')) return toast('Vælg første dag.');
-    const out = $('wc-out'); out.innerHTML = '<p class="text-sm text-gray-300">Sender…</p>';
-    const names = who.map(u => userName(u)), made = [];
-    for (const u of who) {
-        const others = names.filter(n => n !== userName(u)).join(', '), withT = [v('wc-with'), others].filter(Boolean).join(', ');
-        const row = { company_id: S.profile.company_id, project_id: pid, user_id: u, sag_name: projLabel(p), sag_address: p.address || null, sag_lat: p.lat, sag_lng: p.lng, d_from: v('wc-date'), meet_time: v('wc-time') || null, meet_place: v('wc-place') || null, task: v('wc-task') || null, contact_name: v('wc-cn') || null, contact_phone: v('wc-cp') || null, with_text: withT || null, bring: v('wc-bring') || null };
-        const r = await sb.from('work_cards').insert(row).select().single(); if (r.error) { out.innerHTML = ''; return fail(r.error); }
-        made.push(r.data);
-        if (!S.members.some(m => m.project_id === pid && m.user_id === u)) { const m = await sb.from('project_members').insert({ project_id: pid, user_id: u, company_id: S.profile.company_id }).select().single(); if (!m.error) mergeRow(S.members, m.data); }
+async function wcUpload(cid, cardId) {
+    const out = [];
+    for (const f of WCF.files) {
+        let blob = f, ct = f.type || 'application/pdf', nm = f.name;
+        if (/^image\//.test(ct)) { try { blob = await compressImage(f, 2000, 0.85); ct = 'image/jpeg'; nm = nm.replace(/\.[^.]+$/, '') + '.jpg'; } catch (e) { /* send original */ } }
+        const path = cid + '/' + cardId + '/' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + Math.random().toString(16).slice(2)) + '-' + safeName(nm).slice(0, 60);
+        const up = await sb.storage.from('work-card-files').upload(path, blob, { contentType: ct, upsert: false }); if (up.error) throw up.error;
+        out.push({ path, name: nm, type: ct, size: blob.size || 0 });
     }
+    return out;
+}
+async function wcSend() {
+    const v = id => (($(id) || {}).value || '').trim(), pid = v('wc-proj'), p = proj(pid), edit = WCF.editId, who = edit ? [] : [...document.querySelectorAll('.wc-who:checked')].map(x => x.value);
+    if (!p) return toast('Vælg ' + placeW() + '.'); if (!edit && !who.length) return toast('Vælg mindst én medarbejder.'); if (!v('wc-date')) return toast('Vælg første dag.');
+    const out = $('wc-out'), cid = S.profile.company_id; out.innerHTML = '<p class="text-sm text-gray-300">Sender…</p>';
+    const base = { project_id: pid, sag_name: projLabel(p), sag_address: p.address || null, sag_lat: p.lat, sag_lng: p.lng, d_from: v('wc-date'), meet_time: v('wc-time') || null, meet_place: v('wc-place') || null, task: v('wc-task') || null, contact_name: v('wc-cn') || null, contact_phone: v('wc-cp') || null, bring: v('wc-bring') || null };
+    const made = [];
+    try {
+        if (edit) {
+            const old = WC.rows.find(x => x.id === edit); if (!old) return;
+            const added = await wcUpload(cid, edit), files = WCF.keep.concat(added), gone = (old.files || []).filter(f => !WCF.keep.some(k => k.path === f.path)).map(f => f.path);
+            const r = await sb.from('work_cards').update(Object.assign(base, { with_text: v('wc-with') || null, files, edited_at: new Date().toISOString(), ack_at: null })).eq('id', edit).select().single(); if (r.error) throw r.error;
+            if (gone.length) await sb.storage.from('work-card-files').remove(gone);
+            made.push(r.data);
+        } else {
+            const names = who.map(u => userName(u));
+            for (const u of who) {
+                const id = crypto.randomUUID ? crypto.randomUUID() : null, others = names.filter(n => n !== userName(u)).join(', '), files = await wcUpload(cid, id || 'x');
+                const row = Object.assign({}, base, { company_id: cid, user_id: u, with_text: [v('wc-with'), others].filter(Boolean).join(', ') || null, files }); if (id) row.id = id;
+                const r = await sb.from('work_cards').insert(row).select().single(); if (r.error) throw r.error; made.push(r.data);
+                if (!S.members.some(m => m.project_id === pid && m.user_id === u)) { const m = await sb.from('project_members').insert({ project_id: pid, user_id: u, company_id: cid }).select().single(); if (!m.error) mergeRow(S.members, m.data); }
+            }
+        }
+    } catch (e) { out.innerHTML = ''; return fail(e); }
     await wcLoad();
-    out.innerHTML = `<p class="text-sm font-bold text-emerald-300">Arbejdskort sendt til ${made.length} ${made.length === 1 ? 'medarbejder' : 'medarbejdere'}. Medarbejderne er også givet adgang til ${esc(placeW())}en. Giv dem besked på SMS:</p><div class="space-y-2 mt-2">` + made.map(c => {
+    out.innerHTML = `<p class="text-sm font-bold text-emerald-300">${edit ? 'Arbejdskortet er rettet og står igen som ulæst hos medarbejderen.' : 'Arbejdskort sendt til ' + made.length + (made.length === 1 ? ' medarbejder' : ' medarbejdere') + '. De er også givet adgang til ' + esc(placeW()) + 'en.'} Giv besked på SMS:</p><div class="space-y-2 mt-2">` + made.map(c => {
         const prof = S.profiles.find(x => x.id === c.user_id) || {}, fn = String(prof.full_name || '').split(' ')[0], when = wcDay(c.d_from) + (c.meet_time ? ' kl. ' + c.meet_time : '');
-        const body = `Hej ${fn}! Du skal starte på ${c.sag_name} ${when}.${c.sag_address ? ' Adresse: ' + c.sag_address + '.' : ''} Se dit arbejdskort i UniSjak: ${location.origin}`;
+        const body = edit ? `Hej ${fn}! Dit arbejdskort for ${c.sag_name} er ændret (${when}). Tjek det i UniSjak: ${location.origin}` : `Hej ${fn}! Du skal starte på ${c.sag_name} ${when}.${c.sag_address ? ' Adresse: ' + c.sag_address + '.' : ''} Se dit arbejdskort i UniSjak: ${location.origin}`;
         return `<a href="${esc(wcSmsHref(prof.phone, body))}" class="block text-center bg-emerald-700 text-white py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-comment-sms mr-1.5"></i>SMS til ${esc(prof.full_name || '')}${prof.phone ? '' : ' (vælg nummer)'}</a>`;
     }).join('') + '</div>';
+}
+async function wcDelete(id) {
+    const c = WC.rows.find(x => x.id === id); if (!c || !isManager()) return;
+    if (!confirm('Slet arbejdskortet til ' + userName(c.user_id) + '? Det forsvinder også hos medarbejderen.')) return;
+    const r = await sb.from('work_cards').delete().eq('id', id); if (r.error) return fail(r.error);
+    if ((c.files || []).length) await sb.storage.from('work-card-files').remove(c.files.map(f => f.path));
+    await wcLoad(); wcNew(); toast('Arbejdskortet er slettet.', 'ok');
+}
+async function wcFile(id, i) {
+    const c = WC.rows.find(x => x.id === id), f = c && (c.files || [])[i]; if (!f) return;
+    const u = await sb.storage.from('work-card-files').createSignedUrl(f.path, 3600); if (u.error) return toast('Kunne ikke åbne filen.');
+    window.open(u.data.signedUrl, '_blank');
 }
 function closeModal(id) { if (id === 'modal-timer') S.timerOther = null; const hoBack = id === 'modal-photo-note' && S.hoNew && !CV.saving ? S.currentProject : null; if (id === 'modal-photo-note') S.hoNew = false; show(id, false); cancelVoice(); if (hoBack) bgHandover(hoBack); if (id === 'modal-photo-note' && CV.wantNew && !CV.saving) { CV.wantNew = false; const o = $('cv-form'); if (o && CV.form) { o.classList.remove('hidden'); cvFormRender(); } } }
 
@@ -14571,6 +14617,10 @@ async function handleAct(act, el) {
         case 'case-usegps': return caseUseGps();
         case 'wc-new': return wcNew(d.user);
         case 'wc-send': return wcSend();
+        case 'wc-edit': return wcNew(null, d.id);
+        case 'wc-del': return wcDelete(d.id);
+        case 'wc-file': return wcFile(d.id, +d.i);
+        case 'wc-keep-del': WCF.keep.splice(+d.i, 1); return wcKeepRender();
         case 'wc-ack': return wcAck(d.id);
         case 'wc-mine': return wcShowMine();
         case 'wc-sag': uiClose(); return changeProject(d.id);
