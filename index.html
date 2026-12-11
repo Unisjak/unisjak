@@ -611,6 +611,7 @@
                     </div>
                     <span id="pc-cloud-badge" class="text-[10px] px-2 py-0.5 rounded bg-gray-800 text-gray-400 font-mono font-bold">…</span>
                 </div>
+                <button onclick="helpOpen()" class="w-full bg-gray-800 hover:bg-gray-700 text-gray-100 py-2 rounded-lg text-[11px] font-bold transition flex items-center justify-center space-x-1.5"><i class="fa-solid fa-circle-question"></i><span>Hjælp</span></button>
                 <button onclick="forceMobilePreview(true)" class="w-full bg-gray-800 hover:bg-gray-700 text-gray-300 py-2 rounded-lg text-[11px] font-bold transition flex items-center justify-center space-x-1.5"><i class="fa-solid fa-mobile-screen-button"></i><span>Vis Mobil-app visning</span></button>
                 <button onclick="doLogout()" class="w-full bg-red-950/40 hover:bg-red-900/50 text-red-400 py-2 rounded-lg text-[11px] font-bold transition flex items-center justify-center space-x-1.5"><i class="fa-solid fa-right-from-bracket"></i><span>Log ud</span></button>
             </div>
@@ -3313,6 +3314,7 @@ function teamHtml() {
         `<p class="text-[11px] text-gray-500">Din rolle: <b class="text-orange-400">${roleLabel(me.role)}</b></p>` +
         (isGuest() && !isTilsyn() ? `<a href="https://unisjak.dk/?ref=${encodeURIComponent('gaest-' + String((S.company && S.company.name) || '').replace(/[^\p{L}\p{N} ]+/gu, '').trim().slice(0, 40))}" target="_blank" rel="noopener" class="block w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm text-center"><i class="fa-solid fa-rocket mr-1.5"></i>Brug UniSjak til dine egne sager<span class="block text-[11px] font-semibold opacity-90">30 dages gratis prøve</span></a>` : '') +
         (me.is_superadmin === true ? `<button data-act="sa-open" class="w-full bg-violet-950/50 border border-violet-700/60 text-violet-200 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-crown mr-1.5"></i>Superadmin</button>` : '') +
+        `<button type="button" onclick="helpOpen()" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-bold text-sm"><i class="fa-solid fa-circle-question mr-1.5"></i>Hjælp – søg i vejledninger</button>` +
         `<button data-act="logout" class="w-full bg-red-950/60 border border-red-800 text-red-400 py-3.5 rounded-xl font-bold text-sm">Log ud</button></div>`;
     return h;
 }
@@ -3350,6 +3352,51 @@ function shareSubHtml(sp) {
     return h + `</div><button data-act="share-leave" data-project="${esc(sp.id)}" class="w-full bg-gray-800 border border-gray-700 text-red-300 py-3 rounded-xl text-sm font-bold">Forlad sagen</button>`;
 }
 const shareBody = h => { $('share-body').innerHTML = h; show('modal-share', true); };
+
+/* ---- lille generisk dialog + kopiér ---- */
+function uiModal(title, html) {
+    let m = document.getElementById('ui-modal');
+    if (!m) { m = document.createElement('div'); m.id = 'ui-modal'; m.className = 'fixed inset-0 bg-stone-900/90 backdrop-blur-sm z-[90] flex items-end sm:items-center justify-center p-0 sm:p-4'; document.body.appendChild(m); m.addEventListener('click', e => { if (e.target === m) uiClose(); }); }
+    m.innerHTML = `<div class="bg-card w-full max-w-lg rounded-t-2xl sm:rounded-2xl border border-card p-5 space-y-4 max-h-[92vh] overflow-y-auto"><div class="flex justify-between items-center border-b border-gray-800 pb-2"><h3 class="font-bold text-base text-white">${esc(title)}</h3><button type="button" onclick="uiClose()" class="text-gray-400 hover:text-white p-1" aria-label="Luk"><i class="fa-solid fa-xmark text-xl"></i></button></div><div class="space-y-3">${html}</div></div>`;
+    m.classList.remove('hidden');
+}
+function uiClose() { const m = document.getElementById('ui-modal'); if (m) m.classList.add('hidden'); }
+async function uiCopy(id) { const el = $(id); if (!el) return; try { await navigator.clipboard.writeText(el.value); toast('Kopieret.', 'ok'); } catch (e) { el.select(); toast('Markér og kopiér linket.', 'info'); } }
+
+/* ---- HJÆLP: søg i vejledninger ---- */
+const HELP = [
+    { t: 'Forbind til regnskabsprogram', k: 'regnskab regnskabsprogram regnskabssystem e-conomic economic dinero navision business central visma billy integration forbindelse eksport fil csv faktura fakturering', b: '<p>UniSjak har ikke en direkte forbindelse til regnskabsprogrammer endnu. I stedet henter du en <b>fil</b>, som dit regnskabsprogram kan læse. Regnskabsprogrammet laver selve fakturaen.</p><ol><li>Åbn <b>Fakturering</b> og vælg <b>Ny fakturakladde</b> på den sag, der skal faktureres.</li><li>Vælg kunde og periode. Timer og materialer fra sagen kommer automatisk ind som linjer.</li><li>Ret linjerne, hvis noget skal ændres, og tryk <b>Fil til regnskab</b>.</li><li>Importér filen i regnskabsprogrammet. Spørg din bogholder, hvilket format det skal have.</li></ol><p>Skal der laves en direkte forbindelse til jeres program, så skriv til os. Vi kigger på det.</p>' },
+    { t: 'Se fakturaen, før du sender den', k: 'faktura vis faktura pdf forhåndsvis udskriv', b: '<p>Under Fakturering kan du trykke <b>Vis faktura</b>. Så åbner UniSjak fakturaen som en pdf, med dit logo og dine firmaoplysninger. Derfra kan du hente den eller printe den.</p>' },
+    { t: 'Hent kunder ind fra dit regnskabsprogram', k: 'kunder import importér kundeliste excel csv regnskab e-conomic kartotek', b: '<ol><li>Hent kundelisten ud af dit regnskabsprogram som Excel eller CSV.</li><li>Åbn <b>Kunder</b> og vælg <b>Importér</b>.</li><li>Vælg filen, eller kopiér fra Excel og indsæt i feltet.</li><li>Tjek, at kolonnerne passer, og gennemfør importen.</li></ol>' },
+    { t: 'Hent timer til løn', k: 'løn lønsystem danløn timer eksport fil løneksport uge godkend', b: '<p>Under <b>Fakturering</b> finder du <b>Timer til løn og fakturering</b>. Vælg perioden og hent timerne som fil. Godkendte dage er låst, så få timerne godkendt først.</p>' },
+    { t: 'Lav et tilbud', k: 'tilbud nyt tilbud kunde pris linjer send vis tilbud accept', b: '<ol><li>Åbn <b>Fakturering</b> og tryk <b>Nyt tilbud</b>.</li><li>Vælg kunde og skriv en titel.</li><li>Tilføj linjer fra dine varer, timer og maskiner, eller skriv egne.</li><li>Tryk <b>Gem</b>, og derefter <b>Vis tilbud</b>. Tilbuddet åbnes som pdf med dit logo, med en boks til kundens underskrift.</li></ol><p>Kunden ser kun salgspriser. Kostpris og avance står kun hos dig.</p>' },
+    { t: 'Sæt dit logo og dine oplysninger på tilbud og faktura', k: 'logo firmaoplysninger adresse cvr telefon bank tilbud faktura pdf layout vilkår', b: '<ol><li>Læg dit logo ind under <b>Hold &amp; Indstillinger</b>.</li><li>Åbn <b>Priser og tilbud</b>, fanen <b>Grupper</b>, og udfyld <b>Oplysninger på tilbud og faktura</b>: adresse, CVR, telefon, e-mail og bank.</li><li>Her kan du også rette teksten nederst på tilbud og betalingsteksten på faktura.</li><li>Tryk <b>Gem</b>.</li></ol>' },
+    { t: 'Sæt priser og avance op', k: 'priser avance varer vare gruppe kunde fortjeneste moms import prisliste kostpris salgspris', b: '<p>Under <b>Priser og tilbud</b> opretter du varer med kostpris. Avancen lægges oven på og giver salgsprisen.</p><ul><li><b>Grupper</b>: sæt en fælles avance for fx rør eller fittings.</li><li><b>Kunder</b>: giv en bestemt kunde en anden avance.</li><li><b>Import</b>: hent en hel prisliste fra Excel.</li></ul><p>Mest specifikke avance vinder: linjen, så kunde og gruppe, så kunden, så varen, så gruppen, og til sidst standarden.</p>' },
+    { t: 'Kostpris på en time (løn og overenskomst)', k: 'løn lønprofil kostpris timepris overenskomst dansk industri 3f pension ferie salgbare timer', b: '<ol><li>Åbn <b>Priser og tilbud</b>, fanen <b>Løn</b>.</li><li>Opret en lønprofil og skriv timelønnen.</li><li>Tilføj poster som pension, ferie og barselsfond, enten i procent eller kroner pr. time.</li><li>Appen regner kostprisen pr. salgbar time ud.</li></ol><p>Du kan også uploade overenskomsten som pdf. Så foreslår appen poster. Du skal selv bekræfte hver linje, før den bruges.</p>' },
+    { t: 'Maskiner og biler som omkostning', k: 'maskine maskiner bil firmabil gravemaskine diesel finansiering forsikring fører leje omkostning kostpris', b: '<ol><li>Åbn <b>Priser og tilbud</b>, fanen <b>Maskiner</b>.</li><li>Opret maskinen eller bilen, og skriv omkostningerne: finansiering, forsikring, service, diesel osv.</li><li>Sæt flueben ved <b>Kunden betaler</b> på poster som diesel, som kunden betaler selv.</li><li>På en tilbudslinje vælger du, om maskinen lejes ud <b>ren</b> eller <b>med fører</b>.</li></ol>' },
+    { t: 'Firmabil på en medarbejder', k: 'firmabil bil medarbejder samlet pris timepris', b: '<p>Under <b>Priser og tilbud › Løn</b> står alle medarbejdere. Tryk <b>Har firmabil</b>, og vælg en af dine biler. Så ser du medarbejderens samlede kostpris pr. time med bilen lagt oven i lønnen.</p>' },
+    { t: 'Hvem er hvor: flyt folk og maskiner', k: 'hvem er hvor flyt placer sag tryk hold træk ikke placeret ny sag ledig uge dag', b: '<ul><li><b>Flyt:</b> tryk og hold på en person eller maskine, og træk den over på en sag. På computer kan du trække med musen.</li><li><b>Ikke placeret:</b> her står dem, der ikke er på en sag. Træk dem derfra ud på en sag.</li><li><b>Ny sag:</b> træk over på Ny sag for at oprette en sag med navn og kunde med det samme.</li><li>Er en maskine med fører, spørger appen, om føreren skal med.</li><li>Et kort tryk åbner menuen for den enkelte.</li></ul>' },
+    { t: 'Hvad koster det, når folk står ledige?', k: 'ledige dage koster ledig omkostning idle hvem er hvor oversigt', b: '<p>I Hvem er hvor viser tre felter, hvor mange folk og maskiner der er på sager, og hvad ledige dage koster. Tryk på feltet for at se, hvem der er ledige. For at prisen kan regnes, skal personen have en lønprofil, og maskinen skal være oprettet under <b>Priser og tilbud › Maskiner</b>.</p>' },
+    { t: 'Inviter en medarbejder', k: 'inviter invitation medarbejder bruger ny sms mail adgang opret', b: '<ol><li>Åbn <b>Hold &amp; Indstillinger</b>.</li><li>Tilføj personen med navn og rolle.</li><li>Send invitationen på mail eller SMS. Personen vælger selv en adgangskode.</li></ol>' },
+    { t: 'Glemt adgangskode', k: 'glemt adgangskode kode login log ind nulstil', b: '<p>Tryk <b>Glemt adgangskode</b> på log ind-siden og skriv din e-mail. Så får du en mail, hvor du vælger en ny kode. En admin kan også sætte en ny kode til en medarbejder under Hold &amp; Indstillinger.</p>' },
+    { t: 'Brug appen uden net', k: 'offline uden net dækning mobil installer hjemmeskærm app', b: '<p>Appen gemmer sig på telefonen, første gang du har været logget ind. Timer og andet, du taster uden dækning, gemmes og sendes, når du har net igen. Du kan føje UniSjak til hjemmeskærmen fra browserens menu.</p>' }
+];
+function helpOpen() {
+    uiModal('Hjælp', `<input id="help-q" class="inp" placeholder="Søg fx: regnskabsprogram, tilbud, firmabil…" oninput="helpFind(this.value)" autocomplete="off"><div id="help-res" class="space-y-2"></div>`);
+    helpFind(''); setTimeout(() => { const i = $('help-q'); if (i) i.focus(); }, 50);
+}
+function helpFind(q) {
+    const el = $('help-res'); if (!el) return;
+    const norm = x => String(x || '').toLowerCase().replace(/<[^>]+>/g, ' '), toks = norm(q).split(/[^a-zæøå0-9-]+/).filter(Boolean);
+    let list = HELP.map((a, i) => {
+        const t = norm(a.t), k = norm(a.k), b = norm(a.b); let sc = 0;
+        for (const w of toks) { const m = (h, n) => h.split(/[^a-zæøå0-9-]+/).some(x => x.startsWith(w)) ? n : (h.includes(w) ? n / 2 : 0); const s1 = m(t, 4) + m(k, 3) + m(b, 1); if (!s1) return { a, i, sc: 0 }; sc += s1; }
+        return { a, i, sc };
+    });
+    if (toks.length) list = list.filter(x => x.sc > 0).sort((x, y) => y.sc - x.sc);
+    el.innerHTML = list.length ? list.slice(0, 8).map((x, n) => `<details class="bg-gray-900 border border-gray-800 rounded-xl px-3.5 py-3 help-a" ${toks.length && n === 0 ? 'open' : ''}><summary class="cursor-pointer font-black text-white text-sm">${esc(x.a.t)}</summary><div class="help-body text-sm text-gray-300 mt-2 space-y-2 leading-relaxed">${x.a.b}</div></details>`).join('')
+        : '<p class="text-sm text-gray-400 text-center py-4">Ingen svar fandt. Prøv et andet ord, eller skriv til os, så hjælper vi dig.</p>';
+}
 async function shareInvite(pid, el) {
     const r = await sb.rpc('create_project_invite', { p_project: pid });
     if (r.error) return toast('Kunne ikke lave kode: ' + r.error.message, 'err');
@@ -4089,6 +4136,7 @@ function saAcctHtml() {
         (sig.length ? `<div class="flex flex-wrap gap-1.5">${sig.map(s => saChip(s[2], s[1])).join('')}</div>` : '') +
         `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="sa-compose" data-acct="${a.id}" class="brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-envelope mr-1.5"></i>Skriv mail</button>` +
         (a.company_id ? `<button type="button" data-act="sa-cust" class="bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-sliders mr-1.5"></i>Indstillinger</button>` : `<button type="button" data-act="sa-make-customer" class="bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-building mr-1.5"></i>Opret som kunde</button>`) + `</div>` +
+        (a.company_id ? `<button type="button" data-act="sa-invlink" class="w-full bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-link mr-1.5"></i>Opsætningslink (log ind som kunden)</button>` : '') +
         (a.company_id ? `<button type="button" data-act="sa-map" class="w-full bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-map mr-1.5"></i>Byggepladskort</button>` : '') +
         `<div><span class="lbl">Fase</span><div class="flex flex-wrap gap-1.5">${stageBtns}</div></div>`;
     if (a.company_id) {
@@ -4178,7 +4226,8 @@ function saNewHtml() {
         `<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Brugere</label><input data-sa-f="max_int" type="number" min="1" class="inp" value="${esc(String(def.max_int || 25))}"></div><div><label class="lbl">Gæster</label><input data-sa-f="max_guest" type="number" min="0" class="inp" value="${esc(String(def.max_guest == null ? 10 : def.max_guest))}"></div></div>` +
         `<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Første admin – navn</label><input data-sa-f="admin_name" class="inp" maxlength="120"></div><div><label class="lbl">Første admin – e-mail</label><input data-sa-f="admin_email" type="email" class="inp"></div></div>` +
         `<span class="lbl">Moduler</span><div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${saModsHtml(def.modules || {})}</div><span class="lbl">Egne navne (valgfrit)</span><div class="grid grid-cols-2 gap-2">${saLabsHtml({})}</div>` +
-        `<button type="button" data-act="sa-create" class="w-full brand-orange text-white py-4 rounded-xl font-black">Opret kunde og send invitation</button>`;
+        `<label class="flex items-start gap-3 bg-gray-900 border border-gray-800 rounded-xl px-3 py-3 cursor-pointer"><input type="checkbox" data-sa-send checked class="mt-1 w-5 h-5"><span><span class="block text-sm font-bold text-white">Send invitationen på mail med det samme</span><span class="block text-[11px] text-gray-400">Fjern fluebenet, hvis du vil sætte alt op først. Så får du et link, hvor du selv vælger adgangskoden og logger ind som kunden. Kunden får først besked, når du sender den.</span></span></label>` +
+        `<button type="button" data-act="sa-create" class="w-full brand-orange text-white py-4 rounded-xl font-black">Opret kunde</button>`;
 }
 const planOfMods = m => { const p = m && m.plan; return p === 'standard' || p === 'bygherre' || p === 'skov' ? p : 'komplet'; };
 function saCustHtml() {
@@ -4242,6 +4291,14 @@ const saEmailOk = e => /^[^@\s<>",;]+@[^@\s<>",;]+\.[^@\s<>",;]+$/.test(e);
 async function saGo(view, extra) { Object.assign(S.sa, { view }, extra || {}); saRender(); }
 async function saOpenAcct(id) { S.sa.sel = id; S.sa.acct = null; S.sa.tab = 'kunder'; S.sa.view = 'acct'; saRender(); await saLoadAcct(); saRender(); window.scrollTo(0, 0); }
 async function saOpenThread(id) { S.sa.files = []; S.sa.selThread = id; S.sa.tab = 'indbakke'; S.sa.msgs = []; S.sa.view = 'thread'; saRender(); await saLoadThread(); saRender(); window.scrollTo(0, 0); }
+async function saInvLink(cid, name, email) {   // opsætningslink: kunden er oprettet uden mail, så Morten kan logge ind og sætte alt op først
+    const r = await sb.rpc('sa_open_invite', { p_company: cid }); if (r.error) return fail(r.error);
+    if (!r.data) return toast('Invitationen er allerede brugt – kunden har en login.', 'info');
+    const link = location.origin + '/?inv=' + r.data;
+    uiModal('Opsætningslink' + (name ? ' – ' + name : ''), `<p class="text-sm text-gray-300">Åbn linket i et <b>privat vindue</b>, vælg en adgangskode, og du er logget ind som første admin${email ? ' (<b>' + esc(email) + '</b>)' : ''}. Så kan du sætte alt op, før kunden hører fra dig.</p>` +
+        `<input id="ui-link" readonly class="inp text-xs" value="${esc(link)}" onclick="this.select()"><div class="grid grid-cols-2 gap-2"><button type="button" onclick="uiCopy('ui-link')" class="brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-copy mr-1.5"></i>Kopiér link</button><a href="${esc(link)}" target="_blank" rel="noopener" class="bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black text-sm text-center">Åbn linket</a></div>` +
+        `<p class="text-[11px] text-gray-400">Når opsætningen er færdig, giver du kunden e-mail og adgangskode. Kunden kan selv skifte koden eller bruge "Glemt adgangskode". Linket findes også under kundens kort: Opsætningslink.</p>`);
+}
 async function saCreate() {
     const { f, modules, labels, info } = saVals(), email = f('admin_email').toLowerCase();
     if (info.cvr && !/^[0-9]{8}$/.test(info.cvr)) return toast('CVR skal være 8 cifre.');
@@ -4254,8 +4311,10 @@ async function saCreate() {
         if (!del.error) { const up = await sb.from('crm_accounts').update({ company_id: nid, stage: 'proeve' }).eq('id', S.sa.fromLead); if (up.error) fail(up.error); }
     }
     S.sa.fromLead = null; saAudit('kunde oprettet', f('name'), { admin: email });
-    await sendInviteMail(email, 'da');
+    const sendNow = !($('sa-main') && $('sa-main').querySelector('[data-sa-send]') && !$('sa-main').querySelector('[data-sa-send]').checked);
+    if (sendNow) await sendInviteMail(email, 'da');
     S.sa.view = 'list'; await saReload();
+    if (!sendNow && nid) saInvLink(nid, f('name'), email);
 }
 async function saSave() {
     const a = S.sa.list.find(x => x.id === S.sa.sel); if (!a || !a.company_id) return;
@@ -4703,6 +4762,7 @@ async function saAct(act, el) {
         case 'sa-cust': { const a = S.sa.list.find(x => x.id === S.sa.sel); if (a) await saLoadCompany(a.company_id); S.sa.al = null; saGo('cust'); saLoadAllow(); return saLoadLogo(); }
         case 'sa-logo-del': return saLogoDel();
         case 'sa-create': return saCreate();
+        case 'sa-invlink': { const a = S.sa.list.find(x => x.id === S.sa.sel); if (a && a.company_id) return saInvLink(a.company_id, a.name, ''); return; }
         case 'sa-save': return saSave();
         case 'sa-del-company': return saDeleteCompany();
         case 'sa-al': return saToggleAllow(el);
