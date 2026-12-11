@@ -611,6 +611,7 @@
                     </div>
                     <span id="pc-cloud-badge" class="text-[10px] px-2 py-0.5 rounded bg-gray-800 text-gray-400 font-mono font-bold">…</span>
                 </div>
+                <button onclick="isManager() ? wcNew() : wcShowMine()" class="w-full bg-gray-800 hover:bg-gray-700 text-gray-100 py-2 rounded-lg text-[11px] font-bold transition">Arbejdskort <span data-wc-badge class="hidden ml-1 bg-orange-600 text-white text-[10px] rounded-full px-1.5 py-0.5"></span></button>
                 <button onclick="helpOpen()" class="w-full bg-gray-800 hover:bg-gray-700 text-gray-100 py-2 rounded-lg text-[11px] font-bold transition flex items-center justify-center space-x-1.5"><i class="fa-solid fa-circle-question"></i><span>Hjælp</span></button>
                 <button onclick="forceMobilePreview(true)" class="w-full bg-gray-800 hover:bg-gray-700 text-gray-300 py-2 rounded-lg text-[11px] font-bold transition flex items-center justify-center space-x-1.5"><i class="fa-solid fa-mobile-screen-button"></i><span>Vis Mobil-app visning</span></button>
                 <button onclick="doLogout()" class="w-full bg-red-950/40 hover:bg-red-900/50 text-red-400 py-2 rounded-lg text-[11px] font-bold transition flex items-center justify-center space-x-1.5"><i class="fa-solid fa-right-from-bracket"></i><span>Log ud</span></button>
@@ -2470,6 +2471,7 @@ async function startApp() {
     } catch (e) { /* ignore */ }
     offReapply().then(() => { renderAll(); outboxFlush(); offBar(); offSnapshot(); });
     pushSync().then(() => { try { renderTeam(); } catch (e) { /* ignore */ } });
+    wcLoad().then(() => { try { wcAutoShow(); } catch (e) { /* ignore */ } });
     subscribeRealtime();
     renderAll();
     resolveUrls();
@@ -3321,7 +3323,8 @@ function teamHtml() {
         `<p class="text-[11px] text-gray-500">Din rolle: <b class="text-orange-400">${roleLabel(me.role)}</b></p>` +
         (isGuest() && !isTilsyn() ? `<a href="https://unisjak.dk/?ref=${encodeURIComponent('gaest-' + String((S.company && S.company.name) || '').replace(/[^\p{L}\p{N} ]+/gu, '').trim().slice(0, 40))}" target="_blank" rel="noopener" class="block w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm text-center"><i class="fa-solid fa-rocket mr-1.5"></i>Brug UniSjak til dine egne sager<span class="block text-[11px] font-semibold opacity-90">30 dages gratis prøve</span></a>` : '') +
         (me.is_superadmin === true ? `<button data-act="sa-open" class="w-full bg-violet-950/50 border border-violet-700/60 text-violet-200 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-crown mr-1.5"></i>Superadmin</button>` : '') +
-        `<button type="button" onclick="helpOpen()" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-bold text-sm"><i class="fa-solid fa-circle-question mr-1.5"></i>Hjælp – søg i vejledninger</button>` +
+        `<button type="button" onclick="isManager() ? wcNew() : wcShowMine()" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-bold text-sm"><i class="fa-solid fa-clipboard-list mr-1.5"></i>Arbejdskort <span data-wc-badge class="hidden ml-1 bg-orange-600 text-white text-xs rounded-full px-2 py-0.5"></span></button>
+        <button type="button" onclick="helpOpen()" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-bold text-sm"><i class="fa-solid fa-circle-question mr-1.5"></i>Hjælp – søg i vejledninger</button>` +
         `<button data-act="logout" class="w-full bg-red-950/60 border border-red-800 text-red-400 py-3.5 rounded-xl font-bold text-sm">Log ud</button></div>`;
     return h;
 }
@@ -5001,6 +5004,7 @@ function empModalHtml(id) {
     if (admin) h += row('Navn', `<div class="flex gap-2"><input data-f="emp-name" class="inp flex-1" maxlength="120" value="${esc(p.full_name)}"><button type="button" data-act="emp-name-save" data-user="${p.id}" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div>`);
     if (admin && !p.is_draft && !p.is_superadmin) h += row('Login (e-mail eller telefon)', `<div class="flex gap-2"><input data-f="emp-email" type="text" inputmode="email" autocapitalize="none" autocomplete="off" class="inp flex-1" maxlength="200" placeholder="Henter…" value="${esc((S.empEmail || {})[p.id] || '')}"><button type="button" data-act="emp-email-save" data-user="${p.id}" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div><p class="text-[10px] text-gray-500 mt-1">Ændres med det samme. Brug den nye e-mail næste gang du logger ind.</p>`);
     if (admin && !p.is_draft && !p.is_superadmin && !self) h += row('Ny adgangskode', `<div class="flex gap-2"><input data-f="emp-pass" type="text" autocomplete="off" class="inp flex-1" maxlength="100" placeholder="Mindst 8 tegn"><button type="button" data-act="emp-pass-save" data-user="${p.id}" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div><p class="text-[10px] text-gray-500 mt-1">Hvis personen har glemt sin kode: skriv en ny her og send den på SMS.</p>`);
+    if (isManager() && !p.is_draft) h += row('Arbejdskort', `<button type="button" data-act="wc-new" data-user="${p.id}" class="w-full bg-gray-800 border border-gray-700 text-white py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-clipboard-list mr-1.5"></i>Send arbejdskort til ${esc((p.full_name || '').split(' ')[0])}</button>`);
     if (admin) h += row('Telefon og stilling', `<div class="space-y-2"><input data-f="emp-phone" type="tel" inputmode="tel" class="inp" maxlength="30" placeholder="Telefon, fx 12 34 56 78" value="${esc(p.phone || '')}"><div class="flex gap-2"><input data-f="emp-title" class="inp flex-1" maxlength="60" placeholder="Stilling, fx Rørlægger" value="${esc(p.title || '')}"><button type="button" data-act="emp-phone-save" data-user="${p.id}" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div></div>`);
     if (admin && !self && !g) h += row('Rolle', `<select data-chg="set-role" data-user="${p.id}" class="inp">${['svend', 'projektleder', 'projektchef', 'loen', 'admin'].map(r => `<option value="${r}" ${p.role === r ? 'selected' : ''}>${roleLabel(r)}</option>`).join('')}</select>`);
     if (g && p.guest_kind === 'tilsyn') h += `<p class="text-xs text-sky-200 bg-sky-950/30 border border-sky-800/50 rounded-xl p-3"><i class="fa-solid fa-clipboard-check mr-1.5"></i>Bygherre / Tilsyn: ser de punkter, der er tildelt vedkommende, og må oprette fejl og mangler og sikkerhed på de sager, der er tilknyttet under Sager &amp; hold. Alt dokumenteres med navn, tid og GPS. Ingen adgang til timer, løn, materialer eller andre sager.</p>`;
@@ -5783,6 +5787,74 @@ async function areaSave() {
     const id = AREA.id; if (!id) return; const area = AREA.pts.length ? { pts: AREA.pts.map(([a, b]) => [+a.toFixed(6), +b.toFixed(6)]), w: AREA.w } : null;
     const r = await sb.from('projects').update({ area }).eq('id', id).select().single(); if (r.error) return fail(r.error);
     mergeRow(S.projects, r.data); uiClose(); toast(area ? 'Arbejdsområdet er gemt.' : 'Arbejdsområdet er fjernet.', 'ok');
+}
+/* ---- Arbejdskort: leder → medarbejder (hvor, hvornår, hvad, hvem). SMS åbner afsenderens egen SMS-app ---- */
+let WC = { rows: [], loaded: false, shown: false };
+async function wcLoad() {
+    try { const r = await sb.from('work_cards').select('*').order('d_from', { ascending: false }).limit(200); if (r.error) throw r.error; WC.rows = r.data || []; WC.loaded = true; } catch (e) { WC.rows = []; WC.loaded = true; }
+    const n = wcMine().filter(c => !c.ack_at).length; document.querySelectorAll('[data-wc-badge]').forEach(b => { b.textContent = n ? n : ''; b.classList.toggle('hidden', !n); });
+    return WC.rows;
+}
+const wcMine = () => WC.rows.filter(c => c.user_id === myId() && c.d_from >= fmtDate(addDays(new Date(), -3)));
+function wcAutoShow() { if (WC.shown) return; if (wcMine().some(c => !c.ack_at)) { WC.shown = true; wcShowMine(); } }
+function wcDay(d) { try { const x = parseDate(d), n = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'][x.getDay()]; return n + ' ' + dkFull(d); } catch (e) { return d; } }
+function wcCardHtml(c) {
+    const dest = c.sag_lat != null ? c.sag_lat + ',' + c.sag_lng : (c.sag_address || '');
+    const row = (ic, t, v) => v ? `<div class="flex gap-3"><i class="fa-solid ${ic} text-orange-400 mt-1 w-4 text-center"></i><div class="min-w-0"><p class="text-[11px] font-black text-gray-400">${t}</p><p class="text-sm text-gray-100 whitespace-pre-wrap break-words">${v}</p></div></div>` : '';
+    return `<div class="bg-gray-900/80 border ${c.ack_at ? 'border-gray-800' : 'border-orange-500/60'} rounded-2xl p-4 space-y-3">
+        <div><p class="font-black text-white text-lg leading-tight">${esc(c.sag_name || 'Ny sag')}</p><p class="text-sm text-orange-300 font-bold">${esc(wcDay(c.d_from))}${c.meet_time ? ' kl. ' + esc(c.meet_time) : ''}</p></div>
+        ${row('fa-location-dot', 'Adresse', esc(c.sag_address || ''))}${row('fa-flag', 'Mød op', esc(c.meet_place || ''))}${row('fa-list-check', 'Du skal', esc(c.task || ''))}${row('fa-people-group', 'Sammen med', esc(c.with_text || ''))}${row('fa-toolbox', 'Medbring', esc(c.bring || ''))}
+        ${c.contact_name || c.contact_phone ? row('fa-phone', 'Kontakt', esc(c.contact_name || '')) : ''}
+        <div class="grid grid-cols-2 gap-2">${dest ? `<a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}" target="_blank" rel="noopener" class="text-center bg-gray-800 border border-gray-700 text-white py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-route mr-1.5"></i>Rute</a>` : ''}${c.contact_phone ? `<a href="tel:${esc(String(c.contact_phone).replace(/[^\d+]/g, ''))}" class="text-center bg-gray-800 border border-gray-700 text-white py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-phone mr-1.5"></i>Ring</a>` : ''}${c.project_id && proj(c.project_id) ? `<button type="button" data-act="wc-sag" data-id="${esc(c.project_id)}" class="bg-gray-800 border border-gray-700 text-white py-3 rounded-xl font-black text-sm">Åbn sagen</button>` : ''}</div>
+        ${c.ack_at ? '<p class="text-xs font-bold text-emerald-400"><i class="fa-solid fa-check mr-1"></i>Du har kvitteret</p>' : `<button type="button" data-act="wc-ack" data-id="${esc(c.id)}" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm">Forstået</button>`}</div>`;
+}
+function wcShowMine() {
+    const rows = wcMine().sort((a, b) => (a.ack_at ? 1 : 0) - (b.ack_at ? 1 : 0) || a.d_from.localeCompare(b.d_from));
+    uiModal('Dine arbejdskort', rows.length ? rows.map(wcCardHtml).join('') : '<p class="text-sm text-gray-400">Du har ingen arbejdskort lige nu.</p>');
+}
+async function wcAck(id) {
+    const r = await sb.rpc('wc_ack', { p_id: id }); if (r.error) return fail(r.error);
+    const c = WC.rows.find(x => x.id === id); if (c) c.ack_at = new Date().toISOString(); await wcLoad(); wcShowMine(); toast('Tak – din leder kan se, at du har set det.', 'ok');
+}
+function wcNew(uid) {
+    if (!isManager()) return;
+    const me = S.profile || {}, tom = fmtDate(addDays(new Date(), 1));
+    const people = S.profiles.filter(p => p.active !== false && !p.is_draft && !p.is_superadmin && p.role !== 'gaest');
+    uiModal('Send arbejdskort', `<div class="space-y-3">
+        <div><label class="lbl">${esc(cap1(placeW()))}</label><select id="wc-proj" class="inp">${activeProjects().map(p => `<option value="${esc(p.id)}" ${p.id === S.currentProject ? 'selected' : ''}>${esc(projLabel(p))}</option>`).join('')}</select></div>
+        <div><span class="lbl">Hvem</span><div class="space-y-1 max-h-36 overflow-y-auto">${people.map(p => `<label class="flex items-center gap-3 rounded-xl p-2.5 border border-gray-800 bg-gray-900/80"><input type="checkbox" class="wc-who w-5 h-5" value="${esc(p.id)}" ${p.id === uid ? 'checked' : ''}><span class="text-sm font-bold text-white">${esc(p.full_name || '')}</span></label>`).join('')}</div></div>
+        <div class="grid grid-cols-2 gap-2"><div><label class="lbl">Første dag</label><input type="date" id="wc-date" class="inp" value="${esc(tom)}"></div><div><label class="lbl">Mødetid</label><input type="time" id="wc-time" class="inp" value="07:00"></div></div>
+        <div><label class="lbl">Mødested (fx container ved rundkørslen)</label><input id="wc-place" class="inp" maxlength="300"></div>
+        <div><label class="lbl">Hvad skal laves?</label><textarea id="wc-task" rows="4" class="inp" maxlength="4000" placeholder="Fx: Nedlægning af drænrør strækning 2, ca. 120 m"></textarea></div>
+        <div><label class="lbl">Sammen med</label><input id="wc-with" class="inp" maxlength="500" placeholder="Fx Jan og Mette"></div>
+        <div><label class="lbl">Medbring / regler</label><textarea id="wc-bring" rows="2" class="inp" maxlength="1500" placeholder="Fx sikkerhedssko, hjelm, Safe-Job"></textarea></div>
+        <div class="grid grid-cols-2 gap-2"><div><label class="lbl">Kontaktperson</label><input id="wc-cn" class="inp" maxlength="120" value="${esc(me.full_name || '')}"></div><div><label class="lbl">Kontakt-telefon</label><input id="wc-cp" type="tel" class="inp" maxlength="40" value="${esc(me.phone || '')}"></div></div>
+        <button type="button" data-act="wc-send" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm">Send arbejdskort</button>
+        <div id="wc-out"></div>${wcSentHtml()}</div>`);
+}
+function wcSentHtml() {
+    const rows = WC.rows.filter(c => c.created_by === myId() || isAdmin()).slice().sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 8);
+    return rows.length ? `<div class="pt-2 border-t border-gray-800"><p class="text-xs font-black text-gray-400 mb-1">Sendt for nylig</p>${rows.map(c => `<p class="text-xs text-gray-300">${esc(userName(c.user_id))} · ${esc(c.sag_name)} · ${esc(c.d_from)} · ${c.ack_at ? '<span class="text-emerald-400 font-bold">læst ✓</span>' : '<span class="text-amber-300 font-bold">ikke læst</span>'}</p>`).join('')}</div>` : '';
+}
+function wcSmsHref(phone, body) { const n = String(phone || '').replace(/[^\d+]/g, ''), ios = /iPhone|iPad|iPod/i.test(navigator.userAgent); return 'sms:' + n + (ios ? '&' : '?') + 'body=' + encodeURIComponent(body); }
+async function wcSend() {
+    const v = id => (($(id) || {}).value || '').trim(), pid = v('wc-proj'), p = proj(pid), who = [...document.querySelectorAll('.wc-who:checked')].map(x => x.value);
+    if (!p) return toast('Vælg ' + placeW() + '.'); if (!who.length) return toast('Vælg mindst én medarbejder.'); if (!v('wc-date')) return toast('Vælg første dag.');
+    const out = $('wc-out'); out.innerHTML = '<p class="text-sm text-gray-300">Sender…</p>';
+    const names = who.map(u => userName(u)), made = [];
+    for (const u of who) {
+        const others = names.filter(n => n !== userName(u)).join(', '), withT = [v('wc-with'), others].filter(Boolean).join(', ');
+        const row = { company_id: S.profile.company_id, project_id: pid, user_id: u, sag_name: projLabel(p), sag_address: p.address || null, sag_lat: p.lat, sag_lng: p.lng, d_from: v('wc-date'), meet_time: v('wc-time') || null, meet_place: v('wc-place') || null, task: v('wc-task') || null, contact_name: v('wc-cn') || null, contact_phone: v('wc-cp') || null, with_text: withT || null, bring: v('wc-bring') || null };
+        const r = await sb.from('work_cards').insert(row).select().single(); if (r.error) { out.innerHTML = ''; return fail(r.error); }
+        made.push(r.data);
+        if (!S.members.some(m => m.project_id === pid && m.user_id === u)) { const m = await sb.from('project_members').insert({ project_id: pid, user_id: u, company_id: S.profile.company_id }).select().single(); if (!m.error) mergeRow(S.members, m.data); }
+    }
+    await wcLoad();
+    out.innerHTML = `<p class="text-sm font-bold text-emerald-300">Arbejdskort sendt til ${made.length} ${made.length === 1 ? 'medarbejder' : 'medarbejdere'}. Medarbejderne er også givet adgang til ${esc(placeW())}en. Giv dem besked på SMS:</p><div class="space-y-2 mt-2">` + made.map(c => {
+        const prof = S.profiles.find(x => x.id === c.user_id) || {}, fn = String(prof.full_name || '').split(' ')[0], when = wcDay(c.d_from) + (c.meet_time ? ' kl. ' + c.meet_time : '');
+        const body = `Hej ${fn}! Du skal starte på ${c.sag_name} ${when}.${c.sag_address ? ' Adresse: ' + c.sag_address + '.' : ''} Se dit arbejdskort i UniSjak: ${location.origin}`;
+        return `<a href="${esc(wcSmsHref(prof.phone, body))}" class="block text-center bg-emerald-700 text-white py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-comment-sms mr-1.5"></i>SMS til ${esc(prof.full_name || '')}${prof.phone ? '' : ' (vælg nummer)'}</a>`;
+    }).join('') + '</div>';
 }
 function closeModal(id) { if (id === 'modal-timer') S.timerOther = null; const hoBack = id === 'modal-photo-note' && S.hoNew && !CV.saving ? S.currentProject : null; if (id === 'modal-photo-note') S.hoNew = false; show(id, false); cancelVoice(); if (hoBack) bgHandover(hoBack); if (id === 'modal-photo-note' && CV.wantNew && !CV.saving) { CV.wantNew = false; const o = $('cv-form'); if (o && CV.form) { o.classList.remove('hidden'); cvFormRender(); } } }
 
@@ -14497,6 +14569,11 @@ async function handleAct(act, el) {
         case 'new-project': return openNewCaseModal();
         case 'edit-project': return S.currentProject ? openNewCaseModal(S.currentProject) : toast('Vælg først en sag.');
         case 'case-usegps': return caseUseGps();
+        case 'wc-new': return wcNew(d.user);
+        case 'wc-send': return wcSend();
+        case 'wc-ack': return wcAck(d.id);
+        case 'wc-mine': return wcShowMine();
+        case 'wc-sag': uiClose(); return changeProject(d.id);
         case 'case-delete': return caseDelete();
         case 'area-open': return areaOpen(CASEF.id);
         case 'area-undo': AREA.pts.pop(); return areaDraw();
