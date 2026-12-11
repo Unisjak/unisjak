@@ -5658,9 +5658,9 @@ async function bgReceiptPdf() {
 function bgOpenHouse(id) { changeProject(id); try { if (mapPcMode()) switchPcView('ks'); else switchTab('home'); } catch (e) { /* ignore */ } }
 /* Sag = stedet arbejdet udføres (egen adresse). Kunde = hvem der betaler (egen adresse i kartoteket). De to hænger kun sammen via kunde-valget. */
 let CASEF = { id: null, lat: null, lng: null, address: '', gps: false, t: 0 };
-function openNewCaseModal(editId) {
+function openNewCaseModal(editId, custPreset) {
     const ed = typeof editId === 'string' ? proj(editId) : null;
-    CASEF = { id: ed ? ed.id : null, lat: ed ? ed.lat : null, lng: ed ? ed.lng : null, address: ed ? (ed.address || '') : '', gps: false, t: 0 };
+    CASEF = { id: ed ? ed.id : null, lat: ed ? ed.lat : null, lng: ed ? ed.lng : null, address: ed ? (ed.address || '') : '', gps: false, t: 0, fromCust: !ed && custPreset ? custPreset : null };
     if (!ed) refreshGps();
     const nm = $('new-case-name'); let sel = $('new-case-parent');
     const prj = projOn() ? (BP.rows || []).filter(r => r.kind === 'projekt') : [];
@@ -5670,7 +5670,7 @@ function openNewCaseModal(editId) {
     $('new-case-addr').value = CASEF.address; $('new-case-sug').innerHTML = '';
     const cw = $('new-case-cust-wrap'), cs = $('new-case-cust');
     if (kuOn()) {
-        if (!KU.loaded) kuLoad().then(() => caseFillCust(ed && ed.customer_id)); else caseFillCust(ed && ed.customer_id);
+        if (!KU.loaded) kuLoad().then(() => caseFillCust(ed ? ed.customer_id : custPreset)); else caseFillCust(ed ? ed.customer_id : custPreset);
         cw.classList.remove('hidden');
     } else cw.classList.add('hidden');
     $('title-new-place').textContent = ed ? 'Rediger ' + placeW() : 'Opret ny ' + placeW();
@@ -5756,9 +5756,11 @@ async function saveNewCase(btn) {
             const fz = await sb.from('plan_zones').insert(BG_FASER.map((f, i) => ({ company_id: S.profile.company_id, project_id: data.id, name: f, sort: i + 1 }))).select();
             if (fz.error) console.error(fz.error); else { (S.areas = S.areas || []).push(...fz.data); try { if (typeof U !== 'undefined' && U.zones) fz.data.forEach(z => mergeRow(U.zones, z)); } catch (e) { /* ignore */ } }
         }
-        changeProject(data.id);
+        const fc = CASEF.fromCust;
+        if (fc) { try { renderProjectSelectors && renderProjectSelectors(); } catch (e) { /* ignore */ } KU.sel.add(data.id); scheduleRender(); toast(placeCap() + 'en er oprettet hos kunden.', 'ok'); } else changeProject(data.id);
         closeModal('modal-case');
         $('new-case-id').value = ''; $('new-case-name').value = '';
+        if (fc && KU.edit && KU.edit.id === fc) kuRender();
         if (addr && lat == null) toast('Sagen er oprettet, men adressen kunne ikke placeres på kortet. Vælg en adresse fra listen næste gang.', 'info');
     } catch (e) { fail(e.code === '23505' ? { message: 'Sagsnummeret findes allerede.' } : e); }
     btn.disabled = false;
@@ -10923,6 +10925,7 @@ function kuFormHtml() {
         `${sec('Noter')}<textarea data-ku="notes" class="inp" rows="3" maxlength="4000" placeholder="Aftaler, adgang, særlige forhold">${v('notes')}</textarea></div>` +
         (projs.length ? `<div class="bg-card border border-card rounded-2xl p-3 space-y-2">${sec(esc(placeCap()) + 'er hos kunden')}<div class="space-y-1 max-h-60 overflow-y-auto">${projs.map(p => { const other = p.customer_id && p.customer_id !== c.id ? (KU.rows.find(x => x.id === p.customer_id) || {}).name : '';
             return `<label class="flex items-center gap-2 text-sm text-gray-200"><input type="checkbox" data-ku-p="${esc(p.id)}" ${KU.sel.has(p.id) ? 'checked' : ''} class="w-5 h-5 accent-orange-500 shrink-0"><span class="min-w-0 truncate">${esc((p.case_number ? p.case_number + ' – ' : '') + p.name)}${other ? ` <span class="text-[10px] text-gray-500">(hos ${esc(other)})</span>` : ''}</span></label>`; }).join('')}</div></div>` : '') +
+        (!isNew && isManager() ? `<button type="button" data-act="ku-newcase" class="w-full bg-gray-800 border border-orange-500/60 text-orange-300 py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-plus mr-1.5"></i>Opret ${esc(placeW())} til ${esc(c.name || 'kunden')}</button>` : '') +
         `<div class="grid grid-cols-3 gap-2"><button type="button" data-act="ku-back" class="bg-gray-800 border border-gray-700 text-gray-300 py-3 rounded-xl text-sm font-bold">Annuller</button><button type="button" data-act="ku-save" class="col-span-2 brand-orange text-white py-3 rounded-xl font-black text-sm">${isNew ? 'Opret kunde' : 'Gem ændringer'}</button></div>` +
         (isNew ? '' : `<button type="button" data-act="ku-del" class="w-full text-red-300 text-xs font-bold py-2"><i class="fa-solid fa-trash mr-1"></i>Slet kunde</button>`) + `</div>`;
 }
@@ -14645,6 +14648,7 @@ async function handleAct(act, el) {
         case 'skov-ku': { KU.q = ''; KU.kind = ''; const go = () => { const c = kuMatch(d.v, d.cid); if (c) kuOpen(c.id); else { kuNew(); KU.edit = { kind: 'entreprenor', status: 'aktiv', name: d.v, linked_company_id: d.cid || null }; kuRender(); } }; if (mapPcMode()) switchPcView('kunder'); else switchTab('kunder'); if (KU.loaded) go(); else kuLoad().then(go); return; }
         case 'ku-inv': { const x = kuInvited().find(y => y.cid === d.cid); if (!x) return; KU.edit = { kind: 'entreprenor', status: 'aktiv', name: x.name, linked_company_id: x.cid }; KU.sel = new Set(); return kuRender(); }
         case 'ku-new': return kuNew();
+        case 'ku-newcase': { if (!KU.edit || !KU.edit.id) return; kuKeep(); return openNewCaseModal(null, KU.edit.id); }
         case 'ku-open': return kuOpen(d.id);
         case 'ku-back': KU.edit = null; return kuRender();
         case 'ku-kind': KU.kind = d.k || ''; return kuRender();
