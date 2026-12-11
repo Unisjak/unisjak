@@ -1260,12 +1260,13 @@
             <div id="emp-n-rolewrap"><span class="lbl">Rolle</span><div id="emp-n-roles" class="grid grid-cols-3 gap-2"></div></div>
             <div id="emp-n-projwrap" class="hidden"><span class="lbl">Sager (vælg mindst én)</span><div id="emp-n-projs" class="space-y-2"></div></div>
             <p id="emp-n-guesthint" class="hidden text-xs text-violet-300 bg-violet-950/30 border border-violet-800/50 rounded-xl p-3">Gæstebrugere er til eksterne samarbejdspartnere. De ser kun opgaver, de er tildelt, og kan dokumentere arbejdet med billeder, kommentar og status.</p>
-            <div><label class="lbl">E-mail eller telefonnummer (valgfri)</label><input id="emp-n-email" type="text" inputmode="email" autocapitalize="none" class="inp" autocomplete="off" placeholder="navn@firma.dk eller telefonnummer"></div>
+            <div><label class="lbl">E-mail eller telefonnummer (valgfri – der sendes intet, før du vælger det)</label><input id="emp-n-email" type="text" inputmode="email" autocapitalize="none" class="inp" autocomplete="off" placeholder="navn@firma.dk eller telefonnummer"></div>
             <div><label class="lbl">Sprog</label><select id="emp-n-lang" class="inp"></select></div>
             <p id="emp-n-limit" class="text-xs font-bold text-amber-300"></p>
             <button type="button" id="emp-n-save" data-act="emp-create" class="w-full brand-orange text-white py-4 rounded-xl font-black text-base">Opret</button>
+            <button type="button" id="emp-n-mail" data-act="emp-create-mail" class="w-full bg-sky-700 text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-envelope mr-2"></i>Opret og send invitation på mail</button>
             <button type="button" id="emp-n-sms" data-act="emp-create-sms" class="w-full bg-emerald-700 text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-comment-sms mr-2"></i>Opret og send invitation på SMS</button>
-            <p class="text-[11px] text-gray-400 -mt-1">Til SMS skriver du personens telefonnummer (eller e-mail) ovenfor. Med telefonnummer logger personen ind med nummeret – ingen mail nødvendig. Står der en e-mail, sendes invitationen som mail.</p>
+            <p class="text-[11px] text-gray-400 -mt-1"><b>Opret</b> sender aldrig noget. Du kan invitere senere fra personens kort. Skriv telefonnummer eller e-mail ovenfor, hvis du vælger at sende nu. Med telefonnummer logger personen ind med nummeret – ingen mail nødvendig.</p>
         </div>
     </div>
     <div id="modal-emp" class="hidden fixed inset-0 bg-stone-900/85 backdrop-blur-sm z-[56] flex items-end sm:items-center justify-center p-0 sm:p-4">
@@ -3626,7 +3627,8 @@ async function empCreate(sms) {
         if (!prof.error && prof.data) mergeRow(S.profiles, prof.data);
         closeModal('modal-emp-new');
         if (isPhoneId(email)) { const ph = await sb.from('profiles').update({ phone: showId(email) }).eq('id', r.data).select().maybeSingle(); if (!ph.error && ph.data) mergeRow(S.profiles, ph.data); }
-        if (email) await draftInvite(r.data, email, sms);
+        if (email && sms) await draftInvite(r.data, email, sms === true);   // der sendes kun noget, når der trykkes på en af "send invitation"-knapperne
+        else if (email) { S.draftHint = S.draftHint || {}; S.draftHint[r.data] = emailRaw; toast(name + ' er oprettet – IKKE inviteret. Tryk Inviter på personen, når invitationen skal sendes.', 'ok'); }
         else toast(name + ' er oprettet' + ((role === 'gaest' || role === 'tilsyn') ? '. Tilføj en e-mail under indstillinger, når ' + (role === 'tilsyn' ? 'bygherren/tilsynet' : 'gæsten') + ' skal have adgang. Husk at tilknytte de rigtige sager under Sager & hold.' : ' og kan bruges med det samme.'), 'ok');
         renderTeam(); scheduleRender();
     } finally { btn.disabled = false; }
@@ -5018,7 +5020,7 @@ function staffBadge(p) {
 }
 function draftControls(p) {
     const inv = openInviteOf(p.id);
-    return `<div class="mt-2 space-y-2"><div class="flex gap-2"><input data-f="dr-email-${p.id}" type="text" inputmode="email" autocapitalize="none" class="inp flex-1" placeholder="Telefon eller e-mail" value="${esc(inv ? showId(inv.email) : (p.phone || ''))}">` +
+    return `<div class="mt-2 space-y-2"><div class="flex gap-2"><input data-f="dr-email-${p.id}" type="text" inputmode="email" autocapitalize="none" class="inp flex-1" placeholder="Telefon eller e-mail" value="${esc(inv ? showId(inv.email) : (p.phone || (S.draftHint && S.draftHint[p.id]) || ''))}">` +
         `<button data-act="draft-invite" data-user="${p.id}" class="brand-orange text-white px-4 rounded-xl font-black text-sm">${inv ? 'Send igen' : 'Inviter'}</button></div>` +
         `<button data-act="draft-sms" data-user="${p.id}" class="w-full bg-emerald-700 text-white py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-comment-sms mr-2"></i>Send invitation på SMS</button>` +
         `<button data-act="draft-delete" data-user="${p.id}" class="w-full bg-gray-900 border border-gray-700 text-red-400 py-2 rounded-xl text-xs font-bold">Fjern kladde</button></div>`;
@@ -13988,6 +13990,7 @@ async function handleAct(act, el) {
         case 'logo-del': return logoRemove();
         case 'draft-create': return draftCreate(el);
         case 'emp-new': return openEmpNew();
+        case 'emp-create-mail': return empCreate('mail');
         case 'emp-n-role': return empNewRole(d.r);
         case 'emp-create-sms': return empCreate(true);
         case 'emp-create': return empCreate();
