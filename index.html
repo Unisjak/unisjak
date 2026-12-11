@@ -1702,7 +1702,7 @@ if ('serviceWorker' in navigator) {
 function toast(msg, kind) {
     const t = $('toast');
     t.textContent = msg;
-    t.className = 'fixed left-1/2 -translate-x-1/2 bottom-24 md:bottom-8 z-[70] max-w-[90vw] px-5 py-3.5 rounded-2xl text-sm font-bold shadow-2xl ' +
+    t.className = 'fixed left-1/2 -translate-x-1/2 bottom-24 md:bottom-8 z-[120] max-w-[90vw] px-5 py-3.5 rounded-2xl text-sm font-bold shadow-2xl ' +
         (kind === 'ok' ? 'bg-emerald-600 text-white' : kind === 'info' ? 'bg-gray-800 text-white border border-gray-600' : 'bg-red-600 text-white');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { t.className = 'hidden'; }, 4500);
@@ -5939,7 +5939,8 @@ async function wcEnsureMember(pid, u, cid) {   // arbejdskortet giver automatisk
 }
 async function wcSend() {
     const v = id => (($(id) || {}).value || '').trim(), pid = v('wc-proj'), p = proj(pid), edit = WCF.editId, who = edit ? [] : [...document.querySelectorAll('.wc-who:checked')].map(x => x.value);
-    if (!p) return toast('Vælg ' + placeW() + '.'); if (!edit && !who.length) return toast('Vælg mindst én medarbejder.'); if (!v('wc-date')) return toast('Vælg første dag.');
+    const out0 = $('wc-out'), bad = !p ? 'Vælg ' + placeW() + '.' : (!edit && !who.length) ? 'Sæt hak ved mindst én medarbejder under "Hvem".' : !v('wc-date') ? 'Vælg første dag.' : '';
+    if (bad) { if (out0) out0.innerHTML = '<p class="text-sm font-bold text-red-400">' + esc(bad) + '</p>'; return toast(bad); }
     const out = $('wc-out'), cid = S.profile.company_id; out.innerHTML = '<p class="text-sm text-gray-300">Sender…</p>';
     const base = { project_id: pid, sag_name: projLabel(p), sag_address: p.address || null, sag_lat: p.lat, sag_lng: p.lng, d_from: v('wc-date'), meet_time: v('wc-time') || null, meet_place: v('wc-place') || null, task: v('wc-task') || null, contact_name: v('wc-cn') || null, contact_phone: v('wc-cp') || null, bring: v('wc-bring') || null };
     const made = [];
@@ -5959,7 +5960,7 @@ async function wcSend() {
                 await wcEnsureMember(pid, u, cid);
             }
         }
-    } catch (e) { out.innerHTML = ''; return fail(e); }
+    } catch (e) { console.error(e); out.innerHTML = '<p class="text-sm font-bold text-red-400">Kortet blev ikke gemt: ' + esc((e && e.message) || 'ukendt fejl') + '</p>'; return fail(e); }
     await wcLoad();
     out.innerHTML = `<p class="text-sm font-bold text-emerald-300">${edit ? 'Arbejdskortet er gemt og står igen som ulæst hos medarbejderen.' : 'Arbejdskort gemt til ' + made.length + (made.length === 1 ? ' medarbejder' : ' medarbejdere') + '. De er også givet adgang til ' + esc(placeW()) + 'en.'}</p><p class="text-xs text-gray-300">Medarbejderen ser kortet i appen. Vil du give besked på SMS, kan du gøre det nu på telefonen – eller senere fra Arbejdskort-menuen: åbn den på din telefon og tryk "Send på SMS" ved kortet.</p><div class="space-y-2 mt-2">` + made.map(c => {
         const prof = S.profiles.find(x => x.id === c.user_id) || {};
