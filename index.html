@@ -11542,15 +11542,19 @@ function whDockHtml() {
 /* ---- maskiner (kun admin) ---- */
 function whMachHtml() {
     const ppl = whPeople(), opt = sel => `<option value="">Ingen fast fører</option>${ppl.map(p => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc(p.full_name)}</option>`).join('')}`;
-    return `<h3 class="font-black text-white text-lg">Maskiner</h3><p class="text-xs text-gray-400">Giv en maskine en fast fører, så kan du se, hvis maskinen og føreren ikke er samme sted.</p>` + (priceOn() ? `<button type="button" data-act="pq-machines" class="w-full bg-gray-800 border border-orange-500/60 text-orange-300 py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-coins mr-1.5"></i>Kostpriser på maskiner og biler</button>` : '') +
-        `<div class="space-y-2 max-h-[42vh] overflow-y-auto">${whMachines().map(m => `<div class="bg-gray-800 border border-gray-700 rounded-xl p-2.5 space-y-1.5"><div class="flex items-center gap-2"><p class="flex-1 min-w-0 font-black text-white text-sm truncate"><i class="fa-solid fa-tractor text-gray-400 mr-1.5"></i>${esc(m.name)}</p><button type="button" data-act="wh-mach-off" data-id="${esc(m.id)}" class="text-red-300 text-xs font-black px-2 h-9">Fjern</button></div><select class="inp" onchange="whMachDriver('${esc(m.id)}',this.value)">${opt(m.driver_id)}</select></div>`).join('') || '<p class="text-sm text-gray-400">Ingen maskiner endnu.</p>'}</div>` +
-        `<div class="space-y-2 border-t border-gray-800 pt-3"><p class="lbl !mb-0">Ny maskine</p><input id="wh-mn" class="inp" maxlength="60" placeholder="Fx Gravemaskine 22 t"><select id="wh-md" class="inp">${opt('')}</select><button type="button" data-act="wh-mach-add" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm">Tilføj maskine</button></div>`;
+    const po = priceOn(), asOf = id => (typeof PQ !== 'undefined' && PQ.assets) ? PQ.assets.find(a => a.resource_id === id) : null;
+    const chip = m => { if (!po) return ''; const a = asOf(m.id), ok = a && (a.posts || []).length; return `<button type="button" data-act="pq-machines" class="shrink-0 h-9 px-3 rounded-lg text-xs font-black ${ok ? 'bg-gray-700 text-gray-200' : 'bg-orange-500/20 text-orange-300 border border-orange-500/50'}">${ok ? 'Pris ✓' : 'Sæt pris'}</button>`; };
+    const rows = whMachines().map(m => `<div class="bg-gray-800 border border-gray-700 rounded-xl p-2.5 space-y-1.5"><div class="flex items-center gap-2"><p class="flex-1 min-w-0 font-black text-white text-sm truncate">${esc(m.name)}</p>${chip(m)}<button type="button" data-act="wh-mach-off" data-id="${esc(m.id)}" class="text-red-300 text-xs font-black px-2 h-9">Fjern</button></div><select class="inp" onchange="whMachDriver('${esc(m.id)}',this.value)">${opt(m.driver_id)}</select></div>`).join('');
+    return `<h3 class="font-black text-white text-lg">Maskiner</h3>` +
+        `<div class="space-y-2 max-h-[46vh] overflow-y-auto">${rows || '<p class="text-sm text-gray-400">Ingen maskiner endnu. Skriv navnet herunder.</p>'}</div>` +
+        `<div class="flex gap-2 border-t border-gray-800 pt-3"><input id="wh-mn" class="inp flex-1" maxlength="60" placeholder="Ny maskine, fx Gravemaskine 22 t"><button type="button" data-act="wh-mach-add" class="brand-orange text-white px-4 rounded-xl font-black text-sm">Tilføj</button></div>`;
 }
 async function whMachDriver(id, uid) { const r = await sb.from('plan_resources').update({ driver_id: uid || null }).eq('id', id).select().single(); if (r.error) return fail(r.error); mergeRow(WH.res, r.data); whRender(); }
 async function whMachAdd() {
     const n = ($('wh-mn').value || '').trim(); if (!n) return toast('Skriv et navn.', 'info');
-    const r = await sb.from('plan_resources').insert({ company_id: S.profile.company_id, name: n, kind: 'maskine', driver_id: $('wh-md').value || null }).select().single(); if (r.error) return fail(r.error);
-    WH.res.push(r.data); shareBody(whMachHtml()); whRender();
+    const r = await sb.from('plan_resources').insert({ company_id: S.profile.company_id, name: n, kind: 'maskine' }).select().single(); if (r.error) return fail(r.error);
+    WH.res.push(r.data); if (priceOn()) { const pa = await sb.from('price_assets').insert({ company_id: S.profile.company_id, kind: 'maskine', name: n, posts: [], resource_id: r.data.id }).select().single(); if (!pa.error && typeof PQ !== 'undefined' && PQ.assets) PQ.assets.push(pa.data); }
+    shareBody(whMachHtml()); whRender();
 }
 async function whMachOff(id) { const r = await sb.from('plan_resources').update({ active: false }).eq('id', id); if (r.error) return fail(r.error); WH.res = WH.res.filter(x => x.id !== id); shareBody(whMachHtml()); whRender(); }
 function whAct(act, d) {
@@ -12141,11 +12145,7 @@ async function pqLeave() {
 async function pqCostLoad() {
     const [cp, as, pp, rs] = await Promise.all([sb.from('cost_profiles').select('*').eq('active', true).order('name'), sb.from('price_assets').select('*').eq('active', true).order('name'), sb.from('price_person').select('*'), sb.from('plan_resources').select('id,name,kind,active').order('name')]);
     PQ.cp = cp.error ? [] : (cp.data || []); PQ.assets = as.error ? [] : (as.data || []); PQ.pp = pp.error ? [] : (pp.data || []); PQ.res = rs.error ? [] : (rs.data || []).filter(r => r.active !== false);
-    // maskine med samme navn som i Hvem er hvor kobles automatisk
-    try {
-        const norm = t => String(t || '').trim().toLowerCase(), used = new Set(PQ.assets.map(x => x.resource_id).filter(Boolean));
-        PQ.assets.forEach(x => { if (x.resource_id || x.kind === 'bil' && false) return; const m = PQ.res.find(r => !used.has(r.id) && norm(r.name) === norm(x.name)); if (m) { x.resource_id = m.id; used.add(m.id); sb.from('price_assets').update({ resource_id: m.id }).eq('id', x.id).then(() => {}, () => {}); } });
-    } catch (e) { /* ignore */ }
+    pqSyncMach();
 }
 /* ---- løn ---- */
 async function pqCpAdd() {
@@ -12230,8 +12230,27 @@ function pqOvUse(id) {
     pqMark('cost_profiles', id, { posts: p.posts }); PQ.ov = null; fkRender(); toast('Satserne er lagt på. Tryk Gem.', 'info');
 }
 /* ---- maskiner og biler ---- */
+async function pqSyncMach() {   // maskiner holdes ens i Varer og priser og Hvem er hvor
+    if (PQ.syncing || !S.profile) return; PQ.syncing = true;
+    try {
+        const norm = t => String(t || '').trim().toLowerCase(), cid = S.profile.company_id, used = new Set(PQ.assets.map(x => x.resource_id).filter(Boolean));
+        const machs = PQ.res.filter(r => !r.kind || r.kind === 'maskine'); let changed = false;
+        for (const a of PQ.assets) {
+            if (a.resource_id || a.kind !== 'maskine') continue;
+            let m = machs.find(r => !used.has(r.id) && norm(r.name) === norm(a.name));
+            if (!m) { const ins = await sb.from('plan_resources').insert({ company_id: cid, name: a.name, kind: 'maskine' }).select().single(); if (ins.error) continue; m = ins.data; PQ.res.push(m); machs.push(m); if (typeof WH !== 'undefined' && WH.res) WH.res.push(m); }
+            used.add(m.id); a.resource_id = m.id; await sb.from('price_assets').update({ resource_id: m.id }).eq('id', a.id); changed = true;
+        }
+        for (const r of machs) {
+            if (used.has(r.id)) continue;
+            const ins = await sb.from('price_assets').insert({ company_id: cid, kind: 'maskine', name: r.name, posts: [], resource_id: r.id }).select().single(); if (ins.error) continue;
+            PQ.assets.push(ins.data); used.add(r.id); changed = true;
+        }
+        if (changed && FK.view === 'q-prices') fkRender();
+    } catch (e) { /* ignore */ } finally { PQ.syncing = false; }
+}
 async function pqAsAdd() {
-    const r = await sb.from('price_assets').insert({ company_id: S.profile.company_id, kind: 'maskine', name: 'Ny maskine', posts: [] }).select().single(); if (r.error) return fail(r.error); PQ.assets.push(r.data); fkRender();
+    const r = await sb.from('price_assets').insert({ company_id: S.profile.company_id, kind: 'maskine', name: 'Ny maskine', posts: [] }).select().single(); if (r.error) return fail(r.error); PQ.assets.push(r.data); fkRender(); pqSyncMach();
 }
 async function pqAsDel(id) {
     if (!confirm('Fjern den? Priser, der bruger den, beholder deres sidste kostpris.')) return;
@@ -12242,6 +12261,7 @@ function pqAsSet(id, k, v) {
     if (k === 'name') { val = String(v).trim(); if (!val) return fkRender(); } else if (k === 'kind') val = PQ_AKIND[v] ? v : 'maskine'; else if (k === 'resource_id' || k === 'driver_profile_id') val = v || null;
     else { val = pqNum(v); if (val == null || val <= 0 || (k === 'use_days' && val > 31) || (k === 'hours_day' && val > 24)) return toast('Skriv et tal.', 'info'), fkRender(); }
     a[k] = val; pqMark('price_assets', id, { [k]: val }); fkRender();
+    if (k === 'name' && a.resource_id) { const rr = PQ.res.find(x => x.id === a.resource_id); if (rr) rr.name = val; if (typeof WH !== 'undefined' && WH.res) { const w = WH.res.find(x => x.id === a.resource_id); if (w) w.name = val; } sb.from('plan_resources').update({ name: val }).eq('id', a.resource_id).then(() => {}, () => {}); }
 }
 function pqAsPost(id, i, k, v) {
     const a = PQ.assets.find(x => x.id === id); if (!a || !a.posts[i]) return; const x = a.posts[i];
