@@ -16629,6 +16629,18 @@ async function mapReportImages(list, nums) {
         }
     }, 4000);
     window.addEventListener('resize', () => { if (S.started) { try { tabletAuto(); } catch (e) { /* ignore */ } } if (S.started && window.innerWidth >= 768) initPcMap(); });
+    // Vagthund: hænger "Indlæser…" i over 12 sek., får brugeren en vej ud (rydder cache + service worker og prøver igen)
+    window.bootReset = async function () {
+        try { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r => r.unregister())); } catch (e) { /* */ }
+        try { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (e) { /* */ }
+        location.reload();
+    };
+    setTimeout(() => {
+        const b = $('boot-screen');
+        if (!b || b.classList.contains('hidden') || b.dataset.wd) return;
+        b.dataset.wd = '1';
+        b.insertAdjacentHTML('beforeend', '<div class="absolute bottom-16 inset-x-0 px-6 text-center"><p class="text-sm text-gray-500 mb-3">Det tager usædvanligt lang tid.</p><button onclick="bootReset()" class="px-6 py-4 rounded-2xl bg-[#1c1917] text-white font-bold text-base">Ryd og prøv igen</button></div>');
+    }, 12000);
 })();
     </script>
 <script>
