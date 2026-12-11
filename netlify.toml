@@ -1,6 +1,8 @@
 # UniSjak – Netlify
 [build]
   publish = "."
+  # Spar credits: spring udrulning over, hvis kun tests, dokumenter eller databasefiler er ændret (exit 0 = spring over)
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ':(exclude)tests' ':(exclude)docs' ':(exclude)migrations'"
   command = "(npm install --no-audit --no-fund --ignore-scripts && node scripts/vendor.mjs) || echo vendor-hoppet-over"
 
 [functions]
