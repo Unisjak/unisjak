@@ -578,6 +578,7 @@
                 <nav class="space-y-1.5 flex-1 min-h-0 overflow-y-auto pr-1" id="pc-nav-container">
                     <button onclick="switchPcView('overview')" id="pc-nav-overview" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent sidebar-active transition"><i class="fa-solid fa-gauge-high w-4 text-center"></i><span>Kontor Overblik</span></button>
                     <button onclick="switchPcView('hvh')" id="pc-nav-hvh" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-location-dot w-4 text-center"></i><span>Hvem er hvor</span></button>
+                    <button onclick="switchPcView('sager')" id="pc-nav-sager" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-folder-open w-4 text-center"></i><span>Sager</span></button>
                     <button onclick="switchPcView('wc')" id="pc-nav-wc" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-clipboard-list w-4 text-center"></i><span>Arbejdskort</span><span data-wc-badge class="hidden bg-orange-600 text-white text-[10px] rounded-full px-1.5 py-0.5"></span></button>
                     <button onclick="switchPcView('plan')" id="pc-nav-plan" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-chart-gantt w-4 text-center"></i><span id="pc-nav-plan-label">Planlægning</span></button>
                     <button onclick="switchPcView('timers')" id="pc-nav-timers" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-clock w-4 text-center"></i><span>Timer &amp; Løngodkendelse</span></button>
@@ -597,7 +598,7 @@
                     <button onclick="switchPcView('kunder')" id="pc-nav-kunder" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-address-card w-4 text-center"></i><span>Kunder</span></button>
                     <button onclick="switchPcView('fak')" id="pc-nav-fak" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-file-invoice-dollar w-4 text-center"></i><span>Fakturering</span></button>
                     <button onclick="switchPcView('web')" id="pc-nav-web" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-globe w-4 text-center"></i><span>Hjemmeside</span></button>
-                    <button onclick="switchPcView('admin')" id="pc-nav-admin" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-users-gear w-4 text-center"></i><span>Hold &amp; Indstillinger</span></button>
+                    <button onclick="switchPcView('admin')" id="pc-nav-admin" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-users-gear w-4 text-center"></i><span>Indstillinger</span></button>
                 </nav>
             </div>
 
@@ -760,6 +761,7 @@
                 <!-- HOLD & INDSTILLINGER -->
                 <div id="pc-view-kunder" class="hidden max-w-3xl" style="display:none"><div id="ku-root-pc"></div></div>
                 <div id="pc-view-fak" class="hidden max-w-3xl" style="display:none"><div id="fk-root-pc"></div></div>
+                <div id="pc-view-sager" class="hidden max-w-4xl" style="display:none"><div id="pc-sager-root" data-teamroot="1" class="grid grid-cols-2 gap-6 items-start"></div></div>
                 <div id="pc-view-wc" class="hidden max-w-3xl" style="display:none"><div id="wc-root-pc"></div></div>
                 <div id="pc-view-hvh" class="hidden max-w-5xl" style="display:none"><div id="hvh-root-pc"></div></div>
                 <div id="pc-view-web" class="hidden" style="display:none"><div id="web-root"></div></div>
@@ -924,6 +926,7 @@
             <div id="tab-comp" class="hidden"><div class="comp-root"></div></div>
             <div id="tab-kunder" class="hidden" style="display:none"><div id="ku-root-m"></div></div>
             <div id="tab-fak" class="hidden" style="display:none"><div id="fk-root-m"></div></div>
+            <div id="tab-sager" class="hidden" style="display:none"><div id="mobile-sager-root" data-teamroot="1" class="space-y-4"></div></div>
             <div id="tab-wc" class="hidden" style="display:none"><div id="wc-root-m" class="space-y-3"></div></div>
             <div id="tab-hvh" class="hidden" style="display:none"><div id="hvh-root-m"></div></div>
             <div id="tab-web" class="hidden"><div id="web-root-m"></div></div>
@@ -940,6 +943,7 @@
 
         <nav id="mob-nav" class="bg-card border-t border-card p-1.5 flex items-center shrink-0 z-10">
             <button onclick="switchTab('home')" id="nav-home" class="flex flex-col items-center active-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-house text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Hjem</span></button>
+            <button onclick="switchTab('sager')" id="nav-sager" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-folder-open text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Sager</span></button>
             <button onclick="switchTab('wc')" id="nav-wc" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-clipboard-list text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Arbejdskort <b data-wc-badge class="hidden bg-orange-600 text-white rounded-full px-1.5">0</b></span></button>
             <button onclick="switchTab('hvh')" id="nav-hvh" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-location-dot text-xl"></i><span class="text-[11px] font-bold mt-1 truncate">Hvem er hvor</span></button>
             <button onclick="switchTab('overview')" id="nav-overview" style="display:none" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-chart-column text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Overblik</span></button>
@@ -1494,6 +1498,7 @@ function applyIndustry() {
     ['nav-fak', 'tab-fak', 'pc-nav-fak', 'pc-view-fak'].forEach(id => set($(id), invOn()));
     if (!invOn() && S.mobTab === 'fak') switchTab('home');
     if (!invOn() && S.pcView === 'fak') switchPcView('overview');
+    ['nav-sager', 'tab-sager', 'pc-nav-sager', 'pc-view-sager'].forEach(id => set($(id), !!S.profile && !isGuest() && !skovCo() && isManager() && !isLoen()));
     ['nav-wc', 'tab-wc', 'pc-nav-wc', 'pc-view-wc'].forEach(id => set($(id), !!S.profile && !isGuest() && !skovCo()));
     ['nav-hvh', 'tab-hvh', 'pc-nav-hvh', 'pc-view-hvh'].forEach(id => set($(id), hvhOn()));
     if (!hvhOn() && S.mobTab === 'hvh') switchTab('home');
@@ -3275,21 +3280,19 @@ const logoBoxHtml = (b64, chg, delAct, hint) =>
     `<div class="grid grid-cols-${b64 ? 2 : 1} gap-2"><label class="brand-orange text-white py-3.5 rounded-xl font-black text-sm text-center cursor-pointer active:scale-95 transition block"><i class="fa-solid fa-upload mr-1.5"></i>${b64 ? 'Skift logo' : 'Vælg logo'}<input type="file" accept="image/png,image/jpeg" data-chg="${chg}" class="hidden"></label>` +
     (b64 ? `<button type="button" data-act="${delAct}" class="bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black text-sm">Fjern logo</button>` : '') + `</div>`;
 
-function teamHtml() {
-    const mgr = isManager() || isLoen(), admin = isAdmin(), loen = isLoen(), lead = isLead(), me = S.profile;
-    const box = 'bg-card border border-card rounded-2xl p-4 md:p-6 space-y-3';
-    let h = pushBoxHtml(box);
-    if (admin) h += `<div class="${box} md:col-span-2"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-image text-orange-500 mr-2"></i>Virksomhedslogo</h3>` +
-        logoBoxHtml(S.logo && S.logo.b64, 'logo-file', 'logo-del', 'Vises øverst på tilbud, fakturaer og rapporter sammen med virksomhedsnavnet. PNG eller JPG.') + `</div>`;
-    if (admin && invOn()) { h += `<div id="acc-card" class="${box} md:col-span-2">${accHtml()}</div>`; if (!ACC.loaded) accLoad(); }
-    if (mgr) {
-        if ((admin || loen) && !skovCo() && modOn('time')) h += `<div class="${box}"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-file-invoice-dollar text-orange-500 mr-2"></i>Løn &amp; fravær</h3>` +
-            (S.payReady ? `<p class="text-xs text-gray-400">Registrér syg, ferie m.m. og hent godkendte timer som data til lønsystemet. Medarbejdernummer skrives på hver medarbejder nedenfor.</p><div class="grid grid-cols-1 gap-2">${loen ? '' : `<button data-act="open-absence" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-bold text-sm"><i class="fa-solid fa-umbrella-beach mr-1.5 text-orange-400"></i>Registrér fravær</button>`}<button data-act="open-payexp" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-file-arrow-down mr-1.5"></i>Løn-eksport</button></div>` : '<p class="text-xs text-amber-300 font-bold">Kør den nyeste unisjak_pro.sql i Supabase for at aktivere løn og fravær.</p>') + `</div>`;
-        if (admin && compactCo()) h += `<div class="${box}"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-gauge-high text-orange-500 mr-2"></i>Komprimering</h3>` +
-            `<p class="text-xs text-gray-400">Materialer og deres krav (mindste % PR). Kravet følger automatisk med, når man vælger materiale.</p><div class="flex flex-wrap gap-1.5">${cpMatDefs().map(d => `<span class="chip chip-on">${esc(d.name)}${d.min != null ? ' · ' + cpFmt(d.min) + ' %' : ''}</span>`).join('')}</div>` +
-            `<button type="button" onclick="cpMatsOpen()" class="w-full bg-gray-800 border border-gray-700 text-white py-3 rounded-xl font-black text-sm">Ret materialer og krav</button></div>`;
-        h += empBoxHtml(box);
-
+function sagerOverviewHtml(box) {
+    const ps = S.projects.slice().sort((a, b) => (a.status === 'aktiv' ? 0 : 1) - (b.status === 'aktiv' ? 0 : 1) || String(a.case_number || a.name).localeCompare(String(b.case_number || b.name), 'da', { numeric: true }));
+    const cur = (S.panelProject && proj(S.panelProject)) ? S.panelProject : (S.currentProject || (ps[0] && ps[0].id) || '');
+    if (!ps.length) return '';
+    return `<div class="${box} md:col-span-2"><div class="flex justify-between items-center gap-2"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-folder-open text-orange-500 mr-2"></i>Alle ${esc(placeW(true))} (${ps.length})</h3><button data-act="new-project" class="brand-orange text-white px-3.5 py-2 rounded-xl text-xs font-black">+ Ny ${esc(placeW())}</button></div><div class="space-y-1.5 max-h-72 overflow-y-auto">` + ps.map(p => {
+        const n = S.members.filter(m => m.project_id === p.id).length, cu = (typeof KU !== 'undefined' && KU.loaded && p.customer_id) ? (KU.rows.find(c => c.id === p.customer_id) || {}).name : '';
+        return `<button type="button" data-act="sag-pick" data-id="${esc(p.id)}" class="w-full text-left rounded-xl p-3 border ${p.id === cur ? 'border-orange-500 bg-orange-950/30' : 'border-gray-800 bg-gray-900/60'} ${p.status === 'aktiv' ? '' : 'opacity-60'}"><p class="text-sm font-black text-white truncate">${esc(projLabel(p))}${p.status === 'aktiv' ? '' : ' (afsluttet)'}</p><p class="text-xs text-gray-400 truncate">${esc(p.address || 'Ingen adresse')}${cu ? ' · ' + esc(cu) : ''} · ${n} ${n === 1 ? 'person' : 'personer'}${p.area ? ' · <span class="text-emerald-400">arbejdsområde</span>' : ''}</p></button>`;
+    }).join('') + `</div></div>`;
+}
+function sagerPageHtml() {
+    const admin = isAdmin(), lead = isLead(), loen = isLoen(), box = 'bg-card border border-card rounded-2xl p-4 md:p-6 space-y-3';
+    if (!(isManager() || loen) || loen) return '<p class="text-sm text-gray-400">Du har ikke adgang til at styre sager.</p>';
+    let h = lead ? '' : sagerOverviewHtml(box);
         if (lead) {
             h += `<div class="${box} md:col-span-2"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-diagram-project text-orange-500 mr-2"></i>Dine ansvarsområder</h3>` +
                 [...new Set(myLeadZones().map(id => ((S.areas || []).find(x => x.id === id) || {}).project_id).filter(Boolean))].map(pid => `<p class="text-xs text-gray-400">${esc(projLabel(proj(pid) || {}))}</p>` + areasHtml(pid)).join('') + `</div>`;
@@ -3298,7 +3301,7 @@ function teamHtml() {
         const projs = S.projects;
         const pid = (S.panelProject && proj(S.panelProject)) ? S.panelProject : (S.currentProject || (projs[0] && projs[0].id) || '');
         const sp = proj(pid);
-        h += `<div class="${box} md:col-span-2"><div class="flex justify-between items-center"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-diagram-project text-orange-500 mr-2"></i>Sager &amp; hold</h3><div class="flex gap-2"><button data-act="edit-project" class="bg-gray-800 border border-gray-700 text-gray-300 px-3.5 py-2 rounded-xl text-xs font-bold">Rediger valgt sag</button><button data-act="new-project" class="bg-gray-800 border border-gray-700 text-orange-400 px-3.5 py-2 rounded-xl text-xs font-bold">+ Ny sag</button></div></div>`;
+        h += `<div class="${box} md:col-span-2"><div class="flex justify-between items-center"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-diagram-project text-orange-500 mr-2"></i>Sager</h3><div class="flex gap-2"><button data-act="edit-project" class="bg-gray-800 border border-gray-700 text-gray-300 px-3.5 py-2 rounded-xl text-xs font-bold">Rediger valgt sag</button><button data-act="new-project" class="bg-gray-800 border border-gray-700 text-orange-400 px-3.5 py-2 rounded-xl text-xs font-bold">+ Ny sag</button></div></div>`;
         if (!sp) {
             h += '<p class="text-xs text-gray-500">Ingen sager endnu. Opret den første med "+ Ny sag".</p>';
         } else {
@@ -3318,6 +3321,24 @@ function teamHtml() {
         if (admin) h += `<button data-act="share-join-open" class="w-full bg-gray-800 border border-gray-700 text-sky-300 py-3 rounded-xl text-sm font-bold"><i class="fa-solid fa-link mr-1.5"></i>Deltag i en sag med kode</button>`;
         h += `</div>`;
         }
+    return h;
+}
+function teamHtml(part) {
+    if (part === 'sager') return sagerPageHtml();
+    const mgr = isManager() || isLoen(), admin = isAdmin(), loen = isLoen(), lead = isLead(), me = S.profile;
+    const box = 'bg-card border border-card rounded-2xl p-4 md:p-6 space-y-3';
+    let h = pushBoxHtml(box);
+    if (admin) h += `<div class="${box} md:col-span-2"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-image text-orange-500 mr-2"></i>Virksomhedslogo</h3>` +
+        logoBoxHtml(S.logo && S.logo.b64, 'logo-file', 'logo-del', 'Vises øverst på tilbud, fakturaer og rapporter sammen med virksomhedsnavnet. PNG eller JPG.') + `</div>`;
+    if (admin && invOn()) { h += `<div id="acc-card" class="${box} md:col-span-2">${accHtml()}</div>`; if (!ACC.loaded) accLoad(); }
+    if (mgr) {
+        if ((admin || loen) && !skovCo() && modOn('time')) h += `<div class="${box}"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-file-invoice-dollar text-orange-500 mr-2"></i>Løn &amp; fravær</h3>` +
+            (S.payReady ? `<p class="text-xs text-gray-400">Registrér syg, ferie m.m. og hent godkendte timer som data til lønsystemet. Medarbejdernummer skrives på hver medarbejder nedenfor.</p><div class="grid grid-cols-1 gap-2">${loen ? '' : `<button data-act="open-absence" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-3.5 rounded-xl font-bold text-sm"><i class="fa-solid fa-umbrella-beach mr-1.5 text-orange-400"></i>Registrér fravær</button>`}<button data-act="open-payexp" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-file-arrow-down mr-1.5"></i>Løn-eksport</button></div>` : '<p class="text-xs text-amber-300 font-bold">Kør den nyeste unisjak_pro.sql i Supabase for at aktivere løn og fravær.</p>') + `</div>`;
+        if (admin && compactCo()) h += `<div class="${box}"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-gauge-high text-orange-500 mr-2"></i>Komprimering</h3>` +
+            `<p class="text-xs text-gray-400">Materialer og deres krav (mindste % PR). Kravet følger automatisk med, når man vælger materiale.</p><div class="flex flex-wrap gap-1.5">${cpMatDefs().map(d => `<span class="chip chip-on">${esc(d.name)}${d.min != null ? ' · ' + cpFmt(d.min) + ' %' : ''}</span>`).join('')}</div>` +
+            `<button type="button" onclick="cpMatsOpen()" class="w-full bg-gray-800 border border-gray-700 text-white py-3 rounded-xl font-black text-sm">Ret materialer og krav</button></div>`;
+        h += empBoxHtml(box);
+
     }
     h += `<div class="${box}"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-user-shield text-orange-500 mr-2"></i>Din profil</h3>` +
         `<div><label class="lbl">Dit navn</label><div class="flex gap-2"><input data-f="my-name" class="inp flex-1" value="${esc(me.full_name)}"><button data-act="save-name" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div></div>` +
@@ -3399,7 +3420,7 @@ async function accSendInvoice() {
     if (!(await invSave(true))) return;
     if (D.ext_ref) return toast('Fakturaen er allerede sendt til e-conomic (kladde ' + D.ext_ref + ').', 'info');
     const j = await accCall('send_invoice', { invoice_id: D.id });
-    const msg = { notconnected: 'Forbind først til e-conomic under Hold & Indstillinger.', nocustomer: 'Kunden findes ikke i e-conomic. Skriv kundens kundenummer fra e-conomic på kunden i UniSjak, eller sørg for, at CVR-nummeret er ens begge steder.', setup: 'Kunden mangler betalingsbetingelser, momszone eller layout i e-conomic. Ret det dér, og prøv igen.', rejected: 'e-conomic afviste fakturaen. Tjek kunde og linjer, og prøv igen.', customer: 'Kunden blev ikke fundet.', nolines: 'Fakturaen har ingen linjer.', forbidden: 'Du har ikke adgang til at sende fakturaer.', already: 'Fakturaen er allerede sendt.' };
+    const msg = { notconnected: 'Forbind først til e-conomic under Indstillinger.', nocustomer: 'Kunden findes ikke i e-conomic. Skriv kundens kundenummer fra e-conomic på kunden i UniSjak, eller sørg for, at CVR-nummeret er ens begge steder.', setup: 'Kunden mangler betalingsbetingelser, momszone eller layout i e-conomic. Ret det dér, og prøv igen.', rejected: 'e-conomic afviste fakturaen. Tjek kunde og linjer, og prøv igen.', customer: 'Kunden blev ikke fundet.', nolines: 'Fakturaen har ingen linjer.', forbidden: 'Du har ikke adgang til at sende fakturaer.', already: 'Fakturaen er allerede sendt.' };
     if (!j.ok) return toast(msg[j.error] || 'Kunne ikke sende til e-conomic. Prøv igen om lidt.', 'info');
     D.ext_ref = j.ref; D.ext_sent_at = new Date().toISOString(); fkRender(); toast('Sendt til e-conomic som kladde ' + j.ref + '.', 'ok');
 }
@@ -3416,20 +3437,20 @@ async function uiCopy(id) { const el = $(id); if (!el) return; try { await navig
 
 /* ---- HJÆLP: søg i vejledninger ---- */
 const HELP = [
-    { t: 'Forbind til regnskabsprogram', k: 'regnskab regnskabsprogram regnskabssystem e-conomic economic dinero navision business central visma billy integration forbindelse eksport fil csv faktura fakturering', b: '<p><b>e-conomic:</b> Under <b>Hold &amp; Indstillinger › Regnskabsprogram</b> trykker du <b>Forbind til e-conomic</b> og giver tilladelse. Bagefter har fakturaen en knap, <b>Send til e-conomic</b>, som lægger den som kladde i e-conomic. Din bogholder godkender den dér. Kunden findes via kundenummer (på kunden i UniSjak) eller CVR-nummer.</p><p><b>Andre regnskabsprogrammer:</b> Her henter du en <b>fil</b>, som programmet kan læse. Regnskabsprogrammet laver selve fakturaen.</p><ol><li>Åbn <b>Fakturering</b> og vælg <b>Ny fakturakladde</b> på den sag, der skal faktureres.</li><li>Vælg kunde og periode. Timer og materialer fra sagen kommer automatisk ind som linjer.</li><li>Ret linjerne, hvis noget skal ændres, og tryk <b>Fil til regnskab</b>.</li><li>Importér filen i regnskabsprogrammet. Spørg din bogholder, hvilket format det skal have.</li></ol><p>Mangler dit program en direkte forbindelse, så skriv til os.</p>' },
+    { t: 'Forbind til regnskabsprogram', k: 'regnskab regnskabsprogram regnskabssystem e-conomic economic dinero navision business central visma billy integration forbindelse eksport fil csv faktura fakturering', b: '<p><b>e-conomic:</b> Under <b>Indstillinger › Regnskabsprogram</b> trykker du <b>Forbind til e-conomic</b> og giver tilladelse. Bagefter har fakturaen en knap, <b>Send til e-conomic</b>, som lægger den som kladde i e-conomic. Din bogholder godkender den dér. Kunden findes via kundenummer (på kunden i UniSjak) eller CVR-nummer.</p><p><b>Andre regnskabsprogrammer:</b> Her henter du en <b>fil</b>, som programmet kan læse. Regnskabsprogrammet laver selve fakturaen.</p><ol><li>Åbn <b>Fakturering</b> og vælg <b>Ny fakturakladde</b> på den sag, der skal faktureres.</li><li>Vælg kunde og periode. Timer og materialer fra sagen kommer automatisk ind som linjer.</li><li>Ret linjerne, hvis noget skal ændres, og tryk <b>Fil til regnskab</b>.</li><li>Importér filen i regnskabsprogrammet. Spørg din bogholder, hvilket format det skal have.</li></ol><p>Mangler dit program en direkte forbindelse, så skriv til os.</p>' },
     { t: 'Se fakturaen, før du sender den', k: 'faktura vis faktura pdf forhåndsvis udskriv', b: '<p>Under Fakturering kan du trykke <b>Vis faktura</b>. Så åbner UniSjak fakturaen som en pdf, med dit logo og dine firmaoplysninger. Derfra kan du hente den eller printe den.</p>' },
     { t: 'Hent kunder ind fra dit regnskabsprogram', k: 'kunder import importér kundeliste excel csv regnskab e-conomic kartotek', b: '<ol><li>Hent kundelisten ud af dit regnskabsprogram som Excel eller CSV.</li><li>Åbn <b>Kunder</b> og vælg <b>Importér</b>.</li><li>Vælg filen, eller kopiér fra Excel og indsæt i feltet.</li><li>Tjek, at kolonnerne passer, og gennemfør importen.</li></ol>' },
     { t: 'Hent timer til løn', k: 'løn lønsystem danløn timer eksport fil løneksport uge godkend', b: '<p>Under <b>Fakturering</b> finder du <b>Timer til løn og fakturering</b>. Vælg perioden og hent timerne som fil. Godkendte dage er låst, så få timerne godkendt først.</p>' },
     { t: 'Lav et tilbud', k: 'tilbud nyt tilbud kunde pris linjer send vis tilbud accept', b: '<ol><li>Åbn <b>Fakturering</b> og tryk <b>Nyt tilbud</b>.</li><li>Vælg kunde og skriv en titel.</li><li>Tilføj linjer fra dine varer, timer og maskiner, eller skriv egne.</li><li>Tryk <b>Gem</b>, og derefter <b>Vis tilbud</b>. Tilbuddet åbnes som pdf med dit logo, med en boks til kundens underskrift.</li></ol><p>Kunden ser kun salgspriser. Kostpris og avance står kun hos dig.</p>' },
-    { t: 'Sæt dit logo og dine oplysninger på tilbud og faktura', k: 'logo firmaoplysninger adresse cvr telefon bank tilbud faktura pdf layout vilkår', b: '<ol><li>Læg dit logo ind under <b>Hold &amp; Indstillinger</b>.</li><li>Åbn <b>Priser og tilbud</b>, fanen <b>Grupper</b>, og udfyld <b>Oplysninger på tilbud og faktura</b>: adresse, CVR, telefon, e-mail og bank.</li><li>Her kan du også rette teksten nederst på tilbud og betalingsteksten på faktura.</li><li>Tryk <b>Gem</b>.</li></ol>' },
+    { t: 'Sæt dit logo og dine oplysninger på tilbud og faktura', k: 'logo firmaoplysninger adresse cvr telefon bank tilbud faktura pdf layout vilkår', b: '<ol><li>Læg dit logo ind under <b>Indstillinger</b>.</li><li>Åbn <b>Priser og tilbud</b>, fanen <b>Grupper</b>, og udfyld <b>Oplysninger på tilbud og faktura</b>: adresse, CVR, telefon, e-mail og bank.</li><li>Her kan du også rette teksten nederst på tilbud og betalingsteksten på faktura.</li><li>Tryk <b>Gem</b>.</li></ol>' },
     { t: 'Sæt priser og avance op', k: 'priser avance varer vare gruppe kunde fortjeneste moms import prisliste kostpris salgspris', b: '<p>Under <b>Priser og tilbud</b> opretter du varer med kostpris. Avancen lægges oven på og giver salgsprisen.</p><ul><li><b>Grupper</b>: sæt en fælles avance for fx rør eller fittings.</li><li><b>Kunder</b>: giv en bestemt kunde en anden avance.</li><li><b>Import</b>: hent en hel prisliste fra Excel.</li></ul><p>Mest specifikke avance vinder: linjen, så kunde og gruppe, så kunden, så varen, så gruppen, og til sidst standarden.</p>' },
     { t: 'Kostpris på en time (løn og overenskomst)', k: 'løn lønprofil kostpris timepris overenskomst dansk industri 3f pension ferie salgbare timer', b: '<ol><li>Åbn <b>Priser og tilbud</b>, fanen <b>Løn</b>.</li><li>Opret en lønprofil og skriv timelønnen.</li><li>Tilføj poster som pension, ferie og barselsfond, enten i procent eller kroner pr. time.</li><li>Appen regner kostprisen pr. salgbar time ud.</li></ol><p>Du kan også uploade overenskomsten som pdf. Så foreslår appen poster. Du skal selv bekræfte hver linje, før den bruges.</p>' },
     { t: 'Maskiner og biler som omkostning', k: 'maskine maskiner bil firmabil gravemaskine diesel finansiering forsikring fører leje omkostning kostpris', b: '<ol><li>Åbn <b>Priser og tilbud</b>, fanen <b>Maskiner</b>.</li><li>Opret maskinen eller bilen, og skriv omkostningerne: finansiering, forsikring, service, diesel osv.</li><li>Sæt flueben ved <b>Kunden betaler</b> på poster som diesel, som kunden betaler selv.</li><li>På en tilbudslinje vælger du, om maskinen lejes ud <b>ren</b> eller <b>med fører</b>.</li></ol>' },
     { t: 'Firmabil på en medarbejder', k: 'firmabil bil medarbejder samlet pris timepris', b: '<p>Under <b>Priser og tilbud › Løn</b> står alle medarbejdere. Tryk <b>Har firmabil</b>, og vælg en af dine biler. Så ser du medarbejderens samlede kostpris pr. time med bilen lagt oven i lønnen.</p>' },
     { t: 'Hvem er hvor: flyt folk og maskiner', k: 'hvem er hvor flyt placer sag tryk hold træk ikke placeret ny sag ledig uge dag', b: '<ul><li><b>Flyt:</b> tryk og hold på en person eller maskine, og træk den over på en sag. På computer kan du trække med musen.</li><li><b>Ikke placeret:</b> her står dem, der ikke er på en sag. Træk dem derfra ud på en sag.</li><li><b>Ny sag:</b> træk over på Ny sag for at oprette en sag med navn og kunde med det samme.</li><li>Er en maskine med fører, spørger appen, om føreren skal med.</li><li>Et kort tryk åbner menuen for den enkelte.</li></ul>' },
     { t: 'Hvad koster det, når folk står ledige?', k: 'ledige dage koster ledig omkostning idle hvem er hvor oversigt', b: '<p>I Hvem er hvor viser tre felter, hvor mange folk og maskiner der er på sager, og hvad ledige dage koster. Tryk på feltet for at se, hvem der er ledige. For at prisen kan regnes, skal personen have en lønprofil, og maskinen skal være oprettet under <b>Priser og tilbud › Maskiner</b>.</p>' },
-    { t: 'Inviter en medarbejder', k: 'inviter invitation medarbejder bruger ny sms mail adgang opret', b: '<ol><li>Åbn <b>Hold &amp; Indstillinger</b>.</li><li>Tilføj personen med navn og rolle.</li><li>Send invitationen på mail eller SMS. Personen vælger selv en adgangskode.</li></ol>' },
-    { t: 'Glemt adgangskode', k: 'glemt adgangskode kode login log ind nulstil', b: '<p>Tryk <b>Glemt adgangskode</b> på log ind-siden og skriv din e-mail. Så får du en mail, hvor du vælger en ny kode. En admin kan også sætte en ny kode til en medarbejder under Hold &amp; Indstillinger.</p>' },
+    { t: 'Inviter en medarbejder', k: 'inviter invitation medarbejder bruger ny sms mail adgang opret', b: '<ol><li>Åbn <b>Indstillinger</b>.</li><li>Tilføj personen med navn og rolle.</li><li>Send invitationen på mail eller SMS. Personen vælger selv en adgangskode.</li></ol>' },
+    { t: 'Glemt adgangskode', k: 'glemt adgangskode kode login log ind nulstil', b: '<p>Tryk <b>Glemt adgangskode</b> på log ind-siden og skriv din e-mail. Så får du en mail, hvor du vælger en ny kode. En admin kan også sætte en ny kode til en medarbejder under Indstillinger.</p>' },
     { t: 'Brug appen uden net', k: 'offline uden net dækning mobil installer hjemmeskærm app', b: '<p>Appen gemmer sig på telefonen, første gang du har været logget ind. Timer og andet, du taster uden dækning, gemmes og sendes, når du har net igen. Du kan føje UniSjak til hjemmeskærmen fra browserens menu.</p>' }
 ];
 function helpOpen() {
@@ -3713,7 +3734,7 @@ async function empCreate(sms) {
         if (mailId) { S.draftHint = S.draftHint || {}; S.draftHint[r.data] = emailRaw; }
         if (sms) await draftInvite(r.data, email, sms === true);   // der sendes kun noget, når der trykkes på en af "send invitation"-knapperne
         else if (mailId || phoneId) { toast(name + ' er oprettet – IKKE inviteret. Tryk Inviter på personen, når invitationen skal sendes.', 'ok'); }
-        else toast(name + ' er oprettet' + ((role === 'gaest' || role === 'tilsyn') ? '. Tilføj en e-mail under indstillinger, når ' + (role === 'tilsyn' ? 'bygherren/tilsynet' : 'gæsten') + ' skal have adgang. Husk at tilknytte de rigtige sager under Sager & hold.' : ' og kan bruges med det samme.'), 'ok');
+        else toast(name + ' er oprettet' + ((role === 'gaest' || role === 'tilsyn') ? '. Tilføj en e-mail under indstillinger, når ' + (role === 'tilsyn' ? 'bygherren/tilsynet' : 'gæsten') + ' skal have adgang. Husk at tilknytte de rigtige sager under Sager.' : ' og kan bruges med det samme.'), 'ok');
         renderTeam(); scheduleRender();
     } finally { btn.disabled = false; }
 }
@@ -5012,7 +5033,7 @@ function empModalHtml(id) {
     if (isManager() && !p.is_draft) h += row('Arbejdskort', `<button type="button" data-act="wc-new" data-user="${p.id}" class="w-full bg-gray-800 border border-gray-700 text-white py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-clipboard-list mr-1.5"></i>Send arbejdskort til ${esc((p.full_name || '').split(' ')[0])}</button>`);
     if (admin) h += row('Telefon og stilling', `<div class="space-y-2"><input data-f="emp-phone" type="tel" inputmode="tel" class="inp" maxlength="30" placeholder="Telefon, fx 12 34 56 78" value="${esc(p.phone || '')}"><div class="flex gap-2"><input data-f="emp-title" class="inp flex-1" maxlength="60" placeholder="Stilling, fx Rørlægger" value="${esc(p.title || '')}"><button type="button" data-act="emp-phone-save" data-user="${p.id}" class="brand-orange text-white px-5 rounded-xl font-black">Gem</button></div></div>`);
     if (admin && !self && !g) h += row('Rolle', `<select data-chg="set-role" data-user="${p.id}" class="inp">${['svend', 'projektleder', 'projektchef', 'loen', 'admin'].map(r => `<option value="${r}" ${p.role === r ? 'selected' : ''}>${roleLabel(r)}</option>`).join('')}</select>`);
-    if (g && p.guest_kind === 'tilsyn') h += `<p class="text-xs text-sky-200 bg-sky-950/30 border border-sky-800/50 rounded-xl p-3"><i class="fa-solid fa-clipboard-check mr-1.5"></i>Bygherre / Tilsyn: ser de punkter, der er tildelt vedkommende, og må oprette fejl og mangler og sikkerhed på de sager, der er tilknyttet under Sager &amp; hold. Alt dokumenteres med navn, tid og GPS. Ingen adgang til timer, løn, materialer eller andre sager.</p>`;
+    if (g && p.guest_kind === 'tilsyn') h += `<p class="text-xs text-sky-200 bg-sky-950/30 border border-sky-800/50 rounded-xl p-3"><i class="fa-solid fa-clipboard-check mr-1.5"></i>Bygherre / Tilsyn: ser de punkter, der er tildelt vedkommende, og må oprette fejl og mangler og sikkerhed på de sager, der er tilknyttet under Sager. Alt dokumenteres med navn, tid og GPS. Ingen adgang til timer, løn, materialer eller andre sager.</p>`;
     else if (g) h += `<p class="text-xs text-violet-300 bg-violet-950/30 border border-violet-800/50 rounded-xl p-3">Gæstebruger: ser kun de opgaver, vedkommende er tildelt, og kan dokumentere arbejdet med billeder, kommentar og status. Ingen adgang til resten af systemet.</p>`;
     if (admin && g && !self) h += row('Type', `<select data-chg="set-gkind" data-user="${p.id}" class="inp" aria-label="Type"><option value="entreprenor" ${p.guest_kind !== 'tilsyn' ? 'selected' : ''}>Gæstebruger (entreprenør)</option><option value="tilsyn" ${p.guest_kind === 'tilsyn' ? 'selected' : ''}>Bygherre / Tilsyn</option></select>`);
     if (admin && !g && !('features' in p)) {
@@ -5115,14 +5136,14 @@ async function setPermPlan(id, on) {
     mergeRow(S.profiles, r.data); toast(on ? 'Giver adgang til Planlægning.' : 'Fjerner adgang til Planlægning.', 'ok'); renderEmpModal(true);
 }
 function renderTeam() {
-    ['pc-admin-root', 'mobile-admin-root'].forEach(id => {
-        const root = $(id);
+    ['pc-admin-root', 'mobile-admin-root', 'pc-sager-root', 'mobile-sager-root'].forEach(id => {
+        const root = $(id), part = /sager/.test(id) ? 'sager' : '';
         if (!root) return;
         const ae = document.activeElement;
         if (ae && root.contains(ae) && /INPUT|SELECT|TEXTAREA/.test(ae.tagName)) { root.dataset.dirty = '1'; return; }
         const saved = {};
         root.querySelectorAll('[data-f]').forEach(i => { saved[i.dataset.f] = i.value; });
-        root.innerHTML = teamHtml();
+        root.innerHTML = teamHtml(part);
         root.querySelectorAll('[data-f]').forEach(i => { if (saved[i.dataset.f] !== undefined) i.value = saved[i.dataset.f]; });
         const q = root.querySelector('[data-f="emp-search"]'); if (q && q.value) empFilter(q, root);
         delete root.dataset.dirty;
@@ -5188,7 +5209,7 @@ async function setGuestKind(id, kind) {
     if (kind !== 'tilsyn' && kind !== 'entreprenor') return;
     const r = await sb.from('profiles').update({ guest_kind: kind }).eq('id', id).select().single();
     if (r.error) return fail(r.error);
-    mergeRow(S.profiles, r.data); toast(kind === 'tilsyn' ? 'Gjort til Bygherre / Tilsyn. Tilknyt sager under Sager & hold.' : 'Gjort til almindelig gæstebruger.', 'ok'); renderTeam(); renderEmpModal(true); scheduleRender();
+    mergeRow(S.profiles, r.data); toast(kind === 'tilsyn' ? 'Gjort til Bygherre / Tilsyn. Tilknyt sager under Sager.' : 'Gjort til almindelig gæstebruger.', 'ok'); renderTeam(); renderEmpModal(true); scheduleRender();
 }
 async function setStaffLang(userId, lang) {
     if (!UG_LANGS[lang]) return;
@@ -5669,7 +5690,7 @@ async function caseDelete() {
     const [tm, ph, mat, inv, qt] = await Promise.all(['time_entries', 'photo_entries', 'material_usage', 'invoices', 'quotes'].map(cnt));
     if (tm || ph) {
         closeModal('modal-case');
-        return uiModal('Sagen kan ikke slettes', `<p class="text-sm text-gray-200"><b>${esc(p.name)}</b> har ${[tm ? tm + ' timeregistreringer' : '', ph ? ph + ' billeder/KS-punkter' : ''].filter(Boolean).join(' og ')}. Dem må du ikke miste.</p><p class="text-sm text-gray-300">Afslut i stedet sagen, så er den væk fra den daglige liste, men historikken bliver stående (Hold &amp; indstillinger → Sager &amp; hold → Afslut).</p><button type="button" onclick="uiClose()" class="w-full bg-gray-800 border border-gray-600 text-white py-3 rounded-xl font-black text-sm">Forstået</button>`);
+        return uiModal('Sagen kan ikke slettes', `<p class="text-sm text-gray-200"><b>${esc(p.name)}</b> har ${[tm ? tm + ' timeregistreringer' : '', ph ? ph + ' billeder/KS-punkter' : ''].filter(Boolean).join(' og ')}. Dem må du ikke miste.</p><p class="text-sm text-gray-300">Afslut i stedet sagen, så er den væk fra den daglige liste, men historikken bliver stående (menuen Sager → Afslut sag).</p><button type="button" onclick="uiClose()" class="w-full bg-gray-800 border border-gray-600 text-white py-3 rounded-xl font-black text-sm">Forstået</button>`);
     }
     closeModal('modal-case');
     const extra = [mat ? mat + ' materialeregistreringer' : '', inv ? inv + ' fakturaer mister koblingen til sagen' : '', qt ? qt + ' tilbud mister koblingen til sagen' : ''].filter(Boolean);
@@ -5884,7 +5905,7 @@ async function wcUpload(cid, cardId) {
 async function wcEnsureMember(pid, u, cid) {   // arbejdskortet giver automatisk adgang til sagen
     if (S.members.some(m => m.project_id === pid && m.user_id === u)) return;
     const m = await sb.from('project_members').insert({ project_id: pid, user_id: u, company_id: cid }).select().single();
-    if (m.error) toast(userName(u) + ' kunne ikke kobles til ' + placeW() + 'en automatisk. Gør det under Sager & hold.'); else mergeRow(S.members, m.data);
+    if (m.error) toast(userName(u) + ' kunne ikke kobles til ' + placeW() + 'en automatisk. Gør det under Sager.'); else mergeRow(S.members, m.data);
 }
 async function wcSend() {
     const v = id => (($(id) || {}).value || '').trim(), pid = v('wc-proj'), p = proj(pid), edit = WCF.editId, who = edit ? [] : [...document.querySelectorAll('.wc-who:checked')].map(x => x.value);
@@ -9083,8 +9104,8 @@ async function skPdf(btn) {
 
 /* ------------------------------ NAVIGATION ------------------------------ */
 /* Bundmenu: maks. 4 store faste knapper + "Mere" (ingen sidelæns rulning, så tryk aldrig tolkes som swipe) */
-const NAV_ORDER = ['home', 'wc', 'hvh', 'ks', 'skover', 'skov', 'skmap', 'skkon', 'skpkt', 'comp', 'web', 'map', 'timer', 'cal', 'contacts', 'kunder', 'fak', 'tasks', 'plan', 'materials', 'overview', 'conv'];
-const NAV_META = { wc: ['fa-clipboard-list', 'Arbejdskort'], web: ['fa-globe', 'Hjemmeside'], contacts: ['fa-address-book', 'Kontakt'], kunder: ['fa-address-card', 'Kunder'], fak: ['fa-file-invoice-dollar', 'Fakturering'], hvh: ['fa-location-dot', 'Hvem er hvor'], cal: ['fa-calendar-days', 'Kalender'], conv: ['fa-comments', 'Beskeder'], home: ['fa-house', 'Hjem'], overview: ['fa-chart-column', 'Overblik'], ks: ['fa-camera', 'KS'], comp: ['fa-gauge-high', 'Komprimering'], skover: ['fa-gauge', 'Overblik'], skov: ['fa-tree', 'Afdeling'], skmap: ['fa-map-location-dot', 'Kort'], skkon: ['fa-clipboard-check', 'Kontrol'], skpkt: ['fa-camera', 'Punkter'], map: ['fa-map', 'Kort'], timer: ['fa-clock', 'Timer'], plan: ['fa-chart-gantt', 'Planlægning'], materials: ['fa-boxes-stacked', 'Materiale'], tasks: ['fa-list-check', 'Opgaver'] };
+const NAV_ORDER = ['home', 'sager', 'wc', 'hvh', 'ks', 'skover', 'skov', 'skmap', 'skkon', 'skpkt', 'comp', 'web', 'map', 'timer', 'cal', 'contacts', 'kunder', 'fak', 'tasks', 'plan', 'materials', 'overview', 'conv'];
+const NAV_META = { sager: ['fa-folder-open', 'Sager'], wc: ['fa-clipboard-list', 'Arbejdskort'], web: ['fa-globe', 'Hjemmeside'], contacts: ['fa-address-book', 'Kontakt'], kunder: ['fa-address-card', 'Kunder'], fak: ['fa-file-invoice-dollar', 'Fakturering'], hvh: ['fa-location-dot', 'Hvem er hvor'], cal: ['fa-calendar-days', 'Kalender'], conv: ['fa-comments', 'Beskeder'], home: ['fa-house', 'Hjem'], overview: ['fa-chart-column', 'Overblik'], ks: ['fa-camera', 'KS'], comp: ['fa-gauge-high', 'Komprimering'], skover: ['fa-gauge', 'Overblik'], skov: ['fa-tree', 'Afdeling'], skmap: ['fa-map-location-dot', 'Kort'], skkon: ['fa-clipboard-check', 'Kontrol'], skpkt: ['fa-camera', 'Punkter'], map: ['fa-map', 'Kort'], timer: ['fa-clock', 'Timer'], plan: ['fa-chart-gantt', 'Planlægning'], materials: ['fa-boxes-stacked', 'Materiale'], tasks: ['fa-list-check', 'Opgaver'] };
 function navEnabled() { return NAV_ORDER.filter(t => { const e = $('nav-' + t); return e && e.style.display !== 'none'; }); }
 function navLayout() {
     const en = navEnabled(), over = en.length > 5 ? en.slice(4) : [];
@@ -9283,7 +9304,7 @@ function switchTab(tab) {
     if (skovCo() && tab !== 'skov' && tab !== 'admin' && tab !== 'conv' && tab !== 'kunder' && tab !== 'fak') tab = 'skov';
     skXLeave(SK_ALIAS[tab] ? 'skov' : tab);
     S.mobTab = tab;
-    ['home', 'overview', 'ks', 'skov', 'comp', 'web', 'map', 'timer', 'plan', 'materials', 'tasks', 'conv', 'cal', 'contacts', 'kunder', 'fak', 'hvh', 'wc', 'admin'].forEach(t => {
+    ['home', 'overview', 'ks', 'skov', 'comp', 'web', 'map', 'timer', 'plan', 'materials', 'tasks', 'conv', 'cal', 'contacts', 'kunder', 'fak', 'hvh', 'wc', 'sager', 'admin'].forEach(t => {
         const el = $('tab-' + t); if (el) el.classList.toggle('hidden', t !== tab);
         const nav = $('nav-' + t); if (nav) { nav.className = 'flex flex-col items-center flex-1 min-w-0 py-2 justify-center ' + (t === tab ? 'active-tab' : 'inactive-tab'); }
     });
@@ -9301,6 +9322,7 @@ function switchTab(tab) {
     if (tab === 'fak') fkEnter();
     if (tab === 'hvh') whEnter();
     if (tab === 'wc') wcEnter();
+    if (tab === 'sager') renderTeam();
     if (tab === 'skov') { skXPick(); SK.sig = ''; renderSkov(); skovEnsure(); } else skMapStop();
     if (tab === 'plan') { U.week = 0; U.day = null; ugEnsure().then(scheduleRender).catch(() => {}); }
     const c = $('app-content'); if (c) c.scrollTop = 0;
@@ -9308,14 +9330,14 @@ function switchTab(tab) {
 function switchPcView(view) {
     if (SK_ALIAS[view]) { SK.tab = SK_ALIAS[view]; view = 'skov'; }
     if (skovCo() && view !== 'skov' && view !== 'admin' && view !== 'conv' && view !== 'kunder' && view !== 'fak') view = 'skov';
-    if (view === 'admin' && S.profile && !isAdmin() && !isSub() && !isLoen()) view = 'cal';   // Hold & Indstillinger: admin (alt), projektchef (egne sager) og projektleder (egne områder)
+    if (view === 'admin' && S.profile && !isAdmin() && !isSub() && !isLoen()) view = 'cal';   // Indstillinger: admin (alt), projektchef (egne sager) og projektleder (egne områder)
     if (view === 'overview' && S.profile && !isGuest() && !isTimeMgr()) {   // medarbejdere får ikke kontor-overblikket
         const nav = v => { const e = $('pc-nav-' + v); return !!e && e.style.display !== 'none' && !e.classList.contains('hidden'); };
         view = ['timers', 'ks', 'skov', 'comp', 'tasks', 'materials', 'plan', 'conv', 'cal', 'contacts'].find(nav) || 'cal';
     }
     skXLeave(view);
     S.pcView = view;
-    const titles = { wc: 'Arbejdskort', overview: 'Kontor Overblik', plan: 'Planlægning', timers: 'Timer & Løngodkendelse', ks: 'Kvalitetssikring', skov: 'Skov', comp: 'Komprimering', web: 'Hjemmeside', kunder: 'Kunder', fak: 'Fakturering', hvh: 'Hvem er hvor', map: 'Byggepladskort', materials: 'Materialemodtagelse', tasks: 'Opgaver & Pakkeliste', conv: 'Beskeder', cal: 'Kalender', contacts: 'Kontakt', admin: 'Hold & Indstillinger' };
+    const titles = { sager: 'Sager', wc: 'Arbejdskort', overview: 'Kontor Overblik', plan: 'Planlægning', timers: 'Timer & Løngodkendelse', ks: 'Kvalitetssikring', skov: 'Skov', comp: 'Komprimering', web: 'Hjemmeside', kunder: 'Kunder', fak: 'Fakturering', hvh: 'Hvem er hvor', map: 'Byggepladskort', materials: 'Materialemodtagelse', tasks: 'Opgaver & Pakkeliste', conv: 'Beskeder', cal: 'Kalender', contacts: 'Kontakt', admin: 'Indstillinger' };
     Object.keys(titles).forEach(v => {
         const el = $('pc-view-' + v); if (el) el.classList.toggle('hidden', v !== view);
         const nav = $('pc-nav-' + v);
@@ -9335,6 +9357,7 @@ function switchPcView(view) {
     if (view === 'fak') fkEnter();
     if (view === 'hvh') whEnter();
     if (view === 'wc') wcEnter();
+    if (view === 'sager') renderTeam();
     if (view === 'skov') { skXPick(); SK.sig = ''; renderSkov(); skovEnsure(); } else skMapStop();
     if (view === 'map') { if (MP.sa) mapSaReset(); mapOpen(); } else mapStopLocate();
     if (view === 'plan') { ugEnsure().then(() => isAdmin() ? ensureRange('time', ugMonday(), addDays(ugMonday(), 6)) : null).then(scheduleRender).catch(() => {}); scheduleRender(); }
@@ -11866,7 +11889,7 @@ function pqItemsHtml() {
 function pqGroupsHtml() {
     const s = PQ.set;
     const dd = s.doc || {}, di = (k, lbl, ph) => `<div><label class="lbl">${lbl}</label><input class="inp" maxlength="80" placeholder="${ph || ''}" value="${esc(dd[k] || '')}" onchange="pqDocSet('${k}',this.value)"></div>`;
-    const docCard = `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><p class="lbl !mb-0 text-orange-300">Oplysninger på tilbud og faktura</p><p class="text-[11px] text-gray-400">Vises øverst og i bunden af kundens tilbud og faktura sammen med dit logo. Logoet lægger du ind under Hold &amp; Indstillinger.</p><div class="grid grid-cols-2 gap-2">${di('address', 'Adresse')}${di('zipcity', 'Postnr. og by')}${di('cvr', 'CVR')}${di('phone', 'Telefon')}${di('email', 'E-mail')}${di('bank', 'Bank (reg. og konto)')}</div><div><label class="lbl">Tekst nederst på tilbud</label><textarea class="inp" rows="3" maxlength="600" onchange="pqDocSet('quote_terms',this.value)">${esc(dd.quote_terms == null ? 'Tilbuddet er gældende i den angivne periode. Der tages forbehold for uforudsete forhold og prisændringer fra leverandører.' : dd.quote_terms)}</textarea></div><div><label class="lbl">Betalingstekst på faktura</label><textarea class="inp" rows="2" maxlength="400" onchange="pqDocSet('invoice_terms',this.value)">${esc(dd.invoice_terms || '')}</textarea></div></div>`;
+    const docCard = `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><p class="lbl !mb-0 text-orange-300">Oplysninger på tilbud og faktura</p><p class="text-[11px] text-gray-400">Vises øverst og i bunden af kundens tilbud og faktura sammen med dit logo. Logoet lægger du ind under Indstillinger.</p><div class="grid grid-cols-2 gap-2">${di('address', 'Adresse')}${di('zipcity', 'Postnr. og by')}${di('cvr', 'CVR')}${di('phone', 'Telefon')}${di('email', 'E-mail')}${di('bank', 'Bank (reg. og konto)')}</div><div><label class="lbl">Tekst nederst på tilbud</label><textarea class="inp" rows="3" maxlength="600" onchange="pqDocSet('quote_terms',this.value)">${esc(dd.quote_terms == null ? 'Tilbuddet er gældende i den angivne periode. Der tages forbehold for uforudsete forhold og prisændringer fra leverandører.' : dd.quote_terms)}</textarea></div><div><label class="lbl">Betalingstekst på faktura</label><textarea class="inp" rows="2" maxlength="400" onchange="pqDocSet('invoice_terms',this.value)">${esc(dd.invoice_terms || '')}</textarea></div></div>`;
     return `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><p class="lbl !mb-0 text-orange-300">Standard for virksomheden</p><div class="grid grid-cols-3 gap-2"><div><label class="lbl">Avance %</label>${pqPctIn(s.markup_pct, '', "pqSetSet('markup_pct',this.value)")}</div><div><label class="lbl">Mål for fortjeneste %</label>${pqPctIn(s.target_pct, '', "pqSetSet('target_pct',this.value)")}</div><div><label class="lbl">Moms %</label>${pqPctIn(s.vat_pct, '', "pqSetSet('vat_pct',this.value)")}</div></div><p class="text-[11px] text-gray-400">Avance er oven på kostprisen. Målet er andelen af salgsprisen, du mindst vil tjene. Under målet får du en gul advarsel.</p></div>` + docCard +
         `<button type="button" data-act="pq-group-add" class="w-full brand-orange text-white py-3.5 rounded-xl text-sm font-black"><i class="fa-solid fa-plus mr-1.5"></i>Ny gruppe</button>` +
         PQ.groups.map(g => `<div class="bg-card border border-card rounded-xl p-2.5"><div class="flex items-end gap-2"><div class="flex-1 min-w-0"><label class="text-[10px] font-bold text-gray-400">Gruppe</label><input class="inp" maxlength="60" value="${esc(g.name)}" onchange="pqGroupSet('${esc(g.id)}','name',this.value)"></div><div class="w-24"><label class="text-[10px] font-bold text-gray-400">Avance %</label>${pqPctIn(g.markup_pct, '', `pqGroupSet('${esc(g.id)}','markup_pct',this.value)`)}</div><button type="button" data-act="pq-group-del" data-id="${esc(g.id)}" class="text-red-300 w-10 h-11"><i class="fa-solid fa-trash"></i></button></div><p class="text-[10px] text-gray-500 mt-1">${PQ.items.filter(x => x.group_id === g.id).length} varer i gruppen</p></div>`).join('') || '<p class="text-sm text-gray-400 text-center py-3">Ingen grupper endnu. Fx Rør, Fittings, Timer.</p>';
@@ -14700,6 +14723,7 @@ async function handleAct(act, el) {
         case 'wc-ack': return wcAck(d.id);
         case 'wc-mine': return wcShowMine();
         case 'wc-miss': return wcNew(d.u, null, { project: d.p, date: d.d });
+        case 'sag-pick': S.panelProject = d.id; return renderTeam();
         case 'wc-f': WCV.f = d.v; return wcRender();
         case 'wc-view': { const c = WC.rows.find(x => x.id === d.id); return c ? uiModal('Arbejdskort', wcCardHtml(c)) : null; }
         case 'wc-sag': uiClose(); return changeProject(d.id);
