@@ -1407,7 +1407,7 @@ const PLAN_KOMPLET = ['conv', 'plan', 'map', 'materials', 'tasks'];
 const PLAN_FORS_OFF = ['time', 'materials'];   // Bygherre: ingen timer, løn eller materialer
 const PLAN_SKOV_OFF = ['time', 'plan', 'map', 'materials', 'tasks'];   // Skov: afdeling, kort og kontrol – ingen timer, planlægning, materialer eller byggepladskort
 const planOf = () => { const p = S.company && S.company.modules && S.company.modules.plan; return p === 'standard' ? 'standard' : p === 'bygherre' ? 'bygherre' : p === 'skov' ? 'skov' : 'komplet'; };
-const modOn = k => !(S.company && S.company.modules && typeof S.company.modules === 'object' && S.company.modules[k] === false) && !(planOf() === 'standard' && PLAN_KOMPLET.includes(k)) && !(planOf() === 'bygherre' && PLAN_FORS_OFF.includes(k)) && !(planOf() === 'skov' && PLAN_SKOV_OFF.includes(k));
+const modOn = k => !(k === 'plan' && S.company && S.company.modules && S.company.modules.hvh === true && S.company.modules.planning !== true) && !(S.company && S.company.modules && typeof S.company.modules === 'object' && S.company.modules[k] === false) && !(planOf() === 'standard' && PLAN_KOMPLET.includes(k)) && !(planOf() === 'bygherre' && PLAN_FORS_OFF.includes(k)) && !(planOf() === 'skov' && PLAN_SKOV_OFF.includes(k));
 const FEATS = [['time', 'Timer', 'fa-clock'], ['ks', 'Kvalitetssikring (KS)', 'fa-camera'], ['map', 'Byggepladskort', 'fa-map'], ['materials', 'Materialer', 'fa-truck-ramp-box'], ['tasks', 'Opgaver og pakkelister', 'fa-list-check'], ['plan', 'Planlægning', 'fa-chart-gantt'], ['conv', 'Beskeder', 'fa-comments'], ['voice', 'Indtaling (stemme)', 'fa-microphone'], ['compact', 'Komprimeringskontrol', 'fa-gauge-high']];
 /* Funktion pr. medarbejder: tildelt af admin (profiles.features) – og aldrig ud over virksomhedens pakke (modOn). Uden valg gælder gamle standarder. */
 function uAllows(p, k) {
@@ -4244,7 +4244,7 @@ const SA_INFO = [['address', 'Adresse', 160], ['zip', 'Postnr.', 10], ['city', '
 const saPkgSelect = cur => `<select data-sa-f="plan" class="inp" onchange="saPkgPick(this.value)">${SA_PKG.map(([k, t, d]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${t} – ${d}</option>`).join('')}</select>`;
 function saPkgPick(p) {      // pakken bestemmer, hvilke funktioner der er slået til (tilvalg ændres ikke)
     const off = saPkgOff(p), B = $('sa-main'); if (!B) return;
-    if (p === 'drift') B.querySelectorAll('[data-sa-mod]').forEach(e => { if (['hvh', 'invoice', 'price', 'kunder'].includes(e.dataset.saMod)) e.checked = true; });
+    if (p === 'drift') B.querySelectorAll('[data-sa-mod]').forEach(e => { if (['hvh', 'invoice', 'price', 'kunder'].includes(e.dataset.saMod)) e.checked = true; if (['plan', 'planning'].includes(e.dataset.saMod)) e.checked = false; });
     B.querySelectorAll('[data-sa-mod]').forEach(e => { const k = e.dataset.saMod; if (k === 'compact' || k === 'website' || k === 'voice' || k === 'invoice' || k === 'projekter' || k === 'hvh' || k === 'price' || k === 'planning') return; e.checked = !off.includes(k); });
 }
 const saInfoHtml = (i, withCvr) => {
