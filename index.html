@@ -5812,6 +5812,7 @@ async function wcLoad() {
     try { const r = await sb.from('work_cards').select('*').order('d_from', { ascending: false }).limit(200); if (r.error) throw r.error; WC.rows = r.data || []; WC.loaded = true; } catch (e) { WC.rows = []; WC.loaded = true; }
     const n = wcMine().filter(c => !c.ack_at).length; document.querySelectorAll('[data-wc-badge]').forEach(b => { b.textContent = n ? n : ''; b.classList.toggle('hidden', !n); });
     try { wcRender(); } catch (e) { /* ignore */ }
+    wcLoadMissing();
     return WC.rows;
 }
 const wcMine = () => WC.rows.filter(c => c.user_id === myId() && c.d_from >= fmtDate(addDays(new Date(), -3)));
@@ -5837,16 +5838,17 @@ async function wcAck(id) {
     const c = WC.rows.find(x => x.id === id); if (c) c.ack_at = new Date().toISOString(); await wcLoad(); wcShowMine(); toast('Tak – din leder kan se, at du har set det.', 'ok');
 }
 let WCF = { editId: null, keep: [], files: [] };
-function wcNew(uid, editId) {
+function wcNew(uid, editId, opt) {
+    opt = opt || {};
     if (!isManager()) return;
     const ed = editId ? WC.rows.find(x => x.id === editId) : null, me = S.profile || {}, tom = fmtDate(addDays(new Date(), 1));
     WCF = { editId: ed ? ed.id : null, keep: ed ? (ed.files || []).slice() : [], files: [] };
     const people = S.profiles.filter(p => p.active !== false && !p.is_draft && !p.is_superadmin && p.role !== 'gaest');
-    const pj = ed && ed.project_id ? ed.project_id : S.currentProject;
+    const pj = ed && ed.project_id ? ed.project_id : (opt.project || S.currentProject);
     uiModal(ed ? 'Ret arbejdskort' : 'Send arbejdskort', `<div class="space-y-3">
         <div><label class="lbl">${esc(cap1(placeW()))}</label><select id="wc-proj" class="inp">${activeProjects().map(p => `<option value="${esc(p.id)}" ${p.id === pj ? 'selected' : ''}>${esc(projLabel(p))}</option>`).join('')}</select></div>
         ${ed ? `<p class="text-sm font-bold text-white">${esc(userName(ed.user_id))}</p>` : `<div><span class="lbl">Hvem (kobles automatisk til sagen)</span><div class="space-y-1 max-h-36 overflow-y-auto">${people.map(p => `<label class="flex items-center gap-3 rounded-xl p-2.5 border border-gray-800 bg-gray-900/80"><input type="checkbox" class="wc-who w-5 h-5" value="${esc(p.id)}" ${p.id === uid ? 'checked' : ''}><span class="text-sm font-bold text-white">${esc(p.full_name || '')}</span></label>`).join('')}</div></div>`}
-        <div class="grid grid-cols-2 gap-2"><div><label class="lbl">Første dag</label><input type="date" id="wc-date" class="inp" value="${esc(ed ? ed.d_from : tom)}"></div><div><label class="lbl">Mødetid</label><input type="time" id="wc-time" class="inp" value="${esc(ed ? ed.meet_time || '' : '07:00')}"></div></div>
+        <div class="grid grid-cols-2 gap-2"><div><label class="lbl">Første dag</label><input type="date" id="wc-date" class="inp" value="${esc(ed ? ed.d_from : (opt.date || tom))}"></div><div><label class="lbl">Mødetid</label><input type="time" id="wc-time" class="inp" value="${esc(ed ? ed.meet_time || '' : '07:00')}"></div></div>
         <div><label class="lbl">Mødested (fx container ved rundkørslen)</label><input id="wc-place" class="inp" maxlength="300" value="${esc(ed ? ed.meet_place || '' : '')}"></div>
         <div><label class="lbl">Hvad skal laves?</label><textarea id="wc-task" rows="4" class="inp" maxlength="4000" placeholder="Fx: Nedlægning af drænrør strækning 2, ca. 120 m">${esc(ed ? ed.task || '' : '')}</textarea></div>
         <div><label class="lbl">Sammen med</label><input id="wc-with" class="inp" maxlength="500" placeholder="Fx Jan og Mette" value="${esc(ed ? ed.with_text || '' : '')}"></div>
@@ -5948,12 +5950,23 @@ function wcSentOverview() {
     const row = c => `<div class="bg-card border ${c.ack_at ? 'border-card' : 'border-amber-600/50'} rounded-xl p-3 space-y-2"><button type="button" data-act="wc-view" data-id="${esc(c.id)}" class="w-full text-left"><div class="flex items-center justify-between gap-2"><p class="text-sm font-black text-white truncate">${esc(userName(c.user_id))}</p>${c.ack_at ? `<span class="shrink-0 text-[11px] font-black text-emerald-400">læst ${esc(when(c.ack_at))} ✓</span>` : '<span class="shrink-0 text-[11px] font-black text-amber-300">ikke læst</span>'}</div><p class="text-xs text-gray-300 truncate">${esc(c.sag_name)} · ${esc(wcDay(c.d_from))}${c.meet_time ? ' kl. ' + esc(c.meet_time) : ''}</p>${c.edited_at ? '<p class="text-[11px] text-amber-300">Rettet ' + esc(when(c.edited_at)) + '</p>' : ''}${(c.files || []).length ? `<p class="text-[11px] text-gray-500"><i class="fa-solid fa-paperclip mr-1"></i>${c.files.length} bilag</p>` : ''}</button><div class="flex gap-4 text-xs font-black">${!c.ack_at ? `<a href="${esc(wcRemindHref(c))}" class="text-emerald-400"><i class="fa-solid fa-comment-sms mr-1"></i>Påmind på SMS</a>` : ''}<button type="button" data-act="wc-edit" data-id="${esc(c.id)}" class="text-orange-400">Ret</button><button type="button" data-act="wc-del" data-id="${esc(c.id)}" class="text-red-400">Slet</button></div></div>`;
     const chip = (v, t) => `<button type="button" data-act="wc-f" data-v="${v}" class="px-3 py-2 rounded-xl text-xs font-black border ${WCV.f === v ? 'border-orange-500 bg-orange-950/40 text-white' : 'border-gray-700 text-gray-300'}">${t}</button>`;
     const projs = [...new Set(all.map(c => c.project_id).filter(Boolean))].map(id => proj(id)).filter(Boolean);
-    let h = `<div class="grid grid-cols-4 gap-2">${tile(unread.length, 'Ikke læst', unread.length ? 'text-amber-300' : 'text-emerald-400')}${tile(t0.length, 'Starter i dag', 'text-white')}${tile(t1.length, 'Starter i morgen', 'text-white')}${tile(t7.length, 'Næste 7 dage', 'text-white')}</div>`;
+    const miss = (WC.missing || []).filter(b => proj(b.project_id)); const missH = miss.length ? `<div class="bg-amber-950/30 border border-amber-700/50 rounded-2xl p-3 space-y-2"><p class="text-sm font-black text-amber-200"><i class="fa-solid fa-triangle-exclamation mr-1.5"></i>Mangler arbejdskort (${miss.length})</p><p class="text-xs text-gray-300">Planlagt i Hvem er hvor de næste 7 dage, men uden arbejdskort på sagen.</p>${miss.map(b => `<div class="flex items-center justify-between gap-3"><span class="min-w-0 text-xs text-gray-100 truncate"><b>${esc(userName(b.user_id))}</b> · ${esc(projLabel(proj(b.project_id)))} · fra ${esc(b.d_from < fmtDate(new Date()) ? 'i dag' : b.d_from)}</span><button type="button" data-act="wc-miss" data-u="${esc(b.user_id)}" data-p="${esc(b.project_id)}" data-d="${esc(b.d_from < fmtDate(new Date()) ? fmtDate(new Date()) : b.d_from)}" class="shrink-0 brand-orange text-white px-3 py-2 rounded-xl text-xs font-black">Send kort</button></div>`).join('')}</div>` : '';
+    let h = missH + `<div class="grid grid-cols-4 gap-2">${tile(unread.length, 'Ikke læst', unread.length ? 'text-amber-300' : 'text-emerald-400')}${tile(t0.length, 'Starter i dag', 'text-white')}${tile(t1.length, 'Starter i morgen', 'text-white')}${tile(t7.length, 'Næste 7 dage', 'text-white')}</div>`;
     if (!all.length) return h + '<p class="text-sm text-gray-500">Du har ikke sendt nogen arbejdskort endnu. Tryk "Nyt arbejdskort" for at give en medarbejder besked om, hvor han skal hen, og hvad han skal lave.</p>';
     h += `<div class="flex flex-wrap gap-2 items-center">${chip('alle', 'Alle')}${chip('ulaest', 'Ikke læst')}${chip('kommende', 'Kommende')}${chip('tidligere', 'Tidligere')}${projs.length > 1 ? `<select class="inp !w-auto !py-2 text-xs" onchange="WCV.proj=this.value;wcRender()"><option value="">Alle ${esc(placeW(true))}</option>${projs.map(p => `<option value="${esc(p.id)}" ${p.id === WCV.proj ? 'selected' : ''}>${esc(projLabel(p))}</option>`).join('')}</select>` : ''}</div>`;
     if (!rows.length) return h + '<p class="text-sm text-gray-500">Ingen arbejdskort matcher dit valg.</p>';
     groups.forEach(([t, fn]) => { const g = rows.filter(fn); if (g.length) h += `<div class="space-y-2"><p class="text-xs font-black text-gray-400">${t} · ${g.length}</p>${g.map(row).join('')}</div>`; });
     return h;
+}
+async function wcLoadMissing() {
+    WC.missing = [];
+    if (!isManager() || !hvhOn()) return;
+    try {
+        const t0 = fmtDate(new Date()), t7 = fmtDate(addDays(new Date(), 7));
+        const r = await sb.from('wh_bookings').select('user_id,project_id,d_from,d_to').not('user_id', 'is', null).gte('d_to', t0).lte('d_from', t7).limit(500); if (r.error) return;
+        const seen = new Set(); WC.missing = (r.data || []).filter(b => b.project_id && !WC.rows.some(c => c.user_id === b.user_id && c.project_id === b.project_id && c.d_from >= fmtDate(addDays(parseDate(b.d_from), -14)))).filter(b => { const k = b.user_id + '|' + b.project_id; if (seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => a.d_from.localeCompare(b.d_from));
+    } catch (e) { WC.missing = []; }
+    try { wcRender(); } catch (e) { /* ignore */ }
 }
 function wcRender() {
     const roots = ['wc-root-pc', 'wc-root-m'].map(id => $(id)).filter(Boolean); if (!roots.length) return;
@@ -14686,6 +14699,7 @@ async function handleAct(act, el) {
         case 'wc-keep-del': WCF.keep.splice(+d.i, 1); return wcKeepRender();
         case 'wc-ack': return wcAck(d.id);
         case 'wc-mine': return wcShowMine();
+        case 'wc-miss': return wcNew(d.u, null, { project: d.p, date: d.d });
         case 'wc-f': WCV.f = d.v; return wcRender();
         case 'wc-view': { const c = WC.rows.find(x => x.id === d.id); return c ? uiModal('Arbejdskort', wcCardHtml(c)) : null; }
         case 'wc-sag': uiClose(); return changeProject(d.id);
