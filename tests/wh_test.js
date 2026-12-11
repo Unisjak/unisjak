@@ -16,7 +16,7 @@ const o=await p.evaluate(async()=>{
  WH.cust=[{id:'K1',name:'Munck'},{id:'K2',name:'Loxam'}]; WH.res=[{id:'R1',name:'Cat 22 t',driver_id:'u3',active:true}]; WH.loaded=true;
  WH.bk=[{id:'b1',company_id:'c1',project_id:'P1',user_id:'u2',d_from:T,d_to:T},{id:'b2',company_id:'c1',project_id:'P1',resource_id:'R1',d_from:T,d_to:T},{id:'b3',company_id:'c1',project_id:'P2',user_id:'u3',d_from:T,d_to:T}];
  WH.act=[{user_id:'u2',project_id:'P2',work_date:T,src:'timer'}];
- const h=whTodayHtml(); r.today=/Munck/.test(h)&&/Loxam/.test(h)&&/E45 Kolding/.test(h); r.free=/Ledige \(1\)/.test(h);
+ const h=whTodayHtml(); r.today=/Munck/.test(h)&&/Loxam/.test(h)&&/E45 Kolding/.test(h); r.free=/Ikke placeret \(1\)/.test(h);
  r.warnDriver=/Kasper Fører \(fører\) er på Havnen/.test(h); r.warnAct=/Har registreret på Havnen/.test(h);
  r.kpi=/2<span class="text-gray-500 text-base"> af 3/.test(h)&&/1<span class="text-gray-500 text-base"> af 1/.test(h);
  const w=whWeekHtml(); r.week=/Ledigt i ugen/.test(w)&&/draggable="true"/.test(w)&&/Rørlægger/.test(w)&&/Cat 22 t/.test(w);

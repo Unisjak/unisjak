@@ -10478,7 +10478,7 @@ function whSubscribe() {
         } catch (e) { console.error(e); }
     }).subscribe(() => {});
 }
-function whEnter() { if (!hvhOn()) return; whRender(); whLoad(); if (priceOn() && !PQ.loaded) pqLoad().then(() => whRender()); }
+function whEnter() { if (!hvhOn()) return; whPtrInit(); whRender(); whLoad(); if (priceOn() && !PQ.loaded) pqLoad().then(() => whRender()); }
 async function whReload() { WH.loading = false; await whLoad(); }
 function whNeed() {   // hent mere, hvis ugen ligger uden for det indlæste
     const mon = fmtDate(addDays(mondayOf(parseDate(whToday())), WH.wk * 7)), end = fmtDate(addDays(parseDate(mon), 6)), dd = whDayNow();
@@ -10509,7 +10509,7 @@ function whChip(k, id, ds, warns) {
         if (b && ds <= whToday()) { const a = whActOf(id, ds); mark = a.includes(b.project_id) ? '<i class="fa-solid fa-circle-check text-emerald-400" title="Har registreret her"></i>' : (ds === whToday() ? '<i class="fa-regular fa-circle text-gray-500" title="Intet registreret endnu"></i>' : ''); }
     } else { const r = whRes(id); sub = r && r.driver_id ? 'Fører: ' + userName(r.driver_id) : ''; }
     const w = (warns && warns.get(k + ':' + id)) || [];
-    return `<button type="button" data-act="wh-sheet" data-k="${k}" data-id="${esc(id)}" data-ds="${ds}" class="flex items-center gap-2.5 bg-gray-800 border ${w.length ? 'border-amber-600/70' : 'border-gray-700'} rounded-xl px-3 py-2 text-left min-h-[48px] max-w-full"><i class="fa-solid ${k === 'u' ? 'fa-user' : 'fa-tractor'} text-gray-400 w-4 text-center"></i><span class="min-w-0"><span class="block text-sm font-black text-white truncate">${esc(whSubName(k, id))}</span>${sub ? `<span class="block text-[11px] text-gray-400 truncate">${esc(sub)}</span>` : ''}</span>${mark}${w.length ? '<i class="fa-solid fa-triangle-exclamation text-amber-400 text-xs"></i>' : ''}</button>`;
+    return `<button type="button" data-act="wh-sheet" data-wh-drag="${k}:${esc(id)}" data-k="${k}" data-id="${esc(id)}" data-ds="${ds}" class="flex items-center gap-2.5 bg-gray-800 border ${w.length ? 'border-amber-600/70' : 'border-gray-700'} rounded-xl px-3 py-2 text-left min-h-[48px] max-w-full"><i class="fa-solid ${k === 'u' ? 'fa-user' : 'fa-tractor'} text-gray-400 w-4 text-center"></i><span class="min-w-0"><span class="block text-sm font-black text-white truncate">${esc(whSubName(k, id))}</span>${sub ? `<span class="block text-[11px] text-gray-400 truncate">${esc(sub)}</span>` : ''}</span>${mark}${w.length ? '<i class="fa-solid fa-triangle-exclamation text-amber-400 text-xs"></i>' : ''}</button>`;
 }
 function whDayNav(label) {
     return `<div class="flex items-center gap-2"><button type="button" data-act="wh-day" data-n="-1" class="w-12 h-12 rounded-xl bg-gray-800 border border-gray-700 text-white"><i class="fa-solid fa-chevron-left"></i></button><button type="button" data-act="wh-day" data-n="0" class="flex-1 h-12 rounded-xl bg-gray-800 border border-gray-700 text-white font-black text-sm truncate px-2">${esc(label)}</button><button type="button" data-act="wh-day" data-n="1" class="w-12 h-12 rounded-xl bg-gray-800 border border-gray-700 text-white"><i class="fa-solid fa-chevron-right"></i></button></div>`;
@@ -10531,7 +10531,7 @@ function whTodayHtml() {
         ps.forEach(p => {
             const g = by.get(p.id), ws = [];
             [...g.u.map(i => 'u:' + i), ...g.r.map(i => 'r:' + i)].forEach(k => (warns.get(k) || []).forEach(t => ws.push(whSubName(k[0], k.slice(2)) + ': ' + t)));
-            h += `<div class="bg-card border border-card rounded-2xl p-3 space-y-2" style="border-left:4px solid ${whCol(p)}"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="font-black text-white text-sm truncate">${esc(whPName(p))}</p>${p.address ? `<p class="text-[11px] text-gray-400 truncate">${esc(p.address)}</p>` : ''}</div><button type="button" data-act="wh-add" data-p="${esc(p.id)}" data-ds="${ds}" class="shrink-0 bg-gray-800 border border-gray-700 text-sky-300 px-3 h-10 rounded-xl text-xs font-black">+ Tilføj</button></div>` +
+            h += `<div data-wh-drop="p:${esc(p.id)}" class="bg-card border border-card rounded-2xl p-3 space-y-2" style="border-left:4px solid ${whCol(p)}"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="font-black text-white text-sm truncate">${esc(whPName(p))}</p>${p.address ? `<p class="text-[11px] text-gray-400 truncate">${esc(p.address)}</p>` : ''}</div><button type="button" data-act="wh-add" data-p="${esc(p.id)}" data-ds="${ds}" class="shrink-0 bg-gray-800 border border-gray-700 text-sky-300 px-3 h-10 rounded-xl text-xs font-black">+ Tilføj</button></div>` +
                 `<div class="flex flex-wrap gap-2">${g.u.map(i => whChip('u', i, ds, warns)).join('')}${g.r.map(i => whChip('r', i, ds, warns)).join('')}</div>` +
                 (ws.length ? `<div class="space-y-0.5">${ws.map(t => `<p class="text-[11px] text-amber-300"><i class="fa-solid fa-triangle-exclamation mr-1"></i>${esc(t)}</p>`).join('')}</div>` : '') + `</div>`;
         });
@@ -10539,9 +10539,9 @@ function whTodayHtml() {
     });
     if (!by.size) h += `<p class="text-sm text-gray-400 text-center py-4">Ingen er sat på en sag denne dag. Tryk på en ledig person eller maskine nedenfor.</p>`;
     const freeU = people.filter(p => !whAt('u', p.id, ds)), freeR = machs.filter(m => !whAt('r', m.id, ds));
-    h += `<div class="space-y-2"><p class="text-sm font-black text-white"><i class="fa-regular fa-circle-check text-emerald-400 mr-1.5"></i>Ledige ${freeU.length + freeR.length ? '(' + (freeU.length + freeR.length) + ')' : ''}</p><div class="flex flex-wrap gap-2">${[...freeU.map(p => whChip('u', p.id, ds, warns)), ...freeR.map(m => whChip('r', m.id, ds, warns))].join('') || '<p class="text-xs text-gray-500">Alle er på en sag.</p>'}</div></div>`;
+    h += `<div data-wh-drop="free" class="space-y-2 rounded-2xl"><p class="text-sm font-black text-white"><i class="fa-regular fa-circle-check text-emerald-400 mr-1.5"></i>Ikke placeret ${freeU.length + freeR.length ? '(' + (freeU.length + freeR.length) + ')' : ''}</p><div class="flex flex-wrap gap-2">${[...freeU.map(p => whChip('u', p.id, ds, warns)), ...freeR.map(m => whChip('r', m.id, ds, warns))].join('') || '<p class="text-xs text-gray-500">Alle er på en sag.</p>'}</div></div>`;
     const empty = projs.filter(p => !by.has(p.id));
-    if (empty.length) h += `<div class="space-y-2"><p class="text-sm font-black text-white">Sager uden folk denne dag</p><div class="flex flex-wrap gap-2">${empty.map(p => `<button type="button" data-act="wh-add" data-p="${esc(p.id)}" data-ds="${ds}" class="bg-gray-800 border border-gray-700 text-gray-200 px-3 h-10 rounded-xl text-xs font-bold max-w-full truncate"><span class="inline-block w-2.5 h-2.5 rounded-full mr-1.5" style="background:${whCol(p)}"></span>${esc(p.name)}</button>`).join('')}</div></div>`;
+    if (empty.length || isManager()) h += `<div class="space-y-2"><p class="text-sm font-black text-white">Sager uden folk denne dag</p><div class="flex flex-wrap gap-2">${empty.map(p => `<button type="button" data-wh-drop="p:${esc(p.id)}" data-act="wh-add" data-p="${esc(p.id)}" data-ds="${ds}" class="bg-gray-800 border border-gray-700 text-gray-200 px-3 h-10 rounded-xl text-xs font-bold max-w-full truncate"><span class="inline-block w-2.5 h-2.5 rounded-full mr-1.5" style="background:${whCol(p)}"></span>${esc(p.name)}</button>`).join('')}${isManager() ? `<button type="button" data-wh-drop="new" data-act="wh-newp" class="border border-dashed border-orange-500/60 text-orange-300 px-3 h-10 rounded-xl text-xs font-black"><i class="fa-solid fa-plus mr-1"></i>Ny sag</button>` : ''}</div></div>`;
     return `<div class="space-y-3">${h}</div>`;
 }
 function whWeekHtml() {
@@ -10556,10 +10556,10 @@ function whWeekHtml() {
             if (!b) { tds += `<td data-act="wh-sheet" data-k="${k}" data-id="${esc(id)}" data-ds="${d}" ondragover="event.preventDefault()" ondrop="whDrop(event)" class="h-12 border-l border-gray-800 ${wk ? 'bg-gray-900/60' : ''} cursor-pointer"></td>`; i++; continue; }
             let j = i; while (j + 1 < 7) { const nb = whAt(k, id, days[j + 1]); if (nb && nb.project_id === b.project_id) j++; else break; }
             const p = proj(b.project_id), n = j - i + 1, c = whCol(p), cu = whCustOf(p);
-            tds += `<td colspan="${n}" data-act="wh-sheet" data-k="${k}" data-id="${esc(id)}" data-ds="${d}" data-from="${d}" data-to="${days[j]}" data-p="${esc(b.project_id)}" draggable="true" ondragstart="whDrag(event)" ondragover="event.preventDefault()" ondrop="whDrop(event)" class="h-12 p-0.5 border-l border-gray-800 cursor-pointer"><div class="h-full rounded-lg px-2 flex flex-col justify-center overflow-hidden" style="background:${c}2e;border:1px solid ${c}"><span class="text-[11px] font-black text-white truncate">${esc(p ? p.name : 'Sag')}</span>${cu ? `<span class="text-[9px] text-gray-300 truncate">${esc(cu.name)}</span>` : ''}</div></td>`;
+            tds += `<td colspan="${n}" data-wh-drag="${k}:${esc(id)}" data-act="wh-sheet" data-k="${k}" data-id="${esc(id)}" data-ds="${d}" data-from="${d}" data-to="${days[j]}" data-p="${esc(b.project_id)}" draggable="true" ondragstart="whDrag(event)" ondragover="event.preventDefault()" ondrop="whDrop(event)" class="h-12 p-0.5 border-l border-gray-800 cursor-pointer"><div class="h-full rounded-lg px-2 flex flex-col justify-center overflow-hidden" style="background:${c}2e;border:1px solid ${c}"><span class="text-[11px] font-black text-white truncate">${esc(p ? p.name : 'Sag')}</span>${cu ? `<span class="text-[9px] text-gray-300 truncate">${esc(cu.name)}</span>` : ''}</div></td>`;
             i = j + 1;
         }
-        return `<tr><th class="sticky left-0 z-10 bg-[#1c1917] text-left px-2 py-1 min-w-[110px] max-w-[130px] align-middle"><span class="block text-xs font-black text-white truncate">${esc(name)}</span>${sub ? `<span class="block text-[10px] text-gray-500 truncate">${esc(sub)}</span>` : ''}</th>${tds}</tr>`;
+        return `<tr><th data-wh-drag="${k}:${esc(id)}" data-ds="${whDayNow()}" class="sticky left-0 z-10 bg-[#1c1917] text-left px-2 py-1 min-w-[110px] max-w-[130px] align-middle"><span class="block text-xs font-black text-white truncate">${esc(name)}</span>${sub ? `<span class="block text-[10px] text-gray-500 truncate">${esc(sub)}</span>` : ''}</th>${tds}</tr>`;
     };
     const head = `<tr><th class="sticky left-0 z-10 bg-[#1c1917]"></th>${days.map((d, i) => `<th class="px-1 py-1.5 text-center min-w-[58px] ${d === today ? 'text-orange-400' : 'text-gray-400'} ${i >= 5 ? 'bg-gray-900/60' : ''}"><span class="block text-[10px] font-bold uppercase">${whDName(d, { weekday: 'short' }).replace('.', '')}</span><span class="block text-xs font-black">${parseDate(d).getDate()}.</span></th>`).join('')}</tr>`;
     const sec = t => `<tr><td colspan="8" class="pt-3 pb-1 px-2 text-[11px] font-black text-orange-300">${t}</td></tr>`;
@@ -10569,7 +10569,7 @@ function whWeekHtml() {
     const nav = `<div class="flex items-center gap-2"><button type="button" data-act="wh-wk" data-n="-1" class="w-12 h-12 rounded-xl bg-gray-800 border border-gray-700 text-white"><i class="fa-solid fa-chevron-left"></i></button><button type="button" data-act="wh-wk" data-n="0" class="flex-1 h-12 rounded-xl bg-gray-800 border border-gray-700 text-white font-black text-sm">Uge ${whWeekNo(parseDate(mon))} · ${whShort(mon)} – ${whShort(days[6])}</button><button type="button" data-act="wh-wk" data-n="1" class="w-12 h-12 rounded-xl bg-gray-800 border border-gray-700 text-white"><i class="fa-solid fa-chevron-right"></i></button></div>`;
     const used = WH.cust.filter(c => (S.projects || []).some(p => p.customer_id === c.id));
     const flt = used.length ? `<select class="inp" onchange="WH.filter=this.value;whRender()"><option value="">Alle kunder</option>${used.map(c => `<option value="${esc(c.id)}" ${c.id === WH.filter ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : '';
-    return `<div class="space-y-3">${nav}${flt}<div class="overflow-x-auto rounded-2xl border border-card bg-card"><table class="w-full border-collapse" style="min-width:560px">${head}${body || '<tr><td colspan="8" class="p-6 text-center text-sm text-gray-400">Ingen folk eller maskiner at vise.</td></tr>'}</table></div>` +
+    return `<div class="space-y-3">${nav}${flt}${whDockHtml()}<div class="overflow-x-auto rounded-2xl border border-card bg-card"><table class="w-full border-collapse" style="min-width:560px">${head}${body || '<tr><td colspan="8" class="p-6 text-center text-sm text-gray-400">Ingen folk eller maskiner at vise.</td></tr>'}</table></div>` +
         `<p class="text-[11px] text-gray-500">Tryk på en dag for at flytte eller sætte på en sag. På pc kan du trække en farvet blok til en anden dag.</p>` +
         `<div class="space-y-2"><p class="text-sm font-black text-white"><i class="fa-regular fa-circle-check text-emerald-400 mr-1.5"></i>Ledigt i ugen (mandag–fredag)</p>${(() => { const t = free.reduce((a, [k, id, n]) => a + whIdleCost(k, id) * n, 0); return t > 0 ? `<p class="text-xs text-amber-300">Ledige dage koster ca. ${pqKr0(t)} kr. i løn og faste udgifter denne uge.</p>` : ''; })()}<div class="flex flex-wrap gap-2">${free.map(([k, id, n]) => `<button type="button" data-act="wh-sheet" data-k="${k}" data-id="${esc(id)}" data-ds="${days.slice(0, 5).find(d => !whAt(k, id, d))}" class="bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-xs text-gray-100"><b>${esc(whSubName(k, id))}</b> · ${n} ${n === 1 ? 'dag' : 'dage'}${whIdleCost(k, id) ? ' · ca. ' + pqKr0(whIdleCost(k, id) * n) + ' kr.' : ''}</button>`).join('') || '<p class="text-xs text-gray-500">Ingen ledige dage i denne uge.</p>'}</div></div></div>`;
 }
@@ -10681,6 +10681,104 @@ async function whDrop(ev) {
     } catch (e) { WH.busy = false; fail(e); whReload(); }
 }
 
+/* ---- tryk og hold (telefon) / træk (pc): flyt en person eller maskine til en sag, til "ikke placeret" eller en ny sag ---- */
+let WHP = null, WHNoClick = 0;
+function whPtrInit() {
+    if (window.__whPtr) return; window.__whPtr = true;
+    const st = document.createElement('style');
+    st.textContent = '[data-wh-drag]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.wh-dragging [data-wh-drop]{outline:2px dashed #38bdf8;outline-offset:2px}.wh-dragging .wh-over{outline:3px solid #f97316!important;background:rgba(249,115,22,.15)!important}.wh-ghost{position:fixed;z-index:99999;pointer-events:none;background:#f97316;color:#fff;font-weight:900;font-size:13px;padding:8px 12px;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.5);transform:translate(-50%,-130%)}';
+    document.head.appendChild(st);
+    document.addEventListener('pointerdown', e => {
+        if (!hvhOn() || !isManager()) return; const el = e.target.closest && e.target.closest('[data-wh-drag]'); if (!el || WHP) return;
+        if (e.pointerType === 'mouse' && (e.button !== 0 || el.draggable)) return;
+        WHP = { el, sx: e.clientX, sy: e.clientY, id: e.pointerId, on: false, touch: e.pointerType !== 'mouse', t: null, ghost: null, tgt: null, sc: null, y: 0 };
+        if (WHP.touch) WHP.t = setTimeout(whDragStart, 450);
+    }, true);
+    document.addEventListener('pointermove', e => {
+        const P = WHP; if (!P || e.pointerId !== P.id) return;
+        if (!P.on) { if (Math.hypot(e.clientX - P.sx, e.clientY - P.sy) > (P.touch ? 10 : 6)) { if (P.touch) whPtrEnd(); else whDragStart(); } return; }
+        e.preventDefault(); whDragMove(e.clientX, e.clientY);
+    }, { capture: true, passive: false });
+    document.addEventListener('touchmove', e => { if (WHP && WHP.on && e.cancelable) e.preventDefault(); }, { passive: false });
+    document.addEventListener('pointerup', e => { const P = WHP; if (!P || e.pointerId !== P.id) return; if (P.on) { WHNoClick = Date.now(); whDragDrop(); } whPtrEnd(); }, true);
+    document.addEventListener('pointercancel', e => { if (WHP && e.pointerId === WHP.id) whPtrEnd(); }, true);
+    document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('[data-wh-drag]') && WHP) e.preventDefault(); }, true);
+    document.addEventListener('click', e => { if (Date.now() - WHNoClick < 450) { e.stopPropagation(); e.preventDefault(); } }, true);
+}
+function whDragStart() {
+    const P = WHP; if (!P || P.on) return; P.on = true; clearTimeout(P.t);
+    const [k, id] = P.el.dataset.whDrag.split(':'); const g = document.createElement('div'); g.className = 'wh-ghost'; g.textContent = (k === 'u' ? '👷 ' : '🚜 ') + whSubName(k, id); document.body.appendChild(g); P.ghost = g;
+    document.body.classList.add('wh-dragging'); try { navigator.vibrate && navigator.vibrate(30); } catch (e) { /* ignore */ }
+    g.style.left = P.sx + 'px'; g.style.top = P.sy + 'px';
+    P.sc = setInterval(() => { if (P.y < 90) window.scrollBy(0, -14); else if (P.y > innerHeight - 90) window.scrollBy(0, 14); }, 30);
+}
+function whDragMove(x, y) {
+    const P = WHP; if (!P || !P.ghost) return; P.y = y; P.ghost.style.left = x + 'px'; P.ghost.style.top = y + 'px';
+    const el = document.elementFromPoint(x, y), t = el && el.closest ? el.closest('[data-wh-drop]') : null;
+    if (t !== P.tgtEl) { if (P.tgtEl) P.tgtEl.classList.remove('wh-over'); P.tgtEl = t; if (t) t.classList.add('wh-over'); }
+}
+function whPtrEnd() {
+    const P = WHP; if (!P) return; clearTimeout(P.t); clearInterval(P.sc); if (P.ghost) P.ghost.remove(); if (P.tgtEl) P.tgtEl.classList.remove('wh-over');
+    document.body.classList.remove('wh-dragging'); WHP = null;
+}
+function whDragDrop() {
+    const P = WHP; if (!P || !P.tgtEl) return; const [k, id] = P.el.dataset.whDrag.split(':'), ds = P.el.dataset.ds || whDayNow(), tgt = P.tgtEl.dataset.whDrop;
+    setTimeout(() => whMoveTo(k, id, ds, tgt), 0);
+}
+async function whMoveTo(k, id, ds, tgt) {
+    if (WH.busy) return;
+    const cur = whAt(k, id, ds), to = cur ? cur.d_to : whFriday(ds), pid = tgt === 'free' || tgt === 'new' ? null : tgt.slice(2);
+    if (tgt === 'free' && !cur) return toast('Er allerede ikke placeret.', 'info');
+    if (pid && cur && cur.project_id === pid) return toast('Er allerede på den sag.', 'info');
+    const M = { k, id, from: ds, to, proj: pid, partner: null, name: '', cust: '' };
+    if (k === 'r') { const r = whRes(id); if (r && r.driver_id) M.partner = ['u', r.driver_id]; } else { const m = whMachines().find(x => x.driver_id === id); if (m) M.partner = ['r', m.id]; }
+    if (M.partner) { const pb = whAt(M.partner[0], M.partner[1], ds); if (tgt === 'free' ? !pb : (pb && pb.project_id === pid)) M.partner = null; }
+    WH.mv = M;
+    if (tgt === 'new') return whNewSheet();
+    if (M.partner) return whAskPartner();
+    return whCommitMove(false);
+}
+function whAskPartner() {
+    const M = WH.mv, me = whSubName(M.k, M.id), pa = whSubName(M.partner[0], M.partner[1]), dest = M.proj ? (proj(M.proj) ? proj(M.proj).name : 'sagen') : 'ikke placeret';
+    shareBody(`<h3 class="font-black text-white text-lg">Skal ${esc(pa)} med?</h3><p class="text-sm text-gray-300">${esc(me)} flyttes til ${esc(dest)}. ${M.k === 'r' ? esc(pa) + ' er maskinens faste fører.' : esc(me) + ' er fast fører på ' + esc(pa) + '.'}</p>` +
+        `<button type="button" data-act="wh-with" data-v="1" class="w-full brand-orange text-white py-4 rounded-xl font-black">Ja, begge to</button><button type="button" data-act="wh-with" data-v="0" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-4 rounded-xl font-black text-sm">Nej, kun ${esc(me)}</button>`);
+}
+async function whCommitMove(withPartner) {
+    const M = WH.mv; if (!M || WH.busy) return; WH.busy = true;
+    try {
+        const subs = [[M.k, M.id]]; if (withPartner && M.partner) subs.push(M.partner);
+        for (const [k, id] of subs) { const r = await sb.rpc('wh_place', { p_user: k === 'u' ? id : null, p_resource: k === 'r' ? id : null, p_from: M.from, p_to: M.to, p_project: M.proj || null, p_note: null }); if (r.error) throw r.error; }
+        show('modal-share', false); WH.mv = null; WH.busy = false; await whReload(); toast(M.proj ? 'Flyttet' : 'Sat som ikke placeret', 'ok');
+    } catch (e) { WH.busy = false; fail(e); }
+}
+function whNewSheet() {
+    const M = WH.mv; if (!M) return;
+    shareBody(`<h3 class="font-black text-white text-lg">Ny sag</h3><p class="text-xs text-gray-400">${M.k ? esc(whSubName(M.k, M.id)) + ' sættes på sagen, når den er oprettet.' : 'Bagefter kan du sætte folk og maskiner på sagen.'}</p><div><label class="lbl">Navn på sagen</label><input id="wh-np" class="inp" maxlength="120" placeholder="Fx Skovvej 12, Kolding" value="${esc(M.name || '')}" oninput="WH.mv.name=this.value"></div>` +
+        `<div><label class="lbl">Kunde</label><select class="inp" onchange="WH.mv.cust=this.value"><option value="">Ingen kunde</option>${WH.cust.map(c => `<option value="${esc(c.id)}" ${c.id === M.cust ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div><button type="button" data-act="wh-newgo" class="w-full brand-orange text-white py-4 rounded-xl font-black">${M.k ? 'Opret sag og flyt' : 'Opret sag'}</button>`);
+}
+async function whNewGo() {
+    const M = WH.mv, name = ((M && M.name) || '').trim(); if (!M) return; if (!name) return toast('Skriv et navn på sagen.', 'info');
+    if (WH.busy) return; WH.busy = true;
+    try {
+        const r = await sb.from('projects').insert({ company_id: S.profile.company_id, name, created_by: myId(), customer_id: M.cust || null }).select().single(); if (r.error) throw r.error;
+        mergeRow(S.projects, r.data); WH.busy = false; M.proj = r.data.id; if (M.standalone) { WH.mv = null; show('modal-share', false); whAddAct(r.data.id, whDayNow()); return; }
+        const pb = M.partner ? whAt(M.partner[0], M.partner[1], M.from) : null; if (M.partner && !(pb && pb.project_id === M.proj)) { whAskPartner(); return; }
+        return whCommitMove(false);
+    } catch (e) { WH.busy = false; fail(e); }
+}
+/* "Ikke placeret" og sager som mål (Uge-fanen; I dag-fanen har dem allerede) */
+function whDockHtml() {
+    if (!isManager()) return '';
+    const ds = whDayNow(), people = whPeople(), machs = whMachines(), on = new Map();
+    WH.bk.filter(b => b.d_from <= ds && b.d_to >= ds).forEach(b => on.set(b.project_id, (on.get(b.project_id) || 0) + 1));
+    const free = [...people.map(p => ['u', p.id]), ...machs.map(m => ['r', m.id])].filter(([k, id]) => !whAt(k, id, ds));
+    const ps = whProjects().filter(p => on.has(p.id) || WH.dockAll), more = whProjects().length - ps.length;
+    return `<div class="space-y-2"><p class="text-[11px] text-gray-400"><i class="fa-solid fa-hand-pointer mr-1"></i>Hold en person eller maskine nede og træk til en sag. Kort tryk åbner menuen. Flytter fra ${esc(whDName(ds))}.</p>` +
+        `<div data-wh-drop="free" class="rounded-2xl border border-dashed border-gray-600 p-2.5 space-y-1.5"><p class="text-xs font-black text-white">Ikke placeret (${free.length})</p><div class="flex flex-wrap gap-2">${free.map(([k, id]) => whChip(k, id, ds, null)).join('') || '<p class="text-[11px] text-gray-500">Alle er sat på en sag. Slip her for at gøre en ledig.</p>'}</div></div>` +
+        `<div class="flex gap-2 overflow-x-auto pb-1">${ps.map(p => `<div data-wh-drop="p:${esc(p.id)}" data-act="wh-add" data-p="${esc(p.id)}" data-ds="${ds}" class="shrink-0 min-w-[130px] max-w-[190px] rounded-xl border border-card bg-card p-2.5 cursor-pointer" style="border-left:4px solid ${whCol(p)}"><p class="text-xs font-black text-white truncate">${esc(p.name)}</p><p class="text-[10px] text-gray-400 truncate">${esc((whCustOf(p) || {}).name || 'Uden kunde')} · ${on.get(p.id) || 0} på sagen</p></div>`).join('')}` +
+        `<div data-wh-drop="new" data-act="wh-newp" class="shrink-0 min-w-[110px] rounded-xl border border-dashed border-orange-500/60 p-2.5 text-center cursor-pointer"><p class="text-xs font-black text-orange-300"><i class="fa-solid fa-plus mr-1"></i>Ny sag</p></div>${more > 0 ? `<button type="button" data-act="wh-dock-all" class="shrink-0 px-3 rounded-xl bg-gray-800 border border-gray-700 text-xs font-bold text-gray-300">+${more} sager</button>` : ''}</div></div>`;
+}
+
 /* ---- maskiner (kun admin) ---- */
 function whMachHtml() {
     const ppl = whPeople(), opt = sel => `<option value="">Ingen fast fører</option>${ppl.map(p => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc(p.full_name)}</option>`).join('')}`;
@@ -10707,6 +10805,10 @@ function whAct(act, d) {
         case 'wh-tog': { const k = d.k + ':' + d.id, s = WH.sheet.pick; if (s.has(k)) s.delete(k); else s.add(k); return shareBody(whSheetHtml()); }
         case 'wh-free': WH.sheet.proj = null; return whSave();
         case 'wh-save': return whSave();
+        case 'wh-with': return whCommitMove(d.v === '1');
+        case 'wh-newp': WH.mv = { k: '', id: '', proj: null, partner: null, name: '', cust: '', standalone: true }; return whNewSheet();
+        case 'wh-newgo': return whNewGo();
+        case 'wh-dock-all': WH.dockAll = true; return whRender();
         case 'wh-mach': return shareBody(whMachHtml());
         case 'wh-mach-add': return whMachAdd();
         case 'wh-mach-off': return whMachOff(d.id);
