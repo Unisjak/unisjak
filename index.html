@@ -3349,11 +3349,21 @@ function sagerPageHtml() {
         }
     return h;
 }
+const homeUrl = () => location.origin + '/kom-i-gang';
+function homeBoxHtml(box) {
+    const body = 'Sådan får du UniSjak på din hjemmeskærm (under et minut, med video): ' + homeUrl();
+    return `<div class="${box}"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-mobile-screen-button text-orange-500 mr-2"></i>Appen på hjemmeskærmen</h3>
+        <p class="text-xs text-gray-400">Send guiden til dem, der skal bruge UniSjak. Den viser med video og billeder, hvordan appen lægges på hjemmeskærmen på iPhone og Android.</p>
+        <div class="grid grid-cols-1 gap-2"><a href="/kom-i-gang" target="_blank" rel="noopener" class="text-center bg-gray-800 border border-gray-700 text-white py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-circle-play mr-1.5"></i>Se guiden</a>
+        <button type="button" data-act="home-copy" class="bg-gray-800 border border-gray-700 text-white py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-link mr-1.5"></i>Kopiér link</button>
+        ${wcMob() ? `<a href="${esc(wcSmsHref('', body))}" class="text-center bg-emerald-700 text-white py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-comment-sms mr-1.5"></i>Send link på SMS</a>` : '<p class="text-[11px] text-gray-500 text-center">SMS sendes fra telefonen. Her på pc kan du kopiere linket.</p>'}</div></div>`;
+}
 function teamHtml(part) {
     if (part === 'sager') return sagerPageHtml();
     const mgr = isManager() || isLoen(), admin = isAdmin(), loen = isLoen(), lead = isLead(), me = S.profile;
     const box = 'bg-card border border-card rounded-2xl p-4 md:p-6 space-y-3';
     let h = pushBoxHtml(box);
+    if (mgr) h += homeBoxHtml(box);
     if (admin) h += `<div class="${box} md:col-span-2"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-image text-orange-500 mr-2"></i>Virksomhedslogo</h3>` +
         logoBoxHtml(S.logo && S.logo.b64, 'logo-file', 'logo-del', 'Vises øverst på tilbud, fakturaer og rapporter sammen med virksomhedsnavnet. PNG eller JPG.') + `</div>`;
     if (admin && invOn()) { h += `<div id="acc-card" class="${box} md:col-span-2">${accHtml()}</div>`; if (!ACC.loaded) accLoad(); }
@@ -3477,6 +3487,7 @@ const HELP = [
     { t: 'Hvad koster det, når folk står ledige?', k: 'ledige dage koster ledig omkostning idle hvem er hvor oversigt', b: '<p>I Hvem er hvor viser tre felter, hvor mange folk og maskiner der er på sager, og hvad ledige dage koster. Tryk på feltet for at se, hvem der er ledige. For at prisen kan regnes, skal personen have en lønprofil, og maskinen skal være oprettet under <b>Priser og tilbud › Maskiner</b>.</p>' },
     { t: 'Inviter en medarbejder', k: 'inviter invitation medarbejder bruger ny sms mail adgang opret', b: '<ol><li>Åbn <b>Indstillinger</b>.</li><li>Tilføj personen med navn og rolle.</li><li>Send invitationen på mail eller SMS. Personen vælger selv en adgangskode.</li></ol>' },
     { t: 'Glemt adgangskode', k: 'glemt adgangskode kode login log ind nulstil', b: '<p>Tryk <b>Glemt adgangskode</b> på log ind-siden og skriv din e-mail. Så får du en mail, hvor du vælger en ny kode. En admin kan også sætte en ny kode til en medarbejder under Indstillinger.</p>' },
+    { t: 'Læg appen på hjemmeskærmen', k: 'hjemmeskærm hjemmeskaerm installer app ikon føj til startskærm iphone android safari chrome guide link', b: '<p>Så åbner du UniSjak som en almindelig app. Se en trin-for-trin guide med video her: <a href="/kom-i-gang" target="_blank" rel="noopener" class="text-orange-400 font-black underline">unisjak.dk/kom-i-gang</a>.</p><ul><li><b>iPhone (Safari):</b> tryk Del-knappen → Føj til hjemmeskærm → Tilføj.</li><li><b>Android (Chrome):</b> tryk ⋮ → Installer app.</li></ul><p>Er du kommet ind fra en mail, så åbn unisjak.dk direkte i Safari eller Chrome først.</p>' },
     { t: 'Brug appen uden net', k: 'offline uden net dækning mobil installer hjemmeskærm app', b: '<p>Appen gemmer sig på telefonen, første gang du har været logget ind. Timer og andet, du taster uden dækning, gemmes og sendes, når du har net igen. Du kan føje UniSjak til hjemmeskærmen fra browserens menu.</p>' }
 ];
 function helpOpen() {
@@ -14769,6 +14780,7 @@ async function handleAct(act, el) {
         case 'wc-mine': return wcShowMine();
         case 'wc-miss': return wcNew(d.u, null, { project: d.p, date: d.d });
         case 'sag-pick': S.panelProject = d.id; return renderTeam();
+        case 'home-copy': { try { await navigator.clipboard.writeText(homeUrl()); toast('Linket er kopieret: ' + homeUrl(), 'ok'); } catch (e) { prompt('Kopiér linket:', homeUrl()); } return; }
         case 'wc-pcsms': return uiModal('SMS sendes fra telefonen', '<p class="text-sm text-gray-200">' + esc(WC_PCNOTE) + '</p><button type="button" onclick="uiClose()" class="w-full brand-orange text-white py-3 rounded-xl font-black text-sm mt-3">Forstået</button>');
         case 'wc-copy': { const c = WC.rows.find(x => x.id === d.id); if (!c) return; try { await navigator.clipboard.writeText(wcSmsBody(c)); toast('Teksten er kopieret – sæt den ind i en besked.', 'ok'); } catch (e) { prompt('Kopiér teksten:', wcSmsBody(c)); } return; }
         case 'wc-f': WCV.f = d.v; return wcRender();
