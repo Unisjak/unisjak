@@ -11053,17 +11053,27 @@ async function invCsv() {
     toast('Filen er hentet. Importér den i regnskabssystemet.', 'ok');
 }
 async function invPdf() {
-    const D = FK.cur, c = KU.rows.find(x => x.id === D.customer_id) || {}, pr = proj(D.project_id);
-    const doc = newReport({ company: reportCompany(), title: 'Fakturagrundlag', sub: (c.name || '') + (pr ? ' · ' + projLabel(pr) : ''), sub2: (D.period_from ? 'Periode ' + dkFull(D.period_from) + '–' + dkFull(D.period_to) : '') + (D.reference ? ' · ' + D.reference : '') }, false);
-    doc.table([{ title: 'Beskrivelse', w: 270 }, { title: 'Antal', w: 60, align: 'right' }, { title: 'Enhed', w: 50 }, { title: 'Varenr.', w: 75 }, { title: 'Pris', w: 68, align: 'right' }],
-        D.lines.map(l => [l.text, { t: hFmt(l.qty), bold: true }, l.unit || '', l.item_no || '', l.unit_price == null ? '' : hFmt(l.unit_price)]));
-    for (const l of D.lines) {
-        const rows = l.detail && l.detail.rows; if (!rows || !rows.length) continue;
-        doc.y += 8; doc.ensure(40); doc.text(doc.margin, doc.y, String(l.text).slice(0, 90), { size: 10, bold: true }); doc.y += 14;
-        if (l.kind === 'materiale') doc.table([{ title: 'Dato', w: 120 }, { title: 'Antal', w: 100, align: 'right' }], rows.map(r => [dkFull(r.d), hFmt(r.q) + ' ' + (l.unit || '')]));
-        else doc.table([{ title: 'Dato', w: 80 }, { title: 'Medarbejder', w: 130 }, { title: 'Timer', w: 60, align: 'right' }, { title: 'Note', w: 253 }], rows.map(r => [dkFull(r.d), r.u || '', hFmt(r.h), String(r.n || '').slice(0, 120)]));
-    }
-    saveBytes(doc.build(), 'application/pdf', 'UniSjak_Fakturaspecifikation_' + safeName(c.name || 'kunde') + '_' + fmtDate(new Date()) + '.pdf');
+    const D = FK.cur, c = KU.rows.find(x => x.id === D.customer_id) || {}, pr = proj(D.project_id), d = bizDocInfo(), vat = (typeof PQ !== 'undefined' && PQ.set && Number(PQ.set.vat_pct)) || 25;
+    const priced = D.lines.filter(l => l.unit_price != null), sum = priced.reduce((a, l) => a + (Number(l.qty) || 0) * Number(l.unit_price), 0);
+    const bytes = bizPdf({
+        kind: 'Faktura', no: '', cust: c, title: D.reference || '',
+        meta: [['Fakturadato', D.invoice_date ? dkFull(D.invoice_date) : ''], ['Forfaldsdato', D.due_date ? dkFull(D.due_date) : ''], ['Periode', D.period_from ? dkFull(D.period_from) + ' – ' + dkFull(D.period_to) : ''], ['Sag', pr ? projLabel(pr) : ''], ['Bankoplysninger', d.bank || '']],
+        cols: [{ t: 'Beskrivelse', w: 213 }, { t: 'Antal', w: 55, r: 1 }, { t: 'Enhed', w: 40 }, { t: 'Varenr.', w: 55 }, { t: 'Pris', w: 70, r: 1 }, { t: 'Beløb', w: 70, r: 1 }],
+        rows: D.lines.map(l => [l.text, hFmt(l.qty), l.unit || '', l.item_no || '', l.unit_price == null ? '' : pqKr(l.unit_price), { t: l.unit_price == null ? '' : pqKr((Number(l.qty) || 0) * Number(l.unit_price)), bold: true }]),
+        totals: priced.length ? [{ l: 'I alt uden moms', v: pqKr(sum) + ' kr.' }, { l: 'Moms ' + pqPct(vat) + ' %', v: pqKr(sum * vat / 100) + ' kr.' }, { l: 'I alt med moms', v: pqKr(sum * (1 + vat / 100)) + ' kr.', big: 1 }] : [],
+        note: D.note, termsTitle: 'Betaling', terms: d.invoice_terms == null ? '' : d.invoice_terms,
+        after: doc => {
+            const hasDet = D.lines.some(l => l.detail && l.detail.rows && l.detail.rows.length); if (!hasDet) return;
+            doc.addPage(); doc.text(doc.margin, doc.y, 'Bilag – specifikation af timer og materialer', { size: 12, bold: true, color: [32, 38, 46] }); doc.y += 24;
+            for (const l of D.lines) {
+                const rows = l.detail && l.detail.rows; if (!rows || !rows.length) continue;
+                doc.y += 6; doc.ensure(50); doc.text(doc.margin, doc.y, String(l.text).slice(0, 90), { size: 10, bold: true }); doc.y += 15;
+                if (l.kind === 'materiale') doc.table([{ title: 'Dato', w: 120 }, { title: 'Antal', w: 100, align: 'right' }], rows.map(r => [dkFull(r.d), hFmt(r.q) + ' ' + (l.unit || '')]), { headFill: [70, 76, 84] });
+                else doc.table([{ title: 'Dato', w: 80 }, { title: 'Medarbejder', w: 130 }, { title: 'Timer', w: 60, align: 'right' }, { title: 'Note', w: 233 }], rows.map(r => [dkFull(r.d), r.u || '', hFmt(r.h), String(r.n || '').slice(0, 120)]), { headFill: [70, 76, 84] });
+            }
+        }
+    });
+    saveBytes(bytes, 'application/pdf', 'Fakturaspecifikation_' + safeName(c.name || 'kunde') + '_' + fmtDate(new Date()) + '.pdf');
 }
 
 /* ---- PRISER OG TILBUD (tilvalg under Fakturering): kostpris + avance → salgspris. Kun admin og projektchef ---- */
@@ -11087,7 +11097,7 @@ async function pqLoad(force) {
             sb.from('price_settings').select('*').maybeSingle(), sb.from('price_groups').select('*').order('sort').order('name'), sb.from('price_items').select('*').eq('active', true).order('name').limit(5000),
             sb.from('price_customer_markups').select('*').limit(5000), sb.from('quotes').select('*').order('no', { ascending: false }).limit(1000), sb.from('quote_lines').select('*').order('sort').limit(20000)]);
         const bad = [s, g, i, cm, q, l].find(x => x.error); if (bad) throw bad.error;
-        if (s.data) PQ.set = Object.assign({}, PQ.set, { markup_pct: Number(s.data.markup_pct), target_pct: Number(s.data.target_pct), vat_pct: Number(s.data.vat_pct), valid_days: Number(s.data.valid_days) });
+        if (s.data) PQ.set = Object.assign({}, PQ.set, { markup_pct: Number(s.data.markup_pct), target_pct: Number(s.data.target_pct), vat_pct: Number(s.data.vat_pct), valid_days: Number(s.data.valid_days), doc: s.data.doc || {} });
         await pqCostLoad(); PQ.groups = g.data || []; PQ.items = i.data || []; PQ.cm = cm.data || []; PQ.quotes = q.data || []; PQ.lines = l.data || []; PQ.loaded = true; PQ.msg = ''; PQ.dirty.clear(); pqRelink();
     } catch (e) { console.error(e); PQ.msg = 'Priser og tilbud kunne ikke hentes.'; PQ.loaded = true; }
     PQ.loading = false; fkRender();
@@ -11208,14 +11218,17 @@ async function pqDelete() {
     PQ.quotes = PQ.quotes.filter(x => x.id !== Q.id); PQ.lines = PQ.lines.filter(l => l.quote_id !== Q.id); PQ.cur = null; FK.view = 'start'; fkRender(); toast('Tilbuddet er slettet', 'ok');
 }
 function pqPdf() {   // til kunden: kun salgspriser, aldrig kostpris eller avance. Privat: priser inkl. moms. Erhverv: priser uden moms + moms
-    const Q = PQ.cur, c = pqCust(Q.customer_id) || {}, pr = proj(Q.project_id), s = pqSums(Q.lines, Q.vat_pct, Q.vat_incl), inc = !!Q.vat_incl, f = 1 + (Number(Q.vat_pct) || 0) / 100;
-    const doc = newReport({ company: reportCompany(), title: 'Tilbud nr. ' + (Q.no || ''), sub: (c.name || '') + (pr ? ' · ' + projLabel(pr) : ''), sub2: (Q.title || '') + (Q.valid_until ? (Q.title ? ' · ' : '') + 'Gælder til ' + dkFull(Q.valid_until) : '') + ' · Priser ' + (inc ? 'inkl.' : 'ekskl.') + ' moms' }, false);
-    doc.table([{ title: 'Beskrivelse', w: 230 }, { title: 'Antal', w: 50, align: 'right' }, { title: 'Enhed', w: 45 }, { title: inc ? 'Pris inkl. moms' : 'Pris', w: 80, align: 'right' }, { title: 'Beløb', w: 88, align: 'right' }],
-        Q.lines.map(l => [l.text, pqQ(l.qty), l.unit || '', pqKr(inc ? Number(l.price) * f : l.price), { t: pqKr((Number(l.qty) || 0) * (inc ? Number(l.price) * f : Number(l.price))), bold: true }]));
-    doc.y += 10; doc.ensure(70);
-    doc.table([{ title: '', w: 405 }, { title: '', w: 88, align: 'right' }], inc ? [[{ t: 'I alt inkl. moms', bold: true }, { t: pqKr(s.total), bold: true }], ['Heraf moms ' + pqPct(Q.vat_pct) + ' %', pqKr(s.vat)]] : [['I alt uden moms', pqKr(s.sales)], ['Moms ' + pqPct(Q.vat_pct) + ' %', pqKr(s.vat)], [{ t: 'I alt med moms', bold: true }, { t: pqKr(s.total), bold: true }]]);
-    if ((Q.note || '').trim()) { doc.y += 12; doc.ensure(40); doc.text(doc.margin, doc.y, 'Bemærkninger', { size: 10, bold: true }); doc.y += 14; String(Q.note).split('\n').forEach(t => { doc.ensure(16); doc.text(doc.margin, doc.y, t.slice(0, 110), { size: 10 }); doc.y += 13; }); }
-    saveBytes(doc.build(), 'application/pdf', 'UniSjak_Tilbud_' + (Q.no || '') + '_' + safeName(c.name || 'kunde') + '.pdf');
+    const Q = PQ.cur, c = pqCust(Q.customer_id) || {}, pr = proj(Q.project_id), s = pqSums(Q.lines, Q.vat_pct, Q.vat_incl), inc = !!Q.vat_incl, f = 1 + (Number(Q.vat_pct) || 0) / 100, d = bizDocInfo();
+    const bytes = bizPdf({
+        kind: 'Tilbud', no: Q.no || '', cust: c, title: Q.title || '',
+        meta: [['Dato', dkFull(fmtDate(new Date()))], ['Gyldigt til', Q.valid_until ? dkFull(Q.valid_until) : ''], ['Sag', pr ? projLabel(pr) : ''], ['Priser', inc ? 'inkl. moms' : 'ekskl. moms'], ['Udarbejdet af', (S.profile && S.profile.full_name) || '']],
+        cols: [{ t: 'Beskrivelse', w: 243 }, { t: 'Antal', w: 55, r: 1 }, { t: 'Enhed', w: 45 }, { t: inc ? 'Pris inkl. moms' : 'Pris', w: 80, r: 1 }, { t: 'Beløb', w: 80, r: 1 }],
+        rows: Q.lines.map(l => [l.text, pqQ(l.qty), l.unit || '', pqKr(inc ? Number(l.price) * f : l.price), { t: pqKr((Number(l.qty) || 0) * (inc ? Number(l.price) * f : Number(l.price))), bold: true }]),
+        totals: inc ? [{ l: 'Heraf moms ' + pqPct(Q.vat_pct) + ' %', v: pqKr(s.vat) + ' kr.' }, { l: 'I alt inkl. moms', v: pqKr(s.total) + ' kr.', big: 1 }]
+            : [{ l: 'I alt uden moms', v: pqKr(s.sales) + ' kr.' }, { l: 'Moms ' + pqPct(Q.vat_pct) + ' %', v: pqKr(s.vat) + ' kr.' }, { l: 'I alt med moms', v: pqKr(s.total) + ' kr.', big: 1 }],
+        note: Q.note, terms: d.quote_terms == null ? 'Tilbuddet er gældende i den angivne periode. Der tages forbehold for uforudsete forhold og prisændringer fra leverandører.' : d.quote_terms, accept: true
+    });
+    saveBytes(bytes, 'application/pdf', 'Tilbud_' + (Q.no || '') + '_' + safeName(c.name || 'kunde') + '.pdf');
 }
 function pqEditHtml() {
     const Q = PQ.cur; if (!Q) return '';
@@ -11270,7 +11283,9 @@ function pqItemsHtml() {
 }
 function pqGroupsHtml() {
     const s = PQ.set;
-    return `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><p class="lbl !mb-0 text-orange-300">Standard for virksomheden</p><div class="grid grid-cols-3 gap-2"><div><label class="lbl">Avance %</label>${pqPctIn(s.markup_pct, '', "pqSetSet('markup_pct',this.value)")}</div><div><label class="lbl">Mål for fortjeneste %</label>${pqPctIn(s.target_pct, '', "pqSetSet('target_pct',this.value)")}</div><div><label class="lbl">Moms %</label>${pqPctIn(s.vat_pct, '', "pqSetSet('vat_pct',this.value)")}</div></div><p class="text-[11px] text-gray-400">Avance er oven på kostprisen. Målet er andelen af salgsprisen, du mindst vil tjene. Under målet får du en gul advarsel.</p></div>` +
+    const dd = s.doc || {}, di = (k, lbl, ph) => `<div><label class="lbl">${lbl}</label><input class="inp" maxlength="80" placeholder="${ph || ''}" value="${esc(dd[k] || '')}" onchange="pqDocSet('${k}',this.value)"></div>`;
+    const docCard = `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><p class="lbl !mb-0 text-orange-300">Oplysninger på tilbud og faktura</p><p class="text-[11px] text-gray-400">Vises øverst og i bunden af kundens tilbud og faktura sammen med dit logo. Logoet lægger du ind under Hold &amp; Indstillinger.</p><div class="grid grid-cols-2 gap-2">${di('address', 'Adresse')}${di('zipcity', 'Postnr. og by')}${di('cvr', 'CVR')}${di('phone', 'Telefon')}${di('email', 'E-mail')}${di('bank', 'Bank (reg. og konto)')}</div><div><label class="lbl">Tekst nederst på tilbud</label><textarea class="inp" rows="3" maxlength="600" onchange="pqDocSet('quote_terms',this.value)">${esc(dd.quote_terms == null ? 'Tilbuddet er gældende i den angivne periode. Der tages forbehold for uforudsete forhold og prisændringer fra leverandører.' : dd.quote_terms)}</textarea></div><div><label class="lbl">Betalingstekst på faktura</label><textarea class="inp" rows="2" maxlength="400" onchange="pqDocSet('invoice_terms',this.value)">${esc(dd.invoice_terms || '')}</textarea></div></div>`;
+    return `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><p class="lbl !mb-0 text-orange-300">Standard for virksomheden</p><div class="grid grid-cols-3 gap-2"><div><label class="lbl">Avance %</label>${pqPctIn(s.markup_pct, '', "pqSetSet('markup_pct',this.value)")}</div><div><label class="lbl">Mål for fortjeneste %</label>${pqPctIn(s.target_pct, '', "pqSetSet('target_pct',this.value)")}</div><div><label class="lbl">Moms %</label>${pqPctIn(s.vat_pct, '', "pqSetSet('vat_pct',this.value)")}</div></div><p class="text-[11px] text-gray-400">Avance er oven på kostprisen. Målet er andelen af salgsprisen, du mindst vil tjene. Under målet får du en gul advarsel.</p></div>` + docCard +
         `<button type="button" data-act="pq-group-add" class="w-full brand-orange text-white py-3.5 rounded-xl text-sm font-black"><i class="fa-solid fa-plus mr-1.5"></i>Ny gruppe</button>` +
         PQ.groups.map(g => `<div class="bg-card border border-card rounded-xl p-2.5"><div class="flex items-end gap-2"><div class="flex-1 min-w-0"><label class="text-[10px] font-bold text-gray-400">Gruppe</label><input class="inp" maxlength="60" value="${esc(g.name)}" onchange="pqGroupSet('${esc(g.id)}','name',this.value)"></div><div class="w-24"><label class="text-[10px] font-bold text-gray-400">Avance %</label>${pqPctIn(g.markup_pct, '', `pqGroupSet('${esc(g.id)}','markup_pct',this.value)`)}</div><button type="button" data-act="pq-group-del" data-id="${esc(g.id)}" class="text-red-300 w-10 h-11"><i class="fa-solid fa-trash"></i></button></div><p class="text-[10px] text-gray-500 mt-1">${PQ.items.filter(x => x.group_id === g.id).length} varer i gruppen</p></div>`).join('') || '<p class="text-sm text-gray-400 text-center py-3">Ingen grupper endnu. Fx Rør, Fittings, Timer.</p>';
 }
@@ -11334,8 +11349,10 @@ function pqGroupSet(id, k, v) {
 async function pqGroupDel(id) { if (!confirm('Fjern gruppen? Varerne beholdes, men uden gruppe.')) return; const r = await sb.from('price_groups').delete().eq('id', id); if (r.error) return fail(r.error); PQ.groups = PQ.groups.filter(x => x.id !== id); PQ.cm = PQ.cm.filter(x => x.group_id !== id); PQ.items.forEach(x => { if (x.group_id === id) x.group_id = null; }); fkRender(); }
 function pqSetSet(k, v) {
     const n = pqNum(v); if (n == null || n < 0 || (k === 'target_pct' && n >= 100)) return fkRender(); PQ.set[k] = n;
-    pqMark('price_settings', 'x', { markup_pct: PQ.set.markup_pct, target_pct: PQ.set.target_pct, vat_pct: PQ.set.vat_pct, valid_days: PQ.set.valid_days }); fkRender();
+    pqMark('price_settings', 'x', pqSetPatch()); fkRender();
 }
+const pqSetPatch = () => ({ markup_pct: PQ.set.markup_pct, target_pct: PQ.set.target_pct, vat_pct: PQ.set.vat_pct, valid_days: PQ.set.valid_days, doc: PQ.set.doc || {} });
+function pqDocSet(k, v) { PQ.set.doc = Object.assign({}, PQ.set.doc || {}, { [k]: String(v).trim() }); pqMark('price_settings', 'x', pqSetPatch()); fkRender(); }
 function pqCmSet(custId, groupId, v) {
     const gid = groupId || null, ex = PQ.cm.find(m => m.customer_id === custId && (m.group_id || null) === gid), val = String(v).trim() === '' ? null : pqNum(v);
     if (val != null && val < 0) return fkRender();
@@ -12961,6 +12978,67 @@ function newReport(info, landscape) {
     return doc;
 }
 const reportCompany = () => (S.company && S.company.name) || 'UniSjak';
+
+/* ---- Kundedokumenter (tilbud, faktura): eget layout med virksomhedens logo og oplysninger – ingen UniSjak-mærkning ---- */
+function bizDocInfo() { const d = (typeof PQ !== 'undefined' && PQ.set && PQ.set.doc) || {}; return d; }
+function bizPdf(o) {
+    const d = bizDocInfo(), comp = reportCompany(), doc = new PdfDoc(), M = 46, R = doc.W - M, DARK = [32, 38, 46], GRAY = [110, 115, 122], RULE = [222, 225, 229];
+    doc.margin = M; doc.noFooter = true; doc.y = M;
+    const senderLines = [d.address, d.zipcity, d.cvr ? 'CVR ' + d.cvr : '', d.phone, d.email].filter(Boolean);
+    doc.onNewPage = (dd, n) => { if (n < 2) return; dd.text(M, M - 8, comp, { size: 9, bold: true, color: GRAY }); dd.text(R, M - 8, o.kind + (o.no ? ' nr. ' + o.no : ''), { size: 9, color: GRAY, align: 'right' }); dd.line(M, M + 8, R, M + 8, { color: RULE }); dd.y = M + 24; };
+    // øverst: logo eller navn til venstre, dokumenttype til højre
+    const lg = S.logo && S.logo.bytes; let ly = M;
+    if (lg && jpegInfo(lg)) { doc.image(lg, M, M - 4, 150, 52); ly = M + 56; } else { { let nm = comp; while (nm.length > 3 && pdfTextW(nm, 20, true) > R - M - 190) nm = nm.slice(0, -2); doc.text(M, M - 2, nm === comp ? nm : nm.trimEnd() + '…', { size: 20, bold: true, color: DARK }); } ly = M + 28; }
+    doc.text(R, M - 4, o.kind, { size: 26, bold: true, color: DARK, align: 'right' });
+    if (o.no) doc.text(R, M + 28, 'Nr. ' + o.no, { size: 11, color: GRAY, align: 'right' });
+    if (lg) doc.text(M, ly, comp, { size: 9.5, bold: true, color: DARK }), ly += 13;
+    senderLines.forEach(t => { doc.text(M, ly, t, { size: 8.5, color: GRAY }); ly += 11; });
+    let y = Math.max(ly + 22, M + 118);
+    // modtager (venstre) og fakta (højre)
+    const c = o.cust || {}, to = [c.name, c.contact_name ? 'Att.: ' + c.contact_name : '', c.address, [c.zip, c.city].filter(Boolean).join(' '), c.cvr ? 'CVR ' + c.cvr : '', c.ean ? 'EAN ' + c.ean : ''].filter(Boolean);
+    doc.text(M, y, 'Til', { size: 8.5, color: GRAY }); let yl = y + 13;
+    to.forEach((t, i) => { doc.text(M, yl, t, { size: i === 0 ? 11 : 9.5, bold: i === 0, color: DARK }); yl += i === 0 ? 15 : 12.5; });
+    let yr = y; const mx = 345;
+    (o.meta || []).filter(m => m[1]).forEach(m => { doc.text(mx, yr, m[0], { size: 9, color: GRAY }); pdfWrap(String(m[1]), R - mx - 92, 9, true).slice(0, 2).forEach((l, i) => { doc.text(R, yr + i * 11.5, l, { size: 9, bold: true, color: DARK, align: 'right' }); if (i) yr += 11.5; }); yr += 15; });
+    y = Math.max(yl, yr) + 22;
+    if (o.title) { doc.text(M, y, o.title, { size: 12.5, bold: true, color: DARK }); y += 24; }
+    doc.y = y;
+    // tabel
+    const cols = o.cols || [{ t: 'Beskrivelse', w: 243 }, { t: 'Antal', w: 55, r: 1 }, { t: 'Enhed', w: 45 }, { t: 'Pris', w: 80, r: 1 }, { t: 'Beløb', w: 80, r: 1 }], TW = cols.reduce((a, x) => a + x.w, 0), SZ = 9.5, LH = 12.5, PAD = 6;
+    const head = () => { doc.ensure(40); doc.rect(M, doc.y, TW, 22, { fill: [241, 243, 245] }); let x = M; cols.forEach(cc => { doc.text(cc.r ? x + cc.w - PAD : x + PAD, doc.y + 6, cc.t, { size: 8.5, bold: true, color: DARK, align: cc.r ? 'right' : 'left' }); x += cc.w; }); doc.line(M, doc.y + 22, M + TW, doc.y + 22, { color: DARK, lw: 0.9 }); doc.y += 22; };
+    head();
+    (o.rows || []).forEach(row => {
+        const cells = row.map((cell, i) => { const t = cell && typeof cell === 'object' ? cell : { t: cell }; return { t, lines: pdfWrap(String(t.t == null ? '' : t.t), cols[i].w - PAD * 2, SZ, t.bold) }; });
+        const n = Math.min(8, Math.max(...cells.map(x => x.lines.length))), h = n * LH + 10;
+        if (doc.y + h > doc.bottom) { doc.addPage(); head(); }
+        let x = M; cells.forEach((cc, i) => { cc.lines.slice(0, n).forEach((l, li) => doc.text(cols[i].r ? x + cols[i].w - PAD : x + PAD, doc.y + 5 + li * LH, l, { size: SZ, bold: cc.t.bold, color: cc.t.color || DARK, align: cols[i].r ? 'right' : 'left' })); x += cols[i].w; });
+        doc.line(M, doc.y + h, M + TW, doc.y + h, { color: RULE }); doc.y += h;
+    });
+    // sum
+    doc.y += 14; doc.ensure(30 + (o.totals || []).length * 18);
+    const tx = R - 230, T = o.totals || [];
+    T.forEach((r, i) => {
+        if (r.big) { doc.rect(tx, doc.y, 230, 30, { fill: DARK }); doc.text(tx + 10, doc.y + 9, r.l, { size: 11, bold: true, color: [255, 255, 255] }); doc.text(R - 10, doc.y + 9, r.v, { size: 11.5, bold: true, color: [255, 255, 255], align: 'right' }); doc.y += 30; }
+        else { doc.text(tx + 10, doc.y + 2, r.l, { size: 10, color: GRAY, bold: !!r.bold }); doc.text(R - 10, doc.y + 2, r.v, { size: 10, color: DARK, bold: !!r.bold, align: 'right' }); doc.y += 18; }
+    });
+    const block = (title, txt, size, col) => { if (!String(txt || '').trim()) return; doc.y += 16; doc.ensure(44); doc.text(M, doc.y, title, { size: 10, bold: true, color: DARK }); doc.y += 15; String(txt).split('\n').forEach(t => doc.paragraph(t || ' ', { size: size || 9.5, color: col || DARK, w: R - M })); };
+    block('Bemærkninger', o.note);
+    block(o.termsTitle || 'Vilkår', o.terms, 8.5, GRAY);
+    if (o.accept) {
+        doc.y += 22; doc.ensure(110);
+        doc.rect(M, doc.y, R - M, 92, { stroke: RULE, lw: 0.8 });
+        doc.text(M + 14, doc.y + 12, 'Accept af tilbud', { size: 10, bold: true, color: DARK });
+        doc.text(M + 14, doc.y + 27, 'Ved underskrift accepteres tilbuddet på ovenstående vilkår.', { size: 8.5, color: GRAY });
+        const ly2 = doc.y + 72; doc.line(M + 14, ly2, M + 190, ly2, { color: GRAY }); doc.line(M + 215, ly2, R - 14, ly2, { color: GRAY });
+        doc.text(M + 14, ly2 + 4, 'Dato', { size: 8, color: GRAY }); doc.text(M + 215, ly2 + 4, 'Underskrift og navn', { size: 8, color: GRAY });
+        doc.y += 92;
+    }
+    if (o.after) o.after(doc);
+    // sidefod på alle sider
+    const total = doc.pages.length, foot = [comp].concat(senderLines).join('   ·   ');
+    doc.pages.forEach((pg, i) => { doc.cur = pg; doc.line(M, doc.H - 54, R, doc.H - 54, { color: RULE }); let f = foot; while (f.length > 8 && pdfTextW(f, 7.5) > R - M - 60) f = f.slice(0, -2); doc.text(M, doc.H - 47, f === foot ? f : f.trimEnd() + '…', { size: 7.5, color: GRAY }); doc.text(R, doc.H - 47, 'Side ' + (i + 1) + ' af ' + total, { size: 7.5, color: GRAY, align: 'right' }); });
+    return doc.build();
+}
 const dkFull = ds => parseDate(ds).toLocaleDateString('da-DK', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const dkWhen = iso => new Date(iso).toLocaleDateString('da-DK', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + new Date(iso).toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' });
 
