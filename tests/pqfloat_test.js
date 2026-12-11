@@ -10,5 +10,5 @@ const o=await p.evaluate(async()=>{ const r={};
  try{ r.fn=typeof pqGoMachines==='function'; pqGoMachines(); await new Promise(x=>setTimeout(x,300)); r.tab=PQ.tab==='maskiner'&&FK.view==='q-prices';
  pqMark('price_items','x1',{name:'a'}); await new Promise(x=>setTimeout(x,100));
  const b=document.getElementById('pq-float'); r.float=!!b&&/Gem ændringer \(1\)/.test(b.textContent)&&b.dataset.act==='pq-save-all';
- PQ.dirty.clear(); pqFloat(); r.gone=!document.getElementById('pq-float'); }catch(e){r.err=e.message}
+ r.mach=typeof whMachHtml()==='string'; PQ.dirty.clear(); pqFloat(); r.gone=!document.getElementById('pq-float'); }catch(e){r.err=e.message}
  return r});console.log(JSON.stringify(o),errs);await b.close()})()

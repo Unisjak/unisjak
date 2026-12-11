@@ -11542,7 +11542,7 @@ function whDockHtml() {
 /* ---- maskiner (kun admin) ---- */
 function whMachHtml() {
     const ppl = whPeople(), opt = sel => `<option value="">Ingen fast fører</option>${ppl.map(p => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc(p.full_name)}</option>`).join('')}`;
-    return `<h3 class="font-black text-white text-lg">Maskiner</h3><p class="text-xs text-gray-400">Giv en maskine en fast fører, så kan du se, hvis maskinen og føreren ikke er samme sted.</p>`(priceOn() ? `<button type="button" data-act="pq-machines" class="w-full bg-gray-800 border border-orange-500/60 text-orange-300 py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-coins mr-1.5"></i>Kostpriser på maskiner og biler</button>` : '') +
+    return `<h3 class="font-black text-white text-lg">Maskiner</h3><p class="text-xs text-gray-400">Giv en maskine en fast fører, så kan du se, hvis maskinen og føreren ikke er samme sted.</p>` + (priceOn() ? `<button type="button" data-act="pq-machines" class="w-full bg-gray-800 border border-orange-500/60 text-orange-300 py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-coins mr-1.5"></i>Kostpriser på maskiner og biler</button>` : '') +
         `<div class="space-y-2 max-h-[42vh] overflow-y-auto">${whMachines().map(m => `<div class="bg-gray-800 border border-gray-700 rounded-xl p-2.5 space-y-1.5"><div class="flex items-center gap-2"><p class="flex-1 min-w-0 font-black text-white text-sm truncate"><i class="fa-solid fa-tractor text-gray-400 mr-1.5"></i>${esc(m.name)}</p><button type="button" data-act="wh-mach-off" data-id="${esc(m.id)}" class="text-red-300 text-xs font-black px-2 h-9">Fjern</button></div><select class="inp" onchange="whMachDriver('${esc(m.id)}',this.value)">${opt(m.driver_id)}</select></div>`).join('') || '<p class="text-sm text-gray-400">Ingen maskiner endnu.</p>'}</div>` +
         `<div class="space-y-2 border-t border-gray-800 pt-3"><p class="lbl !mb-0">Ny maskine</p><input id="wh-mn" class="inp" maxlength="60" placeholder="Fx Gravemaskine 22 t"><select id="wh-md" class="inp">${opt('')}</select><button type="button" data-act="wh-mach-add" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm">Tilføj maskine</button></div>`;
 }
@@ -12141,6 +12141,11 @@ async function pqLeave() {
 async function pqCostLoad() {
     const [cp, as, pp, rs] = await Promise.all([sb.from('cost_profiles').select('*').eq('active', true).order('name'), sb.from('price_assets').select('*').eq('active', true).order('name'), sb.from('price_person').select('*'), sb.from('plan_resources').select('id,name,kind,active').order('name')]);
     PQ.cp = cp.error ? [] : (cp.data || []); PQ.assets = as.error ? [] : (as.data || []); PQ.pp = pp.error ? [] : (pp.data || []); PQ.res = rs.error ? [] : (rs.data || []).filter(r => r.active !== false);
+    // maskine med samme navn som i Hvem er hvor kobles automatisk
+    try {
+        const norm = t => String(t || '').trim().toLowerCase(), used = new Set(PQ.assets.map(x => x.resource_id).filter(Boolean));
+        PQ.assets.forEach(x => { if (x.resource_id || x.kind === 'bil' && false) return; const m = PQ.res.find(r => !used.has(r.id) && norm(r.name) === norm(x.name)); if (m) { x.resource_id = m.id; used.add(m.id); sb.from('price_assets').update({ resource_id: m.id }).eq('id', x.id).then(() => {}, () => {}); } });
+    } catch (e) { /* ignore */ }
 }
 /* ---- løn ---- */
 async function pqCpAdd() {
