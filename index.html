@@ -5649,6 +5649,7 @@ async function caseAddrPick(i) {
     const x = (CASEF.sug || [])[i]; if (!x) return; CASEF.t++; $('new-case-sug').innerHTML = '';
     let lng = x.x, lat = x.y;
     if ((lat == null || lng == null) && x.id) { try { const j = await (await fetch('https://api.dataforsyningen.dk/adresser/' + encodeURIComponent(x.id))).json(); const k = j && j.adgangsadresse && j.adgangsadresse.adgangspunkt && j.adgangsadresse.adgangspunkt.koordinater; if (k) { lng = k[0]; lat = k[1]; } } catch (e) { /* ignore */ } }
+    if (lat == null || lng == null) { const g = await geoText(x.t); if (g) { lat = g.lat; lng = g.lng; } }
     CASEF.address = x.t; CASEF.lat = lat != null ? Number(lat) : null; CASEF.lng = lng != null ? Number(lng) : null; CASEF.gps = false;
     $('new-case-addr').value = x.t; caseLocText();
 }
@@ -5747,7 +5748,7 @@ function areaOpen(id) {
     const p = proj(id); if (!p) return; if (!isManager()) return;
     AREA = { id, pts: ((p.area && p.area.pts) || []).map(x => x.slice()), w: (p.area && p.area.w) || 150, map: null, layer: null };
     closeModal('modal-case');
-    uiModal('Arbejdsområde: ' + p.name, `<p class="text-sm text-gray-300">Tryk på kortet langs strækningen (ét punkt = cirkel). Træk i punkterne for at flytte dem. Når nogen registrerer timer eller KS inden for området, vælges ${esc(placeW())}en automatisk.</p><div><input type="text" id="area-q" class="inp" autocomplete="off" placeholder="Søg adresse eller sted, fx Haderslevvej, Kolding" oninput="areaSearch()"><div id="area-sug" class="space-y-1 mt-1"></div></div><div id="area-map" style="height:44vh" class="rounded-xl border border-gray-700"></div><button type="button" data-act="area-sat" class="text-xs text-orange-400 font-bold">Skift mellem kort og satellit</button><div><label class="lbl">Afstand fra linjen (hvor langt ude må man stå)</label><select id="area-w" class="inp" onchange="AREA.w=+this.value;areaDraw()">${[50, 100, 150, 300, 500, 1000, 2000].map(v => `<option value="${v}" ${v === AREA.w ? 'selected' : ''}>${v >= 1000 ? v / 1000 + ' km' : v + ' m'}</option>`).join('')}</select></div><div class="grid grid-cols-2 gap-2"><button type="button" data-act="area-undo" class="bg-gray-800 border border-gray-700 text-gray-200 py-3 rounded-xl text-sm font-bold">Fortryd sidste punkt</button><button type="button" data-act="area-clear" class="bg-gray-800 border border-gray-700 text-red-300 py-3 rounded-xl text-sm font-bold">Ryd alt</button></div><button type="button" data-act="area-save" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm">Gem arbejdsområde</button>`);
+    uiModal('Arbejdsområde: ' + p.name, `<p class="text-sm text-gray-300">Tryk på kortet langs strækningen (ét punkt = cirkel). Træk i punkterne for at flytte dem. Når nogen registrerer timer eller KS inden for området, vælges ${esc(placeW())}en automatisk.</p><div><div class="flex gap-2"><input type="text" id="area-q" class="inp flex-1" autocomplete="off" placeholder="Søg adresse eller sted, fx Haderslevvej, Kolding" oninput="areaSearch()" onkeydown="if(event.key==='Enter'){event.preventDefault();areaFind();}"><button type="button" data-act="area-find" class="brand-orange text-white px-5 rounded-xl font-black text-sm">Søg</button></div><div id="area-sug" class="space-y-1 mt-1"></div></div><div id="area-map" style="height:44vh" class="rounded-xl border border-gray-700"></div><button type="button" data-act="area-sat" class="text-xs text-orange-400 font-bold">Skift mellem kort og satellit</button><div><label class="lbl">Afstand fra linjen (hvor langt ude må man stå)</label><select id="area-w" class="inp" onchange="AREA.w=+this.value;areaDraw()">${[50, 100, 150, 300, 500, 1000, 2000].map(v => `<option value="${v}" ${v === AREA.w ? 'selected' : ''}>${v >= 1000 ? v / 1000 + ' km' : v + ' m'}</option>`).join('')}</select></div><div class="grid grid-cols-2 gap-2"><button type="button" data-act="area-undo" class="bg-gray-800 border border-gray-700 text-gray-200 py-3 rounded-xl text-sm font-bold">Fortryd sidste punkt</button><button type="button" data-act="area-clear" class="bg-gray-800 border border-gray-700 text-red-300 py-3 rounded-xl text-sm font-bold">Ryd alt</button></div><button type="button" data-act="area-save" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm">Gem arbejdsområde</button>`);
     setTimeout(() => {
         const el = $('area-map'); if (!el || typeof L === 'undefined') return;
         const c = AREA.pts.length ? { lat: AREA.pts[0][0], lng: AREA.pts[0][1] } : (p.lat != null ? { lat: p.lat, lng: p.lng } : DEFAULT_CENTER);
@@ -5769,20 +5770,32 @@ function areaDraw(fit) {
         if (fit) AREA.map.fitBounds(L.latLngBounds(pts).pad(0.3), { maxZoom: 16 });
     }
 }
+async function geoText(t) { try { const j = await (await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=dk&accept-language=da&q=' + encodeURIComponent(t))).json(); return j && j[0] ? { lat: +j[0].lat, lng: +j[0].lon } : null; } catch (e) { return null; } }
+async function geoList(t) { try { const j = await (await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=dk&accept-language=da&q=' + encodeURIComponent(t))).json(); return (j || []).map(x => ({ t: x.display_name, y: +x.lat, x: +x.lon })); } catch (e) { return []; } }
 function areaSat() { if (!AREA.map) return; const on = AREA.map.hasLayer(AREA.sat); if (on) { AREA.map.removeLayer(AREA.sat); AREA.osm.addTo(AREA.map); } else { AREA.sat.addTo(AREA.map); AREA.osm.remove(); } }
 let areaSearchT = 0;
+function areaSugShow(list) { AREA.sug = list; const box = $('area-sug'); if (box) box.innerHTML = list.length ? list.map((x, i) => `<button type="button" data-act="area-go" data-i="${i}" class="w-full text-left bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-100">${esc(x.t)}</button>`).join('') : '<p class="text-xs text-amber-300">Ingen steder fundet. Prøv en anden stavemåde.</p>'; }
 function areaSearch() {
     const v = ($('area-q') || {}).value.trim(), box = $('area-sug'), my = ++areaSearchT; if (!box) return; if (v.length < 3) { box.innerHTML = ''; return; }
     setTimeout(async () => {
         if (my !== areaSearchT) return;
         try {
-            const j = await (await fetch('https://api.dataforsyningen.dk/autocomplete?type=adresse&fuzzy=&per_side=5&q=' + encodeURIComponent(v))).json(); if (my !== areaSearchT) return;
-            AREA.sug = (j || []).map(x => ({ t: x.tekst, x: x.data && x.data.x, y: x.data && x.data.y }));
-            box.innerHTML = AREA.sug.map((x, i) => `<button type="button" data-act="area-go" data-i="${i}" class="w-full text-left bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-100">${esc(x.t)}</button>`).join('');
+            const j = await (await fetch('https://api.dataforsyningen.dk/autocomplete?fuzzy=&per_side=6&q=' + encodeURIComponent(v))).json(); if (my !== areaSearchT) return;
+            areaSugShow((j || []).map(x => ({ t: x.tekst, x: x.data && x.data.x, y: x.data && x.data.y })));
         } catch (e) { box.innerHTML = ''; }
     }, 250);
 }
-function areaGo(i) { const x = (AREA.sug || [])[i]; if (!x || x.x == null || !AREA.map) return; areaSearchT++; $('area-sug').innerHTML = ''; $('area-q').value = x.t; AREA.map.setView([x.y, x.x], 15); }
+async function areaFind() {   // Søg-knap / Enter: søger bredt (veje, byer, steder) og går til det første, hvis der kun er ét
+    const v = ($('area-q') || {}).value.trim(); if (v.length < 2) return; areaSearchT++;
+    const box = $('area-sug'); if (box) box.innerHTML = '<p class="text-xs text-gray-400">Søger…</p>';
+    const list = await geoList(v); areaSugShow(list); if (list.length === 1) areaGo(0);
+}
+async function areaGo(i) {
+    const x = (AREA.sug || [])[i]; if (!x || !AREA.map) return; areaSearchT++;
+    let lat = x.y, lng = x.x; if (lat == null || lng == null) { const g = await geoText(x.t); if (g) { lat = g.lat; lng = g.lng; } }
+    if (lat == null) return toast('Stedet kunne ikke placeres på kortet. Tryk Søg for at søge bredere.', 'info');
+    $('area-sug').innerHTML = ''; $('area-q').value = x.t; AREA.map.setView([lat, lng], 15);
+}
 async function areaSave() {
     const id = AREA.id; if (!id) return; const area = AREA.pts.length ? { pts: AREA.pts.map(([a, b]) => [+a.toFixed(6), +b.toFixed(6)]), w: AREA.w } : null;
     const r = await sb.from('projects').update({ area }).eq('id', id).select().single(); if (r.error) return fail(r.error);
@@ -14631,6 +14644,7 @@ async function handleAct(act, el) {
         case 'area-save': return areaSave();
         case 'area-sat': return areaSat();
         case 'area-go': return areaGo(+d.i);
+        case 'area-find': return areaFind();
         case 'case-delete-go': return caseDeleteGo();
         case 'case-addr-pick': return caseAddrPick(+d.i);
         case 'case-addr-cust': return caseAddrCust();
