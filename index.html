@@ -4319,6 +4319,7 @@ function saAcctHtml() {
         `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="sa-compose" data-acct="${a.id}" class="brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-envelope mr-1.5"></i>Skriv mail</button>` +
         (a.company_id ? `<button type="button" data-act="sa-cust" class="bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-sliders mr-1.5"></i>Indstillinger</button>` : `<button type="button" data-act="sa-make-customer" class="bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-building mr-1.5"></i>Opret som kunde</button>`) + `</div>` +
         (a.company_id ? `<button type="button" data-act="sa-admmail" class="w-full bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-at mr-1.5"></i>Skift admins e-mail</button>` : '') +
+        (a.company_id ? `<button type="button" data-act="sa-access" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-paper-plane mr-1.5"></i>Send ny invitation til kundens admin</button>` : '') +
         (a.company_id ? `<button type="button" data-act="sa-invlink" class="w-full bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-link mr-1.5"></i>Opsætningslink (log ind som kunden)</button>` : '') +
         (a.company_id ? `<button type="button" data-act="sa-map" class="w-full bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-map mr-1.5"></i>Byggepladskort</button>` : '') +
         `<div><span class="lbl">Fase</span><div class="flex flex-wrap gap-1.5">${stageBtns}</div></div>`;
@@ -4475,6 +4476,35 @@ async function saGo(view, extra) { Object.assign(S.sa, { view }, extra || {}); s
 async function saOpenAcct(id) { S.sa.sel = id; S.sa.acct = null; S.sa.tab = 'kunder'; S.sa.view = 'acct'; saRender(); await saLoadAcct(); saRender(); window.scrollTo(0, 0); }
 async function saOpenThread(id) { S.sa.files = []; S.sa.selThread = id; S.sa.tab = 'indbakke'; S.sa.msgs = []; S.sa.view = 'thread'; saRender(); await saLoadThread(); saRender(); window.scrollTo(0, 0); }
 async function saFn(body) { const tok = (await sb.auth.getSession()).data.session.access_token; const r = await fetch('/.netlify/functions/sa-admin-email', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(body) }); let j = {}; try { j = await r.json(); } catch (e) { /* */ } j.http = r.status; return j; }
+const SAA = { cid: null, name: '' };
+async function saAccessFn(body) { const tok = (await sb.auth.getSession()).data.session.access_token; const r = await fetch('/.netlify/functions/sa-admin-access', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(body) }); let j = {}; try { j = await r.json(); } catch (e) { /* */ } j.http = r.status; return j; }
+const saShowLogin = l => isPhoneId(l) ? '+' + String(l).split('@')[0] : String(l || '');
+async function saAccess(cid, name) {
+    SAA.cid = cid; SAA.name = name || '';
+    const j = await saAccessFn({ company_id: cid });
+    if (j.error === 'noadmin') return toast('Ingen har oprettet login endnu. Brug opsætningslinket først.', 'info');
+    if (!j.ok) return toast('Kunne ikke hente kundens admin.', 'info');
+    uiModal('Send ny invitation – ' + (name || ''), `<p class="text-sm text-gray-300">Admin: <b>${esc(j.name || '')}</b><br>Nuværende login: <b>${esc(saShowLogin(j.login))}</b></p>` +
+        `<label class="lbl">Telefonnummer eller e-mail, de skal logge ind med</label><input id="sa-acc-login" class="inp" inputmode="tel" autocomplete="off" value="${esc(saShowLogin(j.login))}" placeholder="Fx 40 12 34 56 eller navn@firma.dk">` +
+        `<p class="text-xs text-gray-400">Du kan rette loginet her, hvis det skal være et telefonnummer. Der sendes <b>ingenting</b> endnu. Du får en tekst med et link, som du selv sender. Personen vælger så sin egen adgangskode. Linket virker i ca. 1 time – lav bare et nyt, hvis det er udløbet. En gammel adgangskode virker ikke længere, når personen har valgt en ny.</p>` +
+        `<button type="button" data-act="sa-access-go" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm">Lav invitation</button><div id="sa-acc-out" class="space-y-2"></div>`);
+}
+async function saAccessGo() {
+    const raw = String(($('sa-acc-login') || {}).value || '').trim(), login = loginId(raw), out = $('sa-acc-out');
+    if (!login) return toast('Skriv et gyldigt telefonnummer eller en e-mailadresse.', 'info');
+    out.innerHTML = '<p class="text-sm text-gray-300">Laver link…</p>';
+    const j = await saAccessFn({ company_id: SAA.cid, login, link: 1 });
+    if (j.error === 'exists') { out.innerHTML = ''; return toast('Det login bruges allerede af en anden bruger.', 'info'); }
+    if (!j.ok || !j.link) { out.innerHTML = ''; return toast('Invitationen kunne ikke laves. Prøv igen.', 'info'); }
+    saAudit('ny invitation til admin', SAA.name, { login: saShowLogin(j.login) });
+    const fn = String(j.name || '').trim().split(/\s+/)[0], phone = isPhoneId(j.login), co = SAA.name || 'din virksomhed';
+    const text = (fn ? 'Hej ' + fn + ',' : 'Hej,') + '\n\nDin UniSjak til ' + co + ' er klar.\n\n1. Tryk på linket nederst\n2. Vælg en adgangskode\nSå er du inde.' + (phone ? '\n\nNæste gang logger du ind med dit telefonnummer og din kode.' : '') + '\n\nSådan lægger du appen på hjemmeskærmen (video):\n' + location.origin + '/kom-i-gang\n\nVenlig hilsen\nMorten, UniSjak\n\n' + j.link;
+    const num = phone ? '+' + String(j.login).split('@')[0] : '';
+    out.innerHTML = `<p class="text-sm font-bold text-emerald-300">Klar. Loginet er nu <b>${esc(saShowLogin(j.login))}</b>. Intet er sendt endnu.</p><textarea id="sa-acc-text" rows="9" class="inp text-xs" readonly>${esc(text)}</textarea><div class="grid grid-cols-1 gap-2">` +
+        (wcMob() ? `<a href="${esc('sms:' + num + (/iPhone|iPad|iPod/i.test(navigator.userAgent) ? '&' : '?') + 'body=' + encodeURIComponent(text))}" class="text-center bg-emerald-700 text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-comment-sms mr-1.5"></i>Send på SMS</a>` : '<p class="text-[11px] text-gray-400 text-center">SMS sendes fra telefonen. Kopiér teksten her, eller åbn Kontrolcenter på din telefon.</p>') +
+        `<button type="button" data-act="sa-access-copy" class="bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-copy mr-1.5"></i>Kopiér teksten</button>` +
+        (!phone ? `<a href="${esc('mailto:' + j.login + '?subject=' + encodeURIComponent('Din UniSjak er klar') + '&body=' + encodeURIComponent(text))}" class="text-center bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-envelope mr-1.5"></i>Send på mail</a>` : '') + '</div>';
+}
 async function saAdminMail(cid, name) {
     const j = await saFn({ company_id: cid });
     if (j.error === 'noadmin') return toast('Ingen har oprettet login endnu. Brug opsætningslinket først.', 'info');
@@ -5000,6 +5030,9 @@ async function saAct(act, el) {
         case 'sa-logo-del': return saLogoDel();
         case 'sa-create': return saCreate();
         case 'sa-admmail': { const a = S.sa.list.find(x => x.id === S.sa.sel); if (a && a.company_id) return saAdminMail(a.company_id, a.name); return; }
+        case 'sa-access': { const a = S.sa.list.find(x => x.id === S.sa.sel); if (a && a.company_id) return saAccess(a.company_id, a.name); return; }
+        case 'sa-access-go': return saAccessGo();
+        case 'sa-access-copy': { const t = $('sa-acc-text'); try { await navigator.clipboard.writeText(t.value); toast('Teksten er kopieret.', 'ok'); } catch (e) { t.select(); toast('Markér og kopiér teksten.', 'info'); } return; }
         case 'sa-invlink': { const a = S.sa.list.find(x => x.id === S.sa.sel); if (a && a.company_id) return saInvLink(a.company_id, a.name, ''); return; }
         case 'sa-save': return saSave();
         case 'sa-del-company': return saDeleteCompany();
