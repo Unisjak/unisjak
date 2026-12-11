@@ -10,5 +10,5 @@ Ikke konkurrencedygtig mod one.com m.fl. på design, og ikke noget vi kan tage b
 ## Idé til senere: "Firmaside" i stedet for hjemmesidebygger
 - Én fast, gennemarbejdet skabelon (ikke fri opbygning).
 - Indhold hentes fra data, kunden allerede har i UniSjak: CVR-oplysninger (firmanavn, adresse, telefon), ydelser, billeder og referencer fra afsluttede sager (kun efter kundens eget valg), kontaktformular der lander som ny kunde i Kunder.
-- Medfølger Udvidet-pakken uden ekstra pris, som fastholdelse – ikke som separat produkt.
+- Medfølger Anlæg-pakken uden ekstra pris, som fastholdelse – ikke som separat produkt.
 - Wildcard-DNS `*.unisjak.dk` → Netlify er stadig ikke sat op til subdomæner.
