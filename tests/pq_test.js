@@ -36,6 +36,14 @@ const o=await p.evaluate(async()=>{
  PQ.status='sendt'; r.filter=/#1 ·/.test(pqOverviewHtml())&&!/#2 ·/.test(pqOverviewHtml());
  pqImpRead(csvParse('Navn;Enhed;Kostpris;Avance;Gruppe\nPE-rør 63;m;12,50;;Rør\nVentil;stk;80;40;Fittings')); r.imp=PQ.imp&&PQ.imp.rows.length===2&&PQ.imp.rows[0].cost===12.5&&PQ.imp.rows[1].markup_pct===40;
  PQ.acc=null; const ph0=pqPricesHtml(); r.pricesHtml=/Varer og priser/.test(ph0)&&/Kost /.test(ph0)&&/pq-acc/.test(ph0); PQ.tab='kunder'; PQ.acc=null; r.custClosed=!/Alle varer %/.test(pqPricesHtml()); PQ.acc='cu'+KU.rows[0].id; r.custTab=/Alle varer %/.test(pqPricesHtml()); PQ.tab='grupper'; PQ.acc='std'; r.grpTab=/Mål for fortjeneste/.test(pqPricesHtml()); PQ.acc=null;
+ { const sv=PQ.assets, sr=PQ.res, sp=PQ.pp, spr=S.profiles; PQ.cp=PQ.cp&&PQ.cp.length?PQ.cp:[{id:'C1',name:'Rørlægger',agreement:'Dansk Industri',wage:200,posts:[],paid_hours:1800,sales_hours:1500}];
+   S.profiles=[{id:'u2',company_id:'c1',full_name:'Jan Hansen',role:'svend',active:true}]; PQ.pp=[{user_id:'u2',profile_id:PQ.cp[0].id}]; PQ.res=[{id:'R9',name:'Cat',kind:'maskine',driver_id:null}];
+   PQ.assets=[{id:'A9',kind:'maskine',name:'Cat',posts:[],resource_id:'R9',use_days:20,hours_day:7.4,driver_profile_id:null}];
+   const eh=pqAsEditor(PQ.assets[0]); r.drvSel=/pqAsDriver\('A9'/.test(eh)&&/Jan Hansen/.test(eh);
+   const osf=sb.from.bind(sb); sb.from=tb=>tb==='plan_resources'?{update:()=>({eq:()=>({select:()=>({single:()=>Promise.resolve({data:{},error:null})})})})}:osf(tb);
+   await pqAsDriver('A9','u2'); sb.from=osf; r.drvSet=PQ.res[0].driver_id==='u2'&&PQ.assets[0].driver_profile_id===PQ.cp[0].id;
+   PQ.assets[0].driver_profile_id=null; pqDriverSync(); r.drvSync=PQ.assets[0].driver_profile_id===PQ.cp[0].id;
+   PQ.assets=sv; PQ.res=sr; PQ.pp=sp; S.profiles=spr; }
  S.profile.role='projektleder'; r.plBlocked=!priceOn(); S.profile.role='admin';
  // moms: privat vs erhverv
  KU.rows.push({id:'K3',name:'Familien Hansen',status:'aktiv',cust_type:'b2c'}); r.incl=pqIncl('K3')===true&&pqIncl('K1')===false;

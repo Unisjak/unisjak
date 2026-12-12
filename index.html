@@ -11647,7 +11647,7 @@ function whMachHtml() {
         `<div id="wh-machlist" class="space-y-2 max-h-[46vh] overflow-y-auto">${whMachListHtml()}</div>` +
         `<div class="flex gap-2 border-t border-gray-800 pt-3"><input id="wh-mn" class="inp flex-1" maxlength="60" placeholder="Ny maskine, fx Gravemaskine 22 t"><button type="button" data-act="wh-mach-add" class="brand-orange text-white px-4 rounded-xl font-black text-sm">Tilføj</button></div>`;
 }
-async function whMachDriver(id, uid) { const r = await sb.from('plan_resources').update({ driver_id: uid || null }).eq('id', id).select().single(); if (r.error) return fail(r.error); mergeRow(WH.res, r.data); whRender(); }
+async function whMachDriver(id, uid) { const r = await sb.from('plan_resources').update({ driver_id: uid || null }).eq('id', id).select().single(); if (r.error) return fail(r.error); mergeRow(WH.res, r.data); if (typeof PQ !== 'undefined' && PQ.loaded) { const rr = PQ.res.find(x => x.id === id); if (rr) { rr.driver_id = uid || null; pqDriverSync(); } } whRender(); }
 async function whMachAdd() {
     const n = ($('wh-mn').value || '').trim(); if (!n) return toast('Skriv et navn.', 'info');
     const r = await sb.from('plan_resources').insert({ company_id: S.profile.company_id, name: n, kind: 'maskine' }).select().single(); if (r.error) return fail(r.error);
@@ -12260,7 +12260,7 @@ async function pqLeave() {
     const had = PQ.dirty.size; PQ.dirty.clear(); FK.view = 'start'; if (had) { PQ.loaded = false; await pqLoad(true); } else fkRender();
 }
 async function pqCostLoad() {
-    const [cp, as, pp, rs] = await Promise.all([sb.from('cost_profiles').select('*').eq('active', true).order('name'), sb.from('price_assets').select('*').eq('active', true).order('name'), sb.from('price_person').select('*'), sb.from('plan_resources').select('id,name,kind,active').order('name')]);
+    const [cp, as, pp, rs] = await Promise.all([sb.from('cost_profiles').select('*').eq('active', true).order('name'), sb.from('price_assets').select('*').eq('active', true).order('name'), sb.from('price_person').select('*'), sb.from('plan_resources').select('id,name,kind,active,driver_id').order('name')]);
     PQ.cp = cp.error ? [] : (cp.data || []); PQ.assets = as.error ? [] : (as.data || []); PQ.pp = pp.error ? [] : (pp.data || []); PQ.res = rs.error ? [] : (rs.data || []).filter(r => r.active !== false);
     pqSyncMach();
 }
@@ -12387,6 +12387,7 @@ async function pqSyncMach() {   // maskiner holdes ens i Varer og priser og Hvem
             const ins = await sb.from('price_assets').insert({ company_id: cid, kind: 'maskine', name: r.name, posts: [], resource_id: r.id }).select().single(); if (ins.error) continue;
             PQ.assets.push(ins.data); used.add(r.id); changed = true;
         }
+        pqDriverSync();
         if (changed && FK.view === 'q-prices') fkRender();
     } catch (e) { /* ignore */ } finally { PQ.syncing = false; }
 }
@@ -12396,6 +12397,19 @@ async function pqAsAdd() {
 async function pqAsDel(id) {
     if (!confirm('Fjern den? Priser, der bruger den, beholder deres sidste kostpris.')) return;
     const r = await sb.from('price_assets').delete().eq('id', id); if (r.error) return fail(r.error); PQ.assets = PQ.assets.filter(x => x.id !== id); if (PQ.asOpen === id) PQ.asOpen = null; PQ.items.forEach(x => { if (x.asset_id === id) x.asset_id = null; }); fkRender();
+}
+function pqDriverUser(a) { const rr = a.resource_id && PQ.res.find(x => x.id === a.resource_id); return rr && rr.driver_id ? rr.driver_id : null; }
+function pqDriverSync() {   // fører fra Hvem er hvor styrer maskinens lønprofil, så de to altid hænger sammen
+    (PQ.assets || []).forEach(a => { const u = pqDriverUser(a); if (!u) return; const pp = PQ.pp.find(x => x.user_id === u), pid = pp && pp.profile_id; if (pid && a.driver_profile_id !== pid) { a.driver_profile_id = pid; sb.from('price_assets').update({ driver_profile_id: pid }).eq('id', a.id).then(() => {}, () => {}); } });
+}
+async function pqAsDriver(id, uid) {
+    const a = PQ.assets.find(x => x.id === id); if (!a || !a.resource_id) return;
+    const r = await sb.from('plan_resources').update({ driver_id: uid || null }).eq('id', a.resource_id).select().single(); if (r.error) return fail(r.error);
+    const rr = PQ.res.find(x => x.id === a.resource_id); if (rr) rr.driver_id = uid || null;
+    if (typeof WH !== 'undefined' && WH.res) { const w = WH.res.find(x => x.id === a.resource_id); if (w) w.driver_id = uid || null; }
+    const pp = uid && PQ.pp.find(x => x.user_id === uid), pid = (pp && pp.profile_id) || null;
+    a.driver_profile_id = pid; pqMark('price_assets', id, { driver_profile_id: pid }); fkRender();
+    if (uid && !pid) toast('Medarbejderen har ingen lønprofil endnu. Vælg en nedenfor.', 'info');
 }
 function pqAsSet(id, k, v) {
     const a = PQ.assets.find(x => x.id === id); if (!a) return; let val;
@@ -12431,7 +12445,8 @@ function pqAsEditor(a) {
         return `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><div class="flex items-center gap-2"><select class="inp !w-28" onchange="pqAsSet('${id}','kind',this.value)">${Object.entries(PQ_AKIND).map(([k, v]) => `<option value="${k}" ${k === a.kind ? 'selected' : ''}>${v[0]}</option>`).join('')}</select><input class="inp flex-1 min-w-0" maxlength="80" value="${esc(a.name)}" onchange="pqAsSet('${id}','name',this.value)"><button type="button" data-act="pq-as-dup" data-id="${id}" title="Lav en kopi" class="w-11 h-11 text-gray-400"><i class="fa-regular fa-copy"></i></button><button type="button" data-act="pq-as-del" data-id="${id}" title="Slet" class="w-11 h-11 text-gray-500"><i class="fa-solid fa-trash"></i></button><button type="button" data-act="pq-as-open" data-id="" title="Luk" class="w-11 h-11 text-gray-300"><i class="fa-solid fa-chevron-up"></i></button></div>` +
             `<div class="space-y-1.5">${posts || '<p class="text-xs text-gray-500">Ingen udgifter endnu. Tryk på en post herunder.</p>'}</div><div class="flex flex-wrap gap-1.5">${chips}</div>` +
             `<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Dage i brug pr. måned</label>${pqNumIn(a.use_days, `pqAsSet('${id}','use_days',this.value)`)}</div><div><label class="lbl">Timer pr. dag</label>${pqNumIn(a.hours_day, `pqAsSet('${id}','hours_day',this.value)`)}</div></div>` +
-            `<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Fast fører (løn)</label><select class="inp" onchange="pqAsSet('${id}','driver_profile_id',this.value)"><option value="">Ingen</option>${PQ.cp.map(p => `<option value="${esc(p.id)}" ${p.id === a.driver_profile_id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div><div><label class="lbl">Vises i Hvem er hvor som</label><select class="inp" onchange="pqAsSet('${id}','resource_id',this.value)"><option value="">Ingen kobling</option>${res.map(r => `<option value="${esc(r.id)}" ${r.id === a.resource_id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div></div>` +
+            `<div class="grid grid-cols-2 gap-2">${a.resource_id ? `<div><label class="lbl">Fast fører</label><select class="inp" onchange="pqAsDriver('${id}',this.value)"><option value="">Ingen</option>${pqWhoPeople().map(u => `<option value="${esc(u.id)}" ${u.id === pqDriverUser(a) ? 'selected' : ''}>${esc(u.full_name || '')}</option>`).join('')}</select>${dp ? `<p class="text-[10px] text-gray-400 mt-1 truncate">Løn: ${esc(dp.name)}</p>` : ''}</div>` : `<div><label class="lbl">Fast fører (løn)</label><select class="inp" onchange="pqAsSet('${id}','driver_profile_id',this.value)"><option value="">Ingen</option>${PQ.cp.map(p => `<option value="${esc(p.id)}" ${p.id === a.driver_profile_id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>`}<div><label class="lbl">Vises i Hvem er hvor som</label><select class="inp" onchange="pqAsSet('${id}','resource_id',this.value)"><option value="">Ingen kobling</option>${res.map(r => `<option value="${esc(r.id)}" ${r.id === a.resource_id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div></div>` +
+            (a.resource_id && pqDriverUser(a) && !dp ? `<div><label class="lbl">Lønprofil for føreren</label><select class="inp" onchange="pqAsSet('${id}','driver_profile_id',this.value)"><option value="">Vælg lønprofil</option>${PQ.cp.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></div>` : '') +
             `<div class="rounded-xl p-2.5 bg-emerald-950/40 border border-emerald-800/50 space-y-0.5 text-xs text-gray-300"><div class="flex justify-between"><span>Faste udgifter pr. måned</span><b class="text-white">${pqKr0(c.month)} kr.</b></div><div class="flex justify-between"><span>Står stille, pr. hverdag</span><b class="text-white">${pqKr0(c.idle)} kr.</b></div><div class="flex justify-between text-sm font-black text-emerald-300"><span>Ren maskine pr. dag</span><span>${pqKr(c.day)} kr.</span></div><div class="flex justify-between"><span>Ren maskine pr. time</span><b class="text-white">${pqKr(c.hour)} kr.</b></div>${c.pass ? `<div class="flex justify-between"><span>Kunden betaler pr. dag (diesel mv.)</span><b class="text-white">${pqKr(c.pass)} kr.</b></div><div class="flex justify-between"><span>Fuld pris pr. dag inkl. det</span><b class="text-white">${pqKr(c.day + c.pass)} kr.</b></div>` : ''}${dp ? `<div class="flex justify-between"><span>Fører ${esc(dp.name)} pr. dag</span><b class="text-white">${pqKr(drv)} kr.</b></div><div class="flex justify-between text-sm font-black text-emerald-300"><span>Med fører pr. dag</span><span>${pqKr(c.day + drv)} kr.</span></div>` : ''}</div>${be}` +
             `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="pq-as-item" data-id="${id}" data-d="0" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-xs font-black">Opret pris: uden fører</button>${dp ? `<button type="button" data-act="pq-as-item" data-id="${id}" data-d="1" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-xs font-black">Opret pris: med fører</button>` : '<span></span>'}</div></div>`;
 }
@@ -12444,7 +12459,7 @@ function pqAsListHtml() {
     const chip = (k, t) => `<button type="button" data-act="pq-as-f" data-k="${k}" class="px-3.5 h-10 rounded-full text-xs font-black border ${f === k ? 'bg-orange-500 border-orange-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-300'}">${t}</button>`;
     const list = rows.map(a => {
         const id = esc(a.id), open = PQ.asOpen === a.id, c = pqAssetCalc(a), ok = pqAsHasPrice(a), dp = PQ.cp.find(p => p.id === a.driver_profile_id);
-        const head = `<button type="button" data-act="pq-as-open" data-id="${open ? '' : id}" class="w-full flex items-center gap-3 px-3 py-3 text-left ${open ? 'bg-gray-800' : ''}"><i class="fa-solid ${a.kind === 'bil' ? 'fa-car' : 'fa-tractor'} text-gray-400 w-5 text-center"></i><span class="flex-1 min-w-0"><span class="block font-black text-white text-sm truncate">${esc(a.name)}</span>${dp ? `<span class="block text-[11px] text-gray-400 truncate">Fører: ${esc(dp.name)}</span>` : ''}</span>${ok ? `<span class="text-sm font-black text-emerald-300 shrink-0">${pqKr0(c.hour)} kr/t</span>` : `<span class="text-xs font-black text-orange-300 bg-orange-500/15 border border-orange-500/40 rounded-lg px-2.5 py-1.5 shrink-0">Mangler pris</span>`}<i class="fa-solid fa-chevron-${open ? 'up' : 'down'} text-gray-500 text-xs"></i></button>`;
+        const head = `<button type="button" data-act="pq-as-open" data-id="${open ? '' : id}" class="w-full flex items-center gap-3 px-3 py-3 text-left ${open ? 'bg-gray-800' : ''}"><i class="fa-solid ${a.kind === 'bil' ? 'fa-car' : 'fa-tractor'} text-gray-400 w-5 text-center"></i><span class="flex-1 min-w-0"><span class="block font-black text-white text-sm truncate">${esc(a.name)}</span>${(() => { const du = pqDriverUser(a), un = du && (S.profiles || []).find(u => u.id === du); return un ? `<span class="block text-[11px] text-gray-400 truncate">Fører: ${esc(un.full_name || '')}</span>` : dp ? `<span class="block text-[11px] text-gray-400 truncate">Fører: ${esc(dp.name)}</span>` : ''; })()}</span>${ok ? `<span class="text-sm font-black text-emerald-300 shrink-0">${pqKr0(c.hour)} kr/t</span>` : `<span class="text-xs font-black text-orange-300 bg-orange-500/15 border border-orange-500/40 rounded-lg px-2.5 py-1.5 shrink-0">Mangler pris</span>`}<i class="fa-solid fa-chevron-${open ? 'up' : 'down'} text-gray-500 text-xs"></i></button>`;
         return `<div class="bg-card border ${open ? 'border-orange-500/60' : 'border-card'} rounded-2xl overflow-hidden">${head}${open ? `<div class="p-1">${pqAsEditor(a)}</div>` : ''}</div>`;
     }).join('');
     return `<div class="flex flex-wrap gap-1.5">${chip('alle', 'Alle ' + all.length)}${miss ? chip('mangler', 'Mangler pris ' + miss) : ''}${nb && nm ? chip('maskine', 'Maskiner ' + nm) + chip('bil', 'Biler ' + nb) : ''}</div>` +
