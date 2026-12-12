@@ -50,9 +50,15 @@ export default async (req) => {
   const to = clean(b.to, 320).toLowerCase();
   const subject = clean(b.subject, 300);
   const message = String(b.message || '').replace(/\r\n/g, '\n').slice(0, 20000);
+  // Forhåndsvisning: samme signatur og layout som den rigtige mail, men intet gemmes eller sendes
+  if (b.preview === true) { const pv = mailBodies(env, message || ' ', { unsub: b.unsub === true }); return json({ ok: true, html: pv.html }); }
   const account = b.account_id && UUID.test(b.account_id) ? b.account_id : null;
   const thread = b.thread_id && UUID.test(b.thread_id) ? b.thread_id : null;
   if (!EMAIL.test(to)) return json({ error: 'to' }, 400);
+  // Cc: op til 5 adresser (komma, semikolon eller mellemrum imellem)
+  const ccList = [...new Set(String(Array.isArray(b.cc) ? b.cc.join(',') : (b.cc || '')).split(/[,;\s]+/).map(x => x.trim().toLowerCase()).filter(Boolean))].filter(x => x !== to);
+  if (ccList.length > 5 || ccList.some(x => !EMAIL.test(x) || x.length > 320)) return json({ error: 'cc' }, 400);
+
   if (!subject) return json({ error: 'subject' }, 400);
   if (message.trim().length < 1) return json({ error: 'message' }, 400);
   // Vedhæftninger: [{filename, content(base64)}], højst 5 filer og ca. 4 MB i alt (Netlify tillader ~6 MB pr. kald)
@@ -93,7 +99,7 @@ export default async (req) => {
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from, to: [to], subject, text, html, reply_to: replyTo, ...(files.length ? { attachments: files } : {}) })
+      body: JSON.stringify({ from, to: [to], ...(ccList.length ? { cc: ccList } : {}), subject, text, html, reply_to: replyTo, ...(files.length ? { attachments: files } : {}) })
     });
     const t = await r.text();
     if (r.ok) { try { resendId = JSON.parse(t).id || null; } catch { /* ignore */ } if (!resendId) err = 'Resend gav intet id'; }

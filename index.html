@@ -4255,7 +4255,7 @@ async function saCampRun(id) {
 const saSize = n => n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 function saFilesHtml() {
     const F = S.sa.files || [];
-    return `<div id="sa-filebox" class="space-y-2"><div id="sa-files" class="space-y-2">${F.map((f, i) => `<div class="flex items-center justify-between gap-2 bg-gray-900 border border-gray-800 rounded-xl px-3 py-2"><span class="text-xs text-gray-200 truncate"><i class="fa-solid fa-paperclip mr-1.5"></i>${esc(f.name)} <span class="text-gray-500">${saSize(f.size)}</span></span><button type="button" data-act="sa-file-rm" data-i="${i}" class="text-red-400 px-2 py-1" aria-label="Fjern"><i class="fa-solid fa-xmark"></i></button></div>`).join('')}</div>` +
+    return `<div id="sa-filebox" class="space-y-2"><div id="sa-files" class="space-y-2">${F.map((f, i) => `<div class="flex items-center justify-between gap-2 bg-gray-900 border border-gray-800 rounded-xl px-3 py-2"><button type="button" data-act="sa-file-open" data-i="${i}" class="text-xs text-gray-200 truncate text-left underline decoration-dotted min-w-0" title="Åbn filen for at tjekke den"><i class="fa-solid fa-paperclip mr-1.5"></i>${esc(f.name)} <span class="text-gray-500">${saSize(f.size)}</span></button><button type="button" data-act="sa-file-rm" data-i="${i}" class="text-red-400 px-2 py-1" aria-label="Fjern"><i class="fa-solid fa-xmark"></i></button></div>`).join('')}</div>` +
         `<label class="block w-full text-center bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-sm font-bold cursor-pointer active:scale-95"><i class="fa-solid fa-paperclip mr-1.5"></i>Vedhæft fil<input type="file" multiple class="hidden" data-chg="sa-files"></label></div>`;
 }
 function saInboxHtml() {
@@ -4304,8 +4304,10 @@ function saComposeHtml() {
     return saBack('sa-back', 'Tilbage') + `<h3 class="font-black text-white text-base">Ny mail${a ? ' til ' + esc(a.name) : ''}</h3>` +
         `<div><label class="lbl">Til</label><input data-sa-f="to" type="email" class="inp" maxlength="320" value="${esc(c.to || (contacts[0] && contacts[0].email) || '')}" placeholder="navn@firma.dk"></div>` +
         (contacts.length > 1 ? `<div class="flex flex-wrap gap-1.5">${contacts.map(k => `<button type="button" data-act="sa-pick-to" data-email="${esc(k.email)}" class="text-[11px] font-bold bg-gray-800 text-gray-200 rounded-lg px-2.5 py-1.5">${esc(k.name)}</button>`).join('')}</div>` : '') +
+        `<div><label class="lbl">Cc (valgfri, flere med komma)</label><input data-sa-f="cc" class="inp" maxlength="400" value="${esc(c.cc || '')}" placeholder="kopi@firma.dk"></div>` +
         `<div><label class="lbl">Emne</label><input data-sa-f="subject" class="inp" maxlength="300" value="${esc(c.subject || '')}"></div>` +
         `<div><label class="lbl">Besked</label><textarea data-sa-f="message" rows="9" maxlength="20000" class="inp">${esc(c.message || '')}</textarea></div>` + saFilesHtml() +
+        `<button type="button" data-act="sa-preview" class="w-full bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black"><i class="fa-solid fa-eye mr-1.5"></i>Forhåndsvis mailen</button>` +
         `<button type="button" data-act="sa-send" class="w-full brand-orange text-white py-4 rounded-xl font-black"><i class="fa-solid fa-paper-plane mr-1.5"></i>Send</button>` +
         `<p class="text-[11px] text-gray-500">Svar kommer tilbage i din indbakke her. Hvis modtageren svarer "afmeld", får hun ikke flere mails.</p>`;
 }
@@ -4731,15 +4733,37 @@ function crmSendErr(r) {
     if (r.status === 401 || r.status === 403) return 'Du har ikke ret til at sende mails.';
     return 'Mailen kunne ikke sendes.';
 }
+const SA_MIME = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', txt: 'text/plain', csv: 'text/csv' };
+function saFileOpen(i) {      // åbn en vedhæftet fil lokalt, så du kan tjekke den, før mailen sendes (intet sendes)
+    const f = (S.sa.files || [])[i]; if (!f) return;
+    try {
+        const u8 = Uint8Array.from(atob(f.b64), c => c.charCodeAt(0)), ext = String(f.name).split('.').pop().toLowerCase();
+        const url = URL.createObjectURL(new Blob([u8], { type: SA_MIME[ext] || 'application/octet-stream' }));
+        const w = window.open(url, '_blank'); if (!w) location.href = url;
+        setTimeout(() => URL.revokeObjectURL(url), 120000);
+    } catch (e) { toast('Filen kunne ikke åbnes her.', 'info'); }
+}
+async function saPreview() {
+    const { f } = saVals(); if (!f('message')) return toast('Skriv en besked først.', 'info');
+    try {
+        const ses = await sb.auth.getSession(), tok = ses && ses.data && ses.data.session && ses.data.session.access_token;
+        const r = await fetch('/.netlify/functions/crm-mail-send', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ preview: true, message: f('message') }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.html) return toast('Forhåndsvisningen kunne ikke hentes lige nu.', 'info');
+        const fl = S.sa.files || [], row = (k, v) => v ? `<p class="text-xs text-gray-300"><b class="text-gray-400">${k}:</b> ${esc(v)}</p>` : '';
+        uiModal('Sådan ser mailen ud', row('Fra', 'Morten fra UniSjak') + row('Til', f('to')) + row('Cc', f('cc')) + row('Emne', f('subject')) + (fl.length ? row('Vedhæftet', fl.map(x => x.name).join(', ')) : '') +
+            `<iframe sandbox="" class="w-full rounded-xl bg-white" style="height:55vh;border:0" srcdoc="${esc('<body style=\"margin:12px\">' + j.html + '</body>')}"></iframe><p class="text-[11px] text-gray-400">Intet er sendt. Luk vinduet for at rette eller sende.</p><button type="button" onclick="uiClose()" class="w-full bg-gray-800 border border-gray-600 text-white py-3.5 rounded-xl font-black text-sm">Luk</button>`);
+    } catch (e) { toast('Forhåndsvisningen kunne ikke hentes lige nu.', 'info'); }
+}
 async function saSend(reply) {
     if (S.sa.busy) return; const { f } = saVals(); let p;
     if (reply) { const th = S.sa.threads.find(x => x.id === S.sa.selThread); if (!th) return; if (!f('reply')) return toast('Skriv et svar først.'); p = { to: th.contact_email, subject: /^re:/i.test(th.subject || '') ? th.subject : 'Re: ' + (th.subject || ''), message: f('reply'), thread_id: th.id, account_id: th.account_id }; }
-    else { const to = f('to').toLowerCase(); if (!saEmailOk(to)) return toast('Skriv en gyldig e-mail til modtageren.'); if (!f('subject')) return toast('Skriv et emne.'); if (!f('message')) return toast('Skriv en besked.'); p = { to, subject: f('subject'), message: f('message'), account_id: (S.sa.compose || {}).account || null }; }
+    else { const to = f('to').toLowerCase(); if (!saEmailOk(to)) return toast('Skriv en gyldig e-mail til modtageren.'); if (!f('subject')) return toast('Skriv et emne.'); if (!f('message')) return toast('Skriv en besked.'); p = { to, subject: f('subject'), message: f('message'), cc: f('cc'), account_id: (S.sa.compose || {}).account || null }; }
     if ((S.sa.files || []).length) p.attachments = S.sa.files.map(x => ({ filename: x.name, content: x.b64 }));
     S.sa.busy = true;
     try {
         const r = await crmSend(p);
-        if (!r.ok) return toast(r.status === 413 ? 'Filerne er for store (højst ca. 4 MB i alt).' : crmSendErr(r));
+        if (!r.ok) return toast(r.status === 413 ? 'Filerne er for store (højst ca. 4 MB i alt).' : r.error === 'cc' ? 'Tjek Cc: højst 5 gyldige e-mailadresser.' : crmSendErr(r));
         S.sa.files = [];
         toast('Mail sendt.', 'ok');
         await saReload(); if (r.thread) await saOpenThread(r.thread);
@@ -5063,6 +5087,8 @@ async function saAct(act, el) {
         }
         case 'sa-pick-to': { const e = $('sa-main').querySelector('[data-sa-f="to"]'); if (e) e.value = d.email; return; }
         case 'sa-send': return saSend(false);
+        case 'sa-preview': return saPreview();
+        case 'sa-file-open': return saFileOpen(+d.i);
         case 'sa-reply': return saSend(true);
         case 'sa-thread': return saOpenThread(d.id);
         case 'sa-logout': return doLogout();
