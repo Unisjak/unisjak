@@ -1687,6 +1687,7 @@ function pushOpen(where) {
     if (!where || !S.started) return;
     if (where === 'tasks') { if ($('nav-tasks') && $('nav-tasks').style.display !== 'none') { if (window.innerWidth >= 768 && typeof switchPcView === 'function') switchPcView('tasks'); else switchTab('tasks'); } }
     else if (where === 'ks') { if (window.innerWidth >= 768) switchPcView('ks'); else switchTab('ks'); }
+    else if (where === 'wc') { if (window.innerWidth >= 768 && !document.body.classList.contains('force-mobile') && typeof switchPcView === 'function') switchPcView('wc'); else switchTab('wc'); }
     else if (where === 'cal') { if (window.innerWidth >= 768 && !document.body.classList.contains('force-mobile')) switchPcView('cal'); else switchTab('cal'); }
 }
 function pushBoxHtml(box) {
@@ -6024,6 +6025,7 @@ async function wcSend() {
         }
     } catch (e) { console.error(e); out.innerHTML = '<p class="text-sm font-bold text-red-400">Kortet blev ikke gemt: ' + esc((e && e.message) || 'ukendt fejl') + '</p>'; return fail(e); }
     await wcLoad();
+    try { made.forEach(c => { const when = c.d_from ? dkFull(c.d_from) + (c.meet_time ? ' kl. ' + String(c.meet_time).slice(0, 5) : '') : ''; pushAssign([c.user_id], edit ? 'Dit arbejdskort er ændret' : 'Nyt arbejdskort', (c.sag_name || '') + (when ? ' · ' + when : ''), 'wc'); }); } catch (e) { /* push er et ekstra – kortet er gemt */ }
     out.innerHTML = `<p class="text-sm font-bold text-emerald-300">${edit ? 'Arbejdskortet er gemt og står igen som ulæst hos medarbejderen.' : 'Arbejdskort gemt til ' + made.length + (made.length === 1 ? ' medarbejder' : ' medarbejdere') + '. De er også givet adgang til ' + esc(placeW()) + 'en.'}</p><p class="text-xs text-gray-300">Medarbejderen kan se kortet i appen.</p>${wcMob() ? '<p class="text-xs text-gray-300">Vil du også give besked på SMS, så tryk på knappen herunder.</p>' : '<div class="bg-sky-950/40 border border-sky-800/50 rounded-xl p-3 text-xs text-sky-100"><i class="fa-solid fa-mobile-screen mr-1.5"></i><b>SMS sendes fra telefonen.</b> ' + esc(WC_PCNOTE) + '</div>'}<div class="space-y-2 mt-2">` + (wcMob() ? made.map(c => {
         const prof = S.profiles.find(x => x.id === c.user_id) || {};
         return `<a href="${esc(wcSmsHref(prof.phone, wcSmsBody(c)))}" class="block text-center bg-emerald-700 text-white py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-comment-sms mr-1.5"></i>SMS til ${esc(prof.full_name || '')}${prof.phone ? '' : ' (vælg nummer)'}</a>`;
@@ -9210,7 +9212,8 @@ function navMore() {
     let o = $('nav-sheet'); if (o) o.remove();
     o = document.createElement('div'); o.id = 'nav-sheet'; o.className = 'fixed inset-0 z-[90] flex items-end bg-black/60';
     o.onclick = e => { if (e.target === o) o.remove(); };
-    o.innerHTML = '<div class="w-full bg-card border-t border-card rounded-t-3xl p-4 pb-8"><div class="grid grid-cols-2 gap-3">' + over.map(t => `<button type="button" data-nav="${t}" class="bg-gray-900 border border-gray-800 rounded-2xl py-6 flex flex-col items-center gap-2" style="color:#12233F"><i class="fa-solid ${NAV_META[t][0]} text-3xl"></i><span class="text-base font-black">${NAV_META[t][1]}</span></button>`).join('') + '</div><button type="button" data-nav="" class="w-full mt-3 py-4 rounded-2xl bg-gray-800 text-gray-200 font-black">Luk</button></div>';
+    o.style.paddingTop = 'max(12px, env(safe-area-inset-top, 0px))';
+    o.innerHTML = '<div class="w-full bg-card border-t border-card rounded-t-3xl flex flex-col" style="max-height:100%;padding-bottom:max(16px,env(safe-area-inset-bottom,0px))"><div class="overflow-y-auto p-4 pb-2" style="-webkit-overflow-scrolling:touch;overscroll-behavior:contain"><div class="grid grid-cols-2 gap-3">' + over.map(t => `<button type="button" data-nav="${t}" class="bg-gray-900 border border-gray-800 rounded-2xl py-4 flex flex-col items-center gap-1.5" style="color:#12233F"><i class="fa-solid ${NAV_META[t][0]} text-2xl"></i><span class="text-base font-black">${NAV_META[t][1]}</span></button>`).join('') + '</div></div><div class="px-4 pt-2"><button type="button" data-nav="" class="w-full py-4 rounded-2xl bg-gray-800 text-gray-200 font-black">Luk</button></div></div>';
     o.addEventListener('click', e => { const b = e.target.closest('[data-nav]'); if (!b) return; o.remove(); if (b.dataset.nav) switchTab(b.dataset.nav); });
     document.body.appendChild(o);
 }
