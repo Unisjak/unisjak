@@ -4302,9 +4302,10 @@ function saComposeHtml() {
     const c = S.sa.compose || {}, a = S.sa.list.find(x => x.id === c.account);
     const contacts = (S.sa.acct && S.sa.acct.contacts || []).filter(k => k.email);
     return saBack('sa-back', 'Tilbage') + `<h3 class="font-black text-white text-base">Ny mail${a ? ' til ' + esc(a.name) : ''}</h3>` +
-        `<div><label class="lbl">Til</label><input data-sa-f="to" type="email" class="inp" maxlength="320" value="${esc(c.to || (contacts[0] && contacts[0].email) || '')}" placeholder="navn@firma.dk"></div>` +
+        `<div><label class="lbl">Til</label><input data-sa-f="to" type="email" list="sa-sug-to" autocomplete="off" class="inp" maxlength="320" value="${esc(c.to || (contacts[0] && contacts[0].email) || '')}" placeholder="navn@firma.dk"></div>` +
         (contacts.length > 1 ? `<div class="flex flex-wrap gap-1.5">${contacts.map(k => `<button type="button" data-act="sa-pick-to" data-email="${esc(k.email)}" class="text-[11px] font-bold bg-gray-800 text-gray-200 rounded-lg px-2.5 py-1.5">${esc(k.name)}</button>`).join('')}</div>` : '') +
-        `<div><label class="lbl">Cc (valgfri, flere med komma)</label><input data-sa-f="cc" class="inp" maxlength="400" value="${esc(c.cc || '')}" placeholder="kopi@firma.dk"></div>` +
+        `<div><label class="lbl">Cc (valgfri, flere med komma)</label><input data-sa-f="cc" list="sa-sug-cc" autocomplete="off" class="inp" maxlength="400" value="${esc(c.cc || '')}" placeholder="kopi@firma.dk"></div>` +
+        `<datalist id="sa-sug-to"></datalist><datalist id="sa-sug-cc"></datalist>` +
         `<div><label class="lbl">Emne</label><input data-sa-f="subject" class="inp" maxlength="300" value="${esc(c.subject || '')}"></div>` +
         `<div><label class="lbl">Besked</label><textarea data-sa-f="message" rows="9" maxlength="20000" class="inp">${esc(c.message || '')}</textarea></div>` + saFilesHtml() +
         `<button type="button" data-act="sa-preview" class="w-full bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black"><i class="fa-solid fa-eye mr-1.5"></i>Forhåndsvis mailen</button>` +
@@ -4733,6 +4734,19 @@ function crmSendErr(r) {
     if (r.status === 401 || r.status === 403) return 'Du har ikke ret til at sende mails.';
     return 'Mailen kunne ikke sendes.';
 }
+let saSugTimer, saSugSeq = 0;
+document.addEventListener('input', e => {      // forslag til modtagere, mens du skriver i Til / Cc
+    const el = e.target; if (!el || !el.matches || !el.matches('[data-sa-f="to"],[data-sa-f="cc"]')) return;
+    const which = el.dataset.saF, cut = which === 'cc' ? el.value.search(/[^,;\s]*$/) : 0, pre = el.value.slice(0, cut), q = el.value.slice(cut).trim();
+    clearTimeout(saSugTimer);
+    saSugTimer = setTimeout(async () => {
+        const dl = $('sa-sug-' + which); if (!dl) return;
+        if (q.length < 2) { dl.innerHTML = ''; return; }
+        const my = ++saSugSeq, r = await sb.rpc('sa_mail_suggest', { p_q: q });
+        if (my !== saSugSeq || r.error || !Array.isArray(r.data)) return;
+        dl.innerHTML = r.data.map(x => `<option value="${esc(pre + x.email)}" label="${esc((x.name ? x.name + ' – ' : '') + (x.firma || ''))}"></option>`).join('');
+    }, 250);
+});
 const SA_MIME = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', txt: 'text/plain', csv: 'text/csv' };
 function saFileOpen(i) {      // åbn en vedhæftet fil lokalt, så du kan tjekke den, før mailen sendes (intet sendes)
     const f = (S.sa.files || [])[i]; if (!f) return;
