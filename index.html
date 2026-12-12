@@ -358,24 +358,25 @@
 
         <section id="lp-priser" class="bg-white border-y border-[#E7E3DA]">
             <div class="max-w-5xl mx-auto px-4 py-16 space-y-8">
-                <div class="text-center space-y-3"><h2 class="text-3xl md:text-4xl font-black tracking-tight">Tre pakker. Vælg den, der passer til jer</h2><p class="text-[#566070] text-lg">Standard til timer og KS, Anlæg med beskeder, planlægning og meget mere, og Bygherre til typehusfirmaer og forsikring. Første 30 dage er gratis.</p></div>
+                <div class="text-center space-y-3"><h2 class="text-3xl md:text-4xl font-black tracking-tight">Fire pakker. Vælg den, der passer til jer</h2><p class="text-[#566070] text-lg">Standard til timer og KS, Anlæg med beskeder, planlægning og meget mere, Drift til entreprenører med fakturering og tilbud, og Bygherre til typehusfirmaer og forsikring. Første 30 dage er gratis.</p></div>
                 <div class="grid md:grid-cols-2 gap-6">
                     <div class="bg-[#F7F5F1] rounded-3xl p-7 space-y-4">
-                        <div class="flex gap-2"><button type="button" id="lp-tab-standard" onclick="lpSetPack('standard')" class="flex-1 py-3 rounded-xl font-black text-sm">Standard</button><button type="button" id="lp-tab-komplet" onclick="lpSetPack('komplet')" class="flex-1 py-3 rounded-xl font-black text-sm">Anlæg</button><button type="button" id="lp-tab-bygherre" onclick="lpSetPack('bygherre')" class="flex-1 py-3 rounded-xl font-black text-sm">Bygherre</button></div><p id="lp-pack-name" class="text-xl font-black">Standard</p><p id="lp-price-line" data-price class="text-sm text-[#566070] -mt-2"></p>
+                        <div class="grid grid-cols-4 gap-2"><button type="button" id="lp-tab-standard" onclick="lpSetPack('standard')" class="py-3 rounded-xl font-black text-xs sm:text-sm">Standard</button><button type="button" id="lp-tab-komplet" onclick="lpSetPack('komplet')" class="py-3 rounded-xl font-black text-xs sm:text-sm">Anlæg</button><button type="button" id="lp-tab-drift" onclick="lpSetPack('drift')" class="py-3 rounded-xl font-black text-xs sm:text-sm">Drift</button><button type="button" id="lp-tab-bygherre" onclick="lpSetPack('bygherre')" class="py-3 rounded-xl font-black text-xs sm:text-sm">Bygherre</button></div><p id="lp-pack-name" class="text-xl font-black">Standard</p><p id="lp-price-line" data-price class="text-sm text-[#566070] -mt-2"></p>
                         <ul id="lp-pack-list" class="space-y-2 text-[15px]"></ul>
                     </div>
                     <div data-noprice class="bg-[#12233F] text-white rounded-3xl p-7 space-y-5"><p class="text-2xl font-black">Pris efter jeres behov</p><p class="text-[#D5DCE8] leading-relaxed">Skriv til os, så får I et tilbud, der passer til jeres pakke og antal medarbejdere. De første 30 dage er gratis, og underentreprenører er gratis på de sager, de er med på.</p><button onclick="lpGo('signup', true)" class="w-full bg-[#FF5500] text-white py-4 rounded-2xl font-black active:scale-95 hover:brightness-110 transition">Start 30 dages gratis prøve</button><button type="button" onclick="lpContactToggle()" class="w-full border-2 border-white/60 text-white py-4 rounded-2xl font-black hover:bg-white/10 transition">Kontakt os for pris</button></div>
                     <div id="lp-quote-box" data-price class="hidden bg-[#12233F] text-white rounded-3xl p-7 space-y-5 flex flex-col justify-center"><p class="text-2xl font-black">Kontakt os for tilbud</p><p class="text-[#D5DCE8] leading-relaxed">Prisen følger antal sager. Underentreprenører er gratis på de sager, de er med på. Skriv til os, så finder vi den rigtige løsning.</p><a href="mailto:hej@unisjak.dk?subject=Tilbud%20UniSjak%20Bygherre" class="block text-center w-full bg-[#FF5500] text-white py-4 rounded-2xl font-black active:scale-95 hover:brightness-110 transition">Skriv til hej@unisjak.dk</a></div>
                     <div id="lp-calc-box" data-price class="bg-[#12233F] text-white rounded-3xl p-7 space-y-5">
-                        <div><div class="flex justify-between text-sm"><span class="font-bold text-[#D5DCE8]">Antal medarbejdere</span><strong id="lp-n" class="text-white text-lg">10</strong></div><input id="lp-range" type="range" min="1" max="100" value="10" oninput="lpPrice(this.value)" aria-label="Antal medarbejdere" class="w-full accent-orange-500 mt-2"></div>
-                        <div class="text-center"><span id="lp-total" class="text-5xl font-black"></span><span class="text-[#D5DCE8] font-bold"> kr./md.</span><p id="lp-calc" class="text-xs text-[#D5DCE8] mt-1"></p></div>
-                        <div id="lp-ex" class="grid grid-cols-4 gap-2 text-center"></div>
+                        <div><div class="flex justify-between text-sm"><span class="font-bold text-[#D5DCE8]">Medarbejdere</span><strong id="lp-n" class="text-white text-lg">10</strong></div><input id="lp-range" type="range" min="1" max="100" value="10" oninput="lpPrice()" aria-label="Antal medarbejdere" class="w-full accent-orange-500 mt-2"></div>
+                        <div><div class="flex justify-between text-sm"><span class="font-bold text-[#D5DCE8]">Kontorbrugere <span class="font-normal">(admin og projektleder)</span></span><strong id="lp-nk" class="text-white text-lg">2</strong></div><input id="lp-range-k" type="range" min="0" max="25" value="2" oninput="lpPrice()" aria-label="Antal kontorbrugere" class="w-full accent-orange-500 mt-2"></div>
+                        <div class="text-center"><span id="lp-total" class="text-5xl font-black"></span><span class="text-[#D5DCE8] font-bold"> kr./md. ekskl. moms</span><p id="lp-calc" class="text-xs text-[#D5DCE8] mt-1"></p></div>
+                        <div id="lp-ex" class="grid grid-cols-2 gap-2 text-center"></div>
                         <button onclick="lpGo('signup', true)" class="w-full bg-[#FF5500] text-white py-4 rounded-2xl font-black active:scale-95 hover:brightness-110 transition">Start 30 dages gratis prøve</button>
+                        <p class="text-[11px] text-[#D5DCE8] text-center leading-relaxed">Ingen binding. Bygherre, tilsyn, gæster og underentreprenører på delte sager er gratis. Hjælp til opsætning kan tilkøbes: <span id="lp-setup"></span></p>
                     </div>
-                </div>
                 <div class="rounded-3xl border border-[#E7E3DA] p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div><p class="text-xs font-black uppercase tracking-wide text-[#566070]">Tillægsmodul</p><p class="text-lg font-black"><i class="fa-solid fa-gauge-high text-[#FF5500] mr-2"></i>Komprimeringskontrol (isotopmåler)</p><p class="text-[#566070]">Måling, krav og dokumentation for jord- og anlægsarbejde, direkte som KS. Du slår det til for de medarbejdere, der skal bruge det.</p></div>
-                    <div data-price class="md:text-right shrink-0"><p class="text-3xl font-black"><span id="lp-comp-p"></span> kr.</p><p class="text-sm text-[#566070]">pr. måned for hver medarbejder, der har det slået til</p></div>
+                    <div data-price class="md:text-right shrink-0"><p class="text-3xl font-black"><span id="lp-comp-p"></span> kr.</p><p class="text-sm text-[#566070]">pr. måned ekskl. moms for hver medarbejder, der har det slået til</p></div>
                 </div>
                 <div class="rounded-3xl border border-[#E7E3DA] p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div><p class="text-lg font-black">Større virksomhed med mange medarbejdere?</p><p class="text-[#566070]">Vi laver en aftale til hele virksomheden med fast pris, mængderabat og hjælp til opsætning af overenskomst, diæter og tillæg.</p></div>
@@ -15328,30 +15329,34 @@ function lpFilmSound() {
 function lpTop(e) { if (e) e.preventDefault(); const l = document.getElementById('landing-screen'); if (l) l.scrollTo({ top: 0, behavior: 'smooth' }); }
 function lpScroll(e, id) { e.preventDefault(); const el = $(id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 const LP_PACKS = {
-    standard: { name: 'Standard', tag: 'Timer og KS', p: 0, first: 0, list: ['Timeregistrering på sekunder – også med tale', 'Diæt og kørsel pr. virksomhed', 'Ugegodkendelse og løn-eksport som CSV og PDF', 'Fravær og overblik pr. medarbejder', 'KS med foto og GPS', 'Sikkerhed i grøn, gul og rød', 'Fejl og mangler med ansvarlig og status', 'Ekstraarbejde der kan faktureres', 'KS-rapport som PDF til bygherre', 'Udenlandske sjak på dansk, engelsk, tjekkisk og polsk'] },
-    komplet: { name: 'Anlæg', tag: 'Alt i Standard, plus:', p: 0, first: 0, list: ['Beskeder med kontor, bygherre og tilsyn', 'KS-punkter og tilsynsrapport med korrespondance', 'Adgang for bygherre og tilsyn (gratis)', 'Planlægning med tidsplan, zoner og fag', 'Byggepladskort med jeres egen tegning', 'Opgaver og pakkelister', 'Materialemodtagelse med foto og oplagssted'] },
+    standard: { name: 'Standard', tag: 'Timer og KS', med: 99, kon: 149, min: 3, setup: 2500, list: ['Timeregistrering på sekunder – også med tale', 'Diæt og kørsel pr. virksomhed', 'Ugegodkendelse og løn-eksport som CSV og PDF', 'Fravær og overblik pr. medarbejder', 'KS med foto og GPS', 'Sikkerhed i grøn, gul og rød', 'Fejl og mangler med ansvarlig og status', 'Ekstraarbejde der kan faktureres', 'KS-rapport som PDF til bygherre', 'Udenlandske sjak på dansk, engelsk, tjekkisk og polsk'] },
+    komplet: { name: 'Anlæg', tag: 'Alt i Standard, plus:', med: 149, kon: 229, min: 0, setup: 2500, list: ['Beskeder med kontor, bygherre og tilsyn', 'KS-punkter og tilsynsrapport med korrespondance', 'Adgang for bygherre og tilsyn (gratis)', 'Planlægning med tidsplan, zoner og fag', 'Byggepladskort med jeres egen tegning', 'Opgaver og pakkelister', 'Materialemodtagelse med foto og oplagssted'] },
+    drift: { name: 'Drift', tag: 'Til entreprenører: overblik, kostpris og fakturering', med: 99, kon: 249, min: 0, setup: 4995, list: ['Hvem er hvor: folk og maskiner på hver sag, i dag og hele ugen', 'Arbejdskort: send hvor, hvornår og hvad til din medarbejder', 'Kostpris pr. time efter overenskomst, plus maskiner og biler', 'Priser og tilbud: kostpris plus avance, tilbud som PDF', 'Fakturering: fakturagrundlag ud fra sagens timer og materialer', 'Kundekartotek med CVR-opslag og import fra Excel', 'Timer, KS og kort i marken til alle medarbejdere'] },
     bygherre: { name: 'Bygherre', tag: 'Til typehusfirmaer, bygherrer og forsikring', quote: true, list: ['Overblik over alle sager på ét skærmbillede', 'Alle fag og entrepriser i samme sag', 'Alle tegninger samlet under Kort', 'Fejl og mangler med ansvarlig, frist og status', 'Bygherre kan følge med og godkende', 'Aflevering med mangelliste og samlet dokumentation', 'Underentreprenører er gratis', 'Uden timer og løn – kun det, I har brug for'] }
 };
-const LP_RULE = { min: 0, from: 0, pct: 0 };
-const lpTotal = (k, n) => { n = Math.max(1, n); const raw = LP_PACKS[k].first + LP_PACKS[k].p * (n - 1), d = LP_RULE.from > 0 && LP_RULE.pct > 0 && n >= LP_RULE.from ? raw * (100 - LP_RULE.pct) / 100 : raw; return Math.max(Math.round(LP_RULE.min), Math.round(d)); };
+const LP_COMP = 99;   /* komprimeringskontrol pr. bruger pr. md. */
+/* pris pr. måned ekskl. moms: medarbejdere × medarbejderpris + kontorbrugere × kontorpris; Standard mindst 3 brugere (manglende regnes som medarbejdere) */
+const lpTotal = (k, n, c) => { const pk = LP_PACKS[k]; n = Math.max(0, n | 0); c = Math.max(0, c | 0); const miss = Math.max(0, (pk.min || 0) - n - c); return (n + miss) * pk.med + c * pk.kon; };
+const lpKr = x => String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 function lpPack() {
     if (!LP.pack) LP.pack = 'standard';
     const k = LP.pack, pk = LP_PACKS[k]; $('lp-pack-name').textContent = pk.name;
-    ['standard', 'komplet', 'bygherre'].forEach(x => { const b = $('lp-tab-' + x); if (b) b.className = 'flex-1 py-3 rounded-xl font-black text-sm transition ' + (x === k ? 'bg-[#12233F] text-white' : 'bg-white border border-[#E7E3DA] text-[#12233F]'); });
-    const hd = k === 'komplet' ? '<li class="text-xs font-black uppercase tracking-wide text-[#566070] pt-1">Alt i Standard, plus:</li>' : '';
+    ['standard', 'komplet', 'drift', 'bygherre'].forEach(x => { const b = $('lp-tab-' + x); if (b) b.className = 'py-3 rounded-xl font-black text-xs sm:text-sm transition ' + (x === k ? 'bg-[#12233F] text-white' : 'bg-white border border-[#E7E3DA] text-[#12233F]'); });
+    const hd = k === 'komplet' || k === 'drift' ? '<li class="text-xs font-black uppercase tracking-wide text-[#566070] pt-1">' + (k === 'drift' ? 'Alt i Standard, plus:' : 'Alt i Standard, plus:') + '</li>' : '';
     $('lp-pack-list').innerHTML = hd + pk.list.map(t => `<li><i class="fa-solid fa-check text-[#047857] w-6"></i>${t}</li>`).join('');
     const q = !!pk.quote; if ($('lp-calc-box')) $('lp-calc-box').classList.toggle('hidden', q); if ($('lp-quote-box')) $('lp-quote-box').classList.toggle('hidden', !q);
-    lpTexts(); if (!q) lpPrice($('lp-range').value);
+    lpTexts(); if (!q) lpPrice();
 }
 function lpSetPack(k) { LP.pack = k; lpPack(); }
-function lpPrice(v) {
-    const k = LP.pack || 'standard', pk = LP_PACKS[k], n = Math.max(1, Math.min(100, parseInt(v, 10) || 1)), tot = pk.quote ? 0 : lpTotal(k, n);
-    $('lp-n').textContent = n; $('lp-total').textContent = tot;
-    if (pk.quote) return; const raw = pk.first + pk.p * (n - 1), disc = LP_RULE.from > 0 && LP_RULE.pct > 0 && n >= LP_RULE.from, dk = disc ? ' – ' + LP_RULE.pct + ' % rabat' : '';
-    $('lp-calc').textContent = (tot === Math.round(LP_RULE.min) && raw < LP_RULE.min) ? 'Mindstepris ' + tot + ' kr. pr. måned' : (n === 1 ? '1 medarbejder: ' + pk.first + ' kr.' : pk.first + ' kr. for den første + ' + (n - 1) + ' × ' + pk.p + ' kr.') + dk;
-    $('lp-ex').innerHTML = [1, 5, 10, 25].map(m => `<div class="bg-white/10 rounded-xl p-2"><p class="text-[10px] text-[#D5DCE8]">${m} pers.</p><p class="font-black text-white text-sm">${lpTotal(k, m)} kr.</p></div>`).join('');
+function lpPrice() {
+    const k = LP.pack || 'standard', pk = LP_PACKS[k]; if (pk.quote) return;
+    const n = Math.max(0, Math.min(100, parseInt(($('lp-range') || {}).value, 10) || 0)), c = Math.max(0, Math.min(25, parseInt(($('lp-range-k') || {}).value, 10) || 0)), tot = lpTotal(k, n, c), miss = Math.max(0, (pk.min || 0) - n - c);
+    $('lp-n').textContent = n; $('lp-nk').textContent = c; $('lp-total').textContent = lpKr(tot);
+    $('lp-calc').textContent = (n + miss) + ' × ' + pk.med + ' kr.' + (c ? ' + ' + c + ' × ' + pk.kon + ' kr.' : '') + (miss ? ' (mindst ' + pk.min + ' brugere)' : '');
+    $('lp-ex').innerHTML = `<div class="bg-white/10 rounded-xl p-2"><p class="text-[10px] text-[#D5DCE8]">Medarbejder</p><p class="font-black text-white text-sm">${pk.med} kr./md.</p></div><div class="bg-white/10 rounded-xl p-2"><p class="text-[10px] text-[#D5DCE8]">Kontorbruger</p><p class="font-black text-white text-sm">${pk.kon} kr./md.</p></div>`;
+    const su = $('lp-setup'); if (su) su.textContent = lpKr(pk.setup) + ' kr. én gang, ekstra hjælp 795 kr. i timen.';
 }
-const LP_SHOW_PRICES = false; /* sæt til true for at vise priser og prisberegner igen */
+const LP_SHOW_PRICES = true; /* sæt til false for at skjule priser og prisberegner igen (Bygherre har aldrig pris) */
 if (!LP_SHOW_PRICES) document.documentElement.classList.add('lp-noprice');
 const LP = { pack: null };
 /* ------------------------------ HERO-DEMO (samlet produktfilm, 5 kapitler) ------------------------------ */
@@ -15734,16 +15739,14 @@ async function loadGlobalSettings() {
     applyGlobalSettings();
 }
 function lpTexts() {
-    const cp = $('lp-comp-p'); if (cp) cp.textContent = String(Math.round(Number(GS.pricing && GS.pricing.c_license) || 0));
-    const k = LP.pack || 'standard', pk = LP_PACKS[k], st = LP_PACKS.standard, a = $('lp-price-line'), b = $('lp-from-line');
-    if (a) a.textContent = pk.quote ? 'Pris efter aftale. Kontakt os for et tilbud.' : pk.first + ' kr. for den første medarbejder, derefter ' + pk.p + ' kr. pr. medarbejder pr. måned' + (LP_RULE.min > 0 ? ' · mindst ' + LP_RULE.min + ' kr.' : '') + (LP_RULE.from > 0 && LP_RULE.pct > 0 ? ' · ' + LP_RULE.pct + ' % rabat fra ' + LP_RULE.from + ' medarbejdere' : '');
-    if (b) b.textContent = 'Fra ' + st.first + ' kr. pr. måned (Timer og KS) – derefter ' + st.p + ' kr. pr. ekstra medarbejder.';
+    const cp = $('lp-comp-p'); if (cp) cp.textContent = String(LP_COMP);
+    const k = LP.pack || 'standard', pk = LP_PACKS[k], a = $('lp-price-line'), b = $('lp-from-line');
+    if (a) a.textContent = pk.quote ? 'Pris efter aftale. Kontakt os for et tilbud.' : pk.med + ' kr. pr. medarbejder og ' + pk.kon + ' kr. pr. kontorbruger pr. måned ekskl. moms' + (pk.min ? ' · mindst ' + pk.min + ' brugere' : '');
+    if (b) b.textContent = 'Fra ' + LP_PACKS.standard.med + ' kr. pr. bruger pr. måned ekskl. moms. 30 dage gratis, ingen binding.';
 }
 function dismissBanner() { try { sessionStorage.setItem('unisjak_bn', (GS.banner && GS.banner.text) || ''); } catch (e) { /* ignore */ } applyGlobalSettings(); }
 function applyGlobalSettings() {
     const p = GS.pricing;
-    if (p) [['standard', 's'], ['komplet', 'k']].forEach(([k, x]) => { const f = Number(p[x + '_first']), e = Number(p[x + '_extra']); if (f > 0 && e > 0) { LP_PACKS[k].first = Math.round(f); LP_PACKS[k].p = Math.round(e); } });
-    if (p) { const mn = Number(p.min), fr = Number(p.disc_from), pc = Number(p.disc_pct); if (mn >= 0) LP_RULE.min = Math.round(mn); if (fr >= 0) LP_RULE.from = Math.round(fr); if (pc >= 0 && pc < 100) LP_RULE.pct = pc; }
     lpTexts(); if ($('lp-range')) lpPack();
     const L = GS.landing || {};
     [['lp-badge', 'badge'], ['lp-h1a', 'h1a'], ['lp-h1b', 'h1b'], ['lp-sub', 'sub']].forEach(([id, k]) => { const e = $(id); if (e && typeof L[k] === 'string' && L[k].trim()) e.textContent = L[k].trim(); });
