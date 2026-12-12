@@ -15068,7 +15068,7 @@ async function handleAct(act, el) {
         case 'share-leave': return shareRemove(d.project, S.profile.company_id, true);
         case 'project-status': return setProjectStatus(d.project);
         case 'new-project': return openNewCaseModal();
-        case 'edit-project': return S.currentProject ? openNewCaseModal(S.currentProject) : toast('Vælg først en sag.');
+        case 'edit-project': { const ep = (S.panelProject && proj(S.panelProject)) ? S.panelProject : S.currentProject; return ep ? openNewCaseModal(ep) : toast('Vælg først en sag.'); }
         case 'case-usegps': return caseUseGps();
         case 'wc-new': return wcNew(d.user);
         case 'wc-send': return wcSend();
