@@ -1499,7 +1499,9 @@ function applyIndustry() {
     if (!invOn() && S.mobTab === 'fak') switchTab('home');
     if (!invOn() && S.pcView === 'fak') switchPcView('overview');
     ['nav-sager', 'tab-sager', 'pc-nav-sager', 'pc-view-sager'].forEach(id => set($(id), !!S.profile && !isGuest() && !skovCo() && isManager() && !isLoen()));
-    ['nav-wc', 'tab-wc', 'pc-nav-wc', 'pc-view-wc'].forEach(id => set($(id), !!S.profile && !isGuest() && !skovCo()));
+    ['nav-wc', 'tab-wc', 'pc-nav-wc', 'pc-view-wc'].forEach(id => set($(id), !!S.profile && !isGuest() && !skovCo() && modOn('wc')));
+    if (!modOn('wc') && S.mobTab === 'wc') switchTab('home');
+    if (!modOn('wc') && S.pcView === 'wc') switchPcView('overview');
     ['nav-hvh', 'tab-hvh', 'pc-nav-hvh', 'pc-view-hvh'].forEach(id => set($(id), hvhOn()));
     if (!hvhOn() && S.mobTab === 'hvh') switchTab('home');
     if (!hvhOn() && S.pcView === 'hvh') switchPcView('overview');
@@ -3778,7 +3780,7 @@ async function empCreate(sms) {
     } finally { btn.disabled = false; }
 }
 /* ---- Superadmin-Kontrolcenter: kunder (CRM), indbakke, kundeindstillinger (kun profiler med is_superadmin) ---- */
-const SA_MODULES = [['ks', 'KS / kvalitetssikring'], ['map', 'Byggepladskort'], ['safety', 'Sikkerhed (grøn/gul/rød)'], ['extra', 'Ekstraarbejde'], ['materials', 'Materialer'], ['time', 'Timer & stempling'], ['tasks', 'Opgaver'], ['plan', 'Planlægning'], ['kunder', 'Kunder (kundekartotek)'], ['conv', 'Beskeder'], ['voice', 'Indtaling (stemme)'], ['compact', 'Komprimeringskontrol (isotopmåler)'], ['website', 'Hjemmeside (tilvalg)'], ['invoice', 'Drift: Fakturering – fakturagrundlag til regnskab (tilvalg)'], ['projekter', 'Projekter og entrepriser (Bygherre, tilvalg)'], ['hvh', 'Drift: Hvem er hvor – folk og maskiner (tilvalg)'], ['planning', 'Planlægning – ekstra, når Hvem er hvor er slået til'], ['price', 'Drift: Priser, omkostninger og tilbud (tilvalg)']];
+const SA_MODULES = [['ks', 'KS / kvalitetssikring'], ['map', 'Byggepladskort'], ['safety', 'Sikkerhed (grøn/gul/rød)'], ['extra', 'Ekstraarbejde'], ['materials', 'Materialer'], ['time', 'Timer & stempling'], ['tasks', 'Opgaver'], ['plan', 'Planlægning'], ['kunder', 'Kunder (kundekartotek)'], ['conv', 'Beskeder'], ['voice', 'Indtaling (stemme)'], ['compact', 'Komprimeringskontrol (isotopmåler)'], ['website', 'Hjemmeside (tilvalg)'], ['invoice', 'Drift: Fakturering – fakturagrundlag til regnskab (tilvalg)'], ['projekter', 'Projekter og entrepriser (Bygherre, tilvalg)'], ['wc', 'Arbejdskort'], ['hvh', 'Drift: Hvem er hvor – folk og maskiner (tilvalg)'], ['planning', 'Planlægning – ekstra, når Hvem er hvor er slået til'], ['price', 'Drift: Priser, omkostninger og tilbud (tilvalg)']];
 const SA_LABELS = [['sag', 'Sag (ental)'], ['sager', 'Sager (flertal)'], ['ks', 'KS'], ['opgaver', 'Opgaver']];
 const SA_STAGES = [['lead', 'Lead'], ['kontaktet', 'Kontaktet'], ['tilbud', 'Tilbud'], ['proeve', 'Prøve'], ['aktiv', 'Aktiv'], ['inaktiv', 'Inaktiv'], ['tabt', 'Tabt']];
 const SA_SEG = [['', 'Ikke valgt'], ['enkeltmand', 'Enkeltmand'], ['entreprenor', 'Entreprenør'], ['offentlig', 'Offentlig'], ['butik', 'Butik / restaurant'], ['andet', 'Andet']];
