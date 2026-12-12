@@ -35,7 +35,7 @@ const o=await p.evaluate(async()=>{
  const ov=pqOverviewHtml(); r.over=/Tilbud i luften/.test(ov)&&/følg op/.test(ov)&&/Godkendt, ikke faktureret/.test(ov)&&/Nyt tilbud/.test(ov)&&/Afventer svar over 7 dage/.test(ov);
  PQ.status='sendt'; r.filter=/#1 ·/.test(pqOverviewHtml())&&!/#2 ·/.test(pqOverviewHtml());
  pqImpRead(csvParse('Navn;Enhed;Kostpris;Avance;Gruppe\nPE-rør 63;m;12,50;;Rør\nVentil;stk;80;40;Fittings')); r.imp=PQ.imp&&PQ.imp.rows.length===2&&PQ.imp.rows[0].cost===12.5&&PQ.imp.rows[1].markup_pct===40;
- r.pricesHtml=/Varer og priser/.test(pqPricesHtml())&&/Kostpris/.test(pqPricesHtml()); PQ.tab='kunder'; r.custTab=/Alle varer %/.test(pqPricesHtml()); PQ.tab='grupper'; r.grpTab=/Mål for fortjeneste/.test(pqPricesHtml());
+ PQ.acc=null; const ph0=pqPricesHtml(); r.pricesHtml=/Varer og priser/.test(ph0)&&/Kost /.test(ph0)&&/pq-acc/.test(ph0); PQ.tab='kunder'; PQ.acc=null; r.custClosed=!/Alle varer %/.test(pqPricesHtml()); PQ.acc='cu'+KU.rows[0].id; r.custTab=/Alle varer %/.test(pqPricesHtml()); PQ.tab='grupper'; PQ.acc='std'; r.grpTab=/Mål for fortjeneste/.test(pqPricesHtml()); PQ.acc=null;
  S.profile.role='projektleder'; r.plBlocked=!priceOn(); S.profile.role='admin';
  // moms: privat vs erhverv
  KU.rows.push({id:'K3',name:'Familien Hansen',status:'aktiv',cust_type:'b2c'}); r.incl=pqIncl('K3')===true&&pqIncl('K1')===false;
