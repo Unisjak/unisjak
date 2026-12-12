@@ -3335,6 +3335,7 @@ function sagerPageHtml() {
             h += '<p class="text-xs text-gray-500">Ingen sager endnu. Opret den første med "+ Ny sag".</p>';
         } else {
             h += `<select data-chg="panel-project" class="inp">${projs.map(p => `<option value="${esc(p.id)}" ${p.id === pid ? 'selected' : ''}>${esc(projLabel(p))}${p.status === 'aktiv' ? '' : ' (afsluttet)'}</option>`).join('')}</select>`;
+            if (!isSharedProj(sp) && sp.status === 'aktiv' && (admin || isPL())) h += `<button data-act="share-invite" data-project="${esc(sp.id)}" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-handshake mr-1.5"></i>Inviter underentreprenør</button>`;
             const svende = S.profiles.filter(p => p.active && (p.role !== 'gaest' || p.guest_kind === 'tilsyn')).sort((a, b) => a.full_name.localeCompare(b.full_name, 'da'));
             if (isSharedProj(sp)) h += shareSubHtml(sp); else h += svende.length
                 ? `<p class="text-xs text-gray-400">Tryk for at tildele eller fjerne. Admin ser alle sager.</p><div class="space-y-2">` + svende.map(p => {
@@ -3416,7 +3417,6 @@ function shareOwnerHtml(sp) {
         const ppl = (S.sharedParts || []).filter(x => x.project_id === sp.id && x.company_id === c.company_id).map(x => x.user_id);
         h += `<div class="rounded-xl border border-gray-800 bg-gray-900/70 p-3 flex items-start justify-between gap-3"><div class="min-w-0"><p class="font-bold text-white text-sm">${esc(nm)}</p>${ppl.length ? `<div class="flex flex-wrap gap-1.5 mt-1">${ppl.map(u => `<button type="button" data-act="ext-open" data-user="${esc(u)}" class="chip chip-on" title="Vælg hvad vedkommende må se">${esc(userName(u))}${extTitle(u) ? ' · ' + esc(extTitle(u)) : ''} <i class="fa-solid fa-sliders text-[10px] ml-1"></i></button>`).join('')}</div>` : '<p class="text-xs text-gray-400">Ingen medarbejdere valgt endnu</p>'}</div><button data-act="share-remove" data-project="${esc(sp.id)}" data-company="${esc(c.company_id)}" class="shrink-0 text-xs font-black text-red-400 border border-red-900 rounded-lg px-3 py-2">Fjern</button></div>`;
     });
-    if (sp.status === 'aktiv') h += `<button data-act="share-invite" data-project="${esc(sp.id)}" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-handshake mr-1.5"></i>Inviter underentreprenør</button>`;
     return h + `</div>`;
 }
 function shareSubHtml(sp) {
@@ -3513,7 +3513,7 @@ function helpFind(q) {
 async function shareInvite(pid, el) {
     const r = await sb.rpc('create_project_invite', { p_project: pid });
     if (r.error) return toast('Kunne ikke lave kode: ' + r.error.message, 'err');
-    shareBody(`<p class="text-sm text-gray-300">Giv denne kode til ${skovCo() ? 'entreprenøren' : 'underentreprenøren'}. ${skovCo() ? 'Vedkommende taster den under <b>Overblik › Deltag med kode</b> i sit eget UniSjak.' : 'Den skal skrive den under <b>Indstillinger › Deltag i en sag med kode</b>.'}</p>` +
+    shareBody(`<p class="text-sm text-gray-300">Giv denne kode til ${skovCo() ? 'entreprenøren' : 'underentreprenøren'}. ${skovCo() ? 'Vedkommende taster den under <b>Overblik › Deltag med kode</b> i sit eget UniSjak.' : 'Den skal skrive den under <b>Sager › Deltag i en sag med kode</b>.'}</p>` +
         `<div class="rounded-2xl border border-orange-500/50 bg-gray-900 py-6 text-center"><div class="text-3xl font-black tracking-[.25em] text-orange-400 select-all" id="share-code">${esc(r.data)}</div></div>` +
         `<p class="text-xs text-gray-500">Gælder i 7 dage og kan bruges én gang. Entreprenøren får først adgang, når de selv accepterer og vælger deres medarbejdere.</p>` +
         `<button type="button" onclick="navigator.clipboard&&navigator.clipboard.writeText('${esc(r.data)}').then(()=>toast('Kopieret.','ok'))" class="w-full bg-gray-800 border border-gray-700 text-white py-3.5 rounded-xl font-black text-sm">Kopiér kode</button>`);
