@@ -4415,7 +4415,7 @@ function saNewHtml() {
         `<label class="flex items-start gap-3 bg-gray-900 border border-gray-800 rounded-xl px-3 py-3 cursor-pointer"><input type="checkbox" data-sa-send checked class="mt-1 w-5 h-5"><span><span class="block text-sm font-bold text-white">Send invitationen på mail med det samme</span><span class="block text-[11px] text-gray-400">Fjern fluebenet, hvis du vil sætte alt op først. Så får du et link, hvor du selv vælger adgangskoden og logger ind som kunden. Kunden får først besked, når du sender den.</span></span></label>` +
         `<button type="button" data-act="sa-create" class="w-full brand-orange text-white py-4 rounded-xl font-black">Opret kunde</button>`;
 }
-const planOfMods = m => { const p = m && m.plan; return p === 'standard' || p === 'bygherre' || p === 'skov' ? p : 'komplet'; };
+const planOfMods = m => { const p = m && m.plan; return p === 'standard' || p === 'bygherre' || p === 'skov' || p === 'drift' ? p : 'komplet'; };
 function saCustHtml() {
     const a = S.sa.list.find(x => x.id === S.sa.sel), c = a && S.sa.companies.find(x => x.id === a.company_id); if (!c) return saBack('sa-back', 'Tilbage');
     return saBack('sa-acct-back', a.name) + `<h3 class="font-black text-white text-base">Kundeindstillinger</h3>` +
@@ -4465,7 +4465,7 @@ function saMapHtml() {
 function saVals() {
     const B = $('sa-main'), f = n => { const e = B.querySelector('[data-sa-f="' + n + '"]'); return e ? e.value.trim() : ''; };
     const modules = {}; B.querySelectorAll('[data-sa-mod]').forEach(e => { if (e.dataset.saMod === 'compact' || e.dataset.saMod === 'website' || e.dataset.saMod === 'invoice' || e.dataset.saMod === 'projekter' || e.dataset.saMod === 'hvh' || e.dataset.saMod === 'price' || e.dataset.saMod === 'planning') { if (e.checked) modules[e.dataset.saMod] = true; } else if (e.dataset.saMod === 'plan') { if (!e.checked) modules.noplan = true; } else if (!e.checked) modules[e.dataset.saMod] = false; });
-    modules.plan = ['standard', 'bygherre', 'skov'].includes(f('plan')) ? f('plan') : 'komplet';
+    modules.plan = ['standard', 'bygherre', 'skov', 'drift'].includes(f('plan')) ? f('plan') : 'komplet';
     const dp = Math.round(Number(f('discount'))), ap = Math.round(Number(f('agreed')));
     if (dp > 0 && dp <= 90) modules.discount_pct = dp;
     if (ap > 0 && ap <= 1000000) modules.agreed_price = ap;
