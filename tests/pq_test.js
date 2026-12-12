@@ -43,6 +43,8 @@ const o=await p.evaluate(async()=>{
    const osf=sb.from.bind(sb); sb.from=tb=>tb==='plan_resources'?{update:()=>({eq:()=>({select:()=>({single:()=>Promise.resolve({data:{},error:null})})})})}:osf(tb);
    await pqAsDriver('A9','u2'); sb.from=osf; r.drvSet=PQ.res[0].driver_id==='u2'&&PQ.assets[0].driver_profile_id===PQ.cp[0].id;
    PQ.assets[0].driver_profile_id=null; pqDriverSync(); r.drvSync=PQ.assets[0].driver_profile_id===PQ.cp[0].id;
+   PQ.assets=[{id:'B1',kind:'bil',name:'VW Caddy',posts:[],use_days:20,hours_day:7.4}]; PQ.pp=[{user_id:'u2',profile_id:PQ.cp[0].id,car_asset_id:null}];
+   r.carSel=/pqCarDriver\('B1'/.test(pqAsEditor(PQ.assets[0])); pqCarDriver('B1','u2'); r.carSet=PQ.pp[0].car_asset_id==='B1'&&PQ.assets[0].driver_profile_id===PQ.cp[0].id&&pqCarUser(PQ.assets[0])==='u2'; pqCarDriver('B1',''); r.carClr=PQ.pp[0].car_asset_id==null;
    PQ.assets=sv; PQ.res=sr; PQ.pp=sp; S.profiles=spr; }
  S.profile.role='projektleder'; r.plBlocked=!priceOn(); S.profile.role='admin';
  // moms: privat vs erhverv
