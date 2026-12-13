@@ -13178,7 +13178,7 @@ async function loadUg() {
             sb.from('plan_trades').select('*').order('sort', { ascending: true }).order('created_at', { ascending: true }),
             sb.from('plan_crews').select('*').order('created_at', { ascending: true }),
             sb.from('plan_crew_members').select('*'),
-            sb.from('plan_resources').select('*').eq('company_id', S.profile.company_id).order('name', { ascending: true }),
+            sb.from('plan_resources').select('*').order('name', { ascending: true }),   // egne + maskiner delt med os (RLS)
             sb.from('plan_cells').select('*').gte('work_date', from).lte('work_date', to).limit(5000),
             sb.from('plan_cell_resources').select('*').limit(10000),
             sb.from('plan_cell_people').select('*').limit(10000)
@@ -13365,7 +13365,7 @@ function ugDockHtml(dl, todayS) {
     return `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><div class="flex flex-wrap items-center gap-1.5"><div class="font-black text-white text-sm mr-1">Ledige</div>` +
         dl.map(d => { const dt = parseDate(d); return `<button data-act="ug-dockday" data-date="${d}" class="chip ${d === dd ? 'chip-on' : ''}">${esc(dn[(dt.getDay() + 6) % 7])} ${dkDate(dt)}</button>`; }).join('') + `</div>` +
         (() => { const grp = (t, a) => a.length ? `<div><div class="text-[11px] font-black text-gray-400 mb-1">${t}</div><div class="flex flex-wrap gap-2">${a.join('')}</div></div>` : '';
-            const g = grp('Sjak', crews.map(c => chip('crew', c.id, '👷', c.name, c.headcount ? '×' + c.headcount : ''))) + grp('Maskiner', mach.map(r => chip('res', r.id, '🚜', r.name, r.driver_id ? firstName(userName(r.driver_id)) : ''))) + grp('Folk', ppl.map(u => chip('usr', u.id, '🧑', firstName(u.full_name), u.title || '')));
+            const g = grp('Sjak', crews.map(c => chip('crew', c.id, '👷', c.name, c.headcount ? '×' + c.headcount : ''))) + grp('Maskiner', mach.map(r => chip('res', r.id, '🚜', r.name, r.company_id !== S.profile.company_id ? 'delt' : (r.driver_id ? firstName(userName(r.driver_id)) : '')))) + grp('Folk', ppl.map(u => chip('usr', u.id, '🧑', firstName(u.full_name), u.title || '')));
             return `<div class="space-y-2 max-h-[420px] overflow-y-auto pr-1">` + (g || '<div class="text-xs text-gray-400 py-2">Alle sjak og maskiner er i brug denne dag.</div>') + `</div>`; })() +
         (hvhOn() ? `<div class="text-[10px] text-sky-300">Maskiner, der står på en sag i Hvem er hvor, vises ikke som ledige.</div>` : '') +
         `<div class="text-[10px] text-gray-500">Træk et sjak, en maskine eller en person op på en blok. Hos en maskine med fast fører spørger den, om føreren skal med. Træk en blok til en anden dag eller etape (hold Alt nede for at kopiere).</div></div>`;
@@ -13417,7 +13417,7 @@ async function ugDropRes(cellId, resId) {
     const cur = cellMachines(cellId); if (cur.indexOf(resId) >= 0) return toast('Maskinen er allerede på blokken.', 'info');
     try {
         await ugSetRes(cellId, cur.concat([resId])); toast('Maskine tilføjet', 'ok');
-        const rs = U.res.find(x => x.id === resId), c = U.cells.find(x => x.id === cellId), dr = rs && rs.driver_id;
+        const rs = U.res.find(x => x.id === resId), c = U.cells.find(x => x.id === cellId), dr = rs && rs.company_id === S.profile.company_id ? rs.driver_id : null;   // delt maskines fører tilhører en anden virksomhed
         if (dr && c && !(c.crew_id && crewPeople(c.crew_id).indexOf(dr) >= 0) && cellPeopleOf(cellId).indexOf(dr) < 0 && confirm('Skal ' + firstName(userName(dr)) + ' (fast fører) med på blokken?')) await ugAddUser(cellId, dr);
     } catch (er) { fail(er); }
     scheduleRender();
@@ -13877,7 +13877,7 @@ function renderUgCell() {
         `<div class="${zl.length > 1 ? '' : 'col-span-2'}"><label class="lbl">Dag</label><select data-uf="date" class="inp">${dl.map(d => `<option value="${fmtDate(d)}" ${fmtDate(d) === e.date ? 'selected' : ''}>${esc(dn[(d.getDay() + 6) % 7])} ${dkDate(d)}</option>`).join('')}</select></div></div>`; }
     h += `<div class="grid grid-cols-3 gap-2"><div class="col-span-2"><label class="lbl">Sjak</label><select data-uf="crew" class="inp"><option value="">–</option>${U.crews.filter(c => c.active !== false).map(c => `<option value="${c.id}" ${e.crew === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>` +
         `<div><label class="lbl">Mand</label><input data-uf="hc" type="number" min="0" max="200" inputmode="numeric" class="inp" value="${esc(e.hc)}" placeholder="–"></div></div>`;
-    if (U.res.length) h += `<div><label class="lbl">Maskiner</label><div class="flex flex-wrap gap-1.5">` + U.res.filter(r => r.active !== false).map(r => `<button type="button" data-act="ug-pick-res" data-id="${r.id}" class="chip ${e.res.indexOf(r.id) >= 0 ? 'chip-on' : ''}">${esc(r.name)}</button>`).join('') + `</div></div>`;
+    if (U.res.length) h += `<div><label class="lbl">Maskiner</label><div class="flex flex-wrap gap-1.5">` + U.res.filter(r => r.active !== false).map(r => `<button type="button" data-act="ug-pick-res" data-id="${r.id}" class="chip ${e.res.indexOf(r.id) >= 0 ? 'chip-on' : ''}">${esc(r.name)}${r.company_id !== S.profile.company_id ? ' · delt' : ''}</button>`).join('') + `</div></div>`;
     h += `<div><label class="lbl">Note (højst 140 tegn)</label><input data-uf="note" maxlength="140" class="inp" value="${esc(e.note)}"></div>`;
     h += ukHtml(e);
     h += `<button type="button" data-act="ug-save" class="w-full brand-orange text-white py-4 rounded-xl font-black text-base">${e.id ? 'Gem' : 'Læg på planen'}</button>`;
@@ -14115,7 +14115,7 @@ function renderUgManage() {
             `<div class="bg-gray-900/80 border border-dashed border-gray-700 rounded-xl p-3 space-y-2"><div class="grid grid-cols-3 gap-2"><input data-uf="crew-name" class="inp col-span-2" placeholder="Sjak (fx Polsk sjak)"><input data-uf="crew-hc" type="number" min="0" class="inp" placeholder="Mand"></div><button data-act="ug-add-crew" class="w-full bg-gray-800 border border-gray-700 text-orange-300 py-3 rounded-xl font-black text-sm">+ Nyt sjak</button></div>`;
     } else {
         h += `<p class="text-[11px] text-gray-400">Maskiner og udstyr – én pr. linje (fx "Gravemaskine 22 t").</p><textarea data-uf="bulk" rows="4" class="inp"></textarea><button data-act="ug-add-res" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm">Tilføj</button>` +
-            `<div class="space-y-1.5">` + U.res.filter(r => r.active !== false).map(r => `<div class="flex items-center justify-between bg-gray-900/80 border border-gray-800 rounded-xl px-3 py-2.5 text-sm"><span class="font-bold text-white">${esc(r.name)}</span><button data-act="ug-del-res" data-id="${r.id}" class="text-red-400 p-1.5"><i class="fa-solid fa-trash"></i></button></div>`).join('') + `</div>`;
+            `<div class="space-y-1.5">` + U.res.filter(r => r.active !== false && r.company_id === S.profile.company_id).map(r => `<div class="flex items-center justify-between bg-gray-900/80 border border-gray-800 rounded-xl px-3 py-2.5 text-sm"><span class="font-bold text-white">${esc(r.name)}</span><button data-act="ug-del-res" data-id="${r.id}" class="text-red-400 p-1.5"><i class="fa-solid fa-trash"></i></button></div>`).join('') + `</div>`;
     }
     $('uk-body').innerHTML = h;
 }
