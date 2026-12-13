@@ -11205,6 +11205,9 @@ const whExtPeople = () => {   // folk fra underentreprenører, der er koblet på
     return (S.extProfiles || []).filter(p => ids.has(p.id) && p.active !== false && !['gaest', 'loen'].includes(p.role)).map(p => Object.assign({}, p, { _ext: true, title: ((S.sharedList || []).find(x => x.role === 'owner' && x.other_company_id === p.company_id) || {}).owner_name || 'Underentreprenør' }));
 };
 const whPeople = () => [...(S.profiles || []).filter(p => p.company_id === S.profile.company_id && p.active !== false && !['gaest', 'loen'].includes(p.role)), ...whExtPeople()].sort((a, b) => String(a.full_name).localeCompare(String(b.full_name), 'da'));
+const whMachExt = r => !!r && r.company_id !== S.profile.company_id;   // delt med mig af en anden virksomhed
+const whMachCo = r => ((S.sharedList || []).find(x => x.role === 'owner' && x.other_company_id === r.company_id) || {}).owner_name || 'Underentreprenør';
+const whOwnMachines = () => whMachines().filter(r => !whMachExt(r));
 const whMachines = () => WH.res.filter(r => r.active !== false).sort((a, b) => String(a.name).localeCompare(String(b.name), 'da'));
 const whShared = pid => (S.sharedCos || []).some(c => c.project_id === pid && c.company_id === S.profile.company_id && c.status === 'active');   // sag ejet af en anden, hvor min virksomhed er koblet på
 const whProjects = () => (S.projects || []).filter(p => (p.company_id === S.profile.company_id || whShared(p.id)) && p.status !== 'afsluttet' && p.kind !== 'projekt').sort((a, b) => String(a.name).localeCompare(String(b.name), 'da'));
@@ -11221,13 +11224,14 @@ async function whLoad() {
     try {
         const today = parseDate(whToday()), base = mondayOf(today), dn = parseDate(whDayNow());
         const lo = fmtDate(new Date(Math.min(addDays(base, Math.min(0, WH.wk * 7) - 21), addDays(dn, -7)))), to = fmtDate(new Date(Math.max(addDays(base, Math.max(120, WH.wk * 7 + 30)), addDays(dn, 30))));
-        const [b, r, c, a] = await Promise.all([
+        const [b, r, c, sh, a] = await Promise.all([
             sb.from('wh_bookings').select('*').gte('d_to', lo).lte('d_from', to).limit(10000),
             sb.from('plan_resources').select('*').order('name', { ascending: true }),
             sb.from('customers').select('id,name').order('name', { ascending: true }).limit(2000),
+            sb.from('resource_shares').select('resource_id,with_company_id'),
             sb.rpc('wh_actual', { p_from: lo, p_to: fmtDate(addDays(today, 1)) })]);
         if (b.error) throw b.error;
-        WH.bk = b.data || []; WH.res = (r.data || []).filter(x => x.active !== false); WH.cust = (c.data || []).slice().sort((x, y) => String(x.name).localeCompare(String(y.name), 'da')); WH.act = a.error ? [] : (a.data || []);
+        WH.bk = b.data || []; WH.res = (r.data || []).filter(x => x.active !== false); WH.cust = (c.data || []).slice().sort((x, y) => String(x.name).localeCompare(String(y.name), 'da')); WH.act = a.error ? [] : (a.data || []); WH.shares = sh.error ? [] : (sh.data || []).filter(x => (WH.res || []).some(m => m.id === x.resource_id && m.company_id === S.profile.company_id));
         WH.range = { from: lo, to }; WH.loaded = true; WH.err = '';
         whSubscribe();
     } catch (e) { console.error(e); WH.err = 'Oversigten kunne ikke hentes. Kør den nye database-opdatering og prøv igen.'; WH.loaded = true; }
@@ -11319,7 +11323,7 @@ function whIdleRate(k, id) {   // kr. pr. ledig hverdag, eller null hvis prisen 
 function whSumData(mode, people, machs) {
     const ds = whDayNow(), mon = fmtDate(addDays(mondayOf(parseDate(whToday())), WH.wk * 7));
     const days = mode === 'week' ? Array.from({ length: 5 }, (_, i) => fmtDate(addDays(parseDate(mon), i))) : [ds];
-    people = (people || whPeople()).filter(p => !p._ext); machs = machs || whMachines();   // underentreprenørers folk tæller ikke med i egne ledige dage/kr.
+    people = (people || whPeople()).filter(p => !p._ext); machs = (machs || whMachines()).filter(m => !whMachExt(m));   // underentreprenørers folk tæller ikke med i egne ledige dage/kr.
     const rows = [...people.map(p => ['u', p.id]), ...machs.map(m => ['r', m.id])].map(([k, id]) => {
         const free = days.filter(d => !whAt(k, id, d)), rate = whIdleRate(k, id);
         return { k, id, n: free.length, on: days.length - free.length, first: free[0] || days[0], kr: rate == null ? null : rate * free.length, projs: days.map(d => whAt(k, id, d)).filter(Boolean).map(b => b.project_id) };
@@ -11448,9 +11452,9 @@ function whWeekHtml() {
     };
     const head = `<tr><th class="sticky left-0 z-10 bg-card"></th>${days.map((d, i) => `<th class="px-1 py-1.5 text-center min-w-[58px] ${d === today ? 'text-orange-400' : 'text-gray-400'} ${i >= 5 ? 'bg-gray-900/60' : ''}"><span class="block text-[10px] font-bold uppercase">${whDName(d, { weekday: 'short' }).replace('.', '')}</span><span class="block text-xs font-black">${parseDate(d).getDate()}.</span></th>`).join('')}</tr>`;
     const sec = t => `<tr><td colspan="8" class="pt-3 pb-1 px-2 text-[11px] font-black text-orange-300">${t}</td></tr>`;
-    const body = (people.length ? sec('Folk') + people.map(p => row('u', p.id, p.full_name, p.title || '')).join('') : '') + (machs.length ? sec('Maskiner') + machs.map(m => row('r', m.id, m.name, m.driver_id ? userName(m.driver_id) : '')).join('') : '');
+    const body = (people.length ? sec('Folk') + people.map(p => row('u', p.id, p.full_name, p.title || '')).join('') : '') + (machs.length ? sec('Maskiner') + machs.map(m => row('r', m.id, m.name, whMachExt(m) ? whMachCo(m) : (m.driver_id ? userName(m.driver_id) : ''))).join('') : '');
     const free = [];
-    [...people.filter(p => !p._ext).map(p => ['u', p.id]), ...machs.map(m => ['r', m.id])].forEach(([k, id]) => { const n = days.slice(0, 5).filter(d => !whAt(k, id, d)).length; if (n) free.push([k, id, n]); });
+    [...people.filter(p => !p._ext).map(p => ['u', p.id]), ...machs.filter(m => !whMachExt(m)).map(m => ['r', m.id])].forEach(([k, id]) => { const n = days.slice(0, 5).filter(d => !whAt(k, id, d)).length; if (n) free.push([k, id, n]); });
     const nav = `<div class="flex items-center gap-2"><button type="button" data-act="wh-wk" data-n="-1" class="w-12 h-12 rounded-xl bg-gray-800 border border-gray-700 text-white"><i class="fa-solid fa-chevron-left"></i></button><button type="button" data-act="wh-wk" data-n="0" class="flex-1 h-12 rounded-xl bg-gray-800 border border-gray-700 text-white font-black text-sm">Uge ${whWeekNo(parseDate(mon))} · ${whShort(mon)} – ${whShort(days[6])}</button><button type="button" data-act="wh-wk" data-n="1" class="w-12 h-12 rounded-xl bg-gray-800 border border-gray-700 text-white"><i class="fa-solid fa-chevron-right"></i></button></div>`;
     const used = WH.cust.filter(c => (S.projects || []).some(p => p.customer_id === c.id));
     const flt = used.length ? `<select class="inp" onchange="WH.filter=this.value;whRender()"><option value="">Alle kunder</option>${used.map(c => `<option value="${esc(c.id)}" ${c.id === WH.filter ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : '';
@@ -11687,7 +11691,7 @@ function whDockHtml() {
     if (!isManager()) return '';
     const ds = whDayNow(), people = whPeople(), machs = whMachines(), on = new Map();
     WH.bk.filter(b => b.d_from <= ds && b.d_to >= ds).forEach(b => on.set(b.project_id, (on.get(b.project_id) || 0) + 1));
-    const free = [...people.filter(p => !p._ext).map(p => ['u', p.id]), ...machs.map(m => ['r', m.id])].filter(([k, id]) => !whAt(k, id, ds));
+    const free = [...people.filter(p => !p._ext).map(p => ['u', p.id]), ...machs.filter(m => !whMachExt(m)).map(m => ['r', m.id])].filter(([k, id]) => !whAt(k, id, ds));
     const ps = whProjects().filter(p => on.has(p.id) || WH.dockAll), more = whProjects().length - ps.length;
     return `<div class="space-y-2"><p class="text-[11px] text-gray-400"><i class="fa-solid fa-hand-pointer mr-1"></i>Hold en person eller maskine nede og træk til en sag. Kort tryk åbner menuen. Flytter fra ${esc(whDName(ds))}.</p>` +
         `<div data-wh-drop="free" class="rounded-2xl border border-dashed border-gray-600 p-2.5 space-y-1.5"><p class="text-xs font-black text-white">Ikke placeret (${free.length})</p><div class="flex flex-wrap gap-2">${free.map(([k, id]) => whChip(k, id, ds, null)).join('') || '<p class="text-[11px] text-gray-500">Alle er sat på en sag. Slip her for at gøre en ledig.</p>'}</div></div>` +
@@ -11701,13 +11705,24 @@ function whMachListHtml() {
     const po = priceOn(), asOf = id => (typeof PQ !== 'undefined' && PQ.assets) ? PQ.assets.find(a => a.resource_id === id) : null;
     const chip = m => { if (!po) return ''; const a = asOf(m.id), ok = a && (a.posts || []).length; return `<button type="button" data-act="pq-machines" class="shrink-0 h-9 px-3 rounded-lg text-xs font-black ${ok ? 'bg-gray-700 text-gray-200' : 'bg-orange-500/20 text-orange-300 border border-orange-500/50'}">${ok ? 'Pris ✓' : 'Sæt pris'}</button>`; };
     const q = String(WH.mq || '').trim().toLowerCase(), lim = WH.mlim || 30;
-    let all = whMachines().filter(m => !q || String(m.name).toLowerCase().includes(q)); const total = all.length; all = all.slice(0, lim);
-    const rows = all.map(m => `<div class="bg-gray-800 border border-gray-700 rounded-xl p-2.5 space-y-1.5"><div class="flex items-center gap-2"><p class="flex-1 min-w-0 font-black text-white text-sm truncate">${esc(m.name)}</p>${chip(m)}<button type="button" data-act="wh-mach-off" data-id="${esc(m.id)}" class="text-red-300 text-xs font-black px-2 h-9">Fjern</button></div><select class="inp" onchange="whMachDriver('${esc(m.id)}',this.value)">${opt(m.driver_id)}</select></div>`).join('');
+    let all = whOwnMachines().filter(m => !q || String(m.name).toLowerCase().includes(q)); const total = all.length; all = all.slice(0, lim);
+    const rows = all.map(m => `<div class="bg-gray-800 border border-gray-700 rounded-xl p-2.5 space-y-1.5"><div class="flex items-center gap-2"><p class="flex-1 min-w-0 font-black text-white text-sm truncate">${esc(m.name)}</p>${chip(m)}<button type="button" data-act="wh-mach-off" data-id="${esc(m.id)}" class="text-red-300 text-xs font-black px-2 h-9">Fjern</button></div><select class="inp" onchange="whMachDriver('${esc(m.id)}',this.value)">${opt(m.driver_id)}</select>${whShareChips(m)}</div>`).join('');
     return (rows || `<p class="text-sm text-gray-400">${q ? 'Ingen passer til søgningen.' : 'Ingen maskiner endnu. Skriv navnet herunder.'}</p>`) + (total > all.length ? `<button type="button" data-act="wh-mach-more" class="w-full py-3 rounded-xl bg-gray-800 border border-gray-700 text-gray-200 text-sm font-black">Vis flere (${total - all.length})</button>` : '');
+}
+const whPartners = () => { const seen = new Map(); (S.sharedList || []).filter(x => x.role === 'sub' && x.owner_company_id !== S.profile.company_id).forEach(x => { if (!seen.has(x.owner_company_id)) seen.set(x.owner_company_id, x.owner_name || 'Hovedentreprenør'); }); return [...seen.entries()]; };
+function whShareChips(m) {   // del maskinen med en hovedentreprenør, så de kan sætte den på deres sager
+    const ps = whPartners(); if (!ps.length) return '';
+    return `<div class="flex flex-wrap gap-1.5 items-center"><span class="text-[11px] text-gray-400">Del med:</span>` + ps.map(([cid, nm]) => { const on = (WH.shares || []).some(x => x.resource_id === m.id && x.with_company_id === cid); return `<button type="button" data-act="wh-mach-share" data-id="${esc(m.id)}" data-co="${esc(cid)}" data-on="${on ? '1' : ''}" class="h-8 px-3 rounded-lg text-xs font-black ${on ? 'bg-emerald-700 text-white' : 'bg-gray-700 text-gray-200'}">${on ? '✓ ' : ''}${esc(nm)}</button>`; }).join('') + `</div>`;
+}
+async function whMachShare(id, co, on) {
+    const r = await sb.rpc('wh_share_machine', { p_resource: id, p_with: co, p_on: !on }); if (r.error) return fail(r.error);
+    if (on) WH.shares = (WH.shares || []).filter(x => !(x.resource_id === id && x.with_company_id === co)); else (WH.shares = WH.shares || []).push({ resource_id: id, with_company_id: co });
+    toast(on ? 'Maskinen er ikke længere delt.' : 'Maskinen er delt. Hovedentreprenøren kan nu placere den.', 'ok');
+    const el = document.getElementById('wh-machlist'); if (el) el.innerHTML = whMachListHtml(); if (on) whReload();
 }
 function whMachFilter(v, keep) { WH.mq = v; if (!keep) WH.mlim = 30; const el = document.getElementById('wh-machlist'); if (el) el.innerHTML = whMachListHtml(); }
 function whMachHtml() {
-    const n = whMachines().length;
+    const n = whOwnMachines().length;
     return `<h3 class="font-black text-white text-lg">Maskiner${n ? ' (' + n + ')' : ''}</h3>` + (n > 6 ? `<input class="inp" placeholder="Søg maskine" value="${esc(WH.mq || '')}" oninput="whMachFilter(this.value)">` : '') +
         `<div id="wh-machlist" class="space-y-2 max-h-[46vh] overflow-y-auto">${whMachListHtml()}</div>` +
         `<div class="flex gap-2 border-t border-gray-800 pt-3"><input id="wh-mn" class="inp flex-1" maxlength="60" placeholder="Ny maskine, fx Gravemaskine 22 t"><button type="button" data-act="wh-mach-add" class="brand-orange text-white px-4 rounded-xl font-black text-sm">Tilføj</button></div>`;
@@ -11754,6 +11769,7 @@ function whAct(act, d) {
         case 'wh-mach-add': return whMachAdd();
         case 'wh-mach-more': WH.mlim = (WH.mlim || 30) + 60; return whMachFilter(WH.mq || '', true);
         case 'wh-mach-off': return whMachOff(d.id);
+        case 'wh-mach-share': return whMachShare(d.id, d.co, !!d.on);
     }
 }
 
@@ -12325,7 +12341,7 @@ async function pqLeave() {
     const had = PQ.dirty.size; PQ.dirty.clear(); FK.view = 'start'; if (had) { PQ.loaded = false; await pqLoad(true); } else fkRender();
 }
 async function pqCostLoad() {
-    const [cp, as, pp, rs] = await Promise.all([sb.from('cost_profiles').select('*').eq('active', true).order('name'), sb.from('price_assets').select('*').eq('active', true).order('name'), sb.from('price_person').select('*'), sb.from('plan_resources').select('id,name,kind,active,driver_id').order('name')]);
+    const [cp, as, pp, rs] = await Promise.all([sb.from('cost_profiles').select('*').eq('active', true).order('name'), sb.from('price_assets').select('*').eq('active', true).order('name'), sb.from('price_person').select('*'), sb.from('plan_resources').select('id,name,kind,active,driver_id').eq('company_id', S.profile.company_id).order('name')]);
     PQ.cp = cp.error ? [] : (cp.data || []); PQ.assets = as.error ? [] : (as.data || []); PQ.pp = pp.error ? [] : (pp.data || []); PQ.res = rs.error ? [] : (rs.data || []).filter(r => r.active !== false);
     pqSyncMach();
 }
@@ -12983,7 +12999,7 @@ async function loadUg() {
             sb.from('plan_trades').select('*').order('sort', { ascending: true }).order('created_at', { ascending: true }),
             sb.from('plan_crews').select('*').order('created_at', { ascending: true }),
             sb.from('plan_crew_members').select('*'),
-            sb.from('plan_resources').select('*').order('name', { ascending: true }),
+            sb.from('plan_resources').select('*').eq('company_id', S.profile.company_id).order('name', { ascending: true }),
             sb.from('plan_cells').select('*').gte('work_date', from).lte('work_date', to).limit(5000),
             sb.from('plan_cell_resources').select('*').limit(10000)
         ]);
