@@ -13472,11 +13472,13 @@ function ugMobileAdminHtml() {
         return `<button data-act="ug-day" data-date="${ds}" class="rounded-xl py-2 text-center border ${U.day === ds ? 'bg-orange-950/60 border-orange-500 text-orange-200' : 'bg-card border-card text-gray-300'}"><div class="text-[10px] font-black uppercase">${esc(tr('dow', lang)[i])}</div><div class="text-[11px] font-bold">${dkDate(parseDate(ds)).slice(0, 5)}</div><div class="text-[9px] ${n ? 'text-emerald-300' : 'text-gray-600'}">${n || '–'}</div></button>`;
     }).join('') + `</div>`;
     if (!zones.length) return h + `<div class="bg-card border border-card rounded-2xl p-5 text-sm text-gray-300 space-y-3"><p>Der er ingen etaper på sagen endnu.</p><button data-act="ug-manage" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm">Opret etaper</button></div>`;
-    h += zones.map(z => {
-        const cs = U.cells.filter(c => c.zone_id === z.id && c.work_date === U.day).sort((a, b) => ((tradeOf(a.trade_id) || {}).sort || 0) - ((tradeOf(b.trade_id) || {}).sort || 0));
-        return `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><div class="flex items-baseline justify-between"><span class="font-black text-white text-sm">${esc(z.name)}</span><span class="text-[10px] text-gray-500">${z.km_from != null ? 'km ' + esc(z.km_from) + '–' + esc(z.km_to) : ''}</span></div>` +
-            cs.map(c => ugBadge(c, conf, lang, true, true)).join('') +
-            `<button data-act="ug-new" data-zone="${z.id}" data-date="${U.day}" class="w-full h-12 rounded-xl border border-dashed border-gray-600 text-gray-300 font-black text-sm">＋ Tilføj fag</button></div>`;
+    // fag som farvede bånd, under hvert bånd ligger dagens kasser (én pr. etape)
+    const trades = U.trades.filter(t => t.active !== false).sort((a, b) => a.sort - b.sort);
+    h += trades.map(t => {
+        const col = safeColor(t.color), cs = U.cells.filter(c => c.project_id === pid && c.trade_id === t.id && c.work_date === U.day).sort((a, b) => ((zoneOf(a.zone_id) || {}).sort || 0) - ((zoneOf(b.zone_id) || {}).sort || 0));
+        return `<div class="rounded-2xl overflow-hidden border" style="border-color:${col}"><div class="px-3 py-2 font-black text-sm text-white flex items-center justify-between" style="background:${col}"><span>${esc(t.icon || '')} ${esc(tradeName(t, lang))}</span><span class="text-[11px] font-bold opacity-90">${cs.length ? cs.length + (cs.length === 1 ? ' etape' : ' etaper') : ''}</span></div>` +
+            `<div class="p-2 space-y-2" style="background:${col}1f">` + cs.map(c => ugBox(c, conf, lang, true)).join('') +
+            `<button data-act="ug-newt" data-trade="${t.id}" data-date="${U.day}" class="w-full h-12 rounded-xl border border-dashed border-gray-400 text-gray-600 font-black text-sm">＋ Tilføj</button></div></div>`;
     }).join('');
     return h;
 }
@@ -13855,6 +13857,7 @@ function ugSync() {
     const f = k => b.querySelector('[data-uf="' + k + '"]');
     if (f('crew')) U.edit.crew = f('crew').value;
     if (f('zone') && f('zone').value) U.edit.zone = f('zone').value;
+    if (f('date') && f('date').value) U.edit.date = f('date').value;
     if (f('hc')) U.edit.hc = f('hc').value;
     if (f('note')) U.edit.note = f('note').value;
 }
@@ -13867,7 +13870,10 @@ function renderUgCell() {
         const on = e.trades.indexOf(t.id) >= 0, col = safeColor(t.color);
         return `<button type="button" data-act="ug-pick-trade" data-id="${t.id}" class="rounded-xl px-3 py-3 text-left text-sm font-black text-white" style="background:${on ? col + '66' : '#292524'};border:2px solid ${on ? col : '#57534e'}">${esc(t.icon || '')} ${esc(tradeName(t, lang))}</button>`;
     }).join('') + `</div></div>`;
-    if (!e.id) { const zl = U.zones.filter(x => x.project_id === (z && z.project_id) && x.active !== false).sort((a, b) => a.sort - b.sort); if (zl.length > 1) h += `<div><label class="lbl">Etape</label><select data-uf="zone" class="inp">${zl.map(x => `<option value="${x.id}" ${x.id === e.zone ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>`; }
+    { const zl = U.zones.filter(x => x.project_id === (z && z.project_id) && x.active !== false).sort((a, b) => a.sort - b.sort), mon0 = mondayOf(parseDate(e.date)), dn = tr('dow', lang);
+      const dl = Array.from({ length: 14 }, (_, k) => addDays(mon0, k)).filter((d, k) => (k % 7) < 5 || fmtDate(d) === e.date);
+      h += `<div class="grid grid-cols-2 gap-2">` + (zl.length > 1 ? `<div><label class="lbl">Etape</label><select data-uf="zone" class="inp">${zl.map(x => `<option value="${x.id}" ${x.id === e.zone ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>` : '') +
+        `<div class="${zl.length > 1 ? '' : 'col-span-2'}"><label class="lbl">Dag</label><select data-uf="date" class="inp">${dl.map(d => `<option value="${fmtDate(d)}" ${fmtDate(d) === e.date ? 'selected' : ''}>${esc(dn[(d.getDay() + 6) % 7])} ${dkDate(d)}</option>`).join('')}</select></div></div>`; }
     h += `<div class="grid grid-cols-3 gap-2"><div class="col-span-2"><label class="lbl">Sjak</label><select data-uf="crew" class="inp"><option value="">–</option>${U.crews.filter(c => c.active !== false).map(c => `<option value="${c.id}" ${e.crew === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>` +
         `<div><label class="lbl">Mand</label><input data-uf="hc" type="number" min="0" max="200" inputmode="numeric" class="inp" value="${esc(e.hc)}" placeholder="–"></div></div>`;
     if (U.res.length) h += `<div><label class="lbl">Maskiner</label><div class="flex flex-wrap gap-1.5">` + U.res.filter(r => r.active !== false).map(r => `<button type="button" data-act="ug-pick-res" data-id="${r.id}" class="chip ${e.res.indexOf(r.id) >= 0 ? 'chip-on' : ''}">${esc(r.name)}</button>`).join('') + `</div></div>`;
@@ -13971,7 +13977,9 @@ async function ugSave() {
     const fields = { crew_id: e.crew || null, headcount: e.hc === '' ? null : Math.max(0, Math.min(200, parseInt(e.hc, 10) || 0)), note: (e.note || '').trim().slice(0, 140) || null };
     try {
         if (e.id) {
-            const r = await sb.from('plan_cells').update(Object.assign({ trade_id: e.trades[0] }, fields)).eq('id', e.id).select().single();
+            const cur = U.cells.find(x => x.id === e.id);
+            if (cur && (cur.zone_id !== e.zone || cur.work_date !== e.date || cur.trade_id !== e.trades[0]) && U.cells.some(x => x.id !== e.id && x.zone_id === e.zone && x.work_date === e.date && x.trade_id === e.trades[0])) return toast('Det fag står allerede der den dag.', 'info');
+            const r = await sb.from('plan_cells').update(Object.assign({ trade_id: e.trades[0], zone_id: e.zone, work_date: e.date }, fields)).eq('id', e.id).select().single();
             if (r.error) throw r.error; mergeRow(U.cells, r.data);
             await ugSetRes(e.id, e.res);
             await ukApply([{ id: e.id, trade_id: e.trades[0] }], z.project_id);
