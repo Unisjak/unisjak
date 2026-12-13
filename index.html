@@ -7255,6 +7255,7 @@ function renderEditExtra(p) {
 }
 async function extraSetAssignees(set) {
     const p = S.photos.find(x => x.id === S.editPhotoId), t = extraTaskOf(p); if (!t) return;
+    const okIds = new Set(assignPeople().map(x => x.id)); [...set].forEach(u => { if (!okIds.has(u)) set.delete(u); });
     const ids = [...set], before = new Set([].concat(t.assignees || [], t.assigned_to || []));
     const res = await sb.from('tasks').update({ assignees: ids, assigned_to: ids[0] || null }).eq('id', t.id).select().single();
     if (res.error) return fail(res.error);
@@ -8200,6 +8201,7 @@ async function tkSave() {
     const text = $('tk-text').value.trim();
     const t0 = S.tasks.find(x => x.id === E.id); if (!t0) return;
     if (!text) { $('tk-text').value = t0.text; return toast('Skriv en overskrift.'); }
+    const okIds = new Set(assignPeople().map(x => x.id)); [...E.set].forEach(u => { if (!okIds.has(u)) E.set.delete(u); });   // fjern deaktiverede/ukendte
     const ids = [...E.set];
     try {
         const payload = { text: text.slice(0, 500), assigned_to: ids[0] || null };
