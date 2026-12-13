@@ -11465,8 +11465,8 @@ function whWeekHtml() {
             const d = days[i], b = whAt(k, id, d), wk = i >= 5;
             if (!b) { tds += `<td data-act="${ACT}" data-k="${k}" data-id="${esc(id)}" data-ds="${d}" ondragover="event.preventDefault()" ondrop="whDrop(event)" class="h-12 border-l border-gray-800 ${wk ? 'bg-gray-900/60' : ''} cursor-pointer"></td>`; i++; continue; }
             let j = i; while (j + 1 < 7) { const nb = whAt(k, id, days[j + 1]); if (nb && nb.project_id === b.project_id) j++; else break; }
-            const p = proj(b.project_id), n = j - i + 1, c = whCol(p), cu = whCustOf(p);
-            tds += `<td colspan="${n}" data-wh-drag="${k}:${esc(id)}" data-act="${ACT}" data-k="${k}" data-id="${esc(id)}" data-ds="${d}" data-from="${d}" data-to="${days[j]}" data-p="${esc(b.project_id)}" draggable="true" ondragstart="whDrag(event)" ondragover="event.preventDefault()" ondrop="whDrop(event)" class="h-12 p-0.5 border-l border-gray-800 cursor-pointer"><div class="h-full rounded-lg px-2 flex flex-col justify-center overflow-hidden" style="background:${c}2e;border:1px solid ${c}"><span class="text-[11px] font-black text-white truncate">${esc(p ? p.name : 'Sag')}</span>${cu ? `<span class="text-[9px] text-gray-300 truncate">${esc(cu.name)}</span>` : ''}</div></td>`;
+            const p = proj(b.project_id), n = j - i + 1, c = whCol(p), cu = whCustOf(p), lastB = whAt(k, id, days[j]), isOpen = !!(lastB && lastB.d_to >= '9999');
+            tds += `<td colspan="${n}" data-wh-drag="${k}:${esc(id)}" data-act="${ACT}" data-k="${k}" data-id="${esc(id)}" data-ds="${d}" data-from="${d}" data-to="${days[j]}" ${isOpen ? 'data-open="1"' : ''} data-p="${esc(b.project_id)}" draggable="true" ondragstart="whDrag(event)" ondragover="event.preventDefault()" ondrop="whDrop(event)" class="h-12 p-0.5 border-l border-gray-800 cursor-pointer"><div class="h-full rounded-lg px-2 flex flex-col justify-center overflow-hidden" style="background:${c}2e;border:1px solid ${c}"><span class="text-[11px] font-black text-white truncate">${esc(p ? p.name : 'Sag')}${isOpen ? ' →' : ''}</span>${cu ? `<span class="text-[9px] text-gray-300 truncate">${esc(cu.name)}</span>` : ''}</div></td>`;
             i = j + 1;
         }
         return `<tr class="${sel ? 'bg-orange-500/10' : ''}"><th data-act="${ACT}" data-k="${k}" data-id="${esc(id)}" data-wh-drag="${k}:${esc(id)}" data-ds="${dNow}" class="sticky left-0 z-10 ${sel ? 'bg-orange-900' : 'bg-card'} text-left cursor-pointer px-2 py-1 min-w-[110px] max-w-[130px] align-middle"><span class="block text-xs font-black text-white truncate">${esc(name)}</span>${sub ? `<span class="block text-[10px] text-gray-500 truncate">${esc(sub)}</span>` : ''}</th>${tds}</tr>`;
@@ -11526,7 +11526,11 @@ function whHtml() {
     const tabs = [['today', 'I dag', 'fa-list-check'], ['week', 'Uge', 'fa-table-cells'], ['map', 'Kort', 'fa-map-location-dot']];
     return `<div class="space-y-3"><div class="flex items-center justify-between gap-2"><h3 class="font-black text-xl text-white">Hvem er hvor</h3>${isAdmin() ? `<button type="button" data-act="wh-mach" class="bg-gray-800 border border-gray-700 text-gray-100 px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid fa-tractor mr-1.5"></i>Maskiner</button>` : ''}</div>` +
         `<div class="grid grid-cols-3 gap-2">${tabs.map(([v, t, ic]) => `<button type="button" data-act="wh-view" data-v="${v}" class="h-12 rounded-xl text-sm font-black border ${WH.view === v ? 'brand-orange text-white border-transparent' : 'bg-gray-800 border-gray-700 text-gray-200'}"><i class="fa-solid ${ic} mr-1.5"></i>${t}</button>`).join('')}</div>` +
-        (WH.err ? `<p class="text-xs text-red-300">${esc(WH.err)}</p>` : '') + (WH.view === 'week' ? whWeekHtml() : WH.view === 'map' ? whMapHtml() : whTodayHtml()) + `</div>`;
+        (WH.err ? `<p class="text-xs text-red-300">${esc(WH.err)}</p>` : '') + whOpenNote() + (WH.view === 'week' ? whWeekHtml() : WH.view === 'map' ? whMapHtml() : whTodayHtml()) + `</div>`;
+}
+function whOpenNote() {   // påmindelse: placeringer uden slutdag (egne folk og maskiner)
+    const ds = whDayNow(), n = WH.bk.filter(b => b.d_to >= '9999' && b.d_from <= ds && (b.user_id ? !((S.extProfiles || []).some(x => x.id === b.user_id)) : !whMachExt(whRes(b.resource_id)))).length;
+    return n ? `<p class="text-[11px] text-gray-400"><i class="fa-solid fa-infinity mr-1"></i>${n} ${n === 1 ? 'placering har' : 'placeringer har'} ingen slutdag og gælder, til de flyttes.</p>` : '';
 }
 function whRender() {
     const roots = whRoots(); if (!roots.length) return;
@@ -11542,16 +11546,17 @@ function whRender() {
 function whPeriod(s) {
     const ds = s.ds;
     if (s.per === 'run' && s.run) return [s.run.from, s.run.to];
+    if (s.per === 'open') return [ds, '9999-12-31'];   // ingen aftalt slutdag: gælder, til personen/maskinen flyttes
     if (s.per === 'week') return [ds, whFriday(ds)];
     if (s.per === 'next') { const m = fmtDate(addDays(parseDate(whMonOf(ds)), 7)); return [m, fmtDate(addDays(parseDate(m), 4))]; }
     if (s.per === 'custom') { const f = s.from || ds, t = s.to || f; return f <= t ? [f, t] : [t, f]; }
     return [ds, ds];
 }
-function whRange(f, t) { return f === t ? whShort(f) : whShort(f) + ' – ' + whShort(t); }
+function whRange(f, t) { return t >= '9999' ? whShort(f) + ' og frem, indtil flyttet' : f === t ? whShort(f) : whShort(f) + ' – ' + whShort(t); }
 function whSheetHtml() {
     const s = WH.sheet; if (!s) return '';
     const [f, t] = whPeriod(s), projs = whProjects();
-    const per = [...(s.run ? [['run', 'Hele perioden']] : []), ['day', 'Kun ' + whShort(s.ds)], ['week', 'Resten af ugen'], ['next', 'Næste uge'], ['custom', 'Vælg datoer']];
+    const per = [...(s.run ? [['run', 'Hele perioden']] : []), ['open', 'Indtil videre'], ['day', 'Kun ' + whShort(s.ds)], ['week', 'Resten af ugen'], ['next', 'Næste uge'], ['custom', 'Vælg datoer']];
     let h = '';
     const perHtml = `<div class="space-y-1.5"><p class="lbl !mb-0">Hvornår?</p><div class="grid grid-cols-2 gap-2">${per.map(([v, tx]) => `<button type="button" data-act="wh-per" data-per="${v}" class="h-11 rounded-xl text-xs font-black border ${s.per === v ? 'bg-sky-700 text-white border-sky-500' : 'bg-gray-800 border-gray-700 text-gray-200'}">${tx}</button>`).join('')}</div>` +
         (s.per === 'custom' ? `<div class="grid grid-cols-2 gap-2"><input type="date" class="inp" value="${esc(s.from || s.ds)}" onchange="WH.sheet.from=this.value"><input type="date" class="inp" value="${esc(s.to || s.from || s.ds)}" onchange="WH.sheet.to=this.value"></div>` : '') + `<p class="text-[11px] text-gray-400">${esc(whRange(f, t))}</p></div>`;
@@ -11576,8 +11581,8 @@ function whSheetHtml() {
 }
 function whFilterList(q) { q = String(q || '').toLowerCase().trim(); document.querySelectorAll('#wh-list [data-q]').forEach(b => { b.style.display = !q || b.dataset.q.includes(q) ? '' : 'none'; }); document.querySelectorAll('#wh-list [data-whg]').forEach(g => { g.style.display = [...g.querySelectorAll('[data-q]')].some(b => b.style.display !== 'none') ? '' : 'none'; }); }
 function whOpenSheet(s) { WH.sheet = s; shareBody(whSheetHtml()); }
-function whSheetAct(k, id, ds, from, to) { whOpenSheet({ mode: 'move', k, id, ds, run: from ? { from, to } : null, per: from ? 'run' : 'day', proj: undefined, withDriver: true, note: '' }); }
-function whAddAct(pid, ds) { whOpenSheet({ mode: 'add', proj: pid, ds, run: null, per: 'day', pick: new Set(), note: '' }); }
+function whSheetAct(k, id, ds, from, to) { whOpenSheet({ mode: 'move', k, id, ds, run: from ? { from, to } : null, per: from ? 'run' : 'open', proj: undefined, withDriver: true, note: '' }); }
+function whAddAct(pid, ds) { whOpenSheet({ mode: 'add', proj: pid, ds, run: null, per: 'open', pick: new Set(), note: '' }); }
 async function whSave() {
     const s = WH.sheet; if (!s || WH.busy) return;
     const [f, t] = whPeriod(s); let subs, pr;
@@ -11591,15 +11596,15 @@ async function whSave() {
     } catch (e) { WH.busy = false; fail(e); }
 }
 let whDragData = null;
-function whDrag(ev) { const td = ev.currentTarget; whDragData = { k: td.dataset.k, id: td.dataset.id, from: td.dataset.from, to: td.dataset.to, p: td.dataset.p }; try { ev.dataTransfer.setData('text/plain', 'wh'); ev.dataTransfer.effectAllowed = 'move'; } catch (e) { /* ignore */ } }
+function whDrag(ev) { const td = ev.currentTarget; whDragData = { k: td.dataset.k, id: td.dataset.id, from: td.dataset.from, to: td.dataset.to, p: td.dataset.p, open: !!td.dataset.open }; try { ev.dataTransfer.setData('text/plain', 'wh'); ev.dataTransfer.effectAllowed = 'move'; } catch (e) { /* ignore */ } }
 async function whDrop(ev) {
     ev.preventDefault(); const td = ev.currentTarget, d = whDragData; whDragData = null; if (!d || WH.busy) return;
     if (td.dataset.k !== d.k || td.dataset.id !== d.id) return toast('Flyt blokken til en anden dag på samme række. Brug tryk for at flytte til en anden sag.', 'info');
     const delta = Math.round((parseDate(td.dataset.ds) - parseDate(d.from)) / 864e5); if (!delta) return;
-    const nf = fmtDate(addDays(parseDate(d.from), delta)), nt = fmtDate(addDays(parseDate(d.to), delta)), a = { p_user: d.k === 'u' ? d.id : null, p_resource: d.k === 'r' ? d.id : null };
+    const nf = fmtDate(addDays(parseDate(d.from), delta)), nt = d.open ? '9999-12-31' : fmtDate(addDays(parseDate(d.to), delta)), a = { p_user: d.k === 'u' ? d.id : null, p_resource: d.k === 'r' ? d.id : null };
     WH.busy = true;
     try {
-        let r = await sb.rpc('wh_place', Object.assign({ p_from: d.from, p_to: d.to, p_project: null }, a)); if (r.error) throw r.error;
+        let r = await sb.rpc('wh_place', Object.assign({ p_from: d.from, p_to: d.open ? '9999-12-31' : d.to, p_project: null }, a)); if (r.error) throw r.error;
         r = await sb.rpc('wh_place', Object.assign({ p_from: nf, p_to: nt, p_project: d.p }, a)); if (r.error) throw r.error;
         WH.busy = false; await whReload(); toast('Flyttet', 'ok');
     } catch (e) { WH.busy = false; fail(e); whReload(); }
