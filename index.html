@@ -7257,7 +7257,7 @@ async function extraSetAssignees(set) {
     const p = S.photos.find(x => x.id === S.editPhotoId), t = extraTaskOf(p); if (!t) return;
     const okIds = new Set(assignPeople().map(x => x.id)); [...set].forEach(u => { if (!okIds.has(u)) set.delete(u); });
     const ids = [...set], before = new Set([].concat(t.assignees || [], t.assigned_to || []));
-    const res = await sb.from('tasks').update({ assignees: ids, assigned_to: ids[0] || null }).eq('id', t.id).select().single();
+    const res = await sb.from('tasks').update({ assignees: ids, assigned_to: ids.find(u => S.profiles.some(x => x.id === u)) || null }).eq('id', t.id).select().single();
     if (res.error) return fail(res.error);
     pushAssign(ids.filter(x => !before.has(x)), 'Ny opgave til dig', t.text || 'Ekstraarbejde', 'tasks');
     mergeRow(S.tasks, res.data); renderEditExtra(p); renderEditSafety(p); renderTasks(); renderKpis(); scheduleRender();
@@ -8204,7 +8204,7 @@ async function tkSave() {
     const okIds = new Set(assignPeople().map(x => x.id)); [...E.set].forEach(u => { if (!okIds.has(u)) E.set.delete(u); });   // fjern deaktiverede/ukendte
     const ids = [...E.set];
     try {
-        const payload = { text: text.slice(0, 500), assigned_to: ids[0] || null };
+        const ownIds = new Set(S.profiles.map(x => x.id)), payload = { text: text.slice(0, 500), assigned_to: ids.find(u => ownIds.has(u)) || null };
         if (!S.noAssignees) payload.assignees = ids;
         let res = await sb.from('tasks').update(payload).eq('id', E.id).select().single();
         if (res.error && missingCol(res.error)) { S.noAssignees = true; delete payload.assignees; res = await sb.from('tasks').update(payload).eq('id', E.id).select().single(); }
