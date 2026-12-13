@@ -11202,11 +11202,12 @@ const whMonOf = ds => fmtDate(mondayOf(parseDate(ds)));
 const whRes = id => WH.res.find(r => r.id === id);
 const whExtPeople = () => {   // folk fra underentreprenører, der er koblet på mine sager (vises med virksomhedens navn)
     const myc = S.profile.company_id, ok = new Set((S.sharedCos || []).filter(c => c.status === 'active' && c.owner_company_id === myc && c.company_id !== myc).map(c => c.project_id + '|' + c.company_id)), ids = new Set((S.sharedParts || []).filter(x => ok.has(x.project_id + '|' + x.company_id)).map(x => x.user_id));
-    return (S.extProfiles || []).filter(p => ids.has(p.id) && p.active !== false && !p.is_draft && !['gaest', 'loen'].includes(p.role)).map(p => Object.assign({}, p, { _ext: true, title: ((S.sharedList || []).find(x => x.role === 'owner' && x.other_company_id === p.company_id) || {}).owner_name || 'Underentreprenør' }));
+    return (S.extProfiles || []).filter(p => ids.has(p.id) && p.active !== false && !['gaest', 'loen'].includes(p.role)).map(p => Object.assign({}, p, { _ext: true, title: ((S.sharedList || []).find(x => x.role === 'owner' && x.other_company_id === p.company_id) || {}).owner_name || 'Underentreprenør' }));
 };
-const whPeople = () => [...(S.profiles || []).filter(p => p.company_id === S.profile.company_id && p.active !== false && !p.is_draft && !['gaest', 'loen'].includes(p.role)), ...whExtPeople()].sort((a, b) => String(a.full_name).localeCompare(String(b.full_name), 'da'));
+const whPeople = () => [...(S.profiles || []).filter(p => p.company_id === S.profile.company_id && p.active !== false && !['gaest', 'loen'].includes(p.role)), ...whExtPeople()].sort((a, b) => String(a.full_name).localeCompare(String(b.full_name), 'da'));
 const whMachines = () => WH.res.filter(r => r.active !== false).sort((a, b) => String(a.name).localeCompare(String(b.name), 'da'));
-const whProjects = () => (S.projects || []).filter(p => p.company_id === S.profile.company_id && p.status !== 'afsluttet' && p.kind !== 'projekt').sort((a, b) => String(a.name).localeCompare(String(b.name), 'da'));
+const whShared = pid => (S.sharedCos || []).some(c => c.project_id === pid && c.company_id === S.profile.company_id && c.status === 'active');   // sag ejet af en anden, hvor min virksomhed er koblet på
+const whProjects = () => (S.projects || []).filter(p => (p.company_id === S.profile.company_id || whShared(p.id)) && p.status !== 'afsluttet' && p.kind !== 'projekt').sort((a, b) => String(a.name).localeCompare(String(b.name), 'da'));
 const whCustOf = p => WH.cust.find(c => c.id === (p && p.customer_id));
 const whCol = p => { const i = WH.cust.findIndex(c => c.id === (p && p.customer_id)); return i < 0 ? '#78716c' : WH_COLS[i % WH_COLS.length]; };
 const whSubName = (k, id) => k === 'u' ? userName(id) : ((whRes(id) || {}).name || 'Maskine');
