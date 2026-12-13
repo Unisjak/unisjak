@@ -3423,14 +3423,22 @@ function assignPeople(all) {
     return [...S.profiles.filter(p => p.active), ...cols, ...ext].sort((a, b) => a.full_name.localeCompare(b.full_name, 'da'));
 }
 const shareMyPeople = () => S.profiles.filter(p => p.active && p.role !== 'gaest').sort((a, b) => a.full_name.localeCompare(b.full_name, 'da'));
+const SHM = { loaded: false, loading: false, rows: [] };   // underentreprenørers maskiner, som hovedentreprenøren må se (kun navn og hvilken sag – aldrig timer eller kroner)
+async function shmLoad() {
+    if (SHM.loaded || SHM.loading) return; SHM.loading = true;
+    try { const r = await sb.from('plan_resources').select('id,name,company_id,driver_id,active').neq('company_id', S.profile.company_id); SHM.rows = r.error ? [] : (r.data || []).filter(x => x.active !== false); }
+    catch (e) { SHM.rows = []; }
+    SHM.loaded = true; SHM.loading = false; scheduleRender();
+}
 function shareOwnerHtml(sp) {
+    if (!SHM.loaded && !SHM.loading) shmLoad();
     const cos = (S.sharedCos || []).filter(c => c.project_id === sp.id && c.status === 'active');
     let h = `<div class="border-t border-gray-800 pt-3 space-y-2"><p class="text-xs font-black text-gray-300 uppercase tracking-wide">Underentreprenører på sagen</p>`;
     if (!cos.length) h += `<p class="text-xs text-gray-500">Ingen endnu. Alt på sagen (KS, billeder, opgaver) tilhører jer. Underentreprenørens timer ser I ikke.</p>`;
     cos.forEach(c => {
         const nm = ((S.sharedList || []).find(x => x.project_id === sp.id && x.role === 'owner' && x.other_company_id === c.company_id) || {}).owner_name || 'Virksomhed';
         const ppl = (S.sharedParts || []).filter(x => x.project_id === sp.id && x.company_id === c.company_id).map(x => x.user_id);
-        h += `<div class="rounded-xl border border-gray-800 bg-gray-900/70 p-3 flex items-start justify-between gap-3"><div class="min-w-0"><p class="font-bold text-white text-sm">${esc(nm)}</p>${ppl.length ? `<div class="flex flex-wrap gap-1.5 mt-1">${ppl.map(u => `<button type="button" data-act="ext-open" data-user="${esc(u)}" class="chip chip-on" title="Vælg hvad vedkommende må se">${esc(userName(u))}${extTitle(u) ? ' · ' + esc(extTitle(u)) : ''} <i class="fa-solid fa-sliders text-[10px] ml-1"></i></button>`).join('')}</div>` : '<p class="text-xs text-gray-400">Ingen medarbejdere valgt endnu</p>'}</div><button data-act="share-remove" data-project="${esc(sp.id)}" data-company="${esc(c.company_id)}" class="shrink-0 text-xs font-black text-red-400 border border-red-900 rounded-lg px-3 py-2">Fjern</button></div>`;
+        h += `<div class="rounded-xl border border-gray-800 bg-gray-900/70 p-3 flex items-start justify-between gap-3"><div class="min-w-0"><p class="font-bold text-white text-sm">${esc(nm)}</p>${ppl.length ? `<div class="flex flex-wrap gap-1.5 mt-1">${ppl.map(u => `<button type="button" data-act="ext-open" data-user="${esc(u)}" class="chip chip-on" title="Vælg hvad vedkommende må se">${esc(userName(u))}${extTitle(u) ? ' · ' + esc(extTitle(u)) : ''} <i class="fa-solid fa-sliders text-[10px] ml-1"></i></button>`).join('')}</div>` : '<p class="text-xs text-gray-400">Ingen medarbejdere valgt endnu</p>'}${(() => { const ms = SHM.rows.filter(m => m.company_id === c.company_id); return `<p class="text-[11px] text-gray-400 mt-1.5"><i class="fa-solid fa-people-group mr-1"></i>På sagen: ${ppl.length} mand${ms.length ? ' · ' + ms.length + (ms.length === 1 ? ' maskine' : ' maskiner') + ' (' + esc(ms.map(m => m.name).join(', ')) + ')' : ''}</p>`; })()}</div><button data-act="share-remove" data-project="${esc(sp.id)}" data-company="${esc(c.company_id)}" class="shrink-0 text-xs font-black text-red-400 border border-red-900 rounded-lg px-3 py-2">Fjern</button></div>`;
     });
     return h + `</div>`;
 }
@@ -12209,7 +12217,7 @@ function pqAcc(key, title, sub, body) {
     return `<div class="space-y-1.5"><button type="button" data-act="pq-acc" data-k="${esc(key)}" class="w-full flex items-center gap-3 px-3.5 min-h-[56px] py-2 rounded-xl border text-left ${open ? 'bg-gray-800 border-orange-500/60' : 'bg-card border-card'}"><span class="flex-1 min-w-0"><span class="block font-black text-white text-sm truncate">${esc(title)}</span>${sub ? `<span class="block text-[11px] text-gray-400 truncate">${esc(sub)}</span>` : ''}</span><i class="fa-solid ${open ? 'fa-chevron-up' : 'fa-chevron-down'} text-gray-400"></i></button>${open ? body : ''}</div>`;
 }
 /* ---- ØKONOMI-OVERBLIK: omsætning, omkostning og overskud pr. person, maskine og sag (kun admin/projektchef med priser) ---- */
-const OV = { per: 'month', tab: 'ppl', loaded: false, loading: false, te: [], mh: [], err: '', key: '' };
+const OV = { per: 'month', tab: 'ppl', loaded: false, loading: false, te: [], mh: [], bk: [], err: '', key: '' };
 const OV_PER = [['week', 'Denne uge'], ['month', 'Denne måned'], ['last', 'Sidste måned'], ['q', '3 måneder'], ['year', 'I år']];
 function ovRange() {
     const t = new Date(), y = t.getFullYear(), m = t.getMonth(); let a, b;
@@ -12236,9 +12244,16 @@ async function ovLoad(force) {
             sb.from('time_entries').select('user_id,project_id,work_date,hours').gte('work_date', from).lte('work_date', to).limit(30000),
             sb.from('machine_hours').select('resource_id,project_id,work_date,hours').gte('work_date', from).lte('work_date', to).limit(30000)]);
         if (te.error) throw te.error;
-        OV.te = te.data || []; OV.mh = mh.error ? [] : (mh.data || []); OV.key = key; OV.loaded = true;
+        let bk = { data: [] }; if (hvhOn()) bk = await sb.from('wh_bookings').select('user_id,resource_id,project_id,d_from,d_to').lte('d_from', to).gte('d_to', from).limit(20000);
+        OV.te = te.data || []; OV.mh = mh.error ? [] : (mh.data || []); OV.bk = bk.error ? [] : (bk.data || []); OV.hasPlan = hvhOn() && !bk.error; OV.key = key; OV.loaded = true;
     } catch (e) { console.error(e); OV.err = 'Overblikket kunne ikke hentes. Prøv igen om lidt.'; }
     OV.loading = false; fkRender();
+}
+function ovPlanned(k, id, from, to) {   // planlagte hverdage (fra Hvem er hvor) til og med i dag → timer
+    const end = fmtDate(new Date()) < to ? fmtDate(new Date()) : to; let n = 0;
+    const bs = OV.bk.filter(b => (k === 'u' ? b.user_id === id : b.resource_id === id));
+    for (let d = parseDate(from); fmtDate(d) <= end; d = addDays(d, 1)) { const w = d.getDay(), ds = fmtDate(d); if (w !== 0 && w !== 6 && bs.some(b => b.d_from <= ds && b.d_to >= ds)) n++; }
+    return n;
 }
 function ovCalc() {
     const [from, to] = ovRange(), norm = ovWeekdays(from, to), hd = 7.4, mk = Number(PQ.set.markup_pct) || 0;
@@ -12250,12 +12265,12 @@ function ovCalc() {
         let rate = null, calc = false, cost = null;
         if (cp) { if (cp.sale_hour != null) rate = Number(cp.sale_hour); else { rate = pqCpCalc(cp).sold * (1 + mk / 100); calc = true; } cost = pqCpCalc(cp).paid * hd * norm; }
         if (cost != null && car) { const c = pqAssetCalc(car); cost += c.idle * norm + c.vr * days; }
-        return { k: 'u', id: u.id, name: u.full_name, sub: [u.title, cp && cp.name !== u.title ? cp.name : ''].filter(Boolean).join(' · '), hours, cap: hd * norm, rev: rate == null ? null : hours * rate, cost, rate, calc, missing: !cp ? 'Mangler lønprofil' : '', idle: false, draft: !!u.is_draft };
+        return { k: 'u', id: u.id, name: u.full_name, sub: [u.title, cp && cp.name !== u.title ? cp.name : ''].filter(Boolean).join(' · '), hours, cap: hd * norm, rev: rate == null ? null : hours * rate, cost, rate, calc, missing: !cp ? 'Mangler lønprofil' : '', idle: false, draft: !!u.is_draft, planH: OV.hasPlan ? ovPlanned('u', u.id, from, to) * hd : null };
     }).filter(r => r.hours > 0 || r.cost != null || !r.draft);
     const machines = PQ.assets.filter(a => a.resource_id).map(a => {
         const ents = OV.mh.filter(e => e.resource_id === a.resource_id), hours = sum(ents, e => Number(e.hours) || 0), days = new Set(ents.map(e => e.work_date)).size, c = pqAssetCalc(a);
         const rate = a.sale_hour != null ? Number(a.sale_hour) : null;
-        return { k: 'r', id: a.resource_id, name: a.name, sub: 'Timer følger føreren', hours, cap: (Number(a.hours_day) || hd) * norm, rev: rate == null ? null : hours * rate, cost: c.idle * norm + c.vr * days, rate, calc: false, missing: rate == null ? 'Mangler salgspris' : '' };
+        return { k: 'r', id: a.resource_id, name: a.name, sub: 'Timer følger føreren', hours, cap: (Number(a.hours_day) || hd) * norm, rev: rate == null ? null : hours * rate, cost: c.idle * norm + c.vr * days, rate, calc: false, missing: rate == null ? 'Mangler salgspris' : '', planH: OV.hasPlan ? ovPlanned('r', a.resource_id, from, to) * (Number(a.hours_day) || hd) : null };
     });
     const hourCost = new Map(), hourRate = new Map();
     mine.forEach(u => { const pp = PQ.pp.find(x => x.user_id === u.id), cp = pp && PQ.cp.find(c => c.id === pp.profile_id); if (cp) { hourCost.set('u' + u.id, pqCpCalc(cp).paid); hourRate.set('u' + u.id, cp.sale_hour != null ? Number(cp.sale_hour) : pqCpCalc(cp).sold * (1 + mk / 100)); } });
@@ -12275,9 +12290,10 @@ function ovRowHtml(r) {
     const known = r.rev != null && r.cost != null, margin = known ? r.rev - r.cost : null, pct = r.cap ? Math.min(100, r.hours / r.cap * 100) : null;
     const col = margin == null ? 'text-gray-400' : margin < 0 ? 'text-red-300' : 'text-emerald-300';
     const bar = pct == null ? '' : `<div class="h-1.5 rounded-full bg-gray-700 overflow-hidden mt-1.5"><div class="h-1.5 rounded-full ${pct < 50 ? 'bg-amber-500' : 'bg-sky-500'}" style="width:${pct.toFixed(0)}%"></div></div><p class="text-[10px] text-gray-400 mt-0.5">${hFmt(r.hours)} t af ${hFmt(r.cap)} t · ${pct.toFixed(0)} % udfyldt</p>`;
+    let plan = ''; if (r.planH != null && (r.planH > 0 || r.hours > 0)) { const gap = r.planH - r.hours, bad = r.planH > 0 && gap > Math.max(2, r.planH * 0.2); plan = `<p class="text-[11px] mt-1 ${bad ? 'text-amber-300 font-bold' : 'text-gray-400'}">${bad ? '<i class="fa-solid fa-triangle-exclamation mr-1"></i>' : ''}Planlagt ${hFmt(r.planH)} t · udfyldt ${hFmt(r.hours)} t${bad ? ' · mangler ca. ' + hFmt(gap) + ' t' : ''}</p>`; }
     const num = (l, v, c) => `<div class="text-right min-w-0"><p class="text-[10px] text-gray-400">${l}</p><p class="text-sm font-black ${c || 'text-white'} whitespace-nowrap">${v == null ? '–' : pqKr0(v)}</p></div>`;
     return `<div class="bg-card border border-card rounded-2xl p-3"><div class="flex items-start justify-between gap-3"><div class="min-w-0 flex-1"><p class="font-black text-white text-sm truncate"><i class="fa-solid ${r.k === 'u' ? 'fa-hard-hat' : r.k === 'r' ? 'fa-trowel-bricks' : 'fa-folder-open'} text-gray-500 mr-1.5"></i>${esc(r.name)}</p>${r.sub ? `<p class="text-[11px] text-gray-400 truncate">${esc(r.sub)}</p>` : ''}${r.missing ? `<p class="text-[11px] text-amber-300 font-bold mt-0.5"><i class="fa-solid fa-triangle-exclamation mr-1"></i>${esc(r.missing)}</p>` : ''}${r.calc ? `<p class="text-[10px] text-gray-500">Salgspris beregnet ud fra avance (${pqKr0(r.rate)} kr./t)</p>` : ''}</div>` +
-        `<div class="grid grid-cols-3 gap-3 shrink-0">${num('Omsætning', r.rev)}${num('Omkostning', r.cost)}${num('Overskud', margin, col)}</div></div>${bar}</div>`;
+        `<div class="grid grid-cols-3 gap-3 shrink-0">${num('Omsætning', r.rev)}${num('Omkostning', r.cost)}${num('Overskud', margin, col)}</div></div>${bar}${plan}</div>`;
 }
 function ovMiniHtml() {
     const per = (OV_PER.find(x => x[0] === OV.per) || OV_PER[1])[1];
