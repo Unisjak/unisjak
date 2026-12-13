@@ -13122,7 +13122,7 @@ function ugBadge(c, conf, lang, editable, big) {
         (c.status === 'flyttet' ? '<span class="shrink-0" title="Flyttet">↪</span>' : '') + (stop ? '<span class="shrink-0" title="Stoppet">⛔</span>' : '') +
         (cf ? `<span class="shrink-0 text-amber-300" title="${esc(cf.join(' · '))}">⚠</span>` : '');
     const style = `background:${col}33;border:1px solid ${col}99;color:#12233F`;
-    return editable ? `<button data-act="ug-cell" data-id="${c.id}" class="${cls}" style="${style}">${inner}</button>` : `<div class="${cls}" style="${style}">${inner}</div>`;
+    return editable ? `<button data-act="ug-cell" data-id="${c.id}" data-ug-drag="${c.id}" draggable="true" class="${cls} cursor-grab" style="${style}">${inner}</button>` : `<div class="${cls}" style="${style}">${inner}</div>`;
 }
 function ugNeedsSql() {
     return `<div class="bg-card border border-card rounded-2xl p-5 text-sm text-amber-300 font-bold">Kør den nyeste <code>unisjak_pro.sql</code> i Supabase for at aktivere Planlægning.</div>`;
@@ -13177,13 +13177,82 @@ function ugBoardHtml() {
             if (U.fTrade) cs = cs.filter(c => c.trade_id === U.fTrade);
             if (U.onlyConf) cs = cs.filter(c => conf.has(c.id));
             const act = ugActual(z.id, ds);
-            h += `<td class="px-1 py-1 align-top min-w-[104px] ${ds === todayS ? 'bg-orange-950/20' : ''}"><div class="space-y-1">` + cs.map(c => ugBadge(c, conf, lang, admin)).join('') +
+            h += `<td ${admin ? `data-ug-drop="${z.id}|${ds}"` : ''} class="px-1 py-1 align-top min-w-[104px] ${ds === todayS ? 'bg-orange-950/20' : ''}"><div class="space-y-1">` + cs.map(c => ugBadge(c, conf, lang, admin)).join('') +
                 (admin && !U.onlyConf ? `<button data-act="ug-new" data-zone="${z.id}" data-date="${ds}" class="w-full text-gray-500 hover:text-orange-400 ${anyHit ? 'h-5 text-[10px]' : 'h-9 text-sm'} rounded-lg border border-dashed border-gray-700" aria-label="Tilføj">＋</button>` : '') +
                 (act.hrs || act.ph ? `<div class="text-[9px] text-emerald-300 font-bold">✓ ${hFmt(act.hrs)} t${act.ph ? ' · 📷' + act.ph : ''}</div>` : '') + `</div></td>`;
         });
         h += `</tr>`;
     });
-    return h + `</tbody></table></div>`;
+    h += `</tbody></table></div>`;
+    if (admin) { ugDndInit(); h += ugDockHtml(days.map(i => fmtDate(addDays(mon, i))), todayS); }
+    return h;
+}
+/* ---- træk og slip på tavlen (PC) ---- */
+function ugDockDay(ds0, todayS) { const l = ds0; return l.indexOf(U.dockDay) >= 0 ? U.dockDay : (l.indexOf(todayS) >= 0 ? todayS : l[0]); }
+function ugDockHtml(dl, todayS) {
+    const dd = ugDockDay(dl, todayS), pid = S.currentProject;
+    const cs = U.cells.filter(c => c.work_date === dd && c.status !== 'stoppet');
+    const usedR = new Set(), usedC = new Set();
+    cs.forEach(c => { cellMachines(c.id).forEach(r => usedR.add(r)); if (c.crew_id) usedC.add(c.crew_id); });
+    const mach = U.res.filter(r => r.active !== false && !usedR.has(r.id)), crews = U.crews.filter(c => c.active !== false && !usedC.has(c.id));
+    const dn = tr('dow', myLang());
+    const chip = (k, id, ic, nm, sub) => `<div draggable="true" data-ug-src="${k}:${id}" class="shrink-0 cursor-grab select-none flex items-center gap-1.5 bg-gray-800 border border-gray-600 text-gray-100 rounded-xl px-3 h-11 text-xs font-bold"><span>${ic}</span><span class="truncate max-w-[140px]">${esc(nm)}</span>${sub ? `<span class="text-[10px] text-gray-400 font-semibold">${esc(sub)}</span>` : ''}</div>`;
+    return `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><div class="flex flex-wrap items-center gap-1.5"><div class="font-black text-white text-sm mr-1">Ledige</div>` +
+        dl.map(d => { const dt = parseDate(d); return `<button data-act="ug-dockday" data-date="${d}" class="chip ${d === dd ? 'chip-on' : ''}">${esc(dn[(dt.getDay() + 6) % 7])} ${dkDate(dt)}</button>`; }).join('') + `</div>` +
+        `<div class="flex gap-2 overflow-x-auto pb-1">` + (crews.map(c => chip('crew', c.id, '👷', c.name, c.headcount ? '×' + c.headcount : '')).join('') +
+        mach.map(r => chip('res', r.id, '🚜', r.name, r.driver_id ? firstName(userName(r.driver_id)) : '')).join('') || '<div class="text-xs text-gray-400 py-2">Alle sjak og maskiner er i brug denne dag.</div>') + `</div>` +
+        `<div class="text-[10px] text-gray-500">Træk et sjak eller en maskine op på en blok. Træk en blok til en anden dag eller etape (hold Alt nede for at kopiere).</div></div>`;
+}
+function ugDndInit() {
+    if (window.__ugDnd) return; window.__ugDnd = true;
+    const clr = () => document.querySelectorAll('.ug-over').forEach(x => x.classList.remove('ug-over'));
+    const st = document.createElement('style'); st.textContent = '.ug-over{outline:3px solid #f97316!important;outline-offset:-3px;background:rgba(249,115,22,.15)!important}'; document.head.appendChild(st);
+    document.addEventListener('dragstart', e => {
+        const b = e.target.closest && e.target.closest('[data-ug-drag],[data-ug-src]'); if (!b) return;
+        window.__ugSrc = b.dataset.ugSrc || ('cell:' + b.dataset.ugDrag);
+        try { e.dataTransfer.setData('text/plain', window.__ugSrc); e.dataTransfer.effectAllowed = 'copyMove'; } catch (x) { /* ignore */ }
+    });
+    const tgt = e => { const src = window.__ugSrc; if (!src) return null; const k = src.split(':')[0];
+        if (k === 'cell') { const td = e.target.closest && e.target.closest('[data-ug-drop]'); return td; }
+        return e.target.closest && (e.target.closest('[data-ug-drag]') || null); };
+    document.addEventListener('dragover', e => { const t = tgt(e); if (!t) return; e.preventDefault(); clr(); t.classList.add('ug-over'); });
+    document.addEventListener('dragend', () => { clr(); window.__ugSrc = null; });
+    document.addEventListener('drop', e => {
+        const t = tgt(e); const src = window.__ugSrc; clr(); window.__ugSrc = null; if (!t || !src) return; e.preventDefault();
+        const [k, id] = src.split(':');
+        if (k === 'cell') { const [z, ds] = t.dataset.ugDrop.split('|'); return ugMoveCell(id, z, ds, e.altKey || e.ctrlKey); }
+        if (k === 'res') return ugDropRes(t.dataset.ugDrag, id);
+        if (k === 'crew') return ugDropCrew(t.dataset.ugDrag, id);
+    });
+}
+async function ugMoveCell(id, zoneId, ds, copy) {
+    const c = U.cells.find(x => x.id === id), z = zoneOf(zoneId); if (!c || !z || U.busy) return;
+    if (c.zone_id === zoneId && c.work_date === ds) return;
+    if (U.cells.some(x => x.zone_id === zoneId && x.work_date === ds && x.trade_id === c.trade_id)) return toast('Det fag står allerede der den dag.', 'info');
+    U.busy = true;
+    try {
+        if (copy) {
+            const row = { company_id: c.company_id, project_id: z.project_id, zone_id: zoneId, work_date: ds, trade_id: c.trade_id, crew_id: c.crew_id, headcount: c.headcount, note: c.note, created_by: myId() };
+            const r = await sb.from('plan_cells').insert(row).select().single(); if (r.error) throw r.error; mergeRow(U.cells, r.data);
+            const res = cellMachines(c.id); if (res.length) await ugSetRes(r.data.id, res);
+            toast('Kopieret', 'ok');
+        } else {
+            const upd = { zone_id: zoneId, work_date: ds, project_id: z.project_id }; if (c.project_id !== z.project_id) upd.task_id = null;
+            const r = await sb.from('plan_cells').update(upd).eq('id', id).select().single(); if (r.error) throw r.error; mergeRow(U.cells, r.data);
+            toast('Flyttet', 'ok');
+        }
+    } catch (er) { fail(er); }
+    U.busy = false; scheduleRender();
+}
+async function ugDropRes(cellId, resId) {
+    const cur = cellMachines(cellId); if (cur.indexOf(resId) >= 0) return toast('Maskinen er allerede på blokken.', 'info');
+    try { await ugSetRes(cellId, cur.concat([resId])); toast('Maskine tilføjet', 'ok'); } catch (er) { fail(er); }
+    scheduleRender();
+}
+async function ugDropCrew(cellId, crewId) {
+    const c = U.cells.find(x => x.id === cellId); if (!c) return; if (c.crew_id === crewId) return toast('Sjakket er allerede på blokken.', 'info');
+    const cr = crewOf(crewId), r = await sb.from('plan_cells').update({ crew_id: crewId, headcount: cr && cr.headcount != null ? cr.headcount : c.headcount }).eq('id', cellId).select().single();
+    if (r.error) return fail(r.error); mergeRow(U.cells, r.data); toast('Sjak sat på blokken', 'ok'); scheduleRender();
 }
 /* Medarbejderens dagskort */
 function ugCardHtml(c, lang, withActions) {
@@ -14935,6 +15004,7 @@ async function handleAct(act, el) {
         case 'draft-delete': return draftDelete(d.user);
         case 'ug-wk': return ugWeek(Number(d.dir));
         case 'ug-day': U.day = d.date; return scheduleRender();
+        case 'ug-dockday': U.dockDay = d.date; return scheduleRender();
         case 'ug-ov-mode': U.ov = d.m; return scheduleRender();
         case 'ug-today': U.week = 0; return ugWeek(0);
         case 'ug-copyprev': return ugCopyPrev();
