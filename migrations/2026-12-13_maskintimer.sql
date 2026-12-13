@@ -1,0 +1,3 @@
+-- Maskintimer følger føreren: tidsregistrering kan knyttes til maskinen (time_entries.resource_id).
+-- machine_hours er en kopi uden førerens navn, som både maskinens ejer og sagens ejer kan se (ledere).
+-- Se anvendt version i Supabase (migration "maskintimer_foelger_foereren"): kolonne, tabel machine_hours, triggers te_machine_check/te_machine_sync og rpc my_machines().

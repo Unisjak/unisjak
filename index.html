@@ -1162,6 +1162,7 @@
                     <div><label class="lbl">Timer</label><div class="w-full bg-gray-800 border border-gray-700 rounded-xl p-3.5 text-sm font-black text-blue-400"><span id="timer-total-display">9,0 t</span></div></div>
                 </div>
                 <div id="timer-allow" class="hidden"></div>
+                <div id="timer-mach" class="hidden rounded-xl border border-gray-700 bg-gray-900/70 p-3 space-y-2"><label class="flex items-center gap-3 text-sm font-bold text-white"><input type="checkbox" id="timer-mach-on" class="w-6 h-6 accent-orange-500 shrink-0"><span>Timerne gælder også maskinen: <b id="timer-mach-name"></b></span></label><select id="timer-mach-sel" class="inp hidden"></select></div>
                 <div><label class="lbl">Arbejdsbeskrivelse</label><textarea id="timer-notes" class="w-full bg-gray-900 border border-gray-700 rounded-xl p-3 text-sm text-white h-16 focus:outline-none focus:border-blue-500"></textarea></div>
             </div>
             <div id="timer-btns" class="space-y-2"><div class="flex space-x-2">
@@ -6195,6 +6196,24 @@ function onExtraToggle() {
     if (S.editTimerId || (ds && myEntryFor(ds, ext, S.timerRef))) fillTimerModal();
 }
 
+/* ---- maskintimer: timerne følger føreren. Fast fører på en maskine → "Timerne gælder også maskinen" er sat fra start ---- */
+async function loadMyMach() { try { const r = await sb.rpc('my_machines'); S.myMach = r.error ? [] : (r.data || []); } catch (e) { S.myMach = []; } }
+function machUiSync(ex) {
+    const box = $('timer-mach'); if (!box) return;
+    if (S.myMach === undefined) { S.myMach = null; loadMyMach().then(() => { if (!$('modal-timer').classList.contains('hidden')) machUiSync(S.timerOther ? null : (S.editTimerId ? S.time.find(t => t.id === S.editTimerId) : null)); }); }
+    const ms = Array.isArray(S.myMach) ? S.myMach : [];
+    if (S.timerOther || !ms.length) { box.classList.add('hidden'); return; }
+    box.classList.remove('hidden');
+    const cur = ex && ex.resource_id && ms.some(m => m.id === ex.resource_id) ? ex.resource_id : ms[0].id, sel = $('timer-mach-sel');
+    sel.innerHTML = ms.map(m => `<option value="${esc(m.id)}" ${m.id === cur ? 'selected' : ''}>${esc(m.name)}</option>`).join('');
+    sel.classList.toggle('hidden', ms.length < 2);
+    $('timer-mach-name').textContent = ms.length < 2 ? ms[0].name : '';
+    $('timer-mach-on').checked = ex ? !!ex.resource_id : true;
+}
+function machFieldVal() {
+    const box = $('timer-mach'); if (!box || box.classList.contains('hidden') || S.timerOther) return undefined;
+    return $('timer-mach-on').checked ? ($('timer-mach-sel').value || null) : null;
+}
 function fillTimerModal() {
     const ds = $('timer-date-input').value, ext = $('timer-extra').checked;
     const ex = S.timerOther || (ds ? myEntryFor(ds, ext, S.timerRef) : null);
@@ -6211,13 +6230,14 @@ function fillTimerModal() {
     if (![...ps.options].some(o => o.value === pv)) { const o = document.createElement('option'); o.value = pv; o.textContent = pv + ' min'; ps.appendChild(o); }
     ps.value = pv;
     $('timer-notes').value = ex ? (ex.notes || '') : '';
+    machUiSync(ex);
     { const al = $('timer-allow'), lk = S.timerOther ? (isDayLocked(S.timerOther.user_id, S.timerOther.work_date) && !isAdmin()) : (ds ? dayLockedForMe(ds) : false), h = allowFields('tal', ex, lk); al.innerHTML = h; al.classList.toggle('hidden', !h); }
     $('timer-extra-hint').classList.toggle('hidden', !ext);
     { const rp = S.timerRef ? S.photos.find(x => x.id === S.timerRef) : null;
       $('timer-extra-hint').innerHTML = rp ? 'Timerne knyttes til <b>' + esc(exNo(rp)) + '</b> – ' + esc(photoHead(rp, 'Ekstraarbejde').slice(0, 70)) + '.' : 'Denne registrering gemmes som <b>ekstraarbejde</b>. Skriv i beskrivelsen, hvad der er lavet ekstra, og hvem der bad om det.'; }
     calcModalHours();
     const locked = S.timerOther ? (isDayLocked(S.timerOther.user_id, S.timerOther.work_date) && !isAdmin()) : (ds ? dayLockedForMe(ds) : false);
-    ['timer-start', 'timer-end', 'timer-pause', 'timer-notes', 'timer-extra'].forEach(id => { $(id).disabled = locked; });
+    ['timer-start', 'timer-end', 'timer-pause', 'timer-notes', 'timer-extra', 'timer-mach-on', 'timer-mach-sel'].forEach(id => { $(id).disabled = locked; });
     if (S.timerRef) $('timer-extra').disabled = true;
     show('timer-locked-banner', locked);
     show('btn-save-timer', !locked);
@@ -6296,6 +6316,7 @@ async function saveTimerEntry(btn) {
         const ext = $('timer-extra').checked;
         if (ext || S.time.some(t => 'is_extra' in t)) fields.is_extra = ext;
         if (S.timerRef) fields.extra_ref = S.timerRef;
+        { const mv = machFieldVal(); if (mv !== undefined) fields.resource_id = mv; }
         if (S.timerOther) { delete fields.is_extra; delete fields.extra_ref; }
         let res;
         if (S.editTimerId) res = await sb.from('time_entries').update(fields).eq('id', S.editTimerId).select().single();
@@ -11323,13 +11344,13 @@ function whIdleRate(k, id) {   // kr. pr. ledig hverdag, eller null hvis prisen 
 function whSumData(mode, people, machs) {
     const ds = whDayNow(), mon = fmtDate(addDays(mondayOf(parseDate(whToday())), WH.wk * 7));
     const days = mode === 'week' ? Array.from({ length: 5 }, (_, i) => fmtDate(addDays(parseDate(mon), i))) : [ds];
-    people = (people || whPeople()).filter(p => !p._ext); machs = (machs || whMachines()).filter(m => !whMachExt(m));   // underentreprenørers folk tæller ikke med i egne ledige dage/kr.
+    people = (people || whPeople()).filter(p => !p._ext); const allM = machs || whMachines(); machs = allM.filter(m => !whMachExt(m));   // delte maskiner tæller som aktive dage, men ikke i egne ledige dage/kr.
     const rows = [...people.map(p => ['u', p.id]), ...machs.map(m => ['r', m.id])].map(([k, id]) => {
         const free = days.filter(d => !whAt(k, id, d)), rate = whIdleRate(k, id);
         return { k, id, n: free.length, on: days.length - free.length, first: free[0] || days[0], kr: rate == null ? null : rate * free.length, projs: days.map(d => whAt(k, id, d)).filter(Boolean).map(b => b.project_id) };
     });
     const fr = rows.filter(r => r.n > 0), priced = fr.filter(r => r.kr != null);
-    return { mode, days, rows, onP: rows.filter(r => r.k === 'u' && r.on > 0).length, totP: people.length, onR: rows.filter(r => r.k === 'r' && r.on > 0).length, totR: machs.length,
+    return { mode, days, rows, onP: rows.filter(r => r.k === 'u' && r.on > 0).length, totP: people.length, onR: rows.filter(r => r.k === 'r' && r.on > 0).length + allM.filter(m => whMachExt(m) && days.some(d => whAt('r', m.id, d))).length, totR: allM.length,
         freeDays: fr.reduce((a, r) => a + r.n, 0), total: priced.reduce((a, r) => a + r.kr, 0), missing: fr.filter(r => r.kr == null).length, pricedN: priced.length, show: priceOn() && PQ.loaded };
 }
 function whSummaryHtml(mode, people, machs) {
@@ -11846,7 +11867,7 @@ function invListHtml() {
 }
 function invNewDraft() {
     const d = new Date(), first = new Date(d.getFullYear(), d.getMonth() - 1, 1), last = new Date(d.getFullYear(), d.getMonth(), 0);
-    return { id: null, status: 'kladde', project_id: S.currentProject || '', customer_id: '', invoice_date: fmtDate(d), due_date: '', reference: '', note: '', period_from: fmtDate(first), period_to: fmtDate(last), lines: [], opt: { timer: true, mat: true, byUser: true, mask: false }, built: false };
+    return { id: null, status: 'kladde', project_id: S.currentProject || '', customer_id: '', invoice_date: fmtDate(d), due_date: '', reference: '', note: '', period_from: fmtDate(first), period_to: fmtDate(last), lines: [], opt: { timer: true, mat: true, byUser: true, mask: false, mh: false }, built: false };
 }
 function invSetProject(pid) { const D = FK.cur, p = proj(pid); D.project_id = pid; if (p && p.customer_id) D.customer_id = p.customer_id; if (p && !D.reference) D.reference = [p.case_number, p.name].filter(Boolean).join(' – '); invDue(); fkRender(); }
 function invDue() { const D = FK.cur, c = KU.rows.find(x => x.id === D.customer_id), n = c && c.payment_days != null ? c.payment_days : 30; if (D.invoice_date) D.due_date = fmtDate(addDays(parseDate(D.invoice_date), n)); }
@@ -11874,6 +11895,13 @@ async function invBuild() {
             (r.data || []).forEach(b => { const g = grp.get(b.resource_id) || { rows: [] }; for (let d = parseDate(b.d_from < D.period_from ? D.period_from : b.d_from), e = parseDate(b.d_to > D.period_to ? D.period_to : b.d_to); d <= e; d = addDays(d, 1)) { if (d.getDay() === 0 || d.getDay() === 6) continue; const ds = fmtDate(d); if (!g.rows.some(x => x.d === ds)) g.rows.push({ d: ds, q: 1 }); } grp.set(b.resource_id, g); });
             [...grp.entries()].forEach(([id, g]) => { if (!g.rows.length) return; g.rows.sort((a, b) => a.d.localeCompare(b.d)); lines.push({ kind: 'fri', text: 'Maskine: ' + ((WH.res.find(x => x.id === id) || {}).name || 'Maskine'), qty: g.rows.length, unit: 'dage', item_no: '', unit_price: null, line_date: null, detail: { rows: g.rows } }); });
         }
+        if (D.opt.mh && hvhOn()) {
+            const r = await sb.from('machine_hours').select('resource_id,work_date,hours').eq('project_id', D.project_id).gte('work_date', D.period_from).lte('work_date', D.period_to).order('work_date').limit(5000); if (r.error) throw r.error;
+            const grp = new Map();
+            (r.data || []).forEach(m => { const g = grp.get(m.resource_id) || { h: 0, rows: [] }; g.h += Number(m.hours) || 0; g.rows.push({ d: m.work_date, h: invNum(m.hours) }); grp.set(m.resource_id, g); });
+            const nm = new Map(); if (grp.size) { const q = await sb.from('plan_resources').select('id,name').in('id', [...grp.keys()]); (q.data || []).forEach(x => nm.set(x.id, x.name)); }
+            [...grp.entries()].forEach(([id, g]) => { if (g.h > 0) lines.push({ kind: 'fri', text: 'Maskine: ' + (nm.get(id) || (WH.res.find(x => x.id === id) || {}).name || 'Maskine') + ', timer', qty: invNum(g.h), unit: 't', item_no: '', unit_price: null, line_date: null, detail: { rows: g.rows } }); });
+        }
         // allerede eksporteret for samme sag og periode?
         const ov = await sb.from('invoices').select('id,period_from,period_to,status').eq('project_id', D.project_id).eq('status', 'eksporteret').lte('period_from', D.period_to).gte('period_to', D.period_from).limit(5);
         D.overlap = ov && !ov.error ? (ov.data || []).filter(x => x.id !== D.id).length : 0;
@@ -11892,7 +11920,7 @@ function invEditHtml() {
         `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><div><label class="lbl">${esc(placeCap())}</label><select class="inp" onchange="invSetProject(this.value)"><option value="">Vælg …</option>${projs.map(p => `<option value="${esc(p.id)}" ${p.id === D.project_id ? 'selected' : ''}>${esc(projLabel(p))}</option>`).join('')}</select></div>` +
         `<div><label class="lbl">Kunde</label><select class="inp" onchange="FK.cur.customer_id=this.value;invDue();fkRender()"><option value="">Vælg …</option>${custs.map(c => `<option value="${esc(c.id)}" ${c.id === D.customer_id ? 'selected' : ''}>${esc(c.name)}${c.ext_no ? ' (' + esc(c.ext_no) + ')' : ''}</option>`).join('')}</select>${cu && !cu.ext_no ? `<p class="text-[11px] text-amber-300 mt-1">Kunden mangler kundenr. fra regnskabssystemet. Tilføj det på kundekortet, så filen passer.</p>` : ''}</div>` +
         `<div class="grid grid-cols-2 gap-2">${f('invoice_date', 'Fakturadato', 'date')}${f('due_date', 'Forfaldsdato', 'date')}</div>${f('reference', 'Reference / sag')}</div>` +
-        `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><p class="lbl !mb-0 text-orange-300">Hent fra ${esc(placeW())}en</p><div class="grid grid-cols-2 gap-2">${f('period_from', 'Fra', 'date')}${f('period_to', 'Til', 'date')}</div>${chk('timer', 'Timer')}${D.opt.timer ? chk('byUser', 'Én linje pr. medarbejder') : ''}${chk('mat', 'Materialer')}${hvhOn() ? chk('mask', 'Maskindage (fra Hvem er hvor)') : ''}` +
+        `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><p class="lbl !mb-0 text-orange-300">Hent fra ${esc(placeW())}en</p><div class="grid grid-cols-2 gap-2">${f('period_from', 'Fra', 'date')}${f('period_to', 'Til', 'date')}</div>${chk('timer', 'Timer')}${D.opt.timer ? chk('byUser', 'Én linje pr. medarbejder') : ''}${chk('mat', 'Materialer')}${hvhOn() ? chk('mask', 'Maskindage (fra Hvem er hvor)') + chk('mh', 'Maskintimer (følger førerens timer)') : ''}` +
         `<button type="button" data-act="inv-build" ${FK.busy ? 'disabled' : ''} class="w-full bg-gray-800 border border-gray-600 text-gray-100 py-3 rounded-xl text-sm font-black disabled:opacity-50">${FK.busy ? 'Henter …' : D.built ? 'Hent igen (erstatter linjerne)' : 'Hent timer og materialer'}</button>` +
         (D.overlap ? `<p class="text-xs text-amber-300 font-bold">Obs: der findes allerede en eksporteret kladde for denne ${esc(placeW())} i perioden. Tjek, at I ikke fakturerer det samme to gange.</p>` : '') + `</div>` +
         (FK.msg ? `<p class="text-xs text-red-300">${esc(FK.msg)}</p>` : '') +
