@@ -11367,7 +11367,7 @@ function whIdleRate(k, id) {   // kr. pr. ledig hverdag, eller null hvis prisen 
 function whSumData(mode, people, machs) {
     const ds = whDayNow(), mon = fmtDate(addDays(mondayOf(parseDate(whToday())), WH.wk * 7));
     const days = mode === 'week' ? Array.from({ length: 5 }, (_, i) => fmtDate(addDays(parseDate(mon), i))) : [ds];
-    people = (people || whPeople()).filter(p => !p._ext); machs = (machs || whMachines()).filter(m => !whMachExt(m));   // andres delte maskiner vises kun til planlægning – aktive/ledige dage og kr. ses kun af ejeren
+    people = (people || whPeople()).filter(p => !p._ext && p.plan_free !== false); machs = (machs || whMachines()).filter(m => !whMachExt(m));   // andres delte maskiner vises kun til planlægning – aktive/ledige dage og kr. ses kun af ejeren
     const rows = [...people.map(p => ['u', p.id]), ...machs.map(m => ['r', m.id])].map(([k, id]) => {
         const free = days.filter(d => !whAt(k, id, d)), rate = whIdleRate(k, id);
         return { k, id, n: free.length, on: days.length - free.length, first: free[0] || days[0], kr: rate == null ? null : rate * free.length, projs: days.map(d => whAt(k, id, d)).filter(Boolean).map(b => b.project_id) };
@@ -11741,7 +11741,7 @@ function whDockHtml() {
     if (!isManager()) return '';
     const ds = whDayNow(), people = whPeople(), machs = whMachines(), on = new Map();
     WH.bk.filter(b => b.d_from <= ds && b.d_to >= ds).forEach(b => on.set(b.project_id, (on.get(b.project_id) || 0) + 1));
-    const free = [...people.filter(p => !p._ext).map(p => ['u', p.id]), ...machs.filter(m => !whMachExt(m)).map(m => ['r', m.id])].filter(([k, id]) => !whAt(k, id, ds));
+    const free = [...people.filter(p => !p._ext && p.plan_free !== false).map(p => ['u', p.id]), ...machs.filter(m => !whMachExt(m)).map(m => ['r', m.id])].filter(([k, id]) => !whAt(k, id, ds));
     const ps = whProjects().filter(p => on.has(p.id) || WH.dockAll), more = whProjects().length - ps.length;
     return `<div class="space-y-2"><p class="text-[11px] text-gray-400"><i class="fa-solid fa-hand-pointer mr-1"></i>Hold en person eller maskine nede og træk til en sag. Kort tryk åbner menuen. Flytter fra ${esc(whDName(ds))}.</p>` +
         `<div data-wh-drop="free" class="rounded-2xl border border-dashed border-gray-600 p-2.5 space-y-1.5"><p class="text-xs font-black text-white">Ikke placeret (${free.length})</p><div class="flex flex-wrap gap-2">${free.map(([k, id]) => whChip(k, id, ds, null)).join('') || '<p class="text-[11px] text-gray-500">Alle er sat på en sag. Slip her for at gøre en ledig.</p>'}</div></div>` +
@@ -13359,7 +13359,7 @@ function ugDockHtml(dl, todayS) {
     cs.forEach(c => { cellMachines(c.id).forEach(r => usedR.add(r)); if (c.crew_id) { usedC.add(c.crew_id); crewPeople(c.crew_id).forEach(u => usedU.add(u)); } cellPeopleOf(c.id).forEach(u => usedU.add(u)); });
     if (hvhOn()) { if (!WH.loaded && !WH.loading) whLoad().then(scheduleRender); WH.bk.filter(b => b.d_from <= dd && b.d_to >= dd).forEach(b => { if (b.resource_id) usedR.add(b.resource_id); if (b.user_id) usedU.add(b.user_id); }); }
     const mach = U.res.filter(r => r.active !== false && !usedR.has(r.id)), crews = U.crews.filter(c => c.active !== false && !usedC.has(c.id));
-    const ppl = (S.profiles || []).filter(u => u.active !== false && u.company_id === S.profile.company_id && u.role !== 'gaest' && !usedU.has(u.id)).sort((a, b) => a.full_name.localeCompare(b.full_name, 'da'));
+    const ppl = (S.profiles || []).filter(u => u.active !== false && u.plan_free !== false && u.company_id === S.profile.company_id && u.role !== 'gaest' && !usedU.has(u.id)).sort((a, b) => a.full_name.localeCompare(b.full_name, 'da'));
     const dn = tr('dow', myLang());
     const chip = (k, id, ic, nm, sub) => `<div draggable="true" data-ug-src="${k}:${id}" class="shrink-0 cursor-grab select-none flex items-center gap-1.5 bg-gray-800 border border-gray-600 text-gray-100 rounded-xl px-3 h-11 text-xs font-bold"><span>${ic}</span><span class="truncate max-w-[140px]">${esc(nm)}</span>${sub ? `<span class="text-[10px] text-gray-400 font-semibold">${esc(sub)}</span>` : ''}</div>`;
     return `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><div class="flex flex-wrap items-center gap-1.5"><div class="font-black text-white text-sm mr-1">Ledige</div>` +
@@ -14093,7 +14093,7 @@ async function ugRainGo() {
 function openUgManage(tab) { if (!ugAdminOnly()) return; if (tab) U.tab = tab; renderUgManage(); show('modal-ukat', true); }
 function parseKm(s) { const m = String(s).match(/(\d+(?:[.,]\d+)?)\s*(?:-|–|til)\s*(\d+(?:[.,]\d+)?)\s*$/i); return m ? [Number(m[1].replace(',', '.')), Number(m[2].replace(',', '.')), String(s).slice(0, m.index).replace(/km\s*$/i, '').trim()] : null; }
 function renderUgManage() {
-    const tabs = [['zones', 'Etaper'], ['trades', 'Fag'], ['crews', 'Sjak'], ['res', 'Maskiner']];
+    const tabs = [['zones', 'Etaper'], ['trades', 'Fag'], ['crews', 'Sjak'], ['res', 'Maskiner'], ['folk', 'Ledige']];
     let h = `<div class="flex gap-1.5">` + tabs.map(([k, t]) => `<button type="button" data-act="ug-mtab" data-t="${k}" class="chip flex-1 ${U.tab === k ? 'chip-on' : ''}">${t}</button>`).join('') + `</div>`;
     const pid = S.currentProject;
     if (U.tab === 'zones') {
@@ -14108,6 +14108,10 @@ function renderUgManage() {
                 `<label class="flex items-center gap-2 text-xs text-gray-300"><input data-tf="wx" type="checkbox" ${t.weather_sensitive ? 'checked' : ''}> Vejrfølsomt (stoppes ved "Regn i morgen")</label>` +
                 `<div class="flex gap-2"><button data-act="ug-save-trade" data-id="${t.id}" class="flex-1 brand-orange text-white py-2.5 rounded-xl font-black text-xs">Gem</button><button data-act="ug-del-trade" data-id="${t.id}" class="px-4 bg-gray-800 border border-gray-700 text-red-400 rounded-xl text-xs font-bold">Skjul</button></div></div>`;
         }).join('') + `<div class="bg-gray-900/80 border border-dashed border-gray-700 rounded-xl p-3 space-y-2"><div class="grid grid-cols-2 gap-2">${Object.keys(UG_LANGS).map(l => `<input data-uf="nt-${l}" class="inp" placeholder="Nyt fag – ${UG_LANGS[l]}">`).join('')}</div><button data-act="ug-add-trade" class="w-full bg-gray-800 border border-gray-700 text-orange-300 py-3 rounded-xl font-black text-sm">+ Nyt fag</button></div>`;
+    } else if (U.tab === 'folk') {
+        const ppl = (S.profiles || []).filter(p => p.company_id === S.profile.company_id && p.active !== false && !['gaest', 'loen'].includes(p.role)).sort((x, y) => String(x.full_name).localeCompare(String(y.full_name), 'da'));
+        h += `<p class="text-[11px] text-gray-400">Vælg, hvem der skal stå på listen <b class="text-white">Ledige</b> i Planlægning og Hvem er hvor. Tag fx kontor, formænd og sjakbajser af, hvis de ikke skal planlægges som ledige hænder.</p>` +
+            `<div class="space-y-1.5">` + ppl.map(p => { const on = p.plan_free !== false; return `<button type="button" data-act="ug-free-tog" data-id="${p.id}" class="w-full flex items-center justify-between gap-3 bg-gray-900/80 border border-gray-800 rounded-xl px-3 py-2.5 text-sm text-left"><span class="min-w-0"><span class="font-bold text-white">${esc(p.full_name)}</span>${p.title ? ` <span class="text-[11px] text-gray-400">${esc(p.title)}</span>` : ''}</span><span class="shrink-0 text-xs font-black px-2.5 py-1 rounded-lg ${on ? 'bg-emerald-600 text-white' : 'bg-gray-700 text-gray-300'}">${on ? 'Vises' : 'Skjult'}</span></button>`; }).join('') + `</div>`;
     } else if (U.tab === 'crews') {
         const emps = [...S.profiles.filter(p => p.active), ...(S.extProfiles || []).filter(p => p.active && (S.sharedParts || []).some(x => x.user_id === p.id))];
         h += U.crews.filter(c => c.active !== false).map(c => `<div class="bg-gray-900/80 border border-gray-800 rounded-xl p-3 space-y-2"><div class="flex justify-between items-center"><span class="font-black text-white text-sm">${esc(c.name)}${c.headcount ? ' <span class="text-xs text-gray-400">×' + esc(c.headcount) + '</span>' : ''}</span><button data-act="ug-del-crew" data-id="${c.id}" class="text-red-400 p-1.5"><i class="fa-solid fa-trash"></i></button></div>` +
@@ -15262,6 +15266,7 @@ async function handleAct(act, el) {
         case 'pl-week': U.place.wk += Number(d.dir); return renderUgPlace();
         case 'pl-all': { const P = U.place, mon = addDays(mondayOf(new Date()), P.wk * 7); for (let i = 0; i < 5; i++) P.dates.add(fmtDate(addDays(mon, i))); return renderUgPlace(); }
         case 'pl-go': return ugPlaceGo();
+        case 'ug-free-tog': { const p = (S.profiles || []).find(x => x.id === d.id); if (!p) return; const v = p.plan_free === false; return sb.from('profiles').update({ plan_free: v }).eq('id', d.id).select().single().then(r => { if (r.error) return fail(r.error); p.plan_free = v; renderUgManage(); scheduleRender(); try { whRender(); } catch (e) { /* ignore */ } }); }
         case 'ug-new': return openUgCell(null, d.zone, d.date);
         case 'ug-newt': { const zs = U.zones.filter(z => z.project_id === S.currentProject && z.active !== false).sort((a, b) => (a.sort - b.sort)); if (!zs.length) return toast('Opret først en etape.', 'info'); openUgCell(null, zs[0].id, d.date); U.edit.trades = [d.trade]; return renderUgCell(); }
         case 'ug-pick-trade': { ugSync(); const e = U.edit, i = e.trades.indexOf(d.id); if (e.id) e.trades = [d.id]; else if (i >= 0) e.trades.splice(i, 1); else e.trades.push(d.id); return renderUgCell(); }
