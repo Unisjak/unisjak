@@ -1506,6 +1506,7 @@ function applyIndustry() {
     if (!modOn('wc') && S.mobTab === 'wc') switchTab('home');
     if (!modOn('wc') && S.pcView === 'wc') switchPcView('overview');
     ['nav-hvh', 'tab-hvh', 'pc-nav-hvh', 'pc-view-hvh'].forEach(id => set($(id), hvhOn()));
+    ['nav-hvh', 'pc-nav-hvh'].forEach(id => { if (mergedOn()) set($(id), false); });   // Planlægning og Hvem er hvor er ét modul: kun én menuknap
     if (!hvhOn() && S.mobTab === 'hvh') switchTab('home');
     if (!hvhOn() && S.pcView === 'hvh') switchPcView('overview');
     ['nav-web', 'tab-web', 'pc-nav-web', 'pc-view-web'].forEach(id => set($(id), webOn()));
@@ -9497,7 +9498,7 @@ function switchTab(tab) {
     S.mobTab = tab;
     ['home', 'overview', 'ks', 'skov', 'comp', 'web', 'map', 'timer', 'plan', 'materials', 'tasks', 'conv', 'cal', 'contacts', 'kunder', 'fak', 'hvh', 'wc', 'sager', 'admin'].forEach(t => {
         const el = $('tab-' + t); if (el) el.classList.toggle('hidden', t !== tab);
-        const nav = $('nav-' + t); if (nav) { nav.className = 'flex flex-col items-center flex-1 min-w-0 py-2 justify-center ' + (t === tab ? 'active-tab' : 'inactive-tab'); }
+        const nav = $('nav-' + t); if (nav) { nav.className = 'flex flex-col items-center flex-1 min-w-0 py-2 justify-center ' + ((t === tab || (t === 'plan' && tab === 'hvh' && mergedOn())) ? 'active-tab' : 'inactive-tab'); }
     });
     if (skovCo()) Object.keys(SK_ALIAS).forEach(k => { const n = $('nav-' + k); if (n) n.className = 'flex flex-col items-center flex-1 min-w-0 py-2 justify-center ' + (tab === 'skov' && SK_ALIAS[k] === SK.tab ? 'active-tab' : 'inactive-tab'); });
     navLayout();
@@ -9532,7 +9533,7 @@ function switchPcView(view) {
     Object.keys(titles).forEach(v => {
         const el = $('pc-view-' + v); if (el) el.classList.toggle('hidden', v !== view);
         const nav = $('pc-nav-' + v);
-        if (nav) nav.className = 'w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent transition ' + (v === view ? 'sidebar-active' : 'text-gray-400 hover:bg-gray-800/60 hover:text-white');
+        if (nav) nav.className = 'w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent transition ' + ((v === view || (v === 'plan' && view === 'hvh' && mergedOn())) ? 'sidebar-active' : 'text-gray-400 hover:bg-gray-800/60 hover:text-white');
     });
     $('pc-header-title').textContent = view === 'skov' ? ({ ov: 'Overblik', afd: 'Afdeling', map: 'Kort', kon: 'Kontrol', pkt: 'Punkter' }[SK.tab] || 'Afdeling') : (titles[view] || 'Kontor Overblik');
     if (skovCo()) Object.keys(SK_ALIAS).forEach(k => { const n = $('pc-nav-' + k); if (n) n.className = 'w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent transition ' + (view === 'skov' && SK_ALIAS[k] === SK.tab ? 'sidebar-active' : 'text-gray-400 hover:bg-gray-800/60 hover:text-white'); });
@@ -11558,7 +11559,7 @@ function whRender() {
     const roots = whRoots(); if (!roots.length) return;
     if (WH.map) { try { WH.map.remove(); } catch (e) { /* ignore */ } WH.map = null; }
     if (!hvhOn()) { roots.forEach(r => { r.innerHTML = ''; }); return; }
-    const vis = whRoot(), html = whHtml();
+    const vis = whRoot(), html = mergeBarHtml('hvh') + whHtml();
     roots.forEach(r => { r.innerHTML = r === vis ? html : ''; });
     if (WH.loaded && WH.view === 'map') setTimeout(whMapInit, 0);
     try { whOvRender(); } catch (e) { /* ignore */ }
@@ -13149,6 +13150,12 @@ function resetUg() {
     Object.assign(U, { ready: false, zones: [], trades: [], crews: [], crewMembers: [], res: [], cells: [], cellRes: [], range: null, week: 0, fTrade: '', onlyConf: false, edit: null, rain: null, field: null, place: null, tpl: null, noFinish: new Set() });
     if (U.ch) { try { sb.removeChannel(U.ch); } catch (e) { /* ignore */ } U.ch = null; }
 }
+const mergedOn = () => { try { return hvhOn() && hasPlan(); } catch (e) { return false; } };
+function mergeBarHtml(act) {
+    if (!mergedOn()) return '';
+    const b = (v, t, ic) => `<button type="button" data-act="merge-go" data-v="${v}" class="h-11 rounded-xl text-sm font-black ${act === v ? 'bg-sky-700 text-white' : 'text-gray-200 hover:bg-gray-800'}"><i class="fa-solid ${ic} mr-1.5"></i>${t}</button>`;
+    return `<div class="grid grid-cols-2 gap-1.5 bg-card border border-card rounded-2xl p-1 mb-3">${b('plan', 'Plan', 'fa-chart-gantt')}${b('hvh', 'Hvem er hvor', 'fa-location-dot')}</div>`;
+}
 const hasPlan = () => industry() === 'haandvaerk' && modOn('plan') && canPlan() && !(S.company && S.company.modules && typeof S.company.modules === 'object' && S.company.modules.hvh === true && S.company.modules.planning !== true);
 const ugMonday = () => addDays(mondayOf(new Date()), U.week * 7);
 const safeColor = c => /^#[0-9a-fA-F]{6}$/.test(c || '') ? c : '#a8a29e';
@@ -13506,14 +13513,15 @@ function ugOvHtml() {
 }
 function renderUgeplan() {
     const lang = myLang();
-    const lab = $('nav-plan-label'); if (lab) lab.textContent = tr('plan', lang);
-    const pl = $('pc-nav-plan-label'); if (pl) pl.textContent = tr('plan', lang);
+    const pn = mergedOn() ? 'Planlægning' : tr('plan', lang);
+    const lab = $('nav-plan-label'); if (lab) lab.textContent = pn;
+    const pl = $('pc-nav-plan-label'); if (pl) pl.textContent = pn;
     if (!hasPlan()) return;
     const keep = el => { const ae = document.activeElement; return ae && el && el.contains(ae) && /INPUT|SELECT|TEXTAREA/.test(ae.tagName); };
     const ov = $('ug-ov');
     if (ov) { const on = U.ready && S.pcView === 'overview'; show('ug-ov', U.ready); if (on) ov.innerHTML = ugOvHtml(); }
-    const b = $('ug-board'); if (b && S.pcView === 'plan' && !keep(b)) b.innerHTML = ugBoardHtml();
-    const m = $('ug-mobile'); if (m && S.mobTab === 'plan') m.innerHTML = ugMobileHtml();
+    const b = $('ug-board'); if (b && S.pcView === 'plan' && !keep(b)) b.innerHTML = mergeBarHtml('plan') + ugBoardHtml();
+    const m = $('ug-mobile'); if (m && S.mobTab === 'plan') m.innerHTML = mergeBarHtml('plan') + ugMobileHtml();
     ugFieldRefresh();
     // "I dag"-kort på hjem
     const box = $('ug-today');
@@ -15194,6 +15202,7 @@ async function handleAct(act, el) {
         case 'draft-sms': { const root = el.closest('[data-teamroot], #modal-emp'); const inp = root.querySelector('[data-f="dr-email-' + d.user + '"]'); const pp = S.profiles.find(x => x.id === d.user); let v = inp ? inp.value : ''; if (pp && pp.phone && !isPhoneId(loginId(v))) v = pp.phone; return draftInvite(d.user, v, true); }
         case 'draft-invite': { const root = el.closest('[data-teamroot], #modal-emp'); const inp = root.querySelector('[data-f="dr-email-' + d.user + '"]'); let v = inp ? inp.value : ''; const hm = S.draftHint && S.draftHint[d.user]; if (hm && isPhoneId(loginId(v))) v = hm; return draftInvite(d.user, v); }
         case 'draft-delete': return draftDelete(d.user);
+        case 'merge-go': return mapPcMode() ? switchPcView(d.v) : switchTab(d.v);
         case 'ug-wk': return ugWeek(Number(d.dir));
         case 'ug-day': U.day = d.date; return scheduleRender();
         case 'ug-dockday': U.dockDay = d.date; return scheduleRender();
