@@ -11747,7 +11747,8 @@ function whDockHtml() {
     if (!isManager()) return '';
     const ds = whDayNow(), people = whPeople(), machs = whMachines(), on = new Map();
     WH.bk.filter(b => b.d_from <= ds && b.d_to >= ds).forEach(b => on.set(b.project_id, (on.get(b.project_id) || 0) + 1));
-    const free = [...people.filter(p => !p._ext && p.plan_free !== false).map(p => ['u', p.id]), ...machs.filter(m => !whMachExt(m)).map(m => ['r', m.id])].filter(([k, id]) => !whAt(k, id, ds));
+    const partnerBusy = (k, id) => k === 'r' ? ((whRes(id) || {}).driver_id ? !!whAt('u', whRes(id).driver_id, ds) : false) : machs.some(m => m.driver_id === id && !!whAt('r', m.id, ds));   // maskine og fast fører hører sammen
+    const free = [...people.filter(p => !p._ext && p.plan_free !== false).map(p => ['u', p.id]), ...machs.filter(m => !whMachExt(m)).map(m => ['r', m.id])].filter(([k, id]) => !whAt(k, id, ds) && !partnerBusy(k, id));
     const ps = whProjects().filter(p => on.has(p.id) || WH.dockAll), more = whProjects().length - ps.length;
     return `<div class="space-y-2"><p class="text-[11px] text-gray-400"><i class="fa-solid fa-hand-pointer mr-1"></i>Hold en person eller maskine nede og træk til en sag. Kort tryk åbner menuen. Flytter fra ${esc(whDName(ds))}.</p>` +
         `<div data-wh-drop="free" class="rounded-2xl border border-dashed border-gray-600 p-2.5 space-y-1.5"><p class="text-xs font-black text-white">Ikke placeret (${free.length})</p><div class="flex flex-wrap gap-2">${free.map(([k, id]) => whChip(k, id, ds, null)).join('') || '<p class="text-[11px] text-gray-500">Alle er sat på en sag. Slip her for at gøre en ledig.</p>'}</div></div>` +
@@ -13362,8 +13363,10 @@ function ugDockHtml(dl, todayS) {
     const dd = ugDockDay(dl, todayS), pid = S.currentProject;
     const cs = U.cells.filter(c => c.work_date === dd && c.status !== 'stoppet');
     const usedR = new Set(), usedC = new Set(), usedU = new Set();
-    cs.forEach(c => { cellMachines(c.id).forEach(r => usedR.add(r)); if (c.crew_id) { usedC.add(c.crew_id); crewPeople(c.crew_id).forEach(u => usedU.add(u)); } cellPeopleOf(c.id).forEach(u => usedU.add(u)); });
+    cs.forEach(c => { cellMachines(c.id).forEach(r => usedR.add(r)); if (c.crew_id) { usedC.add(c.crew_id); crewPeople(c.crew_id).forEach(u => usedU.add(u)); } cellPeopleOf(c.id).forEach(u => usedU.add(u)); const tk = taskOfCell(c); if (tk) taskAssignees(tk).forEach(u => usedU.add(u)); });
     if (hvhOn()) { if (!WH.loaded && !WH.loading) whLoad().then(scheduleRender); WH.bk.filter(b => b.d_from <= dd && b.d_to >= dd).forEach(b => { if (b.resource_id) usedR.add(b.resource_id); if (b.user_id) usedU.add(b.user_id); }); }
+    // en maskine og dens faste fører hører sammen: er den ene i brug, er den anden det også
+    U.res.forEach(r => { if (r.driver_id) { if (usedU.has(r.driver_id)) usedR.add(r.id); else if (usedR.has(r.id)) usedU.add(r.driver_id); } });
     const mach = U.res.filter(r => r.active !== false && !usedR.has(r.id)), crews = U.crews.filter(c => c.active !== false && !usedC.has(c.id));
     const ppl = (S.profiles || []).filter(u => u.active !== false && u.plan_free !== false && u.company_id === S.profile.company_id && u.role !== 'gaest' && !usedU.has(u.id)).sort((a, b) => a.full_name.localeCompare(b.full_name, 'da'));
     const dn = tr('dow', myLang());
