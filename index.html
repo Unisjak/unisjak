@@ -11344,13 +11344,13 @@ function whIdleRate(k, id) {   // kr. pr. ledig hverdag, eller null hvis prisen 
 function whSumData(mode, people, machs) {
     const ds = whDayNow(), mon = fmtDate(addDays(mondayOf(parseDate(whToday())), WH.wk * 7));
     const days = mode === 'week' ? Array.from({ length: 5 }, (_, i) => fmtDate(addDays(parseDate(mon), i))) : [ds];
-    people = (people || whPeople()).filter(p => !p._ext); const allM = machs || whMachines(); machs = allM.filter(m => !whMachExt(m));   // delte maskiner tæller som aktive dage, men ikke i egne ledige dage/kr.
+    people = (people || whPeople()).filter(p => !p._ext); machs = (machs || whMachines()).filter(m => !whMachExt(m));   // andres delte maskiner vises kun til planlægning – aktive/ledige dage og kr. ses kun af ejeren
     const rows = [...people.map(p => ['u', p.id]), ...machs.map(m => ['r', m.id])].map(([k, id]) => {
         const free = days.filter(d => !whAt(k, id, d)), rate = whIdleRate(k, id);
         return { k, id, n: free.length, on: days.length - free.length, first: free[0] || days[0], kr: rate == null ? null : rate * free.length, projs: days.map(d => whAt(k, id, d)).filter(Boolean).map(b => b.project_id) };
     });
     const fr = rows.filter(r => r.n > 0), priced = fr.filter(r => r.kr != null);
-    return { mode, days, rows, onP: rows.filter(r => r.k === 'u' && r.on > 0).length, totP: people.length, onR: rows.filter(r => r.k === 'r' && r.on > 0).length + allM.filter(m => whMachExt(m) && days.some(d => whAt('r', m.id, d))).length, totR: allM.length,
+    return { mode, days, rows, onP: rows.filter(r => r.k === 'u' && r.on > 0).length, totP: people.length, onR: rows.filter(r => r.k === 'r' && r.on > 0).length, totR: machs.length,
         freeDays: fr.reduce((a, r) => a + r.n, 0), total: priced.reduce((a, r) => a + r.kr, 0), missing: fr.filter(r => r.kr == null).length, pricedN: priced.length, show: priceOn() && PQ.loaded };
 }
 function whSummaryHtml(mode, people, machs) {
@@ -11892,7 +11892,7 @@ async function invBuild() {
         if (D.opt.mask && hvhOn()) {
             const r = await sb.from('wh_bookings').select('resource_id,d_from,d_to').eq('project_id', D.project_id).not('resource_id', 'is', null).lte('d_from', D.period_to).gte('d_to', D.period_from).limit(2000); if (r.error) throw r.error;
             const grp = new Map();
-            (r.data || []).forEach(b => { const g = grp.get(b.resource_id) || { rows: [] }; for (let d = parseDate(b.d_from < D.period_from ? D.period_from : b.d_from), e = parseDate(b.d_to > D.period_to ? D.period_to : b.d_to); d <= e; d = addDays(d, 1)) { if (d.getDay() === 0 || d.getDay() === 6) continue; const ds = fmtDate(d); if (!g.rows.some(x => x.d === ds)) g.rows.push({ d: ds, q: 1 }); } grp.set(b.resource_id, g); });
+            (r.data || []).filter(b => { const m = WH.res.find(x => x.id === b.resource_id); return m && !whMachExt(m); }).forEach(b => { const g = grp.get(b.resource_id) || { rows: [] }; for (let d = parseDate(b.d_from < D.period_from ? D.period_from : b.d_from), e = parseDate(b.d_to > D.period_to ? D.period_to : b.d_to); d <= e; d = addDays(d, 1)) { if (d.getDay() === 0 || d.getDay() === 6) continue; const ds = fmtDate(d); if (!g.rows.some(x => x.d === ds)) g.rows.push({ d: ds, q: 1 }); } grp.set(b.resource_id, g); });
             [...grp.entries()].forEach(([id, g]) => { if (!g.rows.length) return; g.rows.sort((a, b) => a.d.localeCompare(b.d)); lines.push({ kind: 'fri', text: 'Maskine: ' + ((WH.res.find(x => x.id === id) || {}).name || 'Maskine'), qty: g.rows.length, unit: 'dage', item_no: '', unit_price: null, line_date: null, detail: { rows: g.rows } }); });
         }
         if (D.opt.mh && hvhOn()) {
