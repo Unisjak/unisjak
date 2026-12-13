@@ -13151,7 +13151,7 @@ function resetUg() {
     Object.assign(U, { ready: false, zones: [], trades: [], crews: [], crewMembers: [], res: [], cells: [], cellRes: [], range: null, week: 0, fTrade: '', onlyConf: false, edit: null, rain: null, field: null, place: null, tpl: null, noFinish: new Set() });
     if (U.ch) { try { sb.removeChannel(U.ch); } catch (e) { /* ignore */ } U.ch = null; }
 }
-const mergedOn = () => { try { return hvhOn() && hasPlan(); } catch (e) { return false; } };
+const mergedOn = () => false;   // Hvem er hvor og Planlægning er to separate moduler igen (Morten foretrækker Hvem er hvor som før);
 function mergeBarHtml(act) {
     if (!mergedOn()) return '';
     const cur = act === 'plan' ? 'plan' : (WH.view === 'map' ? 'map' : WH.view === 'week' ? (WH.wmode === 'skema' ? 'skema' : 'sag') : 'today');
