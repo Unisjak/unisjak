@@ -3251,9 +3251,21 @@ function renderPayroll() {
         `<button data-act="pay-nav" data-dir="-1" aria-label="Forrige lønperiode" class="w-11 h-11 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-300 active:scale-95"><i class="fa-solid fa-chevron-left"></i></button>` +
         `<div class="text-center min-w-0"><p class="text-[10px] font-black uppercase text-gray-400">Lønperiode${cur ? ' · gældende' : ''}</p><p class="font-black text-white text-base">${payLbl(per.start)} – ${payLbl(per.end)} ${per.end.getFullYear()}</p>${cur ? '' : '<button data-act="pay-nav" data-dir="0" class="mt-1 text-[11px] font-bold text-orange-300 underline">Til nu</button>'}</div>` +
         `<button data-act="pay-nav" data-dir="1" aria-label="Næste lønperiode" class="w-11 h-11 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-300 active:scale-95"><i class="fa-solid fa-chevron-right"></i></button></div>` +
-        (mgr ? `<button type="button" data-act="open-payexp" class="w-full mt-3 brand-orange text-white py-3.5 rounded-xl font-black text-sm active:scale-95"><i class="fa-solid fa-file-export mr-1.5"></i>Eksportér løn</button>` : '') +
+        (mgr ? `<button type="button" data-act="open-payexp" class="w-full mt-3 brand-orange text-white py-3.5 rounded-xl font-black text-sm active:scale-95"><i class="fa-solid fa-file-export mr-1.5"></i>Eksportér løn</button>` + remindHtml() : '') +
         `<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 mt-4">${tiles}</div>${table}${chart}</div>`;
     targets.forEach(el => { if (el.innerHTML !== html) el.innerHTML = html; });
+}
+function remindHtml() {
+    const c = S.company || {}, on = c.time_remind !== false, h = c.time_remind_hour == null ? 16 : Number(c.time_remind_hour);
+    return `<div class="mt-3 rounded-xl border border-gray-700 bg-gray-900/60 p-3 flex flex-wrap items-center gap-3"><label class="flex items-center gap-2 text-sm font-bold text-white"><input type="checkbox" class="w-5 h-5 accent-orange-500" ${on ? 'checked' : ''} onchange="saveRemind(this.checked,null)">Påmind om at taste timer</label>` +
+        `<select class="inp !w-auto" ${on ? '' : 'disabled'} aria-label="Klokkeslæt" onchange="saveRemind(null,this.value)">${[12, 13, 14, 15, 16, 17, 18, 19, 20].map(x => `<option value="${x}" ${x === h ? 'selected' : ''}>kl. ${x}:00</option>`).join('')}</select>` +
+        `<span class="text-[11px] text-gray-400 w-full">På hverdage får de, der plejer at taste timer, en notifikation, hvis de ikke har tastet i dag. Fredag minder den også om hele ugen. Kræver, at de har slået notifikationer til.</span></div>`;
+}
+async function saveRemind(on, hour) {
+    const patch = {}; if (on !== null) patch.time_remind = !!on; if (hour !== null) patch.time_remind_hour = Math.max(0, Math.min(23, parseInt(hour, 10) || 16));
+    const { data, error } = await sb.from('companies').update(patch).eq('id', S.profile.company_id).select().single();
+    if (error) return fail(error);
+    S.company = Object.assign({}, S.company, data); renderPayroll(); toast(S.company.time_remind === false ? 'Påmindelsen er slået fra' : 'Påmindelse kl. ' + S.company.time_remind_hour + ':00 på hverdage', 'ok');
 }
 async function savePayday(btn) {
     const inp = btn.closest('[data-payroll]').querySelector('[data-payday]'), v = parseInt(inp.value, 10);
@@ -11813,7 +11825,7 @@ function fkRender() {
     roots.forEach(r => { r.innerHTML = html; });
     try { pqFloat(); } catch (e) { /* ignore */ }
 }
-function fkEnter() { FK.view = (FK.view === 'edit' && !FK.cur) || (FK.view === 'q-edit' && !PQ.cur) ? 'start' : FK.view; if (priceOn()) pqLoad(); if (!KU.loaded) kuLoad().then(fkRender); fkRender(); if (FK.view === 'start') fkSumLoad(); if (!FK.loaded) invLoad(); }
+function fkEnter() { FK.view = (FK.view === 'edit' && !FK.cur) || (FK.view === 'q-edit' && !PQ.cur) ? 'start' : FK.view; if (priceOn()) pqLoad(); if (priceOn()) ovLoad(); if (!KU.loaded) kuLoad().then(fkRender); fkRender(); if (FK.view === 'start') fkSumLoad(); if (!FK.loaded) invLoad(); }
 const fkToday = () => fmtDate(new Date());
 /* "Til fakturering": hvad er registreret på hver sag siden sidste eksporterede kladde */
 async function fkSumLoad() {
@@ -11838,7 +11850,7 @@ function fkStartHtml() {
         return `<div class="bg-card border border-card rounded-xl p-3"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="font-black text-white text-sm truncate">${esc(projLabel(p))}</p><p class="text-[11px] text-gray-400 truncate">${esc(c ? c.name : 'Ingen kunde på ' + placeW())} · ${dkFull(g.from)}–${dkFull(g.to)}${g.last ? ' · efter ' + dkFull(g.last) : ''}</p><p class="text-xs text-gray-200 mt-1"><b>${esc(hFmt(g.h))} t</b>${g.mat ? ' · ' + g.mat + ' materialelinjer' : ''}</p></div><button type="button" data-act="inv-from" data-pid="${esc(g.pid)}" class="shrink-0 brand-orange text-white px-3 py-2.5 rounded-xl text-xs font-black">Lav kladde</button></div></div>`; }).join('');
     const ex = FK.ex, d = new Date();
     if (!ex.from) { ex.from = fmtDate(new Date(d.getFullYear(), d.getMonth() - 1, 1)); ex.to = fmtDate(new Date(d.getFullYear(), d.getMonth(), 0)); }
-    return `<div class="space-y-4"><div class="flex items-center justify-between gap-2"><h3 class="font-black text-xl text-white">Fakturering</h3><button type="button" data-act="inv-list" class="bg-gray-800 border border-gray-700 text-gray-100 px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid fa-file-invoice mr-1.5"></i>Kladder (${FK.list.length})</button></div>` + (priceOn() ? pqOverviewHtml() : '') +
+    return `<div class="space-y-4"><div class="flex items-center justify-between gap-2"><h3 class="font-black text-xl text-white">Fakturering</h3><button type="button" data-act="inv-list" class="bg-gray-800 border border-gray-700 text-gray-100 px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid fa-file-invoice mr-1.5"></i>Kladder (${FK.list.length})</button></div>` + (priceOn() ? ovMiniHtml() : '') + (priceOn() ? pqOverviewHtml() : '') +
         `<div class="space-y-2"><div class="flex items-center justify-between"><p class="lbl !mb-0 text-orange-300">Klar til fakturering</p><button type="button" data-act="inv-new" class="text-sky-300 text-xs font-black">+ Tom kladde</button></div><p class="text-[11px] text-gray-400">Timer og materialer, der ikke er med i en eksporteret kladde endnu (seneste 13 mdr.).</p>` +
         (FK.msg ? `<p class="text-xs text-red-300">${esc(FK.msg)}</p>` : '') + (FK.sum == null ? '<p class="text-sm text-gray-400 py-4 text-center">Henter…</p>' : rows || `<p class="text-sm text-gray-400 py-6 text-center">Alt er faktureret. Der er ingen nye timer eller materialer.</p>`) + `</div>` +
         `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><p class="lbl !mb-0 text-orange-300">Timer til løn og fakturering</p><p class="text-[11px] text-gray-400">Alle registrerede timer i perioden som fil til Excel eller lønsystem.</p><div class="grid grid-cols-2 gap-2"><div><label class="lbl">Fra</label><input type="date" class="inp" value="${esc(ex.from)}" onchange="FK.ex.from=this.value"></div><div><label class="lbl">Til</label><input type="date" class="inp" value="${esc(ex.to)}" onchange="FK.ex.to=this.value"></div></div><button type="button" data-act="fk-hours" class="w-full bg-emerald-700 text-white py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-file-csv mr-1.5"></i>Hent timer (CSV)</button></div></div>`;
@@ -12219,7 +12231,7 @@ async function ovLoad(force) {
     if (OV.loaded && OV.key === key && !force) return;
     OV.loading = true; OV.err = ''; fkRender();
     try {
-        if (!PQ.loaded) await pqLoad(true);
+        for (let i = 0; i < 40 && !PQ.loaded; i++) { if (!PQ.loading) await pqLoad(true); else await new Promise(r => setTimeout(r, 250)); }
         const [te, mh] = await Promise.all([
             sb.from('time_entries').select('user_id,project_id,work_date,hours').gte('work_date', from).lte('work_date', to).limit(30000),
             sb.from('machine_hours').select('resource_id,project_id,work_date,hours').gte('work_date', from).lte('work_date', to).limit(30000)]);
@@ -12266,6 +12278,15 @@ function ovRowHtml(r) {
     const num = (l, v, c) => `<div class="text-right min-w-0"><p class="text-[10px] text-gray-400">${l}</p><p class="text-sm font-black ${c || 'text-white'} whitespace-nowrap">${v == null ? '–' : pqKr0(v)}</p></div>`;
     return `<div class="bg-card border border-card rounded-2xl p-3"><div class="flex items-start justify-between gap-3"><div class="min-w-0 flex-1"><p class="font-black text-white text-sm truncate"><i class="fa-solid ${r.k === 'u' ? 'fa-hard-hat' : r.k === 'r' ? 'fa-trowel-bricks' : 'fa-folder-open'} text-gray-500 mr-1.5"></i>${esc(r.name)}</p>${r.sub ? `<p class="text-[11px] text-gray-400 truncate">${esc(r.sub)}</p>` : ''}${r.missing ? `<p class="text-[11px] text-amber-300 font-bold mt-0.5"><i class="fa-solid fa-triangle-exclamation mr-1"></i>${esc(r.missing)}</p>` : ''}${r.calc ? `<p class="text-[10px] text-gray-500">Salgspris beregnet ud fra avance (${pqKr0(r.rate)} kr./t)</p>` : ''}</div>` +
         `<div class="grid grid-cols-3 gap-3 shrink-0">${num('Omsætning', r.rev)}${num('Omkostning', r.cost)}${num('Overskud', margin, col)}</div></div>${bar}</div>`;
+}
+function ovMiniHtml() {
+    const per = (OV_PER.find(x => x[0] === OV.per) || OV_PER[1])[1];
+    const box = inner => `<button type="button" data-act="ov-open" class="w-full text-left bg-sky-950/50 border border-sky-700/60 rounded-2xl p-3.5 space-y-2.5">${inner}</button>`;
+    if (!OV.loaded) return box(`<div class="flex items-center justify-between gap-2"><p class="font-black text-white text-sm"><i class="fa-solid fa-chart-line text-sky-300 mr-1.5"></i>Overblik: omsætning og overskud</p><i class="fa-solid fa-chevron-right text-sky-300"></i></div><p class="text-xs text-gray-400">${OV.err ? 'Kunne ikke hentes. Tryk for at prøve igen.' : 'Henter tal…'}</p>`);
+    const T = ovCalc().t, m = T.rev - T.cost, util = T.cap ? T.hours / T.cap * 100 : 0;
+    const n = (l, v, c) => `<div><p class="text-[10px] text-gray-400 font-bold">${l}</p><p class="text-base font-black ${c || 'text-white'} whitespace-nowrap">${pqKr0(v)} kr.</p></div>`;
+    return box(`<div class="flex items-center justify-between gap-2"><p class="font-black text-white text-sm"><i class="fa-solid fa-chart-line text-sky-300 mr-1.5"></i>Overblik · ${esc(per.toLowerCase())}</p><span class="text-xs text-sky-300 font-bold">Se alle tal <i class="fa-solid fa-chevron-right ml-1"></i></span></div>` +
+        `<div class="grid grid-cols-3 gap-2">${n('Omsætning', T.rev)}${n('Omkostning', T.cost)}${n('Overskud', m, m < 0 ? 'text-red-300' : 'text-emerald-300')}</div><p class="text-[11px] text-gray-400">${util.toFixed(0)} % af arbejdstiden er udfyldt · fordelt på folk, maskiner og sager</p>`);
 }
 function ovHtml() {
     const back = `<button type="button" data-act="ov-leave" class="text-sky-300 text-sm font-bold px-1"><i class="fa-solid fa-chevron-left mr-1"></i>Fakturering</button>`;
