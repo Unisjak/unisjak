@@ -5192,6 +5192,7 @@ function empModalHtml(id) {
         h += mgrRole ? `<p class="text-xs text-gray-400 bg-gray-900 border border-gray-800 rounded-xl p-3"><i class="fa-solid fa-chart-gantt text-orange-500 mr-1.5"></i>Admin har altid adgang til Planlægning.</p>`
             : (('perm_plan' in p) ? `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl p-3.5 cursor-pointer"><span class="min-w-0"><span class="block font-black text-sm text-white"><i class="fa-solid fa-chart-gantt text-orange-500 mr-1.5"></i>Må se Planlægning</span><span class="block text-[11px] text-gray-400">Som standard kun for admin</span></span><input type="checkbox" data-chg="emp-perm-plan" data-user="${p.id}" ${p.perm_plan ? 'checked' : ''} class="w-7 h-7 accent-orange-500 shrink-0"></label>` : `<p class="text-xs text-amber-300 font-bold">Kør den nyeste unisjak_pro.sql for at styre adgang til Planlægning.</p>`);
     }
+    if ((hvhOn() || hasPlan()) && ('plan_free' in p)) h += `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl p-3.5 cursor-pointer"><span class="min-w-0"><span class="block font-black text-sm text-white"><i class="fa-solid fa-user-clock text-orange-500 mr-1.5"></i>Vis som ledig i planlægningen</span><span class="block text-[11px] text-gray-400">Fjern fluebenet for fx kontor og formænd, så de ikke står på listen Ledige og ikke tælles som ledige dage</span></span><input type="checkbox" data-chg="emp-plan-free" data-user="${p.id}" class="w-6 h-6 accent-orange-500" ${p.plan_free !== false ? 'checked' : ''}></label>`;
     if (hasKs() && modOn('map') && !mgrRole && ('perm_map' in p)) h += `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl p-3.5 cursor-pointer"><span class="min-w-0"><span class="block font-black text-sm text-white"><i class="fa-solid fa-map text-orange-500 mr-1.5"></i>Må se Byggepladskort</span><span class="block text-[11px] text-gray-400">Som standard slået til</span></span><input type="checkbox" data-chg="emp-perm-map" data-user="${p.id}" class="w-6 h-6 accent-orange-500" ${p.perm_map !== false ? 'checked' : ''}></label>`;
     }
     if (admin && !g && industry() === 'haandvaerk') {
@@ -5275,6 +5276,11 @@ async function setFeature(id, k, on, approved) {
     if (!r.error) r = await sb.from('profiles').select('*').eq('id', id).single();
     if (r.error) { fail(r.error); return renderEmpModal(true); }
     mergeRow(S.profiles, r.data); toast((on ? 'Giver adgang til ' : 'Fjerner adgang til ') + (FEATS.find(x => x[0] === k) || [])[1] + '.', 'ok'); renderEmpModal(true);
+}
+async function setPlanFree(id, on) {
+    const r = await sb.from('profiles').update({ plan_free: !!on }).eq('id', id).select().single();
+    if (r.error) { fail(r.error); return renderEmpModal(true); }
+    mergeRow(S.profiles, r.data); toast(on ? 'Vises som ledig i planlægningen.' : 'Vises ikke som ledig.', 'ok'); renderEmpModal(true); try { scheduleRender(); whRender(); } catch (e) { /* ignore */ }
 }
 async function setPermMap(id, on) {
     const r = await sb.from('profiles').update({ perm_map: !!on }).eq('id', id).select().single();
@@ -15548,6 +15554,7 @@ async function handleChg(act, el) {
         case 'staff-lang': return setStaffLang(el.dataset.user, el.value);
         case 'emp-feat': return setFeature(el.dataset.user, el.dataset.k, el.checked);
         case 'emp-perm-map': return setPermMap(el.dataset.user, el.checked);
+        case 'emp-plan-free': return setPlanFree(el.dataset.user, el.checked);
         case 'emp-perm-plan': return setPermPlan(el.dataset.user, el.checked);
         case 'set-eno': return setEmpNo(el.dataset.user, el.value);
         case 'ex-pick': return exPickToggle(el.dataset.id, el.checked);
