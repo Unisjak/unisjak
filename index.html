@@ -4528,7 +4528,7 @@ async function saAdminMailSave(cid) {
     if (!j.ok) return toast('E-mailen kunne ikke skiftes.', 'info');
     saAudit('admin-e-mail skiftet', cid, { email: v }); uiClose(); toast('E-mailen er skiftet til ' + v + '.', 'ok');
 }
-async function saEnter(cid, name) {   // gå ind som kundens admin uden kode og uden din egen mail (kun superadmin, noteres i loggen)
+async function saEnterAs(cid, name) {   // gå ind som kundens admin uden kode og uden din egen mail (kun superadmin, noteres i loggen)
     toast('Laver adgang…', 'info');
     const tok = (await sb.auth.getSession()).data.session.access_token;
     let j = {}, st = 0; try { const r = await fetch('/.netlify/functions/sa-enter-company', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ company_id: cid }) }); st = r.status; j = await r.json(); } catch (e) { /* */ }
@@ -5089,7 +5089,7 @@ async function saAct(act, el) {
         case 'sa-access': { const a = S.sa.list.find(x => x.id === S.sa.sel); if (a && a.company_id) return saAccess(a.company_id, a.name); return; }
         case 'sa-access-go': return saAccessGo();
         case 'sa-access-copy': { const t = $('sa-acc-text'); try { await navigator.clipboard.writeText(t.value); toast('Teksten er kopieret.', 'ok'); } catch (e) { t.select(); toast('Markér og kopiér teksten.', 'info'); } return; }
-        case 'sa-enter': { const a = S.sa.list.find(x => x.id === S.sa.sel); if (a && a.company_id) return saEnter(a.company_id, a.name); return; }
+        case 'sa-enter': { const a = S.sa.list.find(x => x.id === S.sa.sel); if (a && a.company_id) return saEnterAs(a.company_id, a.name); return; }
         case 'sa-invlink': { const a = S.sa.list.find(x => x.id === S.sa.sel); if (a && a.company_id) return saInvLink(a.company_id, a.name, ''); return; }
         case 'sa-save': return saSave();
         case 'sa-del-company': return saDeleteCompany();
