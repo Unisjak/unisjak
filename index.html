@@ -13320,7 +13320,7 @@ function ugBoardHtml() {
         h += `<div class="bg-card border border-card rounded-2xl p-3"><div class="text-[10px] uppercase font-bold text-gray-400 mb-1.5">Strækning · ${esc(tr('today'))}</div><div class="flex gap-0.5 h-9">` +
             kmZones.map(z => {
                 const w = Math.max(6, (Number(z.km_to) - Number(z.km_from)) / tot * 100), cs = cellsOn(pid, todayS).filter(c => c.zone_id === z.id && c.status !== 'stoppet');
-                const bg = cs.length ? cs.map((c, i) => `${safeColor((tradeOf(c.trade_id) || {}).color)} ${i * 100 / cs.length}% ${(i + 1) * 100 / cs.length}%`).join(',') : '#44403c 0 100%';
+                const bg = cs.length ? cs.map((c, i) => `${safeColor((tradeOf(c.trade_id) || {}).color)} ${i * 100 / cs.length}% ${(i + 1) * 100 / cs.length}%`).join(',') : '#d6d3d1 0 100%';
                 return `<div class="relative rounded-md overflow-hidden flex items-end" style="width:${w}%;background:linear-gradient(90deg,${bg})" title="${esc(z.name)}"><span class="text-[9px] font-black text-white px-1 bg-black/45 w-full truncate">${esc(z.name)}</span></div>`;
             }).join('') + `</div><div class="flex justify-between text-[10px] text-gray-500 mt-1"><span>km ${esc(kmZones[0].km_from)}</span><span>km ${esc(kmZones[kmZones.length - 1].km_to)}</span></div></div>`;
     }
@@ -13799,7 +13799,7 @@ function renderUgPlace() {
     h += `<div><label class="lbl">Etape</label><div class="flex flex-wrap gap-2">` + zones.map(z => `<button type="button" data-act="pl-zone" data-id="${z.id}" class="chip ${P.zone === z.id ? 'chip-on' : ''}">${esc(z.name)}</button>`).join('') + `</div></div>`;
     h += `<div><label class="lbl">Fag</label><div class="grid grid-cols-2 gap-2">` + trades.map(x => {
         const on = P.trade === x.id, col = safeColor(x.color);
-        return `<button type="button" data-act="pl-trade" data-id="${x.id}" class="rounded-xl px-3 py-3 text-left text-sm font-black text-white" style="background:${on ? col + '66' : '#292524'};border:2px solid ${on ? col : '#57534e'}">${esc(x.icon || '')} ${esc(tradeName(x, lang))}</button>`;
+        return `<button type="button" data-act="pl-trade" data-id="${x.id}" class="rounded-xl px-3 py-3 text-left text-sm font-black" style="background:${on ? col + '40' : '#fff'};border:2px solid ${on ? col : col + '66'};color:#12233F">${esc(x.icon || '')} ${esc(tradeName(x, lang))}</button>`;
     }).join('') + `</div>${trades.length ? '' : '<p class="text-xs text-gray-400">Opret fag under Planlægning › Etaper, fag & sjak.</p>'}</div>`;
     h += `<div><div class="flex items-center justify-between mb-1.5"><label class="lbl !mb-0">Dage</label><div class="flex items-center gap-1"><button type="button" data-act="pl-week" data-dir="-1" class="w-10 h-10 rounded-lg bg-gray-800 text-gray-200" aria-label="Forrige uge"><i class="fa-solid fa-chevron-left"></i></button>` +
         `<span class="text-xs font-black text-white w-16 text-center">${esc(tr('week', lang))} ${isoWeek(mon).week}</span><button type="button" data-act="pl-week" data-dir="1" class="w-10 h-10 rounded-lg bg-gray-800 text-gray-200" aria-label="Næste uge"><i class="fa-solid fa-chevron-right"></i></button></div></div>` +
@@ -13869,7 +13869,7 @@ function renderUgCell() {
     const trades = U.trades.filter(t => t.active !== false).sort((a, b) => a.sort - b.sort);
     let h = `<div><label class="lbl">Fag${e.id ? '' : ' (vælg et eller flere)'}</label><div class="grid grid-cols-2 gap-2">` + trades.map(t => {
         const on = e.trades.indexOf(t.id) >= 0, col = safeColor(t.color);
-        return `<button type="button" data-act="ug-pick-trade" data-id="${t.id}" class="rounded-xl px-3 py-3 text-left text-sm font-black text-white" style="background:${on ? col + '66' : '#292524'};border:2px solid ${on ? col : '#57534e'}">${esc(t.icon || '')} ${esc(tradeName(t, lang))}</button>`;
+        return `<button type="button" data-act="ug-pick-trade" data-id="${t.id}" class="rounded-xl px-3 py-3 text-left text-sm font-black" style="background:${on ? col + '40' : '#fff'};border:2px solid ${on ? col : col + '66'};color:#12233F">${esc(t.icon || '')} ${esc(tradeName(t, lang))}</button>`;
     }).join('') + `</div></div>`;
     { const zl = U.zones.filter(x => x.project_id === (z && z.project_id) && x.active !== false).sort((a, b) => a.sort - b.sort), mon0 = mondayOf(parseDate(e.date)), dn = tr('dow', lang);
       const dl = Array.from({ length: 14 }, (_, k) => addDays(mon0, k)).filter((d, k) => (k % 7) < 5 || fmtDate(d) === e.date);
