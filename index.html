@@ -13194,6 +13194,7 @@ function ugDockHtml(dl, todayS) {
     const cs = U.cells.filter(c => c.work_date === dd && c.status !== 'stoppet');
     const usedR = new Set(), usedC = new Set();
     cs.forEach(c => { cellMachines(c.id).forEach(r => usedR.add(r)); if (c.crew_id) usedC.add(c.crew_id); });
+    if (hvhOn()) { if (!WH.loaded && !WH.loading) whLoad().then(scheduleRender); WH.bk.filter(b => b.resource_id && b.d_from <= dd && b.d_to >= dd).forEach(b => usedR.add(b.resource_id)); }
     const mach = U.res.filter(r => r.active !== false && !usedR.has(r.id)), crews = U.crews.filter(c => c.active !== false && !usedC.has(c.id));
     const dn = tr('dow', myLang());
     const chip = (k, id, ic, nm, sub) => `<div draggable="true" data-ug-src="${k}:${id}" class="shrink-0 cursor-grab select-none flex items-center gap-1.5 bg-gray-800 border border-gray-600 text-gray-100 rounded-xl px-3 h-11 text-xs font-bold"><span>${ic}</span><span class="truncate max-w-[140px]">${esc(nm)}</span>${sub ? `<span class="text-[10px] text-gray-400 font-semibold">${esc(sub)}</span>` : ''}</div>`;
@@ -13201,6 +13202,7 @@ function ugDockHtml(dl, todayS) {
         dl.map(d => { const dt = parseDate(d); return `<button data-act="ug-dockday" data-date="${d}" class="chip ${d === dd ? 'chip-on' : ''}">${esc(dn[(dt.getDay() + 6) % 7])} ${dkDate(dt)}</button>`; }).join('') + `</div>` +
         `<div class="flex gap-2 overflow-x-auto pb-1">` + (crews.map(c => chip('crew', c.id, '👷', c.name, c.headcount ? '×' + c.headcount : '')).join('') +
         mach.map(r => chip('res', r.id, '🚜', r.name, r.driver_id ? firstName(userName(r.driver_id)) : '')).join('') || '<div class="text-xs text-gray-400 py-2">Alle sjak og maskiner er i brug denne dag.</div>') + `</div>` +
+        (hvhOn() ? `<div class="text-[10px] text-sky-300">Maskiner, der står på en sag i Hvem er hvor, vises ikke som ledige.</div>` : '') +
         `<div class="text-[10px] text-gray-500">Træk et sjak eller en maskine op på en blok. Træk en blok til en anden dag eller etape (hold Alt nede for at kopiere).</div></div>`;
 }
 function ugDndInit() {
@@ -13695,6 +13697,8 @@ function renderUgCell() {
         if (mc && mc.map_id) h += `<button type="button" data-act="ug-onmap" class="w-full bg-sky-900/60 border border-sky-700 text-sky-100 py-3 rounded-xl text-sm font-black"><i class="fa-solid fa-map mr-1.5"></i>Se på kortet${mc.map_len ? ' (' + Math.round(mc.map_len) + ' m)' : ''}</button>`;
         h += `<div class="grid grid-cols-2 gap-2">` +
             `<button type="button" data-act="ug-fill" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-xs font-bold">Kopiér til resten af ugen</button>` +
+            `<button type="button" data-act="ug-repeat" data-until="open" class="col-span-2 bg-sky-900/60 border border-sky-700 text-sky-100 py-3 rounded-xl text-xs font-black">Gentag hver hverdag – indtil videre (3 mdr. frem)</button>` +
+            `<div class="col-span-2 flex gap-2"><input type="date" data-uf="repuntil" class="inp flex-1" min="${esc(e.date)}"><button type="button" data-act="ug-repeat" data-until="date" class="bg-gray-800 border border-gray-700 text-gray-100 px-3 rounded-xl text-xs font-bold">Gentag til dato</button></div>` +
             `<button type="button" data-act="ug-shift1" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl text-xs font-bold">Skub 1 dag (etapen, herfra)</button>` +
             (e.status === 'stoppet' ? `<button type="button" data-act="ug-restart" class="bg-emerald-900/60 border border-emerald-700 text-emerald-200 py-3 rounded-xl text-xs font-bold">Genstart</button>` : `<button type="button" data-act="ug-stopopen" class="bg-red-950/60 border border-red-800 text-red-300 py-3 rounded-xl text-xs font-bold">Stop i dag</button>`) +
             `<button type="button" data-act="ug-del" class="bg-gray-900 border border-gray-700 text-red-400 py-3 rounded-xl text-xs font-bold"><i class="fa-solid fa-trash mr-1"></i>Slet</button></div>`;
@@ -13808,6 +13812,28 @@ async function ugSetRes(cellId, ids) {
     for (const x of del) { const r = await sb.from('plan_cell_resources').delete().eq('cell_id', cellId).eq('resource_id', x); if (r.error) throw r.error; U.cellRes = U.cellRes.filter(y => !(y.cell_id === cellId && y.resource_id === x)); }
 }
 async function ugFill() { const e = U.edit; if (!e || !e.id) return; try { const n = await ugRpc('plan_fill_week', { p_cell: e.id }); toast(n + ' dage udfyldt resten af ugen', 'ok'); closeModal('modal-ucell'); } catch (er) { fail(er); } }
+async function ugRepeat(mode) {
+    const e = U.edit; if (!e || !e.id || U.busy) return; const c = U.cells.find(x => x.id === e.id); if (!c) return;
+    let until;
+    if (mode === 'open') until = addDays(parseDate(c.work_date), 91);
+    else { const inp = document.querySelector('[data-uf="repuntil"]'); if (!inp || !inp.value) return toast('Vælg en slutdato først.', 'info'); until = parseDate(inp.value); if (until > addDays(parseDate(c.work_date), 366)) return toast('Højst 1 år ad gangen.', 'info'); }
+    const rows = [];
+    for (let d = addDays(parseDate(c.work_date), 1); d <= until; d = addDays(d, 1)) {
+        const dow = d.getDay(); if (dow === 0 || dow === 6) continue; const ds = fmtDate(d);
+        if (U.cells.some(x => x.zone_id === c.zone_id && x.work_date === ds && x.trade_id === c.trade_id)) continue;
+        rows.push({ company_id: c.company_id, project_id: c.project_id, zone_id: c.zone_id, work_date: ds, trade_id: c.trade_id, crew_id: c.crew_id, headcount: c.headcount, note: c.note, created_by: myId() });
+    }
+    if (!rows.length) return toast('Ingen nye dage at udfylde.', 'info');
+    U.busy = true;
+    try {
+        const r = await sb.from('plan_cells').insert(rows).select(); if (r.error) throw r.error;
+        const res = cellMachines(c.id);
+        r.data.forEach(x => mergeRow(U.cells, x));
+        if (res.length) { const q = await sb.from('plan_cell_resources').insert(r.data.flatMap(x => res.map(id => ({ cell_id: x.id, resource_id: id, company_id: c.company_id })))).select(); if (q.error) throw q.error; q.data.forEach(x => mergeRow(U.cellRes, x)); }
+        toast(rows.length + ' hverdage lagt på planen', 'ok'); closeModal('modal-ucell'); U.edit = null;
+    } catch (er) { fail(er); }
+    U.busy = false; scheduleRender();
+}
 async function ugShift1() {
     const e = U.edit; if (!e || !e.id) return; const z = zoneOf(e.zone);
     if (!confirm('Skub alt på ' + (z ? z.name : 'etapen') + ' fra ' + dkDate(parseDate(e.date)) + ' og frem 1 hverdag?')) return;
@@ -15034,6 +15060,7 @@ async function handleAct(act, el) {
         case 'ug-pick-res': { ugSync(); const e = U.edit, i = e.res.indexOf(d.id); if (i >= 0) e.res.splice(i, 1); else e.res.push(d.id); return renderUgCell(); }
         case 'ug-save': return ugSave();
         case 'ug-fill': return ugFill();
+        case 'ug-repeat': return ugRepeat(d.until);
         case 'ug-onmap': return ugShowOnMap();
         case 'ug-shift1': return ugShift1();
         case 'ug-stopopen': { ugSync(); U.edit.stopOpen = true; return renderUgCell(); }
