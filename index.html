@@ -4531,8 +4531,8 @@ async function saAdminMailSave(cid) {
 async function saEnter(cid, name) {   // gå ind som kundens admin uden kode og uden din egen mail (kun superadmin, noteres i loggen)
     toast('Laver adgang…', 'info');
     const tok = (await sb.auth.getSession()).data.session.access_token;
-    let j = {}; try { const r = await fetch('/.netlify/functions/sa-enter-company', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ company_id: cid }) }); j = await r.json(); } catch (e) { /* */ }
-    if (!j.ok || !j.link) return toast(j.error === 'noadmin' ? 'Kunden har ingen admin at gå ind som.' : j.error === 'accept' ? 'Admin kunne ikke aktiveres. Prøv "Opsætningslink" i stedet.' : 'Adgangen kunne ikke laves. Prøv igen.', 'info');
+    let j = {}, st = 0; try { const r = await fetch('/.netlify/functions/sa-enter-company', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ company_id: cid }) }); st = r.status; j = await r.json(); } catch (e) { /* */ }
+    if (!j.ok || !j.link) return toast(j.error === 'noadmin' ? 'Kunden har ingen admin at gå ind som.' : j.error === 'accept' ? 'Admin kunne ikke aktiveres. Prøv "Opsætningslink" i stedet.' : 'Adgangen kunne ikke laves (' + st + (j.error ? ' ' + j.error : '') + (j.step ? ' ' + j.step : '') + '). Send mig koden.', 'info');
     saAudit('gik ind som kundens admin', name || cid, { login: saShowLogin(j.login), oprettet: !!j.created });
     uiModal('Gå ind – ' + (name || 'kunden'), `<p class="text-sm text-gray-300">Du går ind som <b>${esc(j.name || 'kundens admin')}</b> (${esc(saShowLogin(j.login))}). Adgangskoden ændres ikke, og der sendes intet til kunden.</p>` +
         `<p class="text-sm font-bold text-amber-300">Åbn linket i et privat vindue (Ctrl+Shift+N). Åbner du det her, bliver du logget ud af superadmin.</p>` +

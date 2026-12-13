@@ -27,7 +27,7 @@ export default async (req) => {
     if (!adm) return json({ error: 'noadmin' }, 404);
     let email = '', created = false;
     if (!adm.is_draft) {
-      const g = await fetch(`${a.base}/auth/v1/admin/users/${adm.id}`, { headers: SV }); if (!g.ok) return json({ error: 'upstream' }, 502);
+      const g = await fetch(`${a.base}/auth/v1/admin/users/${adm.id}`, { headers: SV }); if (!g.ok) return json({ error: 'upstream', step: 'getuser' }, 502);
       email = String((await g.json())?.email || '').toLowerCase();
     } else {
       // admin er kun oprettet som kladde med en åben invitation: aktivér den med invitationens e-mail
@@ -38,15 +38,15 @@ export default async (req) => {
       const c = await fetch(`${a.base}/auth/v1/admin/users`, { method: 'POST', headers: SV, body: JSON.stringify({ email, password: pw, email_confirm: true }) });
       if (c.ok) uid = (await c.json())?.id || '';
       else if (c.status === 422 || c.status === 409) { const m = await magic(email); uid = m?.id || ''; if (uid) { const p = await fetch(`${a.base}/auth/v1/admin/users/${uid}`, { method: 'PUT', headers: SV, body: JSON.stringify({ password: pw, email_confirm: true }) }); if (!p.ok) uid = ''; } }
-      if (!uid) return json({ error: 'upstream' }, 502);
+      if (!uid) return json({ error: 'upstream', step: 'createuser ' + c.status }, 502);
       const t = await fetch(`${a.base}/auth/v1/token?grant_type=password`, { method: 'POST', headers: { apikey: env.SUPABASE_ANON_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: pw }) });
-      const tok = t.ok ? (await t.json())?.access_token : ''; if (!tok) return json({ error: 'upstream' }, 502);
+      const tok = t.ok ? (await t.json())?.access_token : ''; if (!tok) return json({ error: 'upstream', step: 'signin ' + t.status }, 502);
       const acc = await fetch(`${a.base}/rest/v1/rpc/accept_invitation`, { method: 'POST', headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: '{}' });
       if (!acc.ok) { console.error('sa-enter accept', acc.status); return json({ error: 'accept' }, 409); }
       created = true;
     }
     if (!email) return json({ error: 'upstream' }, 502);
-    const m = await magic(email); if (!m) return json({ error: 'upstream' }, 502);
+    const m = await magic(email); if (!m) return json({ error: 'upstream', step: 'link' }, 502);
     return json({ ok: true, link: m.link, login: email, name: adm.full_name || '', created });
   } catch (e) { console.error('sa-enter-company', e?.name || e); return json({ error: 'upstream' }, 502); }
 };
