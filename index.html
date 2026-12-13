@@ -11200,7 +11200,11 @@ const whShort = ds => whDName(ds, { weekday: 'short', day: 'numeric', month: 'sh
 function whFriday(ds) { const d = parseDate(ds), dow = (d.getDay() + 6) % 7; return dow <= 4 ? fmtDate(addDays(d, 4 - dow)) : ds; }
 const whMonOf = ds => fmtDate(mondayOf(parseDate(ds)));
 const whRes = id => WH.res.find(r => r.id === id);
-const whPeople = () => (S.profiles || []).filter(p => p.company_id === S.profile.company_id && p.active !== false && !p.is_draft && !['gaest', 'loen'].includes(p.role)).sort((a, b) => String(a.full_name).localeCompare(String(b.full_name), 'da'));
+const whExtPeople = () => {   // folk fra underentreprenører, der er koblet på mine sager (vises med virksomhedens navn)
+    const myc = S.profile.company_id, ok = new Set((S.sharedCos || []).filter(c => c.status === 'active' && c.owner_company_id === myc && c.company_id !== myc).map(c => c.project_id + '|' + c.company_id)), ids = new Set((S.sharedParts || []).filter(x => ok.has(x.project_id + '|' + x.company_id)).map(x => x.user_id));
+    return (S.extProfiles || []).filter(p => ids.has(p.id) && p.active !== false && !p.is_draft && !['gaest', 'loen'].includes(p.role)).map(p => Object.assign({}, p, { _ext: true, title: ((S.sharedList || []).find(x => x.role === 'owner' && x.other_company_id === p.company_id) || {}).owner_name || 'Underentreprenør' }));
+};
+const whPeople = () => [...(S.profiles || []).filter(p => p.company_id === S.profile.company_id && p.active !== false && !p.is_draft && !['gaest', 'loen'].includes(p.role)), ...whExtPeople()].sort((a, b) => String(a.full_name).localeCompare(String(b.full_name), 'da'));
 const whMachines = () => WH.res.filter(r => r.active !== false).sort((a, b) => String(a.name).localeCompare(String(b.name), 'da'));
 const whProjects = () => (S.projects || []).filter(p => p.company_id === S.profile.company_id && p.status !== 'afsluttet' && p.kind !== 'projekt').sort((a, b) => String(a.name).localeCompare(String(b.name), 'da'));
 const whCustOf = p => WH.cust.find(c => c.id === (p && p.customer_id));
@@ -11314,7 +11318,7 @@ function whIdleRate(k, id) {   // kr. pr. ledig hverdag, eller null hvis prisen 
 function whSumData(mode, people, machs) {
     const ds = whDayNow(), mon = fmtDate(addDays(mondayOf(parseDate(whToday())), WH.wk * 7));
     const days = mode === 'week' ? Array.from({ length: 5 }, (_, i) => fmtDate(addDays(parseDate(mon), i))) : [ds];
-    people = people || whPeople(); machs = machs || whMachines();
+    people = (people || whPeople()).filter(p => !p._ext); machs = machs || whMachines();   // underentreprenørers folk tæller ikke med i egne ledige dage/kr.
     const rows = [...people.map(p => ['u', p.id]), ...machs.map(m => ['r', m.id])].map(([k, id]) => {
         const free = days.filter(d => !whAt(k, id, d)), rate = whIdleRate(k, id);
         return { k, id, n: free.length, on: days.length - free.length, first: free[0] || days[0], kr: rate == null ? null : rate * free.length, projs: days.map(d => whAt(k, id, d)).filter(Boolean).map(b => b.project_id) };
@@ -11445,7 +11449,7 @@ function whWeekHtml() {
     const sec = t => `<tr><td colspan="8" class="pt-3 pb-1 px-2 text-[11px] font-black text-orange-300">${t}</td></tr>`;
     const body = (people.length ? sec('Folk') + people.map(p => row('u', p.id, p.full_name, p.title || '')).join('') : '') + (machs.length ? sec('Maskiner') + machs.map(m => row('r', m.id, m.name, m.driver_id ? userName(m.driver_id) : '')).join('') : '');
     const free = [];
-    [...people.map(p => ['u', p.id]), ...machs.map(m => ['r', m.id])].forEach(([k, id]) => { const n = days.slice(0, 5).filter(d => !whAt(k, id, d)).length; if (n) free.push([k, id, n]); });
+    [...people.filter(p => !p._ext).map(p => ['u', p.id]), ...machs.map(m => ['r', m.id])].forEach(([k, id]) => { const n = days.slice(0, 5).filter(d => !whAt(k, id, d)).length; if (n) free.push([k, id, n]); });
     const nav = `<div class="flex items-center gap-2"><button type="button" data-act="wh-wk" data-n="-1" class="w-12 h-12 rounded-xl bg-gray-800 border border-gray-700 text-white"><i class="fa-solid fa-chevron-left"></i></button><button type="button" data-act="wh-wk" data-n="0" class="flex-1 h-12 rounded-xl bg-gray-800 border border-gray-700 text-white font-black text-sm">Uge ${whWeekNo(parseDate(mon))} · ${whShort(mon)} – ${whShort(days[6])}</button><button type="button" data-act="wh-wk" data-n="1" class="w-12 h-12 rounded-xl bg-gray-800 border border-gray-700 text-white"><i class="fa-solid fa-chevron-right"></i></button></div>`;
     const used = WH.cust.filter(c => (S.projects || []).some(p => p.customer_id === c.id));
     const flt = used.length ? `<select class="inp" onchange="WH.filter=this.value;whRender()"><option value="">Alle kunder</option>${used.map(c => `<option value="${esc(c.id)}" ${c.id === WH.filter ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : '';
@@ -11682,7 +11686,7 @@ function whDockHtml() {
     if (!isManager()) return '';
     const ds = whDayNow(), people = whPeople(), machs = whMachines(), on = new Map();
     WH.bk.filter(b => b.d_from <= ds && b.d_to >= ds).forEach(b => on.set(b.project_id, (on.get(b.project_id) || 0) + 1));
-    const free = [...people.map(p => ['u', p.id]), ...machs.map(m => ['r', m.id])].filter(([k, id]) => !whAt(k, id, ds));
+    const free = [...people.filter(p => !p._ext).map(p => ['u', p.id]), ...machs.map(m => ['r', m.id])].filter(([k, id]) => !whAt(k, id, ds));
     const ps = whProjects().filter(p => on.has(p.id) || WH.dockAll), more = whProjects().length - ps.length;
     return `<div class="space-y-2"><p class="text-[11px] text-gray-400"><i class="fa-solid fa-hand-pointer mr-1"></i>Hold en person eller maskine nede og træk til en sag. Kort tryk åbner menuen. Flytter fra ${esc(whDName(ds))}.</p>` +
         `<div data-wh-drop="free" class="rounded-2xl border border-dashed border-gray-600 p-2.5 space-y-1.5"><p class="text-xs font-black text-white">Ikke placeret (${free.length})</p><div class="flex flex-wrap gap-2">${free.map(([k, id]) => whChip(k, id, ds, null)).join('') || '<p class="text-[11px] text-gray-500">Alle er sat på en sag. Slip her for at gøre en ledig.</p>'}</div></div>` +
@@ -11692,7 +11696,7 @@ function whDockHtml() {
 
 /* ---- maskiner (kun admin) ---- */
 function whMachListHtml() {
-    const ppl = whPeople(), opt = sel => `<option value="">Ingen fast fører</option>${ppl.map(p => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc(p.full_name)}</option>`).join('')}`;
+    const ppl = whPeople().filter(p => !p._ext), opt = sel => `<option value="">Ingen fast fører</option>${ppl.map(p => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc(p.full_name)}</option>`).join('')}`;
     const po = priceOn(), asOf = id => (typeof PQ !== 'undefined' && PQ.assets) ? PQ.assets.find(a => a.resource_id === id) : null;
     const chip = m => { if (!po) return ''; const a = asOf(m.id), ok = a && (a.posts || []).length; return `<button type="button" data-act="pq-machines" class="shrink-0 h-9 px-3 rounded-lg text-xs font-black ${ok ? 'bg-gray-700 text-gray-200' : 'bg-orange-500/20 text-orange-300 border border-orange-500/50'}">${ok ? 'Pris ✓' : 'Sæt pris'}</button>`; };
     const q = String(WH.mq || '').trim().toLowerCase(), lim = WH.mlim || 30;
