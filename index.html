@@ -13274,6 +13274,19 @@ function ugBadge(c, conf, lang, editable, big) {
     const style = `background:${col}33;border:1px solid ${col}99;color:#12233F`;
     return editable ? `<button data-act="ug-cell" data-id="${c.id}" data-ug-drag="${c.id}" draggable="true" class="${cls} cursor-grab" style="${style}">${inner}</button>` : `<div class="${cls}" style="${style}">${inner}</div>`;
 }
+function ugBox(c, conf, lang, editable) {   // kasse på tavlen: etapenavn øverst, hvem og hvad nedenunder
+    const t = tradeOf(c.trade_id), col = safeColor(t && t.color), z = zoneOf(c.zone_id), cf = conf.get(c.id), stop = c.status === 'stoppet';
+    const cr = c.crew_id ? crewOf(c.crew_id) : null, n = c.headcount != null ? c.headcount : (cr && cr.headcount);
+    const mach = cellMachines(c.id).map(id => { const r = U.res.find(x => x.id === id); return r ? r.name : ''; }).filter(Boolean);
+    const cls = 'ugb w-full block rounded-lg px-2 py-1.5 text-left leading-tight ' + (stop ? 'opacity-60 line-through ' : '') + (editable ? 'cursor-grab' : '');
+    const inner = `<span class="flex items-center gap-1 font-black text-[11px]"><span class="truncate">${esc(z ? z.name : '')}</span>${n ? `<span class="shrink-0 font-black">×${esc(n)}</span>` : ''}` +
+        (c.series_id ? '<span class="shrink-0" title="Løbende – gentages hver hverdag">↻</span>' : '') + (c.status === 'flyttet' ? '<span class="shrink-0" title="Flyttet">↪</span>' : '') + (stop ? '<span class="shrink-0" title="Stoppet">⛔</span>' : '') +
+        (cf ? `<span class="shrink-0 text-amber-600" title="${esc(cf.join(' · '))}">⚠</span>` : '') + `</span>` +
+        `<span class="flex items-center gap-1 mt-0.5 text-[10px] font-semibold opacity-90">${ugWhoHtml(c, true)}</span>` +
+        (mach.length ? `<span class="block truncate mt-0.5 text-[10px] font-semibold opacity-90">🚜 ${esc(mach.join(', '))}</span>` : '') + cellProgHtml(c);
+    const style = `background:#fff;border:1px solid ${col}99;border-left:5px solid ${col};color:#12233F`;
+    return editable ? `<button data-act="ug-cell" data-id="${c.id}" data-ug-drag="${c.id}" draggable="true" class="${cls}" style="${style}">${inner}</button>` : `<div class="${cls}" style="${style}">${inner}</div>`;
+}
 function ugNeedsSql() {
     return `<div class="bg-card border border-card rounded-2xl p-5 text-sm text-amber-300 font-bold">Kør den nyeste <code>unisjak_pro.sql</code> i Supabase for at aktivere Planlægning.</div>`;
 }
@@ -13316,20 +13329,20 @@ function ugBoardHtml() {
         h += `<div class="bg-card border border-card rounded-2xl p-5 text-sm text-gray-400">${admin ? 'Der er ingen etaper på sagen endnu. Tryk "Etaper, fag &amp; sjak" og tilføj dem – en pr. linje.' : esc(tr('noplan'))}</div>`;
         return h;
     }
-    h += `<div class="overflow-x-auto bg-card border border-card rounded-2xl"><table class="w-full border-collapse text-xs"><thead><tr><th class="sticky left-0 z-10 bg-white text-left text-[10px] uppercase text-gray-400 px-2 py-2 w-28">Etape</th>` +
+    // tavle: hvert fag er et vandret farvet bånd, under hver dag ligger kasserne lodret (én pr. etape)
+    const trRows = trades.filter(t => !U.fTrade || t.id === U.fTrade);
+    h += `<div class="overflow-x-auto bg-card border border-card rounded-2xl"><table class="w-full border-collapse text-xs"><thead><tr><th class="sticky left-0 z-10 bg-white text-left text-[10px] uppercase text-gray-400 px-2 py-2 w-28">Fag</th>` +
         days.map(i => { const ds = fmtDate(addDays(mon, i)); return `<th class="px-1 py-2 text-[10px] uppercase ${ds === todayS ? 'text-orange-400' : 'text-gray-400'}">${esc(tr('dow', lang)[i])} ${dkDate(addDays(mon, i))}</th>`; }).join('') + `</tr></thead><tbody>`;
-    zones.forEach(z => {
-        h += `<tr class="border-t border-gray-800"><td class="sticky left-0 z-10 bg-white px-2 py-1.5 align-top"><div class="font-black text-white text-xs">${esc(z.name)}</div>${z.km_from != null ? `<div class="text-[10px] text-gray-500">km ${esc(z.km_from)}–${esc(z.km_to)}</div>` : ''}</td>`;
+    trRows.forEach(t => {
+        const col = safeColor(t.color);
+        h += `<tr class="border-t-2" style="background:${col}1f;border-color:${col}"><td class="sticky left-0 z-10 px-2 py-2 align-top" style="background:${col};color:#fff;min-width:96px"><div class="font-black text-sm leading-tight">${esc(t.icon || '')} ${esc(tradeName(t, lang))}</div></td>`;
         days.forEach(i => {
             const ds = fmtDate(addDays(mon, i));
-            let cs = U.cells.filter(c => c.zone_id === z.id && c.work_date === ds).sort((a, b) => ((tradeOf(a.trade_id) || {}).sort || 0) - ((tradeOf(b.trade_id) || {}).sort || 0));
+            let cs = U.cells.filter(c => c.project_id === pid && c.trade_id === t.id && c.work_date === ds).sort((a, b) => ((zoneOf(a.zone_id) || {}).sort || 0) - ((zoneOf(b.zone_id) || {}).sort || 0));
             const anyHit = cs.length;
-            if (U.fTrade) cs = cs.filter(c => c.trade_id === U.fTrade);
             if (U.onlyConf) cs = cs.filter(c => conf.has(c.id));
-            const act = ugActual(z.id, ds);
-            h += `<td ${admin ? `data-ug-drop="${z.id}|${ds}"` : ''} class="px-1 py-1 align-top min-w-[104px] ${ds === todayS ? 'bg-orange-950/20' : ''}"><div class="space-y-1">` + cs.map(c => ugBadge(c, conf, lang, admin)).join('') +
-                (admin && !U.onlyConf ? `<button data-act="ug-new" data-zone="${z.id}" data-date="${ds}" class="w-full text-gray-500 hover:text-orange-400 ${anyHit ? 'h-5 text-[10px]' : 'h-9 text-sm'} rounded-lg border border-dashed border-gray-700" aria-label="Tilføj">＋</button>` : '') +
-                (act.hrs || act.ph ? `<div class="text-[9px] text-emerald-300 font-bold">✓ ${hFmt(act.hrs)} t${act.ph ? ' · 📷' + act.ph : ''}</div>` : '') + `</div></td>`;
+            h += `<td ${admin ? `data-ug-drop="${t.id}|${ds}" data-ug-trade="1"` : ''} class="px-1 py-1.5 align-top min-w-[124px] ${ds === todayS ? 'bg-orange-950/20' : ''}"><div class="space-y-1">` + cs.map(c => ugBox(c, conf, lang, admin)).join('') +
+                (admin && !U.onlyConf ? `<button data-act="ug-newt" data-trade="${t.id}" data-date="${ds}" class="w-full text-gray-500 hover:text-orange-400 ${anyHit ? 'h-5 text-[10px]' : 'h-10 text-sm'} rounded-lg border border-dashed border-gray-400" aria-label="Tilføj">＋</button>` : '') + `</div></td>`;
         });
         h += `</tr>`;
     });
@@ -13373,26 +13386,26 @@ function ugDndInit() {
     document.addEventListener('drop', e => {
         const t = tgt(e); const src = window.__ugSrc; clr(); window.__ugSrc = null; if (!t || !src) return; e.preventDefault();
         const [k, id] = src.split(':');
-        if (k === 'cell') { const [z, ds] = t.dataset.ugDrop.split('|'); return ugMoveCell(id, z, ds, e.altKey || e.ctrlKey); }
+        if (k === 'cell') { const [z, ds] = t.dataset.ugDrop.split('|'); return t.dataset.ugTrade ? ugMoveCell(id, null, ds, e.altKey || e.ctrlKey, z) : ugMoveCell(id, z, ds, e.altKey || e.ctrlKey); }
         if (k === 'res') return ugDropRes(t.dataset.ugDrag, id);
         if (k === 'crew') return ugDropCrew(t.dataset.ugDrag, id);
         if (k === 'usr') return ugDropUser(t.dataset.ugDrag, id);
     });
 }
-async function ugMoveCell(id, zoneId, ds, copy) {
-    const c = U.cells.find(x => x.id === id), z = zoneOf(zoneId); if (!c || !z || U.busy) return;
-    if (c.zone_id === zoneId && c.work_date === ds) return;
-    if (U.cells.some(x => x.zone_id === zoneId && x.work_date === ds && x.trade_id === c.trade_id)) return toast('Det fag står allerede der den dag.', 'info');
+async function ugMoveCell(id, zoneId, ds, copy, tradeId) {
+    const c = U.cells.find(x => x.id === id); if (!c) return; zoneId = zoneId || c.zone_id; const z = zoneOf(zoneId), tid = tradeId || c.trade_id; if (!z || U.busy) return;
+    if (c.zone_id === zoneId && c.work_date === ds && c.trade_id === tid) return;
+    if (U.cells.some(x => x.id !== id && x.zone_id === zoneId && x.work_date === ds && x.trade_id === tid)) return toast('Det fag står allerede der den dag.', 'info');
     U.busy = true;
     try {
         if (copy) {
-            const row = { company_id: c.company_id, project_id: z.project_id, zone_id: zoneId, work_date: ds, trade_id: c.trade_id, crew_id: c.crew_id, headcount: c.headcount, note: c.note, created_by: myId() };
+            const row = { company_id: c.company_id, project_id: z.project_id, zone_id: zoneId, work_date: ds, trade_id: tid, crew_id: c.crew_id, headcount: c.headcount, note: c.note, created_by: myId() };
             const r = await sb.from('plan_cells').insert(row).select().single(); if (r.error) throw r.error; mergeRow(U.cells, r.data);
             const res = cellMachines(c.id); if (res.length) await ugSetRes(r.data.id, res);
             for (const u of cellPeopleOf(c.id)) await ugAddUser(r.data.id, u);
             toast('Kopieret', 'ok');
         } else {
-            const upd = { zone_id: zoneId, work_date: ds, project_id: z.project_id }; if (c.project_id !== z.project_id) upd.task_id = null;
+            const upd = { zone_id: zoneId, work_date: ds, project_id: z.project_id, trade_id: tid }; if (c.project_id !== z.project_id) upd.task_id = null;
             const r = await sb.from('plan_cells').update(upd).eq('id', id).select().single(); if (r.error) throw r.error; mergeRow(U.cells, r.data);
             toast('Flyttet', 'ok');
         }
@@ -13841,6 +13854,7 @@ function ugSync() {
     ukSync();
     const f = k => b.querySelector('[data-uf="' + k + '"]');
     if (f('crew')) U.edit.crew = f('crew').value;
+    if (f('zone') && f('zone').value) U.edit.zone = f('zone').value;
     if (f('hc')) U.edit.hc = f('hc').value;
     if (f('note')) U.edit.note = f('note').value;
 }
@@ -13853,6 +13867,7 @@ function renderUgCell() {
         const on = e.trades.indexOf(t.id) >= 0, col = safeColor(t.color);
         return `<button type="button" data-act="ug-pick-trade" data-id="${t.id}" class="rounded-xl px-3 py-3 text-left text-sm font-black text-white" style="background:${on ? col + '66' : '#292524'};border:2px solid ${on ? col : '#57534e'}">${esc(t.icon || '')} ${esc(tradeName(t, lang))}</button>`;
     }).join('') + `</div></div>`;
+    if (!e.id) { const zl = U.zones.filter(x => x.project_id === (z && z.project_id) && x.active !== false).sort((a, b) => a.sort - b.sort); if (zl.length > 1) h += `<div><label class="lbl">Etape</label><select data-uf="zone" class="inp">${zl.map(x => `<option value="${x.id}" ${x.id === e.zone ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>`; }
     h += `<div class="grid grid-cols-3 gap-2"><div class="col-span-2"><label class="lbl">Sjak</label><select data-uf="crew" class="inp"><option value="">–</option>${U.crews.filter(c => c.active !== false).map(c => `<option value="${c.id}" ${e.crew === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>` +
         `<div><label class="lbl">Mand</label><input data-uf="hc" type="number" min="0" max="200" inputmode="numeric" class="inp" value="${esc(e.hc)}" placeholder="–"></div></div>`;
     if (U.res.length) h += `<div><label class="lbl">Maskiner</label><div class="flex flex-wrap gap-1.5">` + U.res.filter(r => r.active !== false).map(r => `<button type="button" data-act="ug-pick-res" data-id="${r.id}" class="chip ${e.res.indexOf(r.id) >= 0 ? 'chip-on' : ''}">${esc(r.name)}</button>`).join('') + `</div></div>`;
@@ -13997,7 +14012,7 @@ async function ugRepeat(mode) {
     for (let d = addDays(parseDate(c.work_date), 1); d <= until; d = addDays(d, 1)) {
         const dow = d.getDay(); if (dow === 0 || dow === 6) continue; const ds = fmtDate(d);
         if (U.cells.some(x => x.zone_id === c.zone_id && x.work_date === ds && x.trade_id === c.trade_id)) continue;
-        rows.push({ company_id: c.company_id, project_id: c.project_id, zone_id: c.zone_id, work_date: ds, trade_id: c.trade_id, crew_id: c.crew_id, headcount: c.headcount, note: c.note, created_by: myId() });
+        rows.push({ company_id: c.company_id, project_id: c.project_id, zone_id: c.zone_id, work_date: ds, trade_id: tid, crew_id: c.crew_id, headcount: c.headcount, note: c.note, created_by: myId() });
     }
     if (!rows.length) return toast('Ingen nye dage at udfylde.', 'info');
     U.busy = true;
@@ -15239,6 +15254,7 @@ async function handleAct(act, el) {
         case 'pl-all': { const P = U.place, mon = addDays(mondayOf(new Date()), P.wk * 7); for (let i = 0; i < 5; i++) P.dates.add(fmtDate(addDays(mon, i))); return renderUgPlace(); }
         case 'pl-go': return ugPlaceGo();
         case 'ug-new': return openUgCell(null, d.zone, d.date);
+        case 'ug-newt': { const zs = U.zones.filter(z => z.project_id === S.currentProject && z.active !== false).sort((a, b) => (a.sort - b.sort)); if (!zs.length) return toast('Opret først en etape.', 'info'); openUgCell(null, zs[0].id, d.date); U.edit.trades = [d.trade]; return renderUgCell(); }
         case 'ug-pick-trade': { ugSync(); const e = U.edit, i = e.trades.indexOf(d.id); if (e.id) e.trades = [d.id]; else if (i >= 0) e.trades.splice(i, 1); else e.trades.push(d.id); return renderUgCell(); }
         case 'ug-pick-res': { ugSync(); const e = U.edit, i = e.res.indexOf(d.id); if (i >= 0) e.res.splice(i, 1); else e.res.push(d.id); return renderUgCell(); }
         case 'ug-save': return ugSave();
