@@ -827,10 +827,10 @@
                     </div>
                     <i class="fa-solid fa-chevron-right text-gray-500"></i>
                 </button>
-                <button id="home-mat-btn" onclick="matView('used');switchTab('materials')" class="flex-1 w-full bg-card border border-card rounded-3xl p-5 text-left flex items-center justify-between shadow-md hover:border-purple-500/50 active:scale-98 transition group">
+                <button id="home-map-btn" onclick="switchTab('map')" class="flex-1 w-full bg-card border border-card rounded-3xl p-5 text-left flex items-center justify-between shadow-md hover:border-sky-500/50 active:scale-98 transition group">
                     <div class="flex items-center space-x-5">
-                        <div class="w-[76px] h-[76px] bg-purple-950/60 border border-purple-600/40 rounded-[22px] flex items-center justify-center shrink-0"><i class="fa-solid fa-truck-ramp-box text-4xl text-purple-400"></i></div>
-                        <div><h2 class="text-[25px] font-black text-white leading-tight tracking-tight">Materialer</h2><p class="text-sm text-gray-400">Brugt og modtaget</p></div>
+                        <div class="w-[76px] h-[76px] bg-sky-950/60 border border-sky-600/40 rounded-[22px] flex items-center justify-center shrink-0"><i class="fa-solid fa-map-location-dot text-4xl text-sky-400"></i></div>
+                        <div><h2 class="text-[25px] font-black text-white leading-tight tracking-tight">Kort</h2><p class="text-sm text-gray-400">Byggepladsen og punkterne</p></div>
                     </div>
                     <i class="fa-solid fa-chevron-right text-gray-500"></i>
                 </button>
@@ -1478,10 +1478,10 @@ function applyIndustry() {
     const set = (el, on) => { if (el) el.style.display = on ? '' : 'none'; };
     const g = isGuest(), mat = hasMat(), tm = myOn('time') && !g, tk = myOn('tasks'), plOn = hasPlan();
     ['pc-nav-ks', 'pc-view-ks', 'nav-ks', 'tab-ks'].forEach(id => set($(id), ks));
-    ['pc-nav-map', 'pc-view-map', 'nav-map', 'tab-map', 'ks-map-card'].forEach(id => set($(id), hasMap()));
+    ['pc-nav-map', 'pc-view-map', 'nav-map', 'tab-map', 'ks-map-card', 'home-map-btn'].forEach(id => set($(id), hasMap()));
     if (!hasMap() && S.pcView === 'map' && !MP.sa) switchPcView('overview');
     if (!hasMap() && S.mobTab === 'map' && !MP.sa) switchTab('home');
-    ['pc-nav-materials', 'pc-view-materials', 'nav-materials', 'tab-materials', 'pc-kpi-mat-card', 'home-mat-btn'].forEach(id => set($(id), mat));
+    ['pc-nav-materials', 'pc-view-materials', 'nav-materials', 'tab-materials', 'pc-kpi-mat-card'].forEach(id => set($(id), mat));
     ['pc-nav-timers', 'pc-view-timers', 'nav-timer', 'tab-timer'].forEach(id => set($(id), tm));
     ['pc-nav-tasks', 'pc-view-tasks', 'nav-tasks', 'tab-tasks'].forEach(id => set($(id), tk));
     set($('nav-home'), !g); set($('pc-nav-admin'), !g && (isAdmin() || isSub() || isLoen())); set($('pc-nav-overview'), !g && isTimeMgr());
@@ -5461,22 +5461,33 @@ async function loadContacts() {
     renderContacts();
     if (S.contactsBusy) return; S.contactsBusy = true;
     try { const r = await sb.rpc('team_contacts'); S.contacts = r.error ? [] : (r.data || []); } catch (e) { S.contacts = []; }
+    try { const r2 = await sb.rpc('sub_contacts'); S.subContacts = r2.error ? [] : (r2.data || []); } catch (e) { S.subContacts = []; }
     S.contactsBusy = false; renderContacts();
 }
 function renderContacts() {
     const html = contactsHtml();
     document.querySelectorAll('.contacts-root').forEach(el => { el.innerHTML = html; });
 }
+function contactRowHtml(c, sub) {
+    return c.phone
+        ? `<div class="flex items-center justify-between gap-3 bg-card border border-card rounded-2xl pl-4 pr-2 py-2.5"><div class="min-w-0"><p class="font-black text-white truncate">${esc(c.full_name)}</p><p class="text-xs text-gray-400 truncate">${esc(sub)}</p></div><a href="${telHref(c.phone)}" class="brand-orange text-white w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 text-xl" aria-label="Ring til ${esc(c.full_name)}"><i class="fa-solid fa-phone"></i></a></div>`
+        : `<div class="flex items-center justify-between gap-3 bg-card border border-card rounded-2xl px-4 py-4 opacity-70"><div class="min-w-0"><p class="font-black text-white truncate">${esc(c.full_name)}</p>${c.title ? `<p class="text-xs text-gray-400 truncate">${esc(c.title)}</p>` : ''}</div><span class="text-[11px] text-gray-500 shrink-0">Intet nummer endnu</span></div>`;
+}
 function contactsHtml() {
     if (!S.contacts) return '<p class="text-sm text-gray-400 py-6 text-center">Henter…</p>';
     const list = S.contacts.filter(c => c.id !== myId());
-    if (!list.length) return '<p class="text-sm text-gray-400 py-6 text-center">Ingen kollegaer at vise endnu.</p>';
-    return list.map(c => {
-        const sub = [c.title, c.phone].filter(Boolean).join(' · ');
-        return c.phone
-            ? `<div class="flex items-center justify-between gap-3 bg-card border border-card rounded-2xl pl-4 pr-2 py-2.5"><div class="min-w-0"><p class="font-black text-white truncate">${esc(c.full_name)}</p><p class="text-xs text-gray-400 truncate">${esc(sub)}</p></div><a href="${telHref(c.phone)}" class="brand-orange text-white w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 text-xl" aria-label="Ring til ${esc(c.full_name)}"><i class="fa-solid fa-phone"></i></a></div>`
-            : `<div class="flex items-center justify-between gap-3 bg-card border border-card rounded-2xl px-4 py-4 opacity-70"><div class="min-w-0"><p class="font-black text-white truncate">${esc(c.full_name)}</p>${c.title ? `<p class="text-xs text-gray-400 truncate">${esc(c.title)}</p>` : ''}</div><span class="text-[11px] text-gray-500 shrink-0">Intet nummer endnu</span></div>`;
-    }).join('');
+    let h = list.length ? list.map(c => contactRowHtml(c, [c.title, c.phone].filter(Boolean).join(' · '))).join('') : '<p class="text-sm text-gray-400 py-6 text-center">Ingen kollegaer at vise endnu.</p>';
+    // underentreprenører (og hovedentreprenør), grupperet pr. firma
+    const ext = (S.subContacts || []).filter(c => c.id !== myId());
+    [['sub', 'Underentreprenører'], ['hoved', 'Hovedentreprenør']].forEach(([rel, head]) => {
+        const rows = ext.filter(c => c.rel === rel); if (!rows.length) return;
+        const cos = [...new Set(rows.map(c => c.company_id))];
+        h += `<h3 class="text-xs font-black text-gray-400 uppercase tracking-wide pt-3">${head}</h3>` + cos.map(co => {
+            const rs = rows.filter(c => c.company_id === co);
+            return `<div class="space-y-2"><p class="font-black text-white text-sm px-1"><i class="fa-solid fa-building text-orange-500 mr-1.5"></i>${esc(rs[0].company_name)}${rs[0].project_names ? ` <span class="text-[11px] font-semibold text-gray-400">· ${esc(rs[0].project_names)}</span>` : ''}</p>` + rs.map(c => contactRowHtml(c, [c.title, c.phone].filter(Boolean).join(' · '))).join('') + `</div>`;
+        }).join('');
+    });
+    return h;
 }
 async function savePass(el) {
     const root = el.closest('[data-teamroot]');
@@ -9301,14 +9312,17 @@ async function skPdf(btn) {
 
 /* ------------------------------ NAVIGATION ------------------------------ */
 /* Bundmenu: maks. 4 store faste knapper + "Mere" (ingen sidelæns rulning, så tryk aldrig tolkes som swipe) */
-const NAV_ORDER = ['home', 'sager', 'wc', 'hvh', 'ks', 'skover', 'skov', 'skmap', 'skkon', 'skpkt', 'comp', 'web', 'map', 'timer', 'cal', 'contacts', 'kunder', 'fak', 'tasks', 'plan', 'materials', 'overview', 'conv'];
+const NAV_ORDER = ['home', 'contacts', 'wc', 'hvh', 'ks', 'skover', 'skov', 'skmap', 'skkon', 'skpkt', 'web', 'map', 'timer', 'cal', 'kunder', 'fak', 'tasks', 'plan', 'materials', 'overview', 'conv', 'sager', 'comp'];
+const NAV_MERE = ['sager', 'comp'];   // ligger altid under "Mere", Kontakt ligger altid i selve bundmenuen
 const NAV_META = { sager: ['fa-folder-open', 'Sager'], wc: ['fa-clipboard-list', 'Arbejdskort'], web: ['fa-globe', 'Hjemmeside'], contacts: ['fa-address-book', 'Kontakt'], kunder: ['fa-address-card', 'Kunder'], fak: ['fa-file-invoice-dollar', 'Fakturering'], hvh: ['fa-location-dot', 'Hvem er hvor'], cal: ['fa-calendar-days', 'Kalender'], conv: ['fa-comments', 'Beskeder'], home: ['fa-house', 'Hjem'], overview: ['fa-chart-column', 'Overblik'], ks: ['fa-camera', 'KS'], comp: ['fa-gauge-high', 'Komprimering'], skover: ['fa-gauge', 'Overblik'], skov: ['fa-tree', 'Afdeling'], skmap: ['fa-map-location-dot', 'Kort'], skkon: ['fa-clipboard-check', 'Kontrol'], skpkt: ['fa-camera', 'Punkter'], map: ['fa-map', 'Kort'], timer: ['fa-clock', 'Timer'], plan: ['fa-chart-gantt', 'Planlægning'], materials: ['fa-boxes-stacked', 'Materiale'], tasks: ['fa-list-check', 'Opgaver'] };
 function navEnabled() { return NAV_ORDER.filter(t => { const e = $('nav-' + t); return e && e.style.display !== 'none'; }); }
 function navLayout() {
-    const en = navEnabled(), over = en.length > 5 ? en.slice(4) : [];
-    NAV_ORDER.forEach(t => { const e = $('nav-' + t); if (e) e.classList.toggle('nav-over', over.includes(t)); });
+    const en = navEnabled(), fastMere = en.filter(t => NAV_MERE.includes(t)), rest = en.filter(t => !NAV_MERE.includes(t));
+    const over = fastMere.length || rest.length > 5 ? [...rest.slice(4), ...fastMere].filter((t, k, a) => a.indexOf(t) === k) : (rest.length > 5 ? rest.slice(4) : []);
+    const bar = en.filter(t => !over.includes(t));
+    NAV_ORDER.forEach(t => { const e = $('nav-' + t); if (e) { e.classList.toggle('nav-over', over.includes(t)); e.style.order = bar.indexOf(t) >= 0 ? bar.indexOf(t) : 50 + NAV_ORDER.indexOf(t); } });
     const m = $('nav-more'); if (!m) return;
-    m.style.display = over.length ? '' : 'none';
+    m.style.order = 99; m.style.display = over.length ? '' : 'none';
     const act = over.includes(S.mobTab);
     m.className = 'flex flex-col items-center flex-1 min-w-0 py-2 justify-center ' + (act ? 'active-tab' : 'inactive-tab');
     const sp = m.querySelector('span'); if (sp) sp.textContent = act ? (NAV_META[S.mobTab] || [0, 'Mere'])[1] : 'Mere';

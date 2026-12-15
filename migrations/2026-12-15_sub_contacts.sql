@@ -1,0 +1,2 @@
+-- public.sub_contacts(): underentreprenørernes folk på delte sager (rel='sub') og hovedentreprenørens ledelse (rel='hoved').
+-- Funktionen er oprettet i databasen via apply_migration 'sub_contacts' (security definer; kun medlemmer af sagen, eller ledere).
