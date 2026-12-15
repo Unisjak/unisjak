@@ -1,0 +1,2 @@
+-- team_contacts() og sub_contacts() viser nu også kolleger, der endnu ikke har fået login (kladder).
+-- Funktionerne er opdateret i databasen via apply_migration 'kontakter_inkl_uden_login'.
