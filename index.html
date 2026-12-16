@@ -18156,6 +18156,7 @@ function utPipePts(r) {
 }
 const utFmin = dn => dn <= 160 ? 10 : dn <= 250 ? 5 : 3;       // anbefalet mindstefald i promille
 function utFall(r) {
+    if (typeof r.ia === 'number' && typeof r.ib === 'number') { const l0 = utLen(utPipePts(r)); return l0 > 0.01 ? (r.ia - r.ib) / l0 * 1000 : null; }
     const a = UT.wm[r.a], b = UT.wm[r.b]; if (!a || !b || typeof a.bk !== 'number' || typeof b.bk !== 'number') return null;
     const l = utLen(utPipePts(r)); return l > 0.01 ? (a.bk - b.bk) / l * 1000 : null;
 }
@@ -18172,14 +18173,14 @@ function utPrepUnder(u) {
     for (const q of u.prims) {
         if (q.k === 'l') { let x0 = 1e300, x1 = -1e300, y0 = 1e300, y1 = -1e300; for (const a of q.p) { if (a[0] < x0) x0 = a[0]; if (a[0] > x1) x1 = a[0]; if (a[1] < y0) y0 = a[1]; if (a[1] > y1) y1 = a[1]; } q.b = [x0, y0, x1, y1]; }
         else q.b = [q.x, q.y, q.x, q.y];
-        u.ly[q.ly || '0'] = (u.ly[q.ly || '0'] || 0) + 1;
+        u.ly[q.ly || '0'] = (u.ly[q.ly || '0'] || 0) + 1; if (q.k === 'l' && q.p.some(a => a.length > 2)) u.nz = (u.nz || 0) + 1;
     }
     return u;
 }
 function utCompact(prims) {
     const r2 = v => Math.round(v * 100) / 100, out = [];
     for (const q of prims) {
-        if (q.k === 'l') { const o = { k: 'l', p: q.p.map(a => [r2(a[0]), r2(a[1])]), c: q.c, ly: q.ly || '0' }; if (q.z) o.z = 1; if (q.r) o.r = r2(q.r); out.push(o); }
+        if (q.k === 'l') { const o = { k: 'l', p: q.p.map(a => (a.length > 2 ? [r2(a[0]), r2(a[1]), r2(a[2])] : [r2(a[0]), r2(a[1])])), c: q.c, ly: q.ly || '0' }; if (q.z) o.z = 1; if (q.r) o.r = r2(q.r); out.push(o); }
         else if (q.k === 't') { if (q.tx) out.push({ k: 't', x: r2(q.x), y: r2(q.y), s: r2(q.s), r: Math.round(q.r * 1000) / 1000, tx: q.tx, c: q.c, ly: q.ly || '0' }); }
         else out.push({ k: 'p', x: r2(q.x), y: r2(q.y), c: q.c, ly: q.ly || '0' });
     }
@@ -18755,8 +18756,8 @@ function utSmartStat() {      // status over tegningen: hvad mangler, med knap t
     const W = UT.doc.ents.filter(e => e.t === 'w'), R = UT.doc.ents.filter(e => e.t === 'r');
     if (!W.length && !R.length) return `<div class="mb-3 rounded-xl p-3 text-xs bg-gray-800 text-gray-300">Tegningen har endnu ingen brønde eller rør. ${UT.under ? 'Tryk <b>Genkend alt automatisk</b> herunder.' : 'Tegn dem med værktøjerne Brønd og Rør.'}</div>`;
     const rows = [['Brønde uden nummer', W.filter(w => !w.no).length, 'noNo'], ['Brønde uden kote', W.filter(w => w.kt == null && w.bk == null).length, 'noKote'], ['Brønde uden bundkote', W.filter(w => w.bk == null).length, 'noBk'], ['Rør uden fald (?‰)', R.filter(e => utFall(e) == null).length, 'noFall'], ['Rør med gættet dimension', R.filter(e => e.dg).length, 'dg'], ['Rør med for lavt eller forkert fald', R.filter(e => { const f = utFall(e); return f != null && f < utFmin(e.dn || 160); }).length, 'lowFall']];
-    const bad = rows.filter(r => r[1]);
-    return `<div class="mb-3 rounded-xl p-3 text-xs ${bad.length ? 'bg-amber-950/50 border border-amber-800/60 text-amber-100' : 'bg-emerald-950/50 border border-emerald-800/60 text-emerald-200'}"><p class="font-black mb-1">${W.length} brønde · ${R.length} rør · ${R.length - R.filter(e => utFall(e) == null).length} viser promille</p>${bad.length ? bad.map(r => `<div class="flex items-center justify-between gap-2 py-1 border-t border-amber-900/50"><span>${r[0]}: <b>${r[1]}</b></span><button type="button" data-act="ut-pick" data-k="${r[2]}" class="shrink-0 px-3 h-8 rounded-lg bg-amber-600 text-white font-black">Vis</button></div>`).join('') : 'Alt ser komplet ud.'}</div>`;
+    const bad = rows.filter(r => r[1]), zinfo = UT.under ? (UT.under.nz ? `<p class="mt-1 text-[11px] opacity-80">Tegningen har højder (Z) i ${UT.under.nz} linjer. Dem bruger jeg til fald.</p>` : '<p class="mt-1 text-[11px] opacity-80">Tegningens linjer har ingen højder (Z). Fald og koter læses fra tallene i tegningen.</p>') : '';
+    return `<div class="mb-3 rounded-xl p-3 text-xs ${bad.length ? 'bg-amber-950/50 border border-amber-800/60 text-amber-100' : 'bg-emerald-950/50 border border-emerald-800/60 text-emerald-200'}"><p class="font-black mb-1">${W.length} brønde · ${R.length} rør · ${R.length - R.filter(e => utFall(e) == null).length} viser promille</p>${zinfo}${bad.length ? bad.map(r => `<div class="flex items-center justify-between gap-2 py-1 border-t border-amber-900/50"><span>${r[0]}: <b>${r[1]}</b></span><button type="button" data-act="ut-pick" data-k="${r[2]}" class="shrink-0 px-3 h-8 rounded-lg bg-amber-600 text-white font-black">Vis</button></div>`).join('') : 'Alt ser komplet ud.'}</div>`;
 }
 function utPick(k) {
     const E = UT.doc.ents, f = {
@@ -18795,6 +18796,7 @@ function utSetField(k, val) {
     utPush(); const num = ['dia', 'kt', 'bk', 'dn', 's', 'r', 'rot'].includes(k); if (k === 'rot') { sel.forEach(e => { const n = parseFloat(String(val).replace(',', '.')); if (isFinite(n)) e.rot = n * Math.PI / 180; }); return utChanged(); }
     for (const e of sel) {
         if (k === 'dn') e.dg = 0;
+        if (k === 'bk' && e.t === 'w') UT.doc.ents.forEach(r => { if (r.t === 'r' && (r.a === e.id || r.b === e.id)) { delete r.ia; delete r.ib; } });
         if (k === 'ly') { e.ly = val; continue; }
         if (num) { const n = parseFloat(String(val).replace(',', '.')); if (val === '' && (k === 'kt' || k === 'bk')) e[k] = null; else if (isFinite(n) && n > 0 || ((k === 'kt' || k === 'bk') && isFinite(n))) e[k] = n; }
         else e[k] = val;
@@ -18845,20 +18847,21 @@ function utFindPipes(silent) {
     const u = UT.under, W = Object.values(UT.wm); if (!u) { if (!silent) toast('Der er intet underlæg at søge i.'); return 0; } if (!W.length) { if (!silent) toast('Find brønde først.'); return 0; }
     const cell = 3, G = {}, key = (i, j) => i + '_' + j; W.forEach(w => { const k = key(Math.floor(w.x / cell), Math.floor(w.y / cell)); (G[k] = G[k] || []).push(w); });
     const near = (x, y) => { let b = null, bd = 1.2; const ci = Math.floor(x / cell), cj = Math.floor(y / cell); for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) for (const w of G[key(i, j)] || []) { const d = Math.hypot(w.x - x, w.y - y); if (d < bd) { bd = d; b = w; } } return b; };
-    const have = new Set(UT.doc.ents.filter(e => e.t === 'r').map(e => e.a + '|' + e.b)); let n = 0, nd = 0; if (!silent) utPush(); const tg = utTextGrid();
+    const have = new Set(UT.doc.ents.filter(e => e.t === 'r').map(e => e.a + '|' + e.b)); let n = 0, nd = 0, nz = 0; if (!silent) utPush(); const tg = utTextGrid(); UT.nzLast = 0;
     for (const q of u.prims) {
         if (q.k !== 'l' || q.z || q.p.length < 2 || UT.doc.hu[q.ly || '0']) continue;
-        let last = null, via = [], len = 0; const dnm = /(\d{2,3})/.exec(q.ly || ''); const dn = dnm && +dnm[1] >= 50 && +dnm[1] <= 1200 ? +dnm[1] : 160;
+        let last = null, via = [], len = 0, li = 0; const dnm = /(\d{2,3})/.exec(q.ly || ''); const dn = dnm && +dnm[1] >= 50 && +dnm[1] <= 1200 ? +dnm[1] : 160;
         for (let i = 0; i < q.p.length; i++) {
             const pt = q.p[i], w = near(pt[0], pt[1]);
             if (i > 0 && last) len += Math.hypot(pt[0] - q.p[i - 1][0], pt[1] - q.p[i - 1][1]);
             if (i > 0 && !last) { /* start uden brønd */ }
-            if (w) { if (last && last.id !== w.id && len > 0.5) { const k = last.id + '|' + w.id, k2 = w.id + '|' + last.id; if (!have.has(k) && !have.has(k2)) { have.add(k); const pp = [[last.x, last.y]].concat(via, [[w.x, w.y]]), at = utAttr(tg, pp, q.ly); if (at.dn) nd++; UT.doc.ents.push({ id: utId(), t: 'r', a: last.id, b: w.id, via: via.slice(), dn: at.dn || dn, mat: at.mat || '', sys: at.sys || '', ly: 'Rør', dg: at.dn || (dnm && +dnm[1] >= 50 && +dnm[1] <= 1200) ? 0 : 1 }); n++; } } last = w; via = []; len = 0; }
+            if (w) { if (last && last.id !== w.id && len > 0.5) { const k = last.id + '|' + w.id, k2 = w.id + '|' + last.id; if (!have.has(k) && !have.has(k2)) { have.add(k); const pp = [[last.x, last.y]].concat(via, [[w.x, w.y]]), at = utAttr(tg, pp, q.ly); if (at.dn) nd++; const za = q.p[li][2], zb = pt[2], zok = typeof za === 'number' && typeof zb === 'number' && za !== 0 && zb !== 0 && Math.abs(za) < 2000 && Math.abs(zb) < 2000 && Math.abs(za - zb) <= 0.5 * utLen(pp); if (zok) nz++; UT.doc.ents.push({ ...(zok ? { ia: Math.round(za * 1000) / 1000, ib: Math.round(zb * 1000) / 1000 } : {}), id: utId(), t: 'r', a: last.id, b: w.id, via: via.slice(), dn: at.dn || dn, mat: at.mat || '', sys: at.sys || '', ly: 'Rør', dg: at.dn || (dnm && +dnm[1] >= 50 && +dnm[1] <= 1200) ? 0 : 1 }); n++; } } last = w; li = i; via = []; len = 0; }
             else if (last) { via.push([pt[0], pt[1]]); }
         }
     }
+    UT.nzLast = nz; for (const e of UT.doc.ents) if (e.t === 'r' && typeof e.ia === 'number') { for (const [id, v] of [[e.a, e.ia], [e.b, e.ib]]) { const w = UT.wm[id]; if (w && (w.bk == null || v < w.bk)) w.bk = v; } }
     utIndex(); if (silent) return n; if (!n) { UT.undo.pop(); return toast('Fandt ingen rør, der ender i to brønde.'); }
-    utChanged(); toast(n + ' rør oprettet. Dimension fundet for ' + nd + ' – tjek resten.');
+    utChanged(); toast(n + ' rør oprettet. Dimension fundet for ' + nd + ' – tjek resten.' + (nz ? ' Højder (fald) læst direkte fra ' + nz + ' rør i tegningen.' : ''));
 }
 const utIsKote = t => /^\s*[+-]?\d{1,3}[.,]\d{2}\s*$/.test(String(t || ''));
 function utWellNear() {      // finder nærmeste brønd til et punkt (bruges til at koble kotetal til brønde)
@@ -18867,11 +18870,12 @@ function utWellNear() {      // finder nærmeste brønd til et punkt (bruges til
 }
 const UT_KMAX = 7;      // m: længst fra en brønd et kotetal må stå og stadig høre til den
 function utReadKoter(silent) {      // læser terræn- og bundkoter fra tal i underlægget: hvert tal hører til den nærmeste brønd
-    const u = UT.under; if (!u) return 0; const ws = Object.values(UT.wm).filter(w => w.kt == null && w.bk == null); if (!ws.length) return 0;
+    const u = UT.under; if (!u) return 0; const ws = Object.values(UT.wm).filter(w => w.kt == null); if (!ws.length) return 0;
     const near = utWellNear(), val = {}; let n = 0; if (!silent) utPush();
-    for (const q of u.prims) { if (q.k !== 't' || !utIsKote(q.tx)) continue; const w = near(q.x, q.y, UT_KMAX); if (!w || w.kt != null || w.bk != null) continue; const x = parseFloat(String(q.tx).replace(',', '.')); if (isFinite(x)) (val[w.id] = val[w.id] || []).push(Math.round(x * 100) / 100); }
+    for (const q of u.prims) { if (q.k !== 't' || !utIsKote(q.tx)) continue; const w = near(q.x, q.y, UT_KMAX); if (!w || w.kt != null) continue; const x = parseFloat(String(q.tx).replace(',', '.')); if (isFinite(x)) (val[w.id] = val[w.id] || []).push(Math.round(x * 100) / 100); }
     for (const w of ws) {
         const uq = [...new Set(val[w.id] || [])].sort((a, b) => b - a); if (!uq.length) continue;
+        if (w.bk != null) { if (uq[0] - w.bk >= 0.3 && uq[0] - w.bk <= 8) { w.kt = uq[0]; n++; } continue; }
         if (uq.length === 1) { w.kt = uq[0]; n++; continue; }
         const hi = uq[0], lo = uq[uq.length - 1]; if (hi - lo >= 0.3 && hi - lo <= 8) { w.kt = hi; w.bk = lo; n++; }
     }
@@ -19208,7 +19212,7 @@ function dwgBuild(db, maxPrims) {
     bent.forEach(b => { if (b && b.name) blocks[b.name] = b.entities || []; });
     const ang = a => (typeof a === 'number' ? a : 0);
     const rad = (a, b) => (Math.abs(a) <= 6.3 && Math.abs(b) <= 6.3) ? [a, b] : [a * Math.PI / 180, b * Math.PI / 180];
-    const ap = (M, x, y) => [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]];
+    const ap = (M, x, y, z) => { const r = [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]]; if (typeof z === 'number' && isFinite(z) && z !== 0) r.push(z * Math.sqrt(Math.abs(M[0] * M[3] - M[1] * M[2])) || z); return r; };
     const mul = (A, B) => [A[0] * B[0] + A[2] * B[1], A[1] * B[0] + A[3] * B[1], A[0] * B[2] + A[2] * B[3], A[1] * B[2] + A[3] * B[3], A[0] * B[4] + A[2] * B[5] + A[4], A[1] * B[4] + A[3] * B[5] + A[5]];
     const colorOf = (e, inh) => { const l = layers[e.layer]; let ci = e.colorIndex; if (ci === 256 || ci == null) ci = l ? l.colorIndex : 7; if (ci === 0) return inh || '#000000'; return dwgColor(Math.abs(ci), e.color && e.color > 0 ? e.color : 0); };
     const hidden = e => { const l = layers[e.layer]; return !!(l && (l.off === true || l.frozen === true || (typeof l.colorIndex === 'number' && l.colorIndex < 0))) || e.visible === false || e.isVisible === false; };
@@ -19216,7 +19220,7 @@ function dwgBuild(db, maxPrims) {
     const bulgePts = (v, closed, M) => {
         const out = [], n = v.length;
         for (let i = 0; i < n; i++) {
-            const a = v[i], b = v[(i + 1) % n]; out.push(ap(M, a.x, a.y));
+            const a = v[i], b = v[(i + 1) % n]; out.push(ap(M, a.x, a.y, a.z));
             if (i === n - 1 && !closed) break;
             const bu = a.bulge || 0; if (!bu) continue;
             const dx = b.x - a.x, dy = b.y - a.y, c = Math.hypot(dx, dy); if (c < 1e-12) continue;
@@ -19233,7 +19237,7 @@ function dwgBuild(db, maxPrims) {
             if (prims.length > maxPrims) return; if (!e || hidden(e)) continue;
             const t = e.type; types[t] = (types[t] || 0) + 1; lc[e.layer] = (lc[e.layer] || 0) + 1; const col = colorOf(e, inh);
             const ly = (e.layer && e.layer !== '0') ? e.layer : (il || e.layer || '0'), push = o => { o.ly = ly; o.ty = t; if (ib) o.bk = ib; prims.push(o); };
-            if (t === 'LINE') { const a = P(e.startPoint), b = P(e.endPoint); if (a && b) push({ k: 'l', p: [ap(M, a.x, a.y), ap(M, b.x, b.y)], c: col }); }
+            if (t === 'LINE') { const a = P(e.startPoint), b = P(e.endPoint); if (a && b) push({ k: 'l', p: [ap(M, a.x, a.y, a.z), ap(M, b.x, b.y, b.z)], c: col }); }
             else if (t === 'LWPOLYLINE') { const v = (e.vertices || []).filter(P); if (v.length > 1) push({ k: 'l', p: bulgePts(v, (e.flag & 1) === 1 || e.closed === true, M), c: col, z: (e.flag & 1) === 1 || e.closed === true }); }
             else if (t === 'POLYLINE' || t === 'POLYLINE2D' || t === 'POLYLINE3D') { const v = (e.vertices || []).filter(P); if (v.length > 1) push({ k: 'l', p: bulgePts(v, (e.flag & 1) === 1, M), c: col, z: (e.flag & 1) === 1 }); }
             else if (t === 'CIRCLE') { const c = P(e.center); if (c && e.radius > 0) push({ k: 'l', p: arcPts(c.x, c.y, e.radius, 0, Math.PI * 2, M), c: col, z: true, r: e.radius * Math.hypot(M[0], M[1]) }); }
@@ -19334,8 +19338,8 @@ async function dgnBuild(buf, prog) {
             const sz = dv.getUint32(i + 4, true); if (sz < 16 || sz > 1e7 || u[i + 1] !== 0 || u[i + 2] !== 0x80) break; const L = 2 * sz + 4; if (i + L > u.length + 4) break;
             const t = u[i], lv = dv.getUint32(i + 12, true), f = o2 => dv.getFloat64(i + o2, true); nEl++; types[t] = (types[t] || 0) + 1;
             try {
-                if (t === 3 && L >= 104 + 48) { raw.push({ k: 'l', p: [[f(104), f(112)], [f(128), f(136)]], lv, t }); }
-                else if (t === 4 && L >= 112 + 20 + 24) { const n = Math.floor((L - 132) / 24), p = []; for (let k = 0; k < n && k < 5000; k++) p.push([f(112 + k * 24), f(120 + k * 24)]); if (p.length > 1) raw.push({ k: 'l', p, lv, t }); }
+                if (t === 3 && L >= 104 + 48) { raw.push({ k: 'l', p: [[f(104), f(112), f(120)], [f(128), f(136), f(144)]], lv, t }); }
+                else if (t === 4 && L >= 112 + 20 + 24) { const n = Math.floor((L - 132) / 24), p = []; for (let k = 0; k < n && k < 5000; k++) p.push([f(112 + k * 24), f(120 + k * 24), f(128 + k * 24)]); if (p.length > 1) raw.push({ k: 'l', p, lv, t }); }
                 else if (t === 16 && L >= 176 + 24) {
                     const st0 = f(104), sw = f(112), ra = f(120), rb = f(128), q = [f(136), f(144), f(152), f(160)], ox = f(168), oy = f(176);
                     if (ra > 0 && rb > 0 && isFinite(ox) && isFinite(oy)) raw.push({ k: 'a', st: st0, sw, ra, rb, q, ox, oy, lv, t });
@@ -19356,7 +19360,7 @@ async function dgnBuild(buf, prog) {
     const prims = [], rotOf = q => 2 * Math.atan2(q[3], q[0]);
     for (const r of raw) {
         const ly = 'Niveau ' + r.lv; lc[ly] = (lc[ly] || 0) + 1;
-        if (r.k === 'l') prims.push({ k: 'l', p: r.p.map(a => [a[0] / sc, a[1] / sc]), c: col(r.lv), ly, ty: 'LINE' });
+        if (r.k === 'l') prims.push({ k: 'l', p: r.p.map(a => (a[2] !== 0 && isFinite(a[2]) ? [a[0] / sc, a[1] / sc, a[2] / sc] : [a[0] / sc, a[1] / sc])), c: col(r.lv), ly, ty: 'LINE' });
         else if (r.k === 't') prims.push({ k: 't', x: r.x / sc, y: r.y / sc, s: r.h / sc, r: rotOf(r.q), tx: r.tx, c: col(r.lv), ly, ty: 'TEXT' });
         else {   // cirkel/bue: regnes ud fra den drejning (quaternion), den ligger i
             const [w, qx, qy, qz] = r.q, nrm = Math.hypot(w, qx, qy, qz) || 1, a = w / nrm, b = qx / nrm, c = qy / nrm, d = qz / nrm;
