@@ -2205,7 +2205,9 @@ const updTag = async () => { try { const r = await fetch('/', { method: 'HEAD', 
 /* Opdaterer aldrig midt i en indtastning: først en rolig besked, og automatisk kun når man kommer tilbage fra en pause eller har været inaktiv */
 UPD.pending = false; UPD.last = Date.now(); UPD.hiddenAt = 0;
 ['pointerdown', 'keydown', 'touchstart', 'input'].forEach(ev => document.addEventListener(ev, () => { UPD.last = Date.now(); }, { capture: true, passive: true }));
+const updInTool = () => ['ut-ov', 'ut-ord', 'ut-prof', 'sa-att-ov'].some(id => !!document.getElementById(id));      // fuldskærmsværktøjer (UniTegn m.fl.): aldrig genindlæs, aldrig forstyr
 async function updBusy() {
+    if (updInTool()) return true;
     const open = [...document.querySelectorAll('[id^="modal-"], #ui-modal')].some(m => !m.classList.contains('hidden') && m.offsetParent !== null);
     const ae = document.activeElement, typing = !!ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable) && !(ae.type === 'checkbox' || ae.type === 'radio' || ae.type === 'button');
     let rec = false; try { rec = !!(CV && CV.rec) || !!(typeof VC !== 'undefined' && VC.rec); } catch (e) { /* ignore */ }
@@ -2224,7 +2226,7 @@ function updBanner(show) {
     document.getElementById('upd-x').onclick = () => b.remove();
 }
 async function updApply(afterPause) {   // kaldes, når der ligger en ny version klar
-    if (!UPD.pending) return;
+    if (!UPD.pending || updInTool()) return;
     const idle = Date.now() - UPD.last > 120000;
     if (!(await updBusy()) && (afterPause || idle)) return location.reload();
     updBanner(true);
