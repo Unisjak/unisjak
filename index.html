@@ -594,6 +594,7 @@
                     <button onclick="switchPcView('cal')" id="pc-nav-cal" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-calendar-days w-4 text-center"></i><span>Kalender</span></button>
                     <button onclick="switchPcView('contacts')" id="pc-nav-contacts" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-address-book w-4 text-center"></i><span>Kontakt</span></button>
                     <button onclick="switchPcView('map')" id="pc-nav-map" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-map w-4 text-center"></i><span>Byggepladskort</span></button>
+                    <button onclick="utOpen()" id="pc-nav-tegn" style="display:none" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-pen-ruler w-4 text-center"></i><span>UniTegn</span></button>
                     <button onclick="switchPcView('materials')" id="pc-nav-materials" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-boxes-stacked w-4 text-center"></i><span>Materialer</span></button>
                     <button onclick="switchPcView('tasks')" id="pc-nav-tasks" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-list-check w-4 text-center"></i><span>Opgaver</span></button>
                     <button onclick="switchPcView('conv')" id="pc-nav-conv" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-comments w-4 text-center"></i><span class="flex-1 text-left">Beskeder</span><span id="pc-conv-badge" class="hidden min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-black items-center justify-center">0</span></button>
@@ -1480,6 +1481,7 @@ function applyIndustry() {
     const g = isGuest(), mat = hasMat(), tm = myOn('time') && !g, tk = myOn('tasks'), plOn = hasPlan();
     ['pc-nav-ks', 'pc-view-ks', 'nav-ks', 'tab-ks'].forEach(id => set($(id), ks));
     ['pc-nav-map', 'pc-view-map', 'nav-map', 'tab-map', 'ks-map-card', 'home-map-btn'].forEach(id => set($(id), hasMap()));
+    set($('pc-nav-tegn'), hasMap() && isManager());
     if (!hasMap() && S.pcView === 'map' && !MP.sa) switchPcView('overview');
     if (!hasMap() && S.mobTab === 'map' && !MP.sa) switchTab('home');
     ['pc-nav-materials', 'pc-view-materials', 'nav-materials', 'tab-materials', 'pc-kpi-mat-card'].forEach(id => set($(id), mat));
@@ -15386,6 +15388,7 @@ async function calChg(act, el) {
 /* ------------------------------ EVENTS ------------------------------ */
 async function handleAct(act, el) {
     const d = el.dataset;
+    if (act.startsWith('ut-')) return utAct(act, d);
     if (act.startsWith('sa-')) return saAct(act, el);
     if (act.startsWith('cal-')) return calAct(act, el);
     if (act.startsWith('wh-')) return whAct(act, d);
@@ -18120,6 +18123,589 @@ async function mapUploadOne(file, isPdf, doc, page, name, prog, vec) {
 /* ---- DWG: læses i browseren (libredwg-web, WASM) og tegnes som billede, så resten af kortet virker som før ---- */
 const DWG_TOP = 30000, DWG_PIX = 6e8;
 const DWG_LIB = 'https://cdn.jsdelivr.net/npm/@mlightcad/libredwg-web@0.9.6/dist/libredwg-web.js';
+/* ===================== UniTegn – tegnemodul (smart CAD) ===================== */
+const UT = { on: false, list: [], cur: null, doc: null, under: null, v: { x: 0, y: 0, s: 1 }, tool: 'v', sel: [], undo: [], redo: [], tmp: null, mouse: null, snapOn: true, ortho: false, dirty: false, tm: 0, raf: 0, ptr: {}, pinch: null, drag: null, panel: 'egn', side: false, nextNo: '', dn: 160, mat: 'PP', stat: '', hit: null, snapPt: null, cw: 800, ch: 600, dpr: 1, space: false, wm: {}, msg: '', saving: false };
+const UT_LY = [{ n: 'Tegning', c: '#111827' }, { n: 'Brønde', c: '#0369A1' }, { n: 'Rør', c: '#B45309' }, { n: 'Tekst', c: '#111827' }];
+const UT_MAT = ['PP', 'PVC', 'PE', 'Beton', 'Støbejern', 'Andet'];
+const utId = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
+const utFmt = (n, d) => (Math.round(n * Math.pow(10, d == null ? 1 : d)) / Math.pow(10, d == null ? 1 : d)).toString().replace('.', ',');
+const utW2S = (x, y) => [(x - UT.v.x) * UT.v.s + UT.cw / 2, UT.ch / 2 - (y - UT.v.y) * UT.v.s];
+const utS2W = (sx, sy) => [(sx - UT.cw / 2) / UT.v.s + UT.v.x, (UT.ch / 2 - sy) / UT.v.s + UT.v.y];
+function utSegD(px, py, a, b) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
+    let t = l2 ? ((px - a[0]) * dx + (py - a[1]) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t));
+    const x = a[0] + t * dx, y = a[1] + t * dy; return { d: Math.hypot(px - x, py - y), x, y, t };
+}
+const utLen = pts => { let s = 0; for (let i = 1; i < pts.length; i++) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return s; };
+const utArea = pts => { let s = 0; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; s += a[0] * b[1] - b[0] * a[1]; } return Math.abs(s) / 2; };
+function utIndex() { UT.wm = {}; if (UT.doc) UT.doc.ents.forEach(e => { if (e.t === 'w') UT.wm[e.id] = e; }); }
+function utPipePts(r) {
+    const a = UT.wm[r.a], b = UT.wm[r.b];
+    return [a ? [a.x, a.y] : (r.pa || [0, 0])].concat(r.via || [], [b ? [b.x, b.y] : (r.pb || [0, 0])]);
+}
+const utFmin = dn => dn <= 160 ? 10 : dn <= 250 ? 5 : 3;       // anbefalet mindstefald i promille
+function utFall(r) {
+    const a = UT.wm[r.a], b = UT.wm[r.b]; if (!a || !b || typeof a.bk !== 'number' || typeof b.bk !== 'number') return null;
+    const l = utLen(utPipePts(r)); return l > 0.01 ? (a.bk - b.bk) / l * 1000 : null;
+}
+const utLayer = n => (UT.doc.layers.find(l => l.n === n)) || UT.doc.layers[0];
+const utVisible = e => { const l = utLayer(e.ly); return l && l.on !== false; };
+const utLocked = e => { const l = utLayer(e.ly); return l && l.lk === true; };
+function utNewDoc() { return { layers: UT_LY.map(l => ({ n: l.n, c: l.c, on: true, lk: false })), ents: [], hu: {} }; }
+/* ---- underlæg: forbereder bbox ---- */
+function utPrepUnder(u) {
+    if (!u || !u.prims) return u;
+    u.ly = {};
+    for (const q of u.prims) {
+        if (q.k === 'l') { let x0 = 1e300, x1 = -1e300, y0 = 1e300, y1 = -1e300; for (const a of q.p) { if (a[0] < x0) x0 = a[0]; if (a[0] > x1) x1 = a[0]; if (a[1] < y0) y0 = a[1]; if (a[1] > y1) y1 = a[1]; } q.b = [x0, y0, x1, y1]; }
+        else q.b = [q.x, q.y, q.x, q.y];
+        u.ly[q.ly || '0'] = (u.ly[q.ly || '0'] || 0) + 1;
+    }
+    return u;
+}
+function utCompact(prims) {
+    const r2 = v => Math.round(v * 100) / 100, out = [];
+    for (const q of prims) {
+        if (q.k === 'l') { const o = { k: 'l', p: q.p.map(a => [r2(a[0]), r2(a[1])]), c: q.c, ly: q.ly || '0' }; if (q.z) o.z = 1; if (q.r) o.r = r2(q.r); out.push(o); }
+        else if (q.k === 't') { if (q.tx) out.push({ k: 't', x: r2(q.x), y: r2(q.y), s: r2(q.s), r: Math.round(q.r * 1000) / 1000, tx: q.tx, c: q.c, ly: q.ly || '0' }); }
+        else out.push({ k: 'p', x: r2(q.x), y: r2(q.y), c: q.c, ly: q.ly || '0' });
+    }
+    return out;
+}
+/* ---- snap ---- */
+function utSnap(wx, wy) {
+    const tol = 12 / UT.v.s; let best = null;
+    const cand = (x, y, k, pr) => { const d = Math.hypot(x - wx, y - wy); if (d <= tol && (!best || pr < best.pr || (pr === best.pr && d < best.d))) best = { x, y, k, d, pr }; };
+    for (const e of UT.doc.ents) {
+        if (!utVisible(e)) continue;
+        if (e.t === 'w') cand(e.x, e.y, 'brønd', 0);
+        else if (e.t === 'c') cand(e.x, e.y, 'centrum', 1);
+        else if (e.t === 'l') { e.p.forEach(a => cand(a[0], a[1], 'ende', 1)); for (let i = 1; i < e.p.length; i++) cand((e.p[i][0] + e.p[i - 1][0]) / 2, (e.p[i][1] + e.p[i - 1][1]) / 2, 'midt', 2); }
+        else if (e.t === 'r') { const p = utPipePts(e); for (let i = 1; i < p.length; i++) cand((p[i][0] + p[i - 1][0]) / 2, (p[i][1] + p[i - 1][1]) / 2, 'midt', 2); }
+    }
+    const u = UT.under; if (u && u.prims) for (const q of u.prims) {
+        if (UT.doc.hu && UT.doc.hu[q.ly || '0']) continue;
+        const b = q.b; if (b[2] < wx - tol || b[0] > wx + tol || b[3] < wy - tol || b[1] > wy + tol) continue;
+        if (q.k === 'l') {
+            if (q.z && q.r) cand((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, 'centrum', 1);
+            else { q.p.forEach(a => cand(a[0], a[1], 'ende', 3)); for (let i = 1; i < q.p.length; i++) cand((q.p[i][0] + q.p[i - 1][0]) / 2, (q.p[i][1] + q.p[i - 1][1]) / 2, 'midt', 4); }
+        }
+    }
+    if (best) return best;
+    let nr = null;       // nærmeste punkt på en linje
+    const seg = (a, b) => { const s = utSegD(wx, wy, a, b); if (s.d <= tol && (!nr || s.d < nr.d)) nr = { x: s.x, y: s.y, k: 'på linje', d: s.d }; };
+    for (const e of UT.doc.ents) { if (!utVisible(e)) continue; if (e.t === 'l') for (let i = 1; i < e.p.length; i++) seg(e.p[i - 1], e.p[i]); else if (e.t === 'r') { const p = utPipePts(e); for (let i = 1; i < p.length; i++) seg(p[i - 1], p[i]); } }
+    if (u && u.prims) for (const q of u.prims) { if (q.k !== 'l' || (UT.doc.hu && UT.doc.hu[q.ly || '0'])) continue; const b = q.b; if (b[2] < wx - tol || b[0] > wx + tol || b[3] < wy - tol || b[1] > wy + tol) continue; for (let i = 1; i < q.p.length; i++) seg(q.p[i - 1], q.p[i]); }
+    return nr;
+}
+function utConstrain(from, x, y) {
+    if (!from || !(UT.ortho || UT.shift)) return [x, y];
+    const dx = x - from[0], dy = y - from[1]; return Math.abs(dx) >= Math.abs(dy) ? [x, from[1]] : [from[0], y];
+}
+function utHit(wx, wy) {
+    const tol = 9 / UT.v.s, E = UT.doc.ents;
+    for (let i = E.length - 1; i >= 0; i--) {
+        const e = E[i]; if (!utVisible(e) || utLocked(e)) continue;
+        if (e.t === 'w') { if (Math.hypot(e.x - wx, e.y - wy) <= Math.max(e.dia / 2000, tol)) return e; }
+        else if (e.t === 'c') { if (Math.abs(Math.hypot(e.x - wx, e.y - wy) - e.r) <= tol) return e; }
+        else if (e.t === 't') { if (wx >= e.x - tol && wx <= e.x + (e.tx || ' ').length * e.s * 0.6 + tol && wy >= e.y - tol && wy <= e.y + e.s + tol) return e; }
+        else { const p = e.t === 'r' ? utPipePts(e) : e.p; const n = e.z ? p.length : p.length - 1; for (let k = 0; k < n; k++) if (utSegD(wx, wy, p[k], p[(k + 1) % p.length]).d <= tol) return e; }
+    }
+    return null;
+}
+/* ---- undo ---- */
+const utSnapDoc = () => JSON.stringify({ ents: UT.doc.ents, layers: UT.doc.layers, hu: UT.doc.hu });
+function utPush() { UT.undo.push(utSnapDoc()); if (UT.undo.length > 80) UT.undo.shift(); UT.redo = []; }
+function utRestore(s) { const o = JSON.parse(s); UT.doc.ents = o.ents; UT.doc.layers = o.layers; UT.doc.hu = o.hu || {}; UT.sel = UT.sel.filter(id => UT.doc.ents.some(e => e.id === id)); utIndex(); utChanged(true); }
+function utUndo() { if (!UT.undo.length) return; UT.redo.push(utSnapDoc()); utRestore(UT.undo.pop()); }
+function utRedo() { if (!UT.redo.length) return; UT.undo.push(utSnapDoc()); utRestore(UT.redo.pop()); }
+function utChanged(noPush) { UT.dirty = true; utIndex(); utStat('Ikke gemt'); clearTimeout(UT.tm); UT.tm = setTimeout(utSave, 1800); utPanelRefresh(); utRedraw(); }
+function utStat(t) { UT.stat = t; const e = $('ut-stat'); if (e) e.textContent = t; }
+async function utSave() {
+    if (!UT.cur || !UT.dirty || UT.saving) return; UT.saving = true; clearTimeout(UT.tm); utStat('Gemmer…');
+    const id = UT.cur.id, v = UT.cur.version;
+    try {
+        const r = await sb.from('tegninger').update({ doc: UT.doc, version: v + 1, updated_at: new Date().toISOString() }).eq('id', id).eq('version', v).select('version');
+        if (r.error) throw r.error;
+        if (!r.data || !r.data.length) { utStat('Konflikt – tegningen er ændret et andet sted'); UT.saving = false; return toast('Tegningen er ændret et andet sted. Luk og åbn den igen – dine seneste ændringer er ikke gemt.'); }
+        UT.cur.version = r.data[0].version; UT.dirty = false; utStat('Gemt ✓');
+    } catch (e) { console.error(e); utStat('Kunne ikke gemme – prøver igen'); UT.tm = setTimeout(utSave, 5000); }
+    UT.saving = false; if (UT.dirty && !UT.tm) UT.tm = setTimeout(utSave, 1800);
+}
+
+/* ---- tegning ---- */
+function utRedraw() { if (UT.raf || !UT.on) return; UT.raf = requestAnimationFrame(() => { UT.raf = 0; utPaint(); }); }
+function utPaint() {
+    const cv = $('ut-cv'); if (!cv || !UT.doc) return; const g = cv.getContext('2d'), s = UT.v.s, D = UT.dpr;
+    g.setTransform(D, 0, 0, D, 0, 0); g.fillStyle = '#fff'; g.fillRect(0, 0, UT.cw, UT.ch);
+    const X = x => (x - UT.v.x) * s + UT.cw / 2, Y = y => UT.ch / 2 - (y - UT.v.y) * s;
+    const w0 = utS2W(0, UT.ch), w1 = utS2W(UT.cw, 0);
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    const u = UT.under;
+    if (u && u.prims) {
+        g.globalAlpha = 0.55; g.lineWidth = 1;
+        for (const q of u.prims) {
+            const b = q.b; if (b[2] < w0[0] || b[0] > w1[0] || b[3] < w0[1] || b[1] > w1[1]) continue;
+            if (UT.doc.hu && UT.doc.hu[q.ly || '0']) continue;
+            if (q.k === 'l') { if ((b[2] - b[0]) * s < 0.6 && (b[3] - b[1]) * s < 0.6) continue; g.strokeStyle = q.c; g.beginPath(); q.p.forEach((a, i) => i ? g.lineTo(X(a[0]), Y(a[1])) : g.moveTo(X(a[0]), Y(a[1]))); if (q.z) g.closePath(); g.stroke(); }
+            else if (q.k === 't') { const sz = q.s * s; if (sz < 4 || sz > 600) continue; g.save(); g.translate(X(q.x), Y(q.y)); g.rotate(-q.r); g.fillStyle = q.c; g.font = sz + 'px sans-serif'; g.fillText(q.tx, 0, 0); g.restore(); }
+            else { g.fillStyle = q.c; g.fillRect(X(q.x) - 1, Y(q.y) - 1, 2, 2); }
+        }
+        g.globalAlpha = 1;
+    }
+    const selSet = new Set(UT.sel);
+    const trace = pts => { g.beginPath(); pts.forEach((a, i) => i ? g.lineTo(X(a[0]), Y(a[1])) : g.moveTo(X(a[0]), Y(a[1]))); };
+    const col = e => (utLayer(e.ly) || { c: '#111' }).c;
+    for (const e of UT.doc.ents) {
+        if (!utVisible(e)) continue;
+        const sel = selSet.has(e.id);
+        if (e.t === 'l') { trace(e.p); if (e.z) g.closePath(); if (sel) { g.strokeStyle = 'rgba(14,165,233,.35)'; g.lineWidth = 9; g.stroke(); } g.strokeStyle = col(e); g.lineWidth = 1.6; g.stroke(); }
+        else if (e.t === 'c') { g.beginPath(); g.arc(X(e.x), Y(e.y), e.r * s, 0, 6.2832); if (sel) { g.strokeStyle = 'rgba(14,165,233,.35)'; g.lineWidth = 9; g.stroke(); } g.strokeStyle = col(e); g.lineWidth = 1.6; g.stroke(); }
+        else if (e.t === 't') { const sz = Math.max(8, e.s * s); g.font = 'bold ' + sz + 'px sans-serif'; g.fillStyle = sel ? '#0284C7' : col(e); g.fillText(e.tx || '', X(e.x), Y(e.y)); }
+        else if (e.t === 'r') {
+            const p = utPipePts(e), f = utFall(e), bad = f != null && f < utFmin(e.dn || 160) * 0.999;
+            trace(p); if (sel) { g.strokeStyle = 'rgba(14,165,233,.35)'; g.lineWidth = 11; g.stroke(); }
+            g.strokeStyle = bad ? '#DC2626' : col(e); g.lineWidth = Math.max(2, Math.min(7, (e.dn || 160) / 1000 * s)); g.stroke();
+            const L = utLen(p); if (L * s > 90) {
+                let acc = 0, mx = p[0][0], my = p[0][1], ang = 0; for (let i = 1; i < p.length; i++) { const sl = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); if (acc + sl >= L / 2) { const t = (L / 2 - acc) / (sl || 1); mx = p[i - 1][0] + (p[i][0] - p[i - 1][0]) * t; my = p[i - 1][1] + (p[i][1] - p[i - 1][1]) * t; ang = Math.atan2(p[i][1] - p[i - 1][1], p[i][0] - p[i - 1][0]); break; } acc += sl; }
+                if (ang > Math.PI / 2) ang -= Math.PI; if (ang < -Math.PI / 2) ang += Math.PI;
+                g.save(); g.translate(X(mx), Y(my)); g.rotate(-ang); g.font = 'bold 11px sans-serif'; g.textAlign = 'center'; g.fillStyle = bad ? '#DC2626' : '#7C2D12';
+                g.fillText('DN' + (e.dn || '') + (e.mat ? ' ' + e.mat : '') + ' · ' + utFmt(L, 1) + ' m' + (f != null ? ' · ' + utFmt(f, 1) + '‰' : ''), 0, -6); g.restore();
+            }
+        }
+    }
+    for (const e of UT.doc.ents) if (e.t === 'w' && utVisible(e)) {
+        const sel = selSet.has(e.id), r = Math.max(5, e.dia / 2000 * s), x = X(e.x), y = Y(e.y);
+        g.beginPath(); g.arc(x, y, r, 0, 6.2832); if (sel) { g.strokeStyle = 'rgba(14,165,233,.4)'; g.lineWidth = 9; g.stroke(); }
+        g.fillStyle = '#fff'; g.fill(); g.strokeStyle = col(e); g.lineWidth = 2; g.stroke();
+        if (e.no && s > 1.2) { g.font = 'bold 12px sans-serif'; g.fillStyle = '#075985'; g.textAlign = 'left'; g.fillText(e.no, x + r + 3, y - r - 2); }
+    }
+    g.textAlign = 'left';
+    const t = UT.tmp, m = UT.mouse;
+    if (t && m) {
+        g.strokeStyle = '#EA580C'; g.lineWidth = 1.6; g.setLineDash([6, 4]);
+        if (t.k === 'l' || t.k === 'm') { const pts = t.p.concat([m]); trace(pts); g.stroke(); const L = utLen(pts); utLabel(g, X(m[0]) + 12, Y(m[1]) - 12, utFmt(L, 2) + ' m' + (t.k === 'm' && t.p.length > 2 ? ' · ' + utFmt(utArea(pts), 1) + ' m²' : '')); }
+        else if (t.k === 'c') { const r = Math.hypot(m[0] - t.x, m[1] - t.y); g.beginPath(); g.arc(X(t.x), Y(t.y), r * s, 0, 6.2832); g.stroke(); utLabel(g, X(m[0]) + 12, Y(m[1]) - 12, 'r = ' + utFmt(r, 2) + ' m'); }
+        else if (t.k === 'r') { const a = UT.wm[t.a], pts = [[a.x, a.y]].concat(t.via, [m]); trace(pts); g.stroke(); utLabel(g, X(m[0]) + 12, Y(m[1]) - 12, 'DN' + UT.dn + ' · ' + utFmt(utLen(pts), 2) + ' m'); }
+        g.setLineDash([]);
+    }
+    if (UT.snapPt && UT.snapOn) { const q = UT.snapPt, x = X(q.x), y = Y(q.y); g.strokeStyle = '#16A34A'; g.lineWidth = 2; g.strokeRect(x - 6, y - 6, 12, 12); utLabel(g, x + 10, y + 18, q.k); }
+    // målestok
+    const nice = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000]; let sc = nice[0]; for (const n of nice) if (n * s <= 160) sc = n;
+    g.fillStyle = '#111'; g.fillRect(14, UT.ch - 20, sc * s, 3); g.font = '11px sans-serif'; g.fillText(sc >= 1 ? sc + ' m' : (sc * 100) + ' cm', 14, UT.ch - 26);
+}
+function utLabel(g, x, y, tx) { g.font = 'bold 12px sans-serif'; const w = g.measureText(tx).width + 10; g.fillStyle = 'rgba(17,24,39,.88)'; g.fillRect(x, y - 14, w, 19); g.fillStyle = '#fff'; g.fillText(tx, x + 5, y); }
+function utFit() {
+    let x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300; const add = (x, y) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; };
+    for (const e of UT.doc.ents) { if (e.t === 'l') e.p.forEach(a => add(a[0], a[1])); else if (e.t === 'r') utPipePts(e).forEach(a => add(a[0], a[1])); else add(e.x, e.y); }
+    const u = UT.under; if (u && u.prims) for (const q of u.prims) { add(q.b[0], q.b[1]); add(q.b[2], q.b[3]); }
+    if (x0 > x1) { UT.v = { x: 0, y: 0, s: 5 }; return; }
+    const w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0); UT.v = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, s: Math.min(UT.cw / w, UT.ch / h) * 0.92 };
+}
+
+/* ---- værktøjer ---- */
+const UT_TOOLS = [['v', 'Vælg', 'fa-arrow-pointer'], ['l', 'Linje', 'fa-minus'], ['c', 'Cirkel', 'fa-circle-notch'], ['t', 'Tekst', 'fa-font'], ['b', 'Brønd', 'fa-circle-dot'], ['r', 'Rør', 'fa-grip-lines'], ['m', 'Mål', 'fa-ruler']];
+function utTool(t) { UT.tool = t; UT.tmp = null; utHint(); utToolbar(); utRedraw(); }
+function utHint() {
+    const h = { v: 'Klik for at vælge. Træk for at flytte. Træk i tomt felt for at panorere.', l: 'Klik punkter. Dobbeltklik eller Enter afslutter. Skriv en længde + Enter for præcis længde.', c: 'Klik centrum, derefter radius (eller skriv radius + Enter).', t: 'Klik hvor teksten skal stå.', b: 'Klik for at sætte brønd' + (UT.nextNo ? ' (næste nr. ' + UT.nextNo + ')' : '') + '. På et underlæg-nummer tages nummeret automatisk.', r: 'Klik brønd for at starte. Klik tomt sted = ny brønd. Skift+klik = knæk. Esc stopper.', m: 'Klik punkter. Enter afslutter og viser længde/areal.' }[UT.tool];
+    UT.msg = h; const e = $('ut-hint'); if (e) e.textContent = h;
+}
+function utAddEnt(e) { e.id = utId(); UT.doc.ents.push(e); utIndex(); return e; }
+function utNextNo() { const n = UT.nextNo; if (n === '') return ''; const m = /^(.*?)(\d+)$/.exec(n); UT.nextNo = m ? m[1] + String(+m[2] + 1).padStart(m[2].length, '0') : n; return n; }
+function utNearNo(x, y) {
+    let best = null, bd = 4;
+    const chk = (px, py, tx) => { if (!/^\d{3,7}$/.test(String(tx || '').trim())) return; const d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; best = String(tx).trim(); } };
+    for (const e of UT.doc.ents) if (e.t === 't') chk(e.x, e.y, e.tx);
+    const u = UT.under; if (u && u.prims) for (const q of u.prims) if (q.k === 't' && Math.abs(q.x - x) < 4 && Math.abs(q.y - y) < 4) chk(q.x, q.y, q.tx);
+    return best;
+}
+function utWellAt(x, y) { for (const e of UT.doc.ents) if (e.t === 'w' && utVisible(e) && Math.hypot(e.x - x, e.y - y) <= Math.max(e.dia / 2000, 10 / UT.v.s)) return e; return null; }
+function utNewWell(x, y) {
+    let no = utNearNo(x, y) || ''; if (!no) no = utNextNo(); else if (UT.nextNo === '') { /* bevar */ }
+    return utAddEnt({ t: 'w', x, y, no, dia: 1000, kt: null, bk: null, ly: 'Brønde' });
+}
+function utPoint(ev) {
+    const cv = $('ut-cv'), rc = cv.getBoundingClientRect(), sx = ev.clientX - rc.left, sy = ev.clientY - rc.top; let [x, y] = utS2W(sx, sy);
+    const last = UT.tmp && UT.tmp.p && UT.tmp.p.length ? UT.tmp.p[UT.tmp.p.length - 1] : UT.tmp && UT.tmp.k === 'r' ? (UT.tmp.via.length ? UT.tmp.via[UT.tmp.via.length - 1] : [UT.wm[UT.tmp.a].x, UT.wm[UT.tmp.a].y]) : UT.tmp && UT.tmp.k === 'c' ? [UT.tmp.x, UT.tmp.y] : null;
+    [x, y] = utConstrain(last, x, y); let sp = null;
+    if (UT.snapOn && !ev.altKey) { sp = utSnap(x, y); if (sp) { x = sp.x; y = sp.y; } }
+    UT.snapPt = sp; return [x, y, sx, sy];
+}
+function utFinishLine(close) {
+    const t = UT.tmp; if (!t || !t.p) return; UT.tmp = null;
+    const p = t.p.slice(); if (p.length < 2) return utRedraw();
+    utPush();
+    if (t.k === 'l') utAddEnt({ t: 'l', p, ly: UT.doc.layers[0].n, z: close ? 1 : 0 });
+    else if (t.k === 'm') { UT.msg = 'Længde ' + utFmt(utLen(p), 2) + ' m' + (p.length > 2 ? ' · areal ' + utFmt(utArea(p), 1) + ' m²' : ''); toast(UT.msg); }
+    if (t.k === 'l') utChanged(); else { UT.undo.pop(); utRedraw(); }
+}
+function utClick(x, y) {
+    const tool = UT.tool;
+    if (tool === 'l' || tool === 'm') {
+        if (!UT.tmp) UT.tmp = { k: tool, p: [[x, y]] };
+        else { const p = UT.tmp.p; if (p.length >= 3 && Math.hypot(x - p[0][0], y - p[0][1]) < 8 / UT.v.s) return utFinishLine(true); p.push([x, y]); }
+    } else if (tool === 'c') {
+        if (!UT.tmp) UT.tmp = { k: 'c', x, y };
+        else { const r = Math.hypot(x - UT.tmp.x, y - UT.tmp.y); if (r > 0.001) { utPush(); utAddEnt({ t: 'c', x: UT.tmp.x, y: UT.tmp.y, r, ly: UT.doc.layers[0].n }); utChanged(); } UT.tmp = null; }
+    } else if (tool === 't') {
+        utPush(); const e = utAddEnt({ t: 't', x, y, s: Math.max(0.2, 14 / UT.v.s), tx: 'Tekst', ly: 'Tekst' }); UT.sel = [e.id]; UT.tool = 'v'; utToolbar(); utChanged(); UT.panel = 'egn'; setTimeout(() => { const i = document.querySelector('#ut-panel [data-k="tx"]'); if (i) { i.focus(); i.select(); } }, 30);
+    } else if (tool === 'b') {
+        const ex = utWellAt(x, y); if (ex) { UT.sel = [ex.id]; return utChanged(); }
+        utPush(); const w = utNewWell(x, y); UT.sel = [w.id]; utChanged();
+    } else if (tool === 'r') utPipeClick(x, y, UT.shift);
+}
+function utPipeClick(x, y, bend) {
+    let w = utWellAt(x, y);
+    if (!UT.tmp) { utPush(); if (!w) w = utNewWell(x, y); UT.tmp = { k: 'r', a: w.id, via: [] }; return utRedraw(); }
+    if (bend && !w) { UT.tmp.via.push([x, y]); return utRedraw(); }
+    if (!w) w = utNewWell(x, y);
+    if (w.id === UT.tmp.a) return;
+    const dup = UT.doc.ents.some(e => e.t === 'r' && ((e.a === UT.tmp.a && e.b === w.id) || (e.b === UT.tmp.a && e.a === w.id)) && !UT.tmp.via.length);
+    if (!dup) utAddEnt({ t: 'r', a: UT.tmp.a, b: w.id, via: UT.tmp.via, dn: UT.dn, mat: UT.mat, ly: 'Rør' });
+    else toast('Der er allerede et rør mellem de to brønde.');
+    UT.tmp = { k: 'r', a: w.id, via: [] }; utChanged();
+}
+/* ---- pointer ---- */
+function utPtr(ev, type) {
+    const cv = $('ut-cv'); if (!cv || !UT.doc) return;
+    if (type === 'down') { cv.setPointerCapture && cv.setPointerCapture(ev.pointerId); UT.ptr[ev.pointerId] = { x: ev.clientX, y: ev.clientY, t: Date.now() }; }
+    const ids = Object.keys(UT.ptr);
+    if (ids.length >= 2) {   // klem = zoom + panorér
+        const a = UT.ptr[ids[0]], b = UT.ptr[ids[1]]; if (type === 'move') { UT.ptr[ev.pointerId] = { x: ev.clientX, y: ev.clientY, t: UT.ptr[ev.pointerId] ? UT.ptr[ev.pointerId].t : 0 }; }
+        const A = UT.ptr[ids[0]], B = UT.ptr[ids[1]], d = Math.hypot(A.x - B.x, A.y - B.y), cx = (A.x + B.x) / 2, cy = (A.y + B.y) / 2;
+        if (!UT.pinch) UT.pinch = { d, cx, cy }; else if (type === 'move') {
+            const rc = cv.getBoundingClientRect(), k = d / UT.pinch.d; const [wx, wy] = utS2W(UT.pinch.cx - rc.left, UT.pinch.cy - rc.top);
+            UT.v.s = Math.max(0.02, Math.min(4000, UT.v.s * k)); const [ux, uy] = utS2W(cx - rc.left, cy - rc.top); UT.v.x += wx - ux; UT.v.y += wy - uy; UT.pinch = { d, cx, cy }; utRedraw();
+        }
+        UT.drag = null; return;
+    }
+    UT.pinch = null;
+    const [x, y, sx, sy] = utPoint(ev); UT.mouse = [x, y];
+    const co = $('ut-xy'); if (co) co.textContent = 'X ' + x.toFixed(2) + '  Y ' + y.toFixed(2);
+    if (type === 'down') {
+        if (ev.button === 2) { if (UT.tmp && UT.tmp.p) utFinishLine(false); else { UT.tmp = null; utRedraw(); } return; }
+        if (ev.button === 1 || UT.space) { UT.drag = { k: 'pan', sx: ev.clientX, sy: ev.clientY, v: { ...UT.v } }; return; }
+        if (UT.tool === 'v') {
+            const h = utHit(x, y);
+            if (h) { if (ev.shiftKey) UT.sel = UT.sel.includes(h.id) ? UT.sel.filter(i => i !== h.id) : UT.sel.concat(h.id); else if (!UT.sel.includes(h.id)) UT.sel = [h.id]; UT.drag = { k: 'move', x, y, moved: false, vx: sx, vy: sy }; utPanelRefresh(); }
+            else { if (!ev.shiftKey) UT.sel = []; UT.drag = { k: 'pan', sx: ev.clientX, sy: ev.clientY, v: { ...UT.v }, moved: false }; utPanelRefresh(); }
+            utRedraw(); return;
+        }
+        UT.drag = { k: 'click', sx: ev.clientX, sy: ev.clientY, x, y, t: Date.now() };
+    } else if (type === 'move') {
+        const d = UT.drag;
+        if (d && d.k === 'pan') { d.moved = true; UT.v.x = d.v.x - (ev.clientX - d.sx) / UT.v.s; UT.v.y = d.v.y + (ev.clientY - d.sy) / UT.v.s; }
+        else if (d && d.k === 'move') {
+            if (!d.moved) { if (Math.hypot(sx - d.vx, sy - d.vy) < 4) return; d.moved = true; utPush(); }
+            const dx = x - d.x, dy = y - d.y; d.x = x; d.y = y; utMoveSel(dx, dy); UT.dirty = true;
+        }
+        utRedraw();
+    } else if (type === 'up') {
+        const d = UT.drag; UT.drag = null; delete UT.ptr[ev.pointerId];
+        if (d && d.k === 'click' && Math.hypot(ev.clientX - d.sx, ev.clientY - d.sy) < 8) {
+            const now = Date.now(); if (UT.lastClick && now - UT.lastClick < 320 && UT.tmp && UT.tmp.p) { UT.tmp.p.pop(); UT.lastClick = 0; return utFinishLine(false); }
+            UT.lastClick = now; utClick(x, y);
+        } else if (d && d.k === 'move' && d.moved) utChanged();
+        else if (d && d.k === 'pan' && !d.moved) utPanelRefresh();
+        utRedraw();
+    }
+    if (type === 'up') delete UT.ptr[ev.pointerId];
+}
+function utMoveSel(dx, dy) {
+    const sel = new Set(UT.sel);
+    for (const e of UT.doc.ents) {
+        if (!sel.has(e.id)) continue;
+        if (e.t === 'l') e.p = e.p.map(a => [a[0] + dx, a[1] + dy]); else if (e.t === 'r') { e.via = (e.via || []).map(a => [a[0] + dx, a[1] + dy]); } else { e.x += dx; e.y += dy; }
+    }
+}
+
+/* ---- brugerflade ---- */
+const utOk = () => hasMap() && isManager();
+async function utOpen() {
+    if (!utOk()) return toast('UniTegn er ikke slået til for dig.');
+    UT.on = true; UT.cur = null; UT.doc = null; UT.under = null;
+    let el = $('ut-ov'); if (!el) { el = document.createElement('div'); el.id = 'ut-ov'; el.className = 'fixed inset-0 z-[70] bg-gray-950 text-white flex flex-col'; document.body.appendChild(el); }
+    el.innerHTML = '<div class="m-auto text-gray-400"><i class="fa-solid fa-spinner fa-spin text-2xl"></i></div>';
+    try {
+        const r = await sb.from('tegninger').select('id,name,updated_at,crs,version').eq('project_id', mapProjectId()).order('updated_at', { ascending: false });
+        if (r.error) throw r.error; UT.list = r.data || [];
+    } catch (e) { console.error(e); UT.list = []; toast('Tegninger kunne ikke hentes.'); }
+    utListRender();
+}
+function utListRender() {
+    const el = $('ut-ov'); if (!el) return;
+    el.innerHTML = `<div class="flex items-center gap-3 p-3 border-b border-gray-800"><button type="button" data-act="ut-close" class="w-11 h-11 rounded-xl bg-gray-800"><i class="fa-solid fa-arrow-left"></i></button><h2 class="font-black text-lg flex-1">UniTegn</h2></div>
+    <div class="flex-1 overflow-auto p-4"><div class="max-w-2xl mx-auto grid gap-3">
+      <div class="grid sm:grid-cols-2 gap-3">
+        <button type="button" data-act="ut-new" class="rounded-2xl bg-sky-500 font-black py-5 active:scale-95"><i class="fa-solid fa-plus mr-2"></i>Ny tegning</button>
+        <label class="rounded-2xl bg-gray-800 font-black py-5 text-center cursor-pointer active:scale-95"><i class="fa-solid fa-file-import mr-2"></i>Ny fra DWG / DXF / DGN<input type="file" accept=".dwg,.dxf,.dgn" class="hidden" data-ut-file="1"></label></div>
+      ${UT.list.map(t => `<div class="flex gap-2"><button type="button" data-act="ut-open" data-id="${t.id}" class="flex-1 text-left rounded-2xl bg-gray-900 border border-gray-800 p-4 active:scale-[.99]"><p class="font-black">${esc(t.name)}</p><p class="text-xs text-gray-400">Sidst ændret ${new Date(t.updated_at).toLocaleString('da-DK')}</p></button><button type="button" data-act="ut-del" data-id="${t.id}" class="w-12 rounded-2xl bg-gray-900 border border-gray-800 text-red-400" title="Slet"><i class="fa-solid fa-trash"></i></button></div>`).join('') || '<p class="text-center text-gray-500 py-8 text-sm">Ingen tegninger på denne sag endnu.</p>'}
+    </div></div>`;
+}
+async function utCreate(name, doc, under, crs) {
+    const r = await sb.from('tegninger').insert({ company_id: mapCompanyId(), project_id: mapProjectId(), name, doc, under: under || null, crs: crs || null }).select('id,name,doc,under,crs,version').single();
+    if (r.error) throw r.error; return r.data;
+}
+async function utNew() { const n = 'Tegning ' + (UT.list.length + 1); try { const d = await utCreate(n, utNewDoc()); UT.list.unshift(d); utEdit(d); } catch (e) { console.error(e); toast('Tegningen kunne ikke oprettes.'); } }
+async function utImport(file) {
+    const el = $('ut-ov'); const prog = t => { if (el) el.innerHTML = '<div class="m-auto text-center text-gray-300"><i class="fa-solid fa-spinner fa-spin text-2xl mb-3"></i><p class="text-sm">' + esc(t) + '</p></div>'; };
+    try {
+        prog('Læser tegningen…'); const st = await mapDwgPrepare(file, prog);
+        const prims = utCompact(st.prims), under = { prims, bb: st.bb }, js = JSON.stringify(under);
+        if (js.length > 14e6) throw new Error('Tegningen er for stor (' + Math.round(js.length / 1e6) + ' MB). Skær den til i CAD og prøv igen.');
+        prog('Gemmer tegningen…'); const name = file.name.replace(/\.[^.]+$/, '').slice(0, 70) || 'Importeret';
+        const d = await utCreate(name, utNewDoc(), under, st.crs); UT.list.unshift(d); utEdit(d);
+    } catch (e) { console.error(e); toast(e && e.message ? e.message : 'Tegningen kunne ikke importeres.'); utListRender(); }
+}
+async function utOpenId(id) {
+    const el = $('ut-ov'); el.innerHTML = '<div class="m-auto text-gray-400"><i class="fa-solid fa-spinner fa-spin text-2xl"></i></div>';
+    try { const r = await sb.from('tegninger').select('id,name,doc,under,crs,version').eq('id', id).single(); if (r.error) throw r.error; utEdit(r.data); }
+    catch (e) { console.error(e); toast('Tegningen kunne ikke åbnes.'); utListRender(); }
+}
+function utEdit(row) {
+    UT.cur = { id: row.id, name: row.name, version: row.version, crs: row.crs };
+    UT.doc = row.doc && row.doc.ents ? row.doc : utNewDoc(); UT.doc.hu = UT.doc.hu || {}; UT.under = utPrepUnder(row.under); utIndex();
+    UT.sel = []; UT.undo = []; UT.redo = []; UT.tmp = null; UT.tool = 'v'; UT.dirty = false; UT.panel = 'egn'; UT.stat = 'Gemt ✓';
+    const ws = UT.doc.ents.filter(e => e.t === 'w' && /^\d+$/.test(e.no || '')); UT.nextNo = ws.length ? String(Math.max(...ws.map(w => +w.no)) + 1) : '';
+    const el = $('ut-ov');
+    el.innerHTML = `<div class="flex items-center gap-2 p-2 border-b border-gray-800 bg-gray-950">
+      <button type="button" data-act="ut-back" class="w-11 h-11 rounded-xl bg-gray-800 shrink-0" title="Tilbage"><i class="fa-solid fa-arrow-left"></i></button>
+      <div class="min-w-0 flex-1"><input data-ut-name="1" value="${esc(UT.cur.name)}" class="w-full bg-transparent font-black text-sm outline-none truncate"><p id="ut-stat" class="text-[11px] text-gray-400">${esc(UT.stat)}</p></div>
+      <button type="button" data-act="ut-undo" class="w-10 h-10 rounded-xl bg-gray-800" title="Fortryd (Ctrl+Z)"><i class="fa-solid fa-rotate-left"></i></button>
+      <button type="button" data-act="ut-redo" class="w-10 h-10 rounded-xl bg-gray-800" title="Gentag (Ctrl+Y)"><i class="fa-solid fa-rotate-right"></i></button>
+      <button type="button" data-act="ut-fit" class="w-10 h-10 rounded-xl bg-gray-800" title="Vis alt"><i class="fa-solid fa-expand"></i></button>
+      <button type="button" data-act="ut-side" class="w-10 h-10 rounded-xl bg-gray-800 md:hidden" title="Panel"><i class="fa-solid fa-sliders"></i></button></div>
+      <div id="ut-tb" class="flex gap-1.5 p-2 overflow-x-auto border-b border-gray-800"></div>
+      <div class="flex-1 min-h-0 flex"><div id="ut-wrap" class="relative flex-1 min-w-0 bg-white"><canvas id="ut-cv" class="absolute inset-0 w-full h-full touch-none"></canvas>
+        <div class="absolute left-2 right-2 bottom-2 flex gap-2 items-center"><div class="flex-1 min-w-0 bg-gray-900/95 border border-gray-700 rounded-xl px-3 py-2 flex items-center gap-2"><i class="fa-solid fa-terminal text-sky-300 text-xs"></i><input id="ut-cmd" autocomplete="off" placeholder="Kommando: fx  brønd 85609 · rør 200 · find 85609 · skriv en længde" class="flex-1 min-w-0 bg-transparent text-sm outline-none text-white placeholder-gray-500"></div></div>
+        <p id="ut-hint" class="absolute left-2 top-2 right-2 text-[11px] font-bold text-gray-700 bg-white/85 rounded-lg px-2 py-1 pointer-events-none"></p>
+        <p id="ut-xy" class="absolute right-2 top-10 text-[10px] font-mono text-gray-600 bg-white/80 rounded px-1.5 py-0.5 pointer-events-none"></p></div>
+        <div id="ut-panel" class="${UT.side ? '' : 'hidden'} md:block w-full md:w-80 max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:max-h-[60%] z-10 overflow-auto bg-gray-900 border-l border-gray-800"></div></div>`;
+    utToolbar(); utHint(); utSize(); utFit(); utPanelRefresh(); utRedraw();
+    const cv = $('ut-cv'); ['down', 'move', 'up'].forEach(t => cv.addEventListener('pointer' + t, ev => utPtr(ev, t)));
+    cv.addEventListener('pointercancel', ev => { delete UT.ptr[ev.pointerId]; UT.pinch = null; UT.drag = null; });
+    cv.addEventListener('contextmenu', ev => ev.preventDefault());
+    cv.addEventListener('wheel', ev => { ev.preventDefault(); const rc = cv.getBoundingClientRect(), [wx, wy] = utS2W(ev.clientX - rc.left, ev.clientY - rc.top); UT.v.s = Math.max(0.02, Math.min(4000, UT.v.s * (ev.deltaY < 0 ? 1.18 : 1 / 1.18))); const [ux, uy] = utS2W(ev.clientX - rc.left, ev.clientY - rc.top); UT.v.x += wx - ux; UT.v.y += wy - uy; utRedraw(); }, { passive: false });
+    if (window.ResizeObserver) { UT.ro = new ResizeObserver(() => { utSize(); utRedraw(); }); UT.ro.observe($('ut-wrap')); }
+}
+function utSize() { const w = $('ut-wrap'), cv = $('ut-cv'); if (!w || !cv) return; UT.dpr = Math.min(2, window.devicePixelRatio || 1); UT.cw = w.clientWidth; UT.ch = w.clientHeight; cv.width = Math.round(UT.cw * UT.dpr); cv.height = Math.round(UT.ch * UT.dpr); }
+function utToolbar() {
+    const tb = $('ut-tb'); if (!tb) return;
+    tb.innerHTML = UT_TOOLS.map(t => `<button type="button" data-act="ut-tool" data-t="${t[0]}" class="shrink-0 px-3 h-11 rounded-xl text-sm font-bold flex items-center gap-2 ${UT.tool === t[0] ? 'bg-sky-500 text-white' : 'bg-gray-800 text-gray-200'}"><i class="fa-solid ${t[2]}"></i>${t[1]}</button>`).join('') +
+        `<span class="w-px bg-gray-700 mx-1 shrink-0"></span><button type="button" data-act="ut-snap" class="shrink-0 px-3 h-11 rounded-xl text-sm font-bold ${UT.snapOn ? 'bg-emerald-600' : 'bg-gray-800 text-gray-400'}"><i class="fa-solid fa-magnet mr-1"></i>Snap</button><button type="button" data-act="ut-ortho" class="shrink-0 px-3 h-11 rounded-xl text-sm font-bold ${UT.ortho ? 'bg-emerald-600' : 'bg-gray-800 text-gray-400'}"><i class="fa-solid fa-border-all mr-1"></i>Lige</button>`;
+}
+function utPanelRefresh() {
+    const p = $('ut-panel'); if (!p || !UT.doc) return;
+    const tab = (k, l) => `<button type="button" data-act="ut-ptab" data-k="${k}" class="flex-1 py-2.5 text-xs font-black ${UT.panel === k ? 'text-sky-300 border-b-2 border-sky-400' : 'text-gray-400'}">${l}</button>`;
+    p.innerHTML = `<div class="flex border-b border-gray-800 sticky top-0 bg-gray-900">${tab('egn', 'Egenskaber')}${tab('lag', 'Lag')}${tab('mng', 'Mængder')}${tab('smart', 'Smart')}</div><div class="p-3 text-sm">${UT.panel === 'lag' ? utPanelLag() : UT.panel === 'mng' ? utPanelMng() : UT.panel === 'smart' ? utPanelSmart() : utPanelEgn()}</div>`;
+}
+function utFld(l, k, v, type, extra) { return `<label class="block mb-2"><span class="text-[11px] text-gray-400">${l}</span><input data-ut-f="1" data-k="${k}" type="${type || 'text'}" ${type === 'number' ? 'step="any"' : ''} value="${esc(v == null ? '' : String(v).replace('.', type === 'number' ? '.' : '.'))}" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-2.5 py-2 text-white" ${extra || ''}></label>`; }
+function utPanelEgn() {
+    const sel = UT.sel.map(id => UT.doc.ents.find(e => e.id === id)).filter(Boolean);
+    if (!sel.length) return `<p class="text-gray-400 text-xs leading-relaxed">Intet valgt. Vælg et element for at se og rette dets egenskaber – eller brug værktøjerne foroven.</p><p class="text-gray-500 text-xs mt-3">Brønde: ${UT.doc.ents.filter(e => e.t === 'w').length} · Rør: ${UT.doc.ents.filter(e => e.t === 'r').length}</p>`;
+    if (sel.length > 1) return `<p class="font-bold mb-2">${sel.length} elementer valgt</p>${utLySel(sel)}<button type="button" data-act="ut-del-sel" class="w-full mt-2 rounded-xl bg-red-600 font-black py-3">Slet valgte</button>`;
+    const e = sel[0]; let h = '';
+    if (e.t === 'w') h = `<p class="font-black mb-2"><i class="fa-solid fa-circle-dot text-sky-300 mr-1"></i>Brønd</p>${utFld('Nummer', 'no', e.no)}${utFld('Diameter (mm)', 'dia', e.dia, 'number')}${utFld('Terrænkote (m)', 'kt', e.kt, 'number')}${utFld('Bundkote (m)', 'bk', e.bk, 'number')}<p class="text-[11px] text-gray-500">X ${e.x.toFixed(2)} · Y ${e.y.toFixed(2)}</p>${e.kt != null && e.bk != null ? `<p class="text-xs text-gray-300 mt-1">Dybde: ${utFmt(e.kt - e.bk, 2)} m</p>` : ''}`;
+    else if (e.t === 'r') {
+        const p = utPipePts(e), L = utLen(p), f = utFall(e), a = UT.wm[e.a], b = UT.wm[e.b], mn = utFmin(e.dn || 160);
+        h = `<p class="font-black mb-2"><i class="fa-solid fa-grip-lines text-amber-400 mr-1"></i>Rør ${a ? esc(a.no || '?') : '?'} → ${b ? esc(b.no || '?') : '?'}</p>${utFld('Dimension DN (mm)', 'dn', e.dn, 'number')}
+          <label class="block mb-2"><span class="text-[11px] text-gray-400">Materiale</span><select data-ut-f="1" data-k="mat" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-2.5 py-2">${UT_MAT.map(m => `<option ${m === e.mat ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
+          <p class="text-sm">Længde: <b>${utFmt(L, 2)} m</b></p>${f == null ? '<p class="text-xs text-gray-400 mt-1">Skriv bundkote i begge brønde for at se faldet.</p>' : `<p class="text-sm mt-1 ${f < mn ? 'text-red-400 font-bold' : 'text-emerald-400'}">Fald: <b>${utFmt(f, 1)} ‰</b> ${f < 0 ? '– løber den forkerte vej!' : f < mn ? '– under anbefalet min. ' + mn + ' ‰' : '✓'}</p>`}
+          ${a && typeof a.bk === 'number' ? `<div class="mt-3 flex gap-2 items-end"><label class="flex-1"><span class="text-[11px] text-gray-400">Sæt fald (‰) – beregner bundkote i ${b ? esc(b.no || 'brønd 2') : 'brønd 2'}</span><input id="ut-fall" type="number" step="any" value="${mn}" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-2.5 py-2"></label><button type="button" data-act="ut-setfall" class="rounded-xl bg-sky-500 font-black px-3 py-2.5">Sæt</button></div>` : ''}
+          <button type="button" data-act="ut-flip" class="w-full mt-3 rounded-xl bg-gray-800 font-bold py-2.5 text-sm"><i class="fa-solid fa-right-left mr-1"></i>Vend retning</button>`;
+    } else if (e.t === 't') h = `<p class="font-black mb-2">Tekst</p>${utFld('Tekst', 'tx', e.tx)}${utFld('Højde (m)', 's', Math.round(e.s * 100) / 100, 'number')}`;
+    else if (e.t === 'c') h = `<p class="font-black mb-2">Cirkel</p>${utFld('Radius (m)', 'r', Math.round(e.r * 1000) / 1000, 'number')}`;
+    else h = `<p class="font-black mb-2">${e.z ? 'Lukket figur' : 'Linje'}</p><p class="text-sm">Længde: <b>${utFmt(utLen(e.p) + (e.z ? Math.hypot(e.p[0][0] - e.p[e.p.length - 1][0], e.p[0][1] - e.p[e.p.length - 1][1]) : 0), 2)} m</b></p>${e.z ? `<p class="text-sm">Areal: <b>${utFmt(utArea(e.p), 1)} m²</b></p>` : ''}`;
+    return h + (e.t !== 'r' && e.t !== 'w' ? utLySel([e]) : '') + `<button type="button" data-act="ut-del-sel" class="w-full mt-3 rounded-xl bg-red-600/90 font-black py-2.5">Slet</button>`;
+}
+const utLySel = sel => `<label class="block mt-2"><span class="text-[11px] text-gray-400">Lag</span><select data-ut-f="1" data-k="ly" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-2.5 py-2">${UT.doc.layers.map(l => `<option ${l.n === sel[0].ly ? 'selected' : ''}>${esc(l.n)}</option>`).join('')}</select></label>`;
+function utPanelLag() {
+    const own = UT.doc.layers.map((l, i) => `<div class="flex items-center gap-2 mb-1.5"><input type="color" value="${l.c}" data-ut-lc="${i}" class="w-8 h-8 rounded bg-transparent"><span class="flex-1 truncate">${esc(l.n)}</span><button type="button" data-act="ut-lay-on" data-i="${i}" class="w-9 h-9 rounded-lg ${l.on !== false ? 'bg-sky-600' : 'bg-gray-800 text-gray-500'}"><i class="fa-solid ${l.on !== false ? 'fa-eye' : 'fa-eye-slash'}"></i></button><button type="button" data-act="ut-lay-lk" data-i="${i}" class="w-9 h-9 rounded-lg ${l.lk ? 'bg-amber-600' : 'bg-gray-800 text-gray-500'}"><i class="fa-solid ${l.lk ? 'fa-lock' : 'fa-lock-open'}"></i></button></div>`).join('');
+    const u = UT.under && UT.under.ly ? Object.keys(UT.under.ly).sort() : [];
+    return `<p class="text-[11px] text-gray-400 mb-1.5">Dine lag</p>${own}<button type="button" data-act="ut-lay-new" class="w-full rounded-lg bg-gray-800 py-2 text-xs font-bold mt-1">+ Nyt lag</button>` + (u.length ? `<p class="text-[11px] text-gray-400 mt-4 mb-1.5">Underlæg (${u.length} lag)</p><div class="flex gap-2 mb-2"><button type="button" data-act="ut-under-all" data-on="1" class="flex-1 rounded-lg bg-gray-800 py-1.5 text-xs font-bold">Vis alle</button><button type="button" data-act="ut-under-all" data-on="0" class="flex-1 rounded-lg bg-gray-800 py-1.5 text-xs font-bold">Skjul alle</button></div>` + u.map(n => `<button type="button" data-act="ut-under-lay" data-n="${esc(n)}" class="w-full flex items-center gap-2 py-1.5 text-left ${UT.doc.hu[n] ? 'text-gray-500' : 'text-gray-100'}"><i class="fa-solid ${UT.doc.hu[n] ? 'fa-eye-slash' : 'fa-eye'} w-5"></i><span class="flex-1 truncate">${esc(n)}</span><span class="text-[10px] text-gray-500">${UT.under.ly[n]}</span></button>`).join('') : '');
+}
+function utQty() {
+    const pipes = {}, wells = {}; let tot = 0;
+    for (const e of UT.doc.ents) {
+        if (e.t === 'r') { const k = 'DN' + (e.dn || '?') + (e.mat ? ' ' + e.mat : ''); const L = utLen(utPipePts(e)); pipes[k] = (pipes[k] || 0) + L; tot += L; }
+        else if (e.t === 'w') { const k = 'Ø' + (e.dia || '?'); wells[k] = (wells[k] || 0) + 1; }
+    }
+    return { pipes, wells, tot };
+}
+function utIssues() {
+    const out = [];
+    for (const e of UT.doc.ents) if (e.t === 'r') { const f = utFall(e), a = UT.wm[e.a], b = UT.wm[e.b], n = (a ? a.no || '?' : '?') + '→' + (b ? b.no || '?' : '?'); if (f != null && f < 0) out.push(['Forkert fald ' + n + ' (' + utFmt(f, 1) + ' ‰)', e.id]); else if (f != null && f < utFmin(e.dn || 160)) out.push(['Lavt fald ' + n + ' (' + utFmt(f, 1) + ' ‰)', e.id]); else if (f == null) out.push(['Mangler kote ' + n, e.id, 1]); }
+    return out;
+}
+function utPanelMng() {
+    const q = utQty(), iss = utIssues(), hard = iss.filter(i => !i[2]), soft = iss.filter(i => i[2]);
+    return `<p class="font-black mb-2">Rør i alt: ${utFmt(q.tot, 1)} m</p>${Object.keys(q.pipes).map(k => `<div class="flex justify-between py-1 border-b border-gray-800"><span>${esc(k)}</span><b>${utFmt(q.pipes[k], 1)} m</b></div>`).join('') || '<p class="text-xs text-gray-500">Ingen rør endnu.</p>'}
+      <p class="font-black mt-4 mb-2">Brønde: ${Object.values(q.wells).reduce((a, b) => a + b, 0)}</p>${Object.keys(q.wells).map(k => `<div class="flex justify-between py-1 border-b border-gray-800"><span>${esc(k)}</span><b>${q.wells[k]} stk</b></div>`).join('')}
+      <p class="font-black mt-4 mb-2">Kontrol</p>${hard.map(i => `<button type="button" data-act="ut-goto" data-id="${i[1]}" class="block w-full text-left text-red-300 py-1 text-xs"><i class="fa-solid fa-triangle-exclamation mr-1"></i>${esc(i[0])}</button>`).join('') || '<p class="text-xs text-emerald-400">Ingen fald-fejl fundet ✓</p>'}${soft.length ? `<p class="text-[11px] text-gray-500 mt-2">${soft.length} rør mangler kote i en eller begge brønde.</p>` : ''}
+      <button type="button" data-act="ut-copy-qty" class="w-full mt-4 rounded-xl bg-gray-800 font-bold py-2.5 text-sm"><i class="fa-solid fa-copy mr-1"></i>Kopiér mængdeliste</button>`;
+}
+function utPanelSmart() {
+    return `<p class="text-xs text-gray-400 mb-3 leading-relaxed">Gør et dødt CAD-underlæg til et intelligent system: brønde og rør, der hænger sammen, kender deres længde og fald, og følger med når du flytter dem.</p>
+      <button type="button" data-act="ut-find-wells" class="w-full rounded-xl bg-sky-500 font-black py-3 mb-2"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Find brønde i underlæg</button>
+      <button type="button" data-act="ut-find-pipes" class="w-full rounded-xl bg-sky-600 font-black py-3 mb-2"><i class="fa-solid fa-diagram-project mr-1"></i>Find rør mellem brønde</button>
+      <p class="text-[11px] text-gray-500 mb-4">Kør først brønde, derefter rør. Alt kan fortrydes med Ctrl+Z.</p>
+      <p class="font-black mb-2">Eksport</p>
+      <button type="button" data-act="ut-dxf" data-u="0" class="w-full rounded-xl bg-gray-800 font-bold py-2.5 text-sm mb-2">DXF – kun mit arbejde</button>
+      <button type="button" data-act="ut-dxf" data-u="1" class="w-full rounded-xl bg-gray-800 font-bold py-2.5 text-sm">DXF – inkl. underlæg</button>
+      <p class="text-[11px] text-gray-500 mt-2">DXF åbnes i alle CAD-programmer, også AutoCAD.</p>`;
+}
+
+/* ---- handlinger ---- */
+function utSetField(k, val) {
+    const sel = UT.sel.map(id => UT.doc.ents.find(e => e.id === id)).filter(Boolean); if (!sel.length) return;
+    utPush(); const num = ['dia', 'kt', 'bk', 'dn', 's', 'r'].includes(k);
+    for (const e of sel) {
+        if (k === 'ly') { e.ly = val; continue; }
+        if (num) { const n = parseFloat(String(val).replace(',', '.')); if (val === '' && (k === 'kt' || k === 'bk')) e[k] = null; else if (isFinite(n) && n > 0 || ((k === 'kt' || k === 'bk') && isFinite(n))) e[k] = n; }
+        else e[k] = val;
+    }
+    utChanged();
+}
+function utDelSel() { if (!UT.sel.length) return; utPush(); const del = new Set(UT.sel); UT.doc.ents = UT.doc.ents.filter(e => !del.has(e.id) && !(e.t === 'r' && (del.has(e.a) || del.has(e.b)))); UT.sel = []; utChanged(); }
+function utSetFall() {
+    const e = UT.doc.ents.find(x => x.id === UT.sel[0]); if (!e || e.t !== 'r') return; const a = UT.wm[e.a], b = UT.wm[e.b], f = parseFloat(String($('ut-fall').value).replace(',', '.'));
+    if (!a || !b || typeof a.bk !== 'number' || !isFinite(f)) return toast('Skriv bundkote i den første brønd først.');
+    utPush(); b.bk = Math.round((a.bk - utLen(utPipePts(e)) * f / 1000) * 1000) / 1000; utChanged(); toast('Bundkote i ' + (b.no || 'brønd 2') + ' sat til ' + utFmt(b.bk, 3) + ' m');
+}
+function utFindWells() {
+    const u = UT.under; if (!u) return toast('Der er intet underlæg at søge i.');
+    let n = 0; utPush();
+    for (const q of u.prims) {
+        if (q.k !== 'l' || !q.z || !q.r || q.r < 0.25 || q.r > 2.2) continue; if (UT.doc.hu[q.ly || '0']) continue;
+        const x = (q.b[0] + q.b[2]) / 2, y = (q.b[1] + q.b[3]) / 2;
+        if (UT.doc.ents.some(e => e.t === 'w' && Math.hypot(e.x - x, e.y - y) < 0.3)) continue;
+        UT.doc.ents.push({ id: utId(), t: 'w', x, y, no: utNearNo(x, y) || '', dia: Math.round(q.r * 2 * 10) * 100, kt: null, bk: null, ly: 'Brønde' }); n++;
+    }
+    utIndex(); if (!n) { UT.undo.pop(); return toast('Fandt ingen brønde (cirkler mellem 0,5 og 4 m i diameter).'); }
+    utChanged(); toast(n + ' brønde fundet og oprettet. Tjek numrene.');
+}
+function utFindPipes() {
+    const u = UT.under, W = Object.values(UT.wm); if (!u) return toast('Der er intet underlæg at søge i.'); if (!W.length) return toast('Find brønde først.');
+    const cell = 3, G = {}, key = (i, j) => i + '_' + j; W.forEach(w => { const k = key(Math.floor(w.x / cell), Math.floor(w.y / cell)); (G[k] = G[k] || []).push(w); });
+    const near = (x, y) => { let b = null, bd = 1.2; const ci = Math.floor(x / cell), cj = Math.floor(y / cell); for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) for (const w of G[key(i, j)] || []) { const d = Math.hypot(w.x - x, w.y - y); if (d < bd) { bd = d; b = w; } } return b; };
+    const have = new Set(UT.doc.ents.filter(e => e.t === 'r').map(e => e.a + '|' + e.b)); let n = 0; utPush();
+    for (const q of u.prims) {
+        if (q.k !== 'l' || q.z || q.p.length < 2 || UT.doc.hu[q.ly || '0']) continue;
+        let last = null, via = [], len = 0; const dnm = /(\d{2,3})/.exec(q.ly || ''); const dn = dnm && +dnm[1] >= 50 && +dnm[1] <= 1200 ? +dnm[1] : 160;
+        for (let i = 0; i < q.p.length; i++) {
+            const pt = q.p[i], w = near(pt[0], pt[1]);
+            if (i > 0 && last) len += Math.hypot(pt[0] - q.p[i - 1][0], pt[1] - q.p[i - 1][1]);
+            if (i > 0 && !last) { /* start uden brønd */ }
+            if (w) { if (last && last.id !== w.id && len > 0.5) { const k = last.id + '|' + w.id, k2 = w.id + '|' + last.id; if (!have.has(k) && !have.has(k2)) { have.add(k); UT.doc.ents.push({ id: utId(), t: 'r', a: last.id, b: w.id, via: via.slice(), dn, mat: '', ly: 'Rør' }); n++; } } last = w; via = []; len = 0; }
+            else if (last) { via.push([pt[0], pt[1]]); }
+        }
+    }
+    utIndex(); if (!n) { UT.undo.pop(); return toast('Fandt ingen rør, der ender i to brønde.'); }
+    utChanged(); toast(n + ' rør oprettet mellem brønde. Tjek dimensioner.');
+}
+function utDxf(withUnder) {
+    const o = []; const w = (c, v) => { o.push(String(c)); o.push(String(v)); };
+    const f = n => (Math.round(n * 1000) / 1000).toFixed(3);
+    const lay = n => String(n || '0').replace(/[<>\/\\":;?*|=`]/g, '_').slice(0, 60) || '0';
+    const aci = c => 7; void aci;
+    w(0, 'SECTION'); w(2, 'HEADER'); w(9, '$ACADVER'); w(1, 'AC1009'); w(0, 'ENDSEC');
+    w(0, 'SECTION'); w(2, 'ENTITIES');
+    const line = (a, b, l) => { w(0, 'LINE'); w(8, lay(l)); w(10, f(a[0])); w(20, f(a[1])); w(30, '0.0'); w(11, f(b[0])); w(21, f(b[1])); w(31, '0.0'); };
+    const poly = (p, l, z) => { if (p.length === 2 && !z) return line(p[0], p[1], l); w(0, 'POLYLINE'); w(8, lay(l)); w(66, 1); w(70, z ? 1 : 0); p.forEach(a => { w(0, 'VERTEX'); w(8, lay(l)); w(10, f(a[0])); w(20, f(a[1])); w(30, '0.0'); }); w(0, 'SEQEND'); w(8, lay(l)); };
+    const circle = (x, y, r, l) => { w(0, 'CIRCLE'); w(8, lay(l)); w(10, f(x)); w(20, f(y)); w(30, '0.0'); w(40, f(r)); };
+    const text = (x, y, h, tx, l, rot) => { w(0, 'TEXT'); w(8, lay(l)); w(10, f(x)); w(20, f(y)); w(30, '0.0'); w(40, f(h)); w(1, String(tx).replace(/[\r\n]/g, ' ')); if (rot) w(50, f(rot * 180 / Math.PI)); };
+    for (const e of UT.doc.ents) {
+        if (e.t === 'l') poly(e.p, e.ly, e.z); else if (e.t === 'c') circle(e.x, e.y, e.r, e.ly); else if (e.t === 't') text(e.x, e.y, e.s, e.tx, e.ly);
+        else if (e.t === 'w') { circle(e.x, e.y, (e.dia || 1000) / 2000, 'Brønde'); if (e.no) text(e.x + (e.dia || 1000) / 2000 + 0.2, e.y + 0.2, 0.6, e.no, 'Brønde'); }
+        else if (e.t === 'r') { const p = utPipePts(e); poly(p, 'Rør_DN' + (e.dn || '')); const L = utLen(p), fl = utFall(e); const mid = p[Math.floor(p.length / 2)]; text(mid[0], mid[1] + 0.3, 0.5, 'DN' + (e.dn || '') + ' ' + (e.mat || '') + ' L=' + utFmt(L, 1) + 'm' + (fl != null ? ' ' + utFmt(fl, 1) + 'promille' : ''), 'Rør_tekst'); }
+    }
+    if (withUnder && UT.under) for (const q of UT.under.prims) { const l = 'U_' + (q.ly || '0'); if (q.k === 'l') poly(q.p, l, q.z); else if (q.k === 't') text(q.x, q.y, q.s, q.tx, l, q.r); }
+    w(0, 'ENDSEC'); w(0, 'EOF');
+    const blob = new Blob([o.join('\r\n')], { type: 'application/dxf' }), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = (UT.cur.name || 'tegning').replace(/[^\wæøåÆØÅ .-]/g, '_') + '.dxf'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function utCmd(str) {
+    const s = String(str || '').trim(); if (!s) return; const lc = s.toLowerCase(), w = lc.split(/\s+/), num = parseFloat(lc.replace(',', '.'));
+    if (/^[\d.,]+$/.test(lc) && isFinite(num) && UT.tmp) {   // præcis længde / radius i retning af musen
+        const t = UT.tmp, m = UT.mouse;
+        if (t.k === 'c') { utPush(); utAddEnt({ t: 'c', x: t.x, y: t.y, r: num, ly: UT.doc.layers[0].n }); UT.tmp = null; return utChanged(); }
+        const from = t.p ? t.p[t.p.length - 1] : t.k === 'r' ? (t.via.length ? t.via[t.via.length - 1] : [UT.wm[t.a].x, UT.wm[t.a].y]) : null;
+        if (from && m) { const a = Math.atan2(m[1] - from[1], m[0] - from[0]), q = [from[0] + Math.cos(a) * num, from[1] + Math.sin(a) * num]; if (UT.ortho) { const dx = Math.abs(m[0] - from[0]) >= Math.abs(m[1] - from[1]); q[0] = from[0] + (dx ? Math.sign(m[0] - from[0]) * num : 0); q[1] = from[1] + (dx ? 0 : Math.sign(m[1] - from[1]) * num); } if (t.k === 'r') utPipeClick(q[0], q[1], false); else t.p.push(q); utRedraw(); }
+        return;
+    }
+    const tool = { linje: 'l', l: 'l', cirkel: 'c', c: 'c', tekst: 't', t: 't', mål: 'm', maal: 'm', m: 'm', vælg: 'v', v: 'v' }[w[0]];
+    if (tool) return utTool(tool);
+    if (/^br[øo]nd/.test(w[0])) { if (w[1]) UT.nextNo = s.split(/\s+/)[1]; utTool('b'); return toast('Brønd – næste nummer ' + (UT.nextNo || '(ingen)')); }
+    if (/^r[øo]r/.test(w[0])) { const d = parseInt(w[1], 10); if (d >= 40 && d <= 2000) UT.dn = d; const mt = UT_MAT.find(x => x.toLowerCase() === (w[2] || '')); if (mt) UT.mat = mt; utTool('r'); return toast('Rør DN' + UT.dn + ' ' + UT.mat); }
+    if (w[0] === 'find' || w[0] === 'søg') { const q = s.split(/\s+/).slice(1).join(' ').toLowerCase(); if (!q) return; const e = UT.doc.ents.find(x => (x.t === 'w' && String(x.no).toLowerCase() === q) || (x.t === 't' && String(x.tx).toLowerCase().includes(q))) || (UT.under && UT.under.prims.find(x => x.k === 't' && String(x.tx).toLowerCase() === q));
+        if (!e) return toast('Fandt ikke "' + q + '".'); const x = e.x != null ? e.x : 0, y = e.y != null ? e.y : 0; UT.v = { x, y, s: Math.max(UT.v.s, 8) }; if (e.id) UT.sel = [e.id]; utPanelRefresh(); return utRedraw(); }
+    if (w[0] === 'zoom' || w[0] === 'alt') { utFit(); return utRedraw(); }
+    if (w[0] === 'fortryd') return utUndo();
+    toast('Kender ikke "' + s + '". Prøv: linje, cirkel, tekst, brønd 85609, rør 200, find 85609, zoom.');
+}
+function utClose() {
+    if (UT.dirty) utSave(); clearTimeout(UT.tm); if (UT.ro) { UT.ro.disconnect(); UT.ro = null; }
+    const el = $('ut-ov'); if (el) el.remove(); UT.on = false; UT.cur = null; UT.doc = null; UT.under = null;
+}
+async function utDelete(id) {
+    const t = UT.list.find(x => x.id === id); if (!t || !confirm('Slet tegningen "' + t.name + '" for altid?')) return;
+    const r = await sb.from('tegninger').delete().eq('id', id); if (r.error) return toast('Tegningen kunne ikke slettes.');
+    UT.list = UT.list.filter(x => x.id !== id); utListRender();
+}
+document.addEventListener('keydown', ev => {
+    if (!UT.on || !UT.doc) return; const tg = ev.target, inp = tg && /INPUT|TEXTAREA|SELECT/.test(tg.tagName);
+    if (ev.key === 'Shift') UT.shift = true;
+    if (inp) { if (tg.id === 'ut-cmd' && ev.key === 'Enter') { ev.preventDefault(); utCmd(tg.value); tg.value = ''; } else if (tg.id === 'ut-cmd' && ev.key === 'Escape') tg.blur(); return; }
+    if (ev.key === ' ') { UT.space = true; ev.preventDefault(); return; }
+    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z') { ev.preventDefault(); return ev.shiftKey ? utRedo() : utUndo(); }
+    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'y') { ev.preventDefault(); return utRedo(); }
+    if (ev.key === 'Escape') { UT.tmp = null; UT.sel = []; utTool('v'); utPanelRefresh(); return; }
+    if (ev.key === 'Enter') { if (UT.tmp && UT.tmp.p) utFinishLine(false); else if (UT.tmp && UT.tmp.k === 'r') { UT.tmp = null; utRedraw(); } return; }
+    if (ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); return utDelSel(); }
+    const k = ev.key.toLowerCase(), map = { v: 'v', l: 'l', c: 'c', t: 't', b: 'b', r: 'r', m: 'm' };
+    if (map[k] && !ev.ctrlKey && !ev.metaKey) return utTool(map[k]);
+    if (k === 'o') { UT.ortho = !UT.ortho; utToolbar(); } else if (k === 's') { UT.snapOn = !UT.snapOn; utToolbar(); } else if (k === 'f') { utFit(); utRedraw(); }
+});
+document.addEventListener('keyup', ev => { if (ev.key === 'Shift') UT.shift = false; if (ev.key === ' ') UT.space = false; });
+document.addEventListener('change', ev => {
+    const t = ev.target; if (!UT.on || !t) return;
+    if (t.dataset && t.dataset.utFile && t.files && t.files[0]) { const f = t.files[0]; t.value = ''; utImport(f); }
+    else if (t.dataset && t.dataset.utF) utSetField(t.dataset.k, t.value);
+    else if (t.dataset && t.dataset.utLc != null && t.dataset.utLc !== '') { utPush(); UT.doc.layers[+t.dataset.utLc].c = t.value; utChanged(); }
+    else if (t.dataset && t.dataset.utName) { const n = t.value.trim().slice(0, 80); if (n && UT.cur) { UT.cur.name = n; sb.from('tegninger').update({ name: n }).eq('id', UT.cur.id).then(() => {}); } }
+});
+function utAct(a, d) {
+    switch (a) {
+        case 'ut-open-mod': return utOpen();
+        case 'ut-close': return utClose();
+        case 'ut-back': if (UT.dirty) utSave(); UT.cur = null; UT.doc = null; if (UT.ro) { UT.ro.disconnect(); UT.ro = null; } return utOpen();
+        case 'ut-new': return utNew();
+        case 'ut-open': return utOpenId(d.id);
+        case 'ut-del': return utDelete(d.id);
+        case 'ut-tool': return utTool(d.t);
+        case 'ut-snap': UT.snapOn = !UT.snapOn; return utToolbar();
+        case 'ut-ortho': UT.ortho = !UT.ortho; return utToolbar();
+        case 'ut-undo': return utUndo();
+        case 'ut-redo': return utRedo();
+        case 'ut-fit': utFit(); return utRedraw();
+        case 'ut-side': { const p = $('ut-panel'); UT.side = !UT.side; if (p) p.classList.toggle('hidden', !UT.side); return; }
+        case 'ut-ptab': UT.panel = d.k; return utPanelRefresh();
+        case 'ut-del-sel': return utDelSel();
+        case 'ut-setfall': return utSetFall();
+        case 'ut-flip': { const e = UT.doc.ents.find(x => x.id === UT.sel[0]); if (e && e.t === 'r') { utPush(); const t = e.a; e.a = e.b; e.b = t; e.via = (e.via || []).slice().reverse(); utChanged(); } return; }
+        case 'ut-lay-on': { const l = UT.doc.layers[+d.i]; if (l) { utPush(); l.on = l.on === false; utChanged(); } return; }
+        case 'ut-lay-lk': { const l = UT.doc.layers[+d.i]; if (l) { utPush(); l.lk = !l.lk; utChanged(); } return; }
+        case 'ut-lay-new': { const n = (prompt('Navn på det nye lag:') || '').trim().slice(0, 40); if (n && !UT.doc.layers.some(l => l.n === n)) { utPush(); UT.doc.layers.push({ n, c: '#111827', on: true, lk: false }); utChanged(); } return; }
+        case 'ut-under-lay': UT.doc.hu[d.n] = !UT.doc.hu[d.n]; if (!UT.doc.hu[d.n]) delete UT.doc.hu[d.n]; utChanged(); return;
+        case 'ut-under-all': { UT.doc.hu = {}; if (d.on === '0' && UT.under) Object.keys(UT.under.ly).forEach(n => { UT.doc.hu[n] = true; }); utChanged(); return; }
+        case 'ut-goto': { const e = UT.doc.ents.find(x => x.id === d.id); if (e) { const p = e.t === 'r' ? utPipePts(e)[0] : [e.x, e.y]; UT.sel = [e.id]; UT.v = { x: p[0], y: p[1], s: Math.max(UT.v.s, 10) }; UT.panel = 'egn'; utPanelRefresh(); utRedraw(); } return; }
+        case 'ut-copy-qty': { const q = utQty(); const t = 'Mængdeliste – ' + UT.cur.name + '\n' + Object.keys(q.pipes).map(k => k + ': ' + utFmt(q.pipes[k], 1) + ' m').join('\n') + '\nRør i alt: ' + utFmt(q.tot, 1) + ' m\n' + Object.keys(q.wells).map(k => 'Brønd ' + k + ': ' + q.wells[k] + ' stk').join('\n'); if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast('Mængdeliste kopieret.')).catch(() => toast(t)); else toast(t); return; }
+        case 'ut-find-wells': return utFindWells();
+        case 'ut-find-pipes': return utFindPipes();
+        case 'ut-dxf': return utDxf(d.u === '1');
+    }
+}
+
 async function mapLoadDwgLib() {
     if (MP.dwg) return MP.dwg;
     let m; try { m = await import(DWG_LIB); } catch (e) { throw new Error('Kunne ikke hente DWG-læseren. Tjek forbindelsen, eller upload en PDF af tegningen.'); }
@@ -18342,7 +18928,7 @@ async function mapDwgPrepare(file, prog) {
     const crs = (st.crs && GEO.NAMES[st.crs] ? st.crs : null) || GEO.detect((bb.x0 + bb.x1) / 2, (bb.y0 + bb.y1) / 2), ctrl = [];
     if (crs) [[0, 0], [W, 0], [W, H], [0, H]].forEach(([px, py]) => { const x = bb.x0 + px / k, y = bb.y0 + (H - py) / k, ll = GEO.fromUtm(x, y, GEO.zoneOf(crs)); ctrl.push({ px, py, lat: Math.round(ll.lat * 1e8) / 1e8, lng: Math.round(ll.lng * 1e8) / 1e8, e: Math.round(x * 100) / 100, n: Math.round(y * 100) / 100, src: 'dwg' }); });
     return {
-        W, H, count: prims.length, types, crs, ctrl, k, bb,
+        W, H, count: prims.length, types, crs, ctrl, k, bb, prims: use,
         band: async (kLvl, sc, Wk, ty, th) => {
             const c = document.createElement('canvas'); c.width = Wk; c.height = th; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, Wk, th);
             const kk = k * sc, Hk = H * sc, oy = ty * MAP_TILE; draw(g, kk, Hk, oy, bb.y0 + (Hk - oy - th) / kk, bb.y0 + (Hk - oy) / kk, sc < 0.5 ? 1.6 : 2); return c;
