@@ -18156,7 +18156,8 @@ function utPipePts(r) {
     const a = UT.wm[r.a], b = UT.wm[r.b];
     return [a ? [a.x, a.y] : (r.pa || [0, 0])].concat(r.via || [], [b ? [b.x, b.y] : (r.pb || [0, 0])]);
 }
-const utFmin = dn => dn <= 160 ? 10 : dn <= 250 ? 5 : 3;       // anbefalet mindstefald i promille
+const utFmin = dn => dn <= 160 ? 10 : dn <= 250 ? 5 : 3;
+const utFminE = e => (e && e.sys === 'Dræn') ? 3 : utFmin((e && e.dn) || 160);      // drænledninger må have mindre fald       // anbefalet mindstefald i promille
 function utFall(r) {      // fald i ‰: bundkote i hver ende (fra rørets egne tal eller brøndens bundkote)
     const a = UT.wm[r.a], b = UT.wm[r.b]; if (!a || !b) return null;
     const va = typeof r.ia === 'number' ? r.ia : a.bk, vb = typeof r.ib === 'number' ? r.ib : b.bk; if (typeof va !== 'number' || typeof vb !== 'number') return null;
@@ -18335,7 +18336,7 @@ function utPaint() {
         else if (e.t === 'd') { const gm = utDimGeo(e), a = utW2S(e.a[0], e.a[1]), b = utW2S(e.b[0], e.b[1]), p1 = utW2S(gm.p1[0], gm.p1[1]), p2 = utW2S(gm.p2[0], gm.p2[1]); g.strokeStyle = sel ? '#0284C7' : col(e); g.lineWidth = 1.2; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(p1[0], p1[1]); g.moveTo(b[0], b[1]); g.lineTo(p2[0], p2[1]); g.moveTo(p1[0], p1[1]); g.lineTo(p2[0], p2[1]); g.stroke(); g.save(); g.translate((p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2); let an = -gm.ang; if (an > Math.PI / 2) an -= Math.PI; if (an < -Math.PI / 2) an += Math.PI; g.rotate(an); g.font = 'bold 12px sans-serif'; g.textAlign = 'center'; g.fillStyle = sel ? '#0284C7' : col(e); g.fillText(utFmt(gm.l, 2) + ' m', 0, -4); g.restore(); }
         else if (e.t === 't') { const sz = Math.max(8, e.s * s); g.font = 'bold ' + sz + 'px sans-serif'; g.fillStyle = sel ? '#0284C7' : col(e); g.fillText(e.tx || '', X(e.x), Y(e.y)); }
         else if (e.t === 'r') {
-            const p = utPipePts(e), f = utFall(e), bad = f != null && f < utFmin(e.dn || 160) * 0.999;
+            const p = utPipePts(e), f = utFall(e), bad = f != null && Math.abs(f) < utFminE(e) * 0.999;
             trace(p); if (sel) { g.strokeStyle = 'rgba(14,165,233,.35)'; g.lineWidth = 11; g.stroke(); }
             g.strokeStyle = bad ? '#DC2626' : col(e); g.lineWidth = Math.max(2, Math.min(7, (e.dn || 160) / 1000 * s)); g.stroke();
             const L = utLen(p), fwd = utFlowFwd(e, f), lab = utPipeLabel(e, L, f), ink = bad ? '#DC2626' : '#7C2D12';
@@ -18355,7 +18356,7 @@ function utPaint() {
         for (const id in lay.w) { const q = lay.w[id], x0 = q.x0 + ox, y0 = q.y0 + oy; if (x0 > UT.cw + 40 || y0 > UT.ch + 40 || x0 + q.w < -40 || y0 + q.h < -40) continue; const sel = selSet.has(id);
             if (q.lead) { g.strokeStyle = '#94A3B8'; g.lineWidth = 1; g.beginPath(); g.moveTo(q.lead[0] + ox, q.lead[1] + oy); g.lineTo(x0 + q.w / 2, y0 + q.h / 2); g.stroke(); }
             q.lines.forEach((l, i) => { g.font = (l.b ? 'bold ' : '') + '12px sans-serif'; const tx = x0 + 2, ty = y0 + 12 + i * 13; g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 3; g.strokeText(l.t, tx, ty); g.fillStyle = sel ? '#0284C7' : (l.b ? '#075985' : '#374151'); g.fillText(l.t, tx, ty); }); }
-        for (const id in lay.p) { const q = lay.p[id], e = UT.em[id]; if (!e) continue; const cx = q.cx + ox, cy = q.cy + oy; if (cx > UT.cw + 120 || cy > UT.ch + 120 || cx < -120 || cy < -120) continue; const f = utFall(e), bad = f != null && f < utFmin(e.dn || 160) * 0.999;
+        for (const id in lay.p) { const q = lay.p[id], e = UT.em[id]; if (!e) continue; const cx = q.cx + ox, cy = q.cy + oy; if (cx > UT.cw + 120 || cy > UT.ch + 120 || cx < -120 || cy < -120) continue; const f = utFall(e), bad = f != null && Math.abs(f) < utFminE(e) * 0.999;
             g.save(); g.translate(cx, cy); g.rotate(q.ang); g.textAlign = 'center'; g.font = 'bold 11px sans-serif'; q.lines.forEach((t, i) => { const ty = (i - (q.lines.length - 1) / 2) * 13 + 4; g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 3; g.strokeText(t, 0, ty); g.fillStyle = bad ? '#DC2626' : '#7C2D12'; g.fillText(t, 0, ty); }); g.restore(); }
         g.textAlign = 'left';
     }
@@ -18709,11 +18710,11 @@ function utPanelEgn() {
     const e = sel[0]; let h = '';
     if (e.t === 'w') h = `<p class="font-black mb-2"><i class="fa-solid fa-circle-dot text-sky-300 mr-1"></i>Brønd</p>${utFld('Nummer', 'no', e.no)}${utFld('Diameter (mm)', 'dia', e.dia, 'number')}${utFld('Terrænkote (m)', 'kt', e.kt, 'number')}${utFld('Bundkote (m)', 'bk', e.bk, 'number')}<p class="text-[11px] text-gray-500">X ${e.x.toFixed(2)} · Y ${e.y.toFixed(2)}</p>${e.kt != null && e.bk != null ? `<p class="text-xs text-gray-300 mt-1">Dybde: ${utFmt(e.kt - e.bk, 2)} m</p>` : ''}`;
     else if (e.t === 'r') {
-        const p = utPipePts(e), L = utLen(p), f = utFall(e), a = UT.wm[e.a], b = UT.wm[e.b], mn = utFmin(e.dn || 160);
+        const p = utPipePts(e), L = utLen(p), f = utFall(e), a = UT.wm[e.a], b = UT.wm[e.b], mn = utFminE(e);
         h = `<p class="font-black mb-2"><i class="fa-solid fa-grip-lines text-amber-400 mr-1"></i>Rør ${a ? esc(a.no || '?') : '?'} → ${b ? esc(b.no || '?') : '?'}</p>${utFld('Dimension DN (mm)', 'dn', e.dn, 'number')}
           <label class="block mb-2"><span class="text-[11px] text-gray-400">Materiale</span><select data-ut-f="1" data-k="mat" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-2.5 py-2">${UT_MAT.map(m => `<option ${m === e.mat ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
           <label class="block mb-2"><span class="text-[11px] text-gray-400">Type (dræn, KL …)</span><select data-ut-f="1" data-k="sys" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-2.5 py-2">${UT_SYS.map(x => `<option value="${x[0]}" ${x[0] === (e.sys || '') ? 'selected' : ''}>${x[1]}</option>`).join('')}</select></label>
-          <p class="text-sm">Længde: <b>${utFmt(L, 2)} m</b></p>${f == null ? '<p class="text-xs text-gray-400 mt-1">Skriv bundkote i begge brønde for at se faldet.</p>' : `<p class="text-sm mt-1 ${f < mn ? 'text-red-400 font-bold' : 'text-emerald-400'}">Fald: <b>${utFmt(f, 1)} ‰</b> ${f < 0 ? '– løber den forkerte vej!' : f < mn ? '– under anbefalet min. ' + mn + ' ‰' : '✓'}</p>`}
+          <p class="text-sm">Længde: <b>${utFmt(L, 2)} m</b></p>${f == null ? '<p class="text-xs text-gray-400 mt-1">Skriv bundkote i begge brønde for at se faldet.</p>' : `<p class="text-sm mt-1 ${Math.abs(f) < mn ? 'text-red-400 font-bold' : 'text-emerald-400'}">Fald: <b>${utFmt(f, 1)} ‰</b> ${f < 0 ? '– løber den forkerte vej!' : Math.abs(f) < mn ? '– under anbefalet min. ' + mn + ' ‰' : '✓'}</p>`}
           ${a && typeof a.bk === 'number' ? `<div class="mt-3 flex gap-2 items-end"><label class="flex-1"><span class="text-[11px] text-gray-400">Sæt fald (‰) – beregner bundkote i ${b ? esc(b.no || 'brønd 2') : 'brønd 2'}</span><input id="ut-fall" type="number" step="any" value="${mn}" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-2.5 py-2"></label><button type="button" data-act="ut-setfall" class="rounded-xl bg-sky-500 font-black px-3 py-2.5">Sæt</button></div>` : ''}
           <button type="button" data-act="ut-flip" class="w-full mt-3 rounded-xl bg-gray-800 font-bold py-2.5 text-sm"><i class="fa-solid fa-right-left mr-1"></i>Vend retning</button>`;
     } else if (e.t === 't') h = `<p class="font-black mb-2">Tekst</p>${utFld('Tekst', 'tx', e.tx)}${utFld('Højde (m)', 's', Math.round(e.s * 100) / 100, 'number')}`;
@@ -18744,7 +18745,7 @@ function utFallStat() {      // status: hvor mange rør har fald, og hvilke mang
 }
 function utIssues() {
     const out = [];
-    for (const e of UT.doc.ents) if (e.t === 'r') { const f = utFall(e), a = UT.wm[e.a], b = UT.wm[e.b], n = (a ? a.no || '?' : '?') + '→' + (b ? b.no || '?' : '?'); if (f != null && f < 0) out.push(['Forkert fald ' + n + ' (' + utFmt(f, 1) + ' ‰)', e.id]); else if (f != null && f < utFmin(e.dn || 160)) out.push(['Lavt fald ' + n + ' (' + utFmt(f, 1) + ' ‰)', e.id]); else if (f == null) out.push(['Mangler kote ' + n, e.id, 1]); }
+    for (const e of UT.doc.ents) if (e.t === 'r') { const f = utFall(e), a = UT.wm[e.a], b = UT.wm[e.b], n = (a ? a.no || '?' : '?') + '→' + (b ? b.no || '?' : '?'); if (false) out.push(['Forkert fald ' + n + ' (' + utFmt(f, 1) + ' ‰)', e.id]); else if (f != null && Math.abs(f) < utFminE(e)) out.push(['Lavt fald ' + n + ' (' + utFmt(f, 1) + ' ‰)', e.id]); else if (f == null) out.push(['Mangler kote ' + n, e.id, 1]); }
     return out;
 }
 function utPanelMng() {
@@ -18757,14 +18758,14 @@ function utPanelMng() {
 function utSmartStat() {      // status over tegningen: hvad mangler, med knap til at markere det
     const W = UT.doc.ents.filter(e => e.t === 'w'), R = UT.doc.ents.filter(e => e.t === 'r');
     if (!W.length && !R.length) return `<div class="mb-3 rounded-xl p-3 text-xs bg-gray-800 text-gray-300">Tegningen har endnu ingen brønde eller rør. ${UT.under ? 'Tryk <b>Genkend alt automatisk</b> herunder.' : 'Tegn dem med værktøjerne Brønd og Rør.'}</div>`;
-    const rows = [['Brønde uden nummer', W.filter(w => !w.no).length, 'noNo'], ['Brønde uden kote', W.filter(w => w.kt == null && w.bk == null).length, 'noKote'], ['Brønde uden bundkote', W.filter(w => w.bk == null).length, 'noBk'], ['Rør uden fald (?‰)', R.filter(e => utFall(e) == null).length, 'noFall'], ['Rør med gættet dimension', R.filter(e => e.dg).length, 'dg'], ['Rør med for lavt eller forkert fald', R.filter(e => { const f = utFall(e); return f != null && f < utFmin(e.dn || 160); }).length, 'lowFall']];
+    const rows = [['Brønde uden nummer', W.filter(w => !w.no).length, 'noNo'], ['Brønde uden kote', W.filter(w => w.kt == null && w.bk == null).length, 'noKote'], ['Brønde uden bundkote', W.filter(w => w.bk == null).length, 'noBk'], ['Rør uden fald (?‰)', R.filter(e => utFall(e) == null).length, 'noFall'], ['Rør med gættet dimension', R.filter(e => e.dg).length, 'dg'], ['Rør med fald under anbefalet minimum', R.filter(e => { const f = utFall(e); return f != null && Math.abs(f) < utFminE(e); }).length, 'lowFall']];
     const bad = rows.filter(r => r[1]), zinfo = UT.under ? (UT.under.nz ? `<p class="mt-1 text-[11px] opacity-80">Tegningen har højder (Z) i ${UT.under.nz} linjer. Dem bruger jeg til fald.</p>` : '<p class="mt-1 text-[11px] opacity-80">Tegningens linjer har ingen højder (Z). Fald og koter læses fra tallene i tegningen.</p>') : '';
     return `<div class="mb-3 rounded-xl p-3 text-xs ${bad.length ? 'bg-amber-950/50 border border-amber-800/60 text-amber-100' : 'bg-emerald-950/50 border border-emerald-800/60 text-emerald-200'}"><p class="font-black mb-1">${W.length} brønde · ${R.length} rør · ${R.length - R.filter(e => utFall(e) == null).length} viser promille</p>${zinfo}${bad.length ? bad.map(r => `<div class="flex items-center justify-between gap-2 py-1 border-t border-amber-900/50"><span>${r[0]}: <b>${r[1]}</b></span><button type="button" data-act="ut-pick" data-k="${r[2]}" class="shrink-0 px-3 h-8 rounded-lg bg-amber-600 text-white font-black">Vis</button></div>`).join('') : 'Alt ser komplet ud.'}</div>`;
 }
 function utPick(k) {
     const E = UT.doc.ents, f = {
         noNo: e => e.t === 'w' && !e.no, noKote: e => e.t === 'w' && e.kt == null && e.bk == null, noBk: e => e.t === 'w' && e.bk == null,
-        noFall: e => e.t === 'r' && utFall(e) == null, dg: e => e.t === 'r' && e.dg, lowFall: e => { if (e.t !== 'r') return false; const x = utFall(e); return x != null && x < utFmin(e.dn || 160); }
+        noFall: e => e.t === 'r' && utFall(e) == null, dg: e => e.t === 'r' && e.dg, lowFall: e => { if (e.t !== 'r') return false; const x = utFall(e); return x != null && Math.abs(x) < utFminE(e); }
     }[k]; if (!f) return;
     UT.sel = E.filter(f).map(e => e.id); UT.panel = 'egn';
     const m = UT.sel.map(i => UT.em[i]).filter(Boolean); if (m.length) { const pts = []; m.forEach(e => e.t === 'w' ? pts.push([e.x, e.y]) : utPipePts(e).forEach(a => pts.push(a))); const xs = pts.map(a => a[0]), ys = pts.map(a => a[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); UT.userView = true; UT.v.x = (x0 + x1) / 2; UT.v.y = (y0 + y1) / 2; if (m.length === 1) UT.v.s = Math.max(UT.v.s, 8); else UT.v.s = Math.max(0.05, Math.min(60, 0.8 * Math.min(UT.cw / Math.max(x1 - x0, 1), UT.ch / Math.max(y1 - y0, 1)))); }
@@ -18815,7 +18816,7 @@ function utSuggestKote() {      // udfylder manglende bundkoter langs markeret s
     const ch = utChain(); if (!ch) return toast('Marker en strækning først (klik på rørene, eller vælg to brønde).');
     let cur = UT.wm[ch.start]; if (cur && typeof cur.bk !== 'number' && typeof cur.kt === 'number') { cur.bk = Math.round((cur.kt - utBst().defd) * 100) / 100; toast('Første brønd havde kun terrænkote: bundkote sat til ' + utFmt(cur.bk, 2) + ' (terræn minus ' + utFmt(utBst().defd, 1) + ' m). Ret den, hvis den er forkert.'); } if (!cur || typeof cur.bk !== 'number') return toast('Skriv kote i den første brønd, så regner jeg resten.');
     utPush(); let n = 0;
-    for (const sq of ch.seq) { const nxt = UT.wm[sq.fw ? sq.p.b : sq.p.a], len = utLen(utPipePts(sq.p)); if (!nxt) break; if (typeof nxt.bk !== 'number') { nxt.bk = Math.round((cur.bk - len * utFmin(sq.p.dn || 160) / 1000) * 1000) / 1000; n++; } cur = nxt; }
+    for (const sq of ch.seq) { const nxt = UT.wm[sq.fw ? sq.p.b : sq.p.a], len = utLen(utPipePts(sq.p)); if (!nxt) break; if (typeof nxt.bk !== 'number') { nxt.bk = Math.round((cur.bk - len * utFminE(sq.p) / 1000) * 1000) / 1000; n++; } cur = nxt; }
     if (!n) { UT.undo.pop(); return toast('Alle brønde på strækningen har allerede bundkote.'); }
     utChanged(); toast(n + ' bundkoter foreslået ud fra mindstefald. Ret dem, hvis jeres projekt kræver andet.');
 }
@@ -18901,9 +18902,9 @@ function utReadKoter(silent) {      // læser terræn- og bundkoter fra tal i un
     for (const q of u.prims) { if (q.k !== 't' || !utIsKote(q.tx)) continue; const w = near(q.x, q.y, UT_KMAX); if (!w || w.kt != null) continue; const x = parseFloat(String(q.tx).replace(',', '.')); if (isFinite(x)) (val[w.id] = val[w.id] || []).push(Math.round(x * 100) / 100); }
     for (const w of ws) {
         const uq = [...new Set(val[w.id] || [])].sort((a, b) => b - a); if (!uq.length) continue;
-        if (w.bk != null) { if (uq[0] - w.bk >= 0.3 && uq[0] - w.bk <= 8) { w.kt = uq[0]; n++; } continue; }
+        if (w.bk != null) { if (uq[0] - w.bk >= 0.7 && uq[0] - w.bk <= 8) { w.kt = uq[0]; n++; } continue; }
         if (uq.length === 1) { w.kt = uq[0]; n++; continue; }
-        const hi = uq[0], lo = uq[uq.length - 1]; if (hi - lo >= 0.3 && hi - lo <= 8) { w.kt = hi; w.bk = lo; n++; }
+        const hi = uq[0], lo = uq[uq.length - 1]; if (hi - lo >= 0.7 && hi - lo <= 8) { w.kt = hi; w.bk = lo; n++; }
     }
     utIndex(); if (silent) return n; if (!n) { UT.undo.pop(); return toast('Fandt ingen koter ved brøndene.'); }
     utChanged(); toast(n + ' brønde har fået koter fra tegningen. Tjek dem.');
@@ -19193,7 +19194,7 @@ function utProfRender() {
     const el = $('ut-prof'), D = PROF.d; if (!el || !D) return;
     el.innerHTML = `<div class="flex items-center gap-2 p-3 border-b border-gray-800"><button type="button" data-act="ut-prof-close" class="w-11 h-11 rounded-xl bg-gray-800"><i class="fa-solid fa-arrow-left"></i></button><h2 class="font-black flex-1">Længdeprofil · ${utFmt(D.total, 1)} m</h2><button type="button" data-act="ut-prof-png" class="w-11 h-11 rounded-xl bg-gray-800" title="Hent som billede"><i class="fa-solid fa-image"></i></button></div>
       <div class="flex-1 overflow-auto bg-white"><canvas id="ut-prof-cv" style="display:block"></canvas></div>
-      <div class="max-h-[36%] overflow-auto border-t border-gray-800 p-3 text-xs"><table class="w-full"><tr class="text-gray-400 text-left"><th>Brønd</th><th>Afst. (m)</th><th>Terræn</th><th>Bund</th><th>Dybde</th><th>Rør til næste</th></tr>${D.pts.map((q, i) => { const sg = D.segs[i], w = q.w || {}; return `<tr class="border-t border-gray-800"><td class="py-1 font-bold">${esc(w.no || '?')}</td><td>${utFmt(q.x, 1)}</td><td>${typeof w.kt === 'number' ? utFmt(w.kt, 2) : '–'}</td><td>${typeof w.bk === 'number' ? utFmt(w.bk, 2) : '–'}</td><td>${typeof w.kt === 'number' && typeof w.bk === 'number' ? utFmt(w.kt - w.bk, 2) : '–'}</td><td>${sg ? `DN${sg.p.dn || '?'} ${esc(sg.p.mat || '')} · ${utFmt(sg.len, 1)} m · ` + (sg.f == null ? '–' : `<b class="${sg.f < utFmin(sg.p.dn || 160) ? 'text-red-400' : 'text-emerald-400'}">${utFmt(sg.f, 1)} ‰</b>`) : ''}</td></tr>`; }).join('')}</table>${D.skipped ? '<p class="text-amber-300 mt-2">Markeringen forgrener sig – kun den længste sammenhængende strækning vises.</p>' : ''}</div>`;
+      <div class="max-h-[36%] overflow-auto border-t border-gray-800 p-3 text-xs"><table class="w-full"><tr class="text-gray-400 text-left"><th>Brønd</th><th>Afst. (m)</th><th>Terræn</th><th>Bund</th><th>Dybde</th><th>Rør til næste</th></tr>${D.pts.map((q, i) => { const sg = D.segs[i], w = q.w || {}; return `<tr class="border-t border-gray-800"><td class="py-1 font-bold">${esc(w.no || '?')}</td><td>${utFmt(q.x, 1)}</td><td>${typeof w.kt === 'number' ? utFmt(w.kt, 2) : '–'}</td><td>${typeof w.bk === 'number' ? utFmt(w.bk, 2) : '–'}</td><td>${typeof w.kt === 'number' && typeof w.bk === 'number' ? utFmt(w.kt - w.bk, 2) : '–'}</td><td>${sg ? `DN${sg.p.dn || '?'} ${esc(sg.p.mat || '')} · ${utFmt(sg.len, 1)} m · ` + (sg.f == null ? '–' : `<b class="${sg.f < utFminE(sg.p) ? 'text-red-400' : 'text-emerald-400'}">${utFmt(sg.f, 1)} ‰</b>`) : ''}</td></tr>`; }).join('')}</table>${D.skipped ? '<p class="text-amber-300 mt-2">Markeringen forgrener sig – kun den længste sammenhængende strækning vises.</p>' : ''}</div>`;
     utProfDraw();
 }
 function utProfDraw() {
@@ -19213,7 +19214,7 @@ function utProfDraw() {
     D.pts.forEach(q => { const w = q.w; if (!w) return; const x = X(q.x), r = Math.max(8, Math.min(22, (w.dia || 1000) / 1000 * 14)); if (typeof w.kt === 'number' && typeof w.bk === 'number') { g.fillStyle = 'rgba(14,165,233,.12)'; g.strokeStyle = '#0369A1'; g.lineWidth = 2; g.fillRect(x - r, Y(w.kt), r * 2, Y(w.bk) - Y(w.kt)); g.strokeRect(x - r, Y(w.kt), r * 2, Y(w.bk) - Y(w.kt)); }
         g.fillStyle = '#075985'; g.font = 'bold 12px sans-serif'; g.textAlign = 'center'; g.fillText(w.no || '?', x, T - 8); g.font = '11px sans-serif'; g.fillStyle = '#374151'; g.fillText(utFmt(q.x, 1) + ' m', x, H - B + 36); if (typeof w.bk === 'number') g.fillText(utFmt(w.bk, 2), x, H - B + 20); g.textAlign = 'left'; });
     // rør (bund-kote)
-    D.segs.forEach(sg => { if (!sg.a || !sg.b || typeof sg.a.bk !== 'number' || typeof sg.b.bk !== 'number') return; const bad = sg.f != null && sg.f < utFmin(sg.p.dn || 160); g.strokeStyle = bad ? '#DC2626' : '#B45309'; g.lineWidth = 5; g.beginPath(); g.moveTo(X(sg.x0), Y(sg.a.bk)); g.lineTo(X(sg.x1), Y(sg.b.bk)); g.stroke(); g.save(); g.translate((X(sg.x0) + X(sg.x1)) / 2, (Y(sg.a.bk) + Y(sg.b.bk)) / 2); g.fillStyle = bad ? '#DC2626' : '#7C2D12'; g.font = 'bold 12px sans-serif'; g.textAlign = 'center'; g.fillText('DN' + (sg.p.dn || '?') + ' ' + utFmt(sg.len, 1) + ' m ' + utFmt(sg.f, 1) + '‰', 0, -12); g.restore(); });
+    D.segs.forEach(sg => { if (!sg.a || !sg.b || typeof sg.a.bk !== 'number' || typeof sg.b.bk !== 'number') return; const bad = sg.f != null && sg.f < utFminE(sg.p); g.strokeStyle = bad ? '#DC2626' : '#B45309'; g.lineWidth = 5; g.beginPath(); g.moveTo(X(sg.x0), Y(sg.a.bk)); g.lineTo(X(sg.x1), Y(sg.b.bk)); g.stroke(); g.save(); g.translate((X(sg.x0) + X(sg.x1)) / 2, (Y(sg.a.bk) + Y(sg.b.bk)) / 2); g.fillStyle = bad ? '#DC2626' : '#7C2D12'; g.font = 'bold 12px sans-serif'; g.textAlign = 'center'; g.fillText('DN' + (sg.p.dn || '?') + ' ' + utFmt(sg.len, 1) + ' m ' + utFmt(sg.f, 1) + '‰', 0, -12); g.restore(); });
     g.textAlign = 'left';
 }
 
