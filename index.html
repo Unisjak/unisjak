@@ -13382,7 +13382,7 @@ function ugPeriodHtml(trRows, pid, mon, lang, todayS) {
         const ds = cs0.map(c => c.work_date).sort(), a = mondayOf(parseDate(ds[0])), b = mondayOf(parseDate(ds[ds.length - 1])), n = Math.min(80, Math.round((b - a) / 604800000) + 1);
         for (let i = 0; i < n; i++) weeks.push(addDays(a, i * 7));
     } else for (let i = 0; i < 4; i++) weeks.push(addDays(mon, i * 7));
-    const dow = tr('dow', lang), thisMon = fmtDate(mondayOf(new Date()));
+    const dow = tr('dow', lang), thisMon = fmtDate(mondayOf(new Date())), adm = isAdmin() && !all; if (adm) ugDndInit();
     let h = `<div class="overflow-x-auto bg-card border border-card rounded-2xl"><table class="border-collapse text-xs ${all ? '' : 'w-full'}"><thead><tr><th class="sticky left-0 z-10 bg-white text-left text-[10px] uppercase text-gray-400 px-2 py-2 w-28">Fag</th>`;
     if (all) h += weeks.map(w => `<th class="px-0.5 py-2 text-[10px] ${fmtDate(w) === thisMon ? 'text-orange-400' : 'text-gray-400'}"><button data-act="ug-gowk" data-date="${fmtDate(w)}" class="font-black">${isoWeek(w).week}</button></th>`).join('');
     else h += weeks.map(w => `<th colspan="5" class="px-1 py-2 text-[10px] uppercase border-l-2 border-gray-300 ${fmtDate(w) === thisMon ? 'text-orange-400' : 'text-gray-400'}">${esc(tr('week'))} ${isoWeek(w).week} · ${dkDate(w)}</th>`).join('') + '</tr><tr><th class="sticky left-0 bg-white"></th>' + weeks.map(w => [0, 1, 2, 3, 4].map(i => `<th class="px-0.5 pb-1 text-[9px] ${fmtDate(addDays(w, i)) === todayS ? 'text-orange-400' : 'text-gray-400'} ${i === 0 ? 'border-l-2 border-gray-300' : ''}">${esc(dow[i])}</th>`).join('')).join('');
@@ -13397,12 +13397,12 @@ function ugPeriodHtml(trRows, pid, mon, lang, todayS) {
                 h += `<td class="px-0.5 py-1.5 align-middle"><button data-act="ug-gowk" data-date="${fmtDate(w)}" title="${esc(zn)}" class="flex gap-px items-end" style="width:30px;height:28px">${hit.map(a => `<span style="flex:1;height:${a.length ? 100 : 12}%;border-radius:2px;background:${a.length ? col : '#d6d3d1'}"></span>`).join('')}</button></td>`;
             } else [0, 1, 2, 3, 4].forEach(i => {
                 const ds = fmtDate(addDays(w, i)), cs = cs0.filter(c => c.trade_id === t.id && c.work_date === ds);
-                h += `<td class="px-0.5 py-1 align-top ${i === 0 ? 'border-l-2 border-gray-300' : ''} ${ds === todayS ? 'bg-orange-950/20' : ''}" style="min-width:58px">` + cs.map(c => { const z = zoneOf(c.zone_id) || {}; return `<button data-act="ug-gowk" data-date="${ds}" title="${esc(z.name || '')}" class="block w-full text-left rounded-md px-1 py-0.5 mb-0.5 text-[10px] font-black truncate" style="background:${col};color:#fff">${esc(z.name || '')}</button>`; }).join('') + `</td>`;
+                h += `<td ${adm ? `data-ug-drop="${t.id}|${ds}" data-ug-trade="1"` : ''} class="px-0.5 py-1 align-top ${i === 0 ? 'border-l-2 border-gray-300' : ''} ${ds === todayS ? 'bg-orange-950/20' : ''}" style="min-width:58px;${adm ? 'height:34px' : ''}">` + cs.map(c => { const z = zoneOf(c.zone_id) || {}; return `<button ${adm ? `draggable="true" data-ug-drag="${c.id}"` : ''} data-act="ug-gowk" data-date="${ds}" title="${esc(z.name || '')}" class="block w-full text-left rounded-md px-1 py-0.5 mb-0.5 text-[10px] font-black truncate" style="background:${col};color:#fff">${esc(z.name || '')}</button>`; }).join('') + `</td>`;
             });
         });
         h += `</tr>`;
     });
-    return h + `</tbody></table></div><div class="text-[10px] text-gray-500">Tryk på en dag eller uge for at åbne den i ugevisning.</div>`;
+    return h + `</tbody></table></div><div class="text-[10px] text-gray-500">${adm ? 'Træk en blok til en anden dag eller et andet fag (hold Alt nede for at kopiere). ' : ''}Tryk på en blok for at åbne ugen.</div>`;
 }
 /* ---- træk og slip på tavlen (PC) ---- */
 function ugDockDay(ds0, todayS) { const l = ds0; return l.indexOf(U.dockDay) >= 0 ? U.dockDay : (l.indexOf(todayS) >= 0 ? todayS : l[0]); }
