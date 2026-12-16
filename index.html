@@ -16980,7 +16980,17 @@ function vecDraw() {
         g.globalAlpha = 1;
     }
     if (V.diff && V.diff.on) {   // ændringer: nyt i grønt, fjernet i rødt (stiplet)
-        const D = V.diff; g.lineJoin = 'round'; g.lineCap = 'round'; g.lineWidth = 3.6; g.strokeStyle = '#0A8F3C'; g.fillStyle = '#0A8F3C';
+        const D = V.diff; g.lineJoin = 'round'; g.lineCap = 'round';
+        // bred, gennemsigtig markering bag ændringen, så linjen stadig ses igennem
+        const hl = (o, col, T) => {
+            const PX = T ? T.x : X, PY = T ? T.y : Y; g.save(); g.globalAlpha = 0.32; g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 18; g.setLineDash([]);
+            if (o.t === 0) { g.beginPath(); for (let i = 0; i < o.px.length; i++) { const a = PX(o.px[i]), b = PY(o.py[i]); if (i) g.lineTo(a, b); else g.moveTo(a, b); } if (o.z) g.closePath(); g.stroke(); }
+            else { g.beginPath(); g.arc(PX((o.x0 + o.x1) / 2), PY((o.y0 + o.y1) / 2), 13, 0, 6.3); g.fill(); }
+            g.restore();
+        };
+        for (const o of D.add) { if (o.x1 < x0 || o.x0 > x1 || o.y1 < y0 || o.y0 > y1) continue; hl(o, '#22C55E'); }
+        { const F0 = D.F, r0 = V.k / F0.k, bx0 = (F0.ox - V.ox) * V.k, by0 = V.H - (F0.oy - V.oy) * V.k - F0.H * r0; const T0 = { x: v => (v * r0 + bx0 - x0) * s, y: v => (v * r0 + by0 - y0) * s }; for (const o of D.rem) hl(o, '#EF4444', T0); }
+        g.lineWidth = 3.6; g.strokeStyle = '#0A8F3C'; g.fillStyle = '#0A8F3C';
         for (const o of D.add) {
             if (o.x1 < x0 || o.x0 > x1 || o.y1 < y0 || o.y0 > y1) continue;
             if (o.t === 0) { g.beginPath(); for (let i = 0; i < o.px.length; i++) { const a = X(o.px[i]), b = Y(o.py[i]); if (i) g.lineTo(a, b); else g.moveTo(a, b); } if (o.z) g.closePath(); g.stroke(); }
