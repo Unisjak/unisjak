@@ -4744,16 +4744,74 @@ async function saISearch() {
     saRender();
     const e = $('sa-main').querySelector('[data-sa-f="iq"]'); if (e) e.value = q;
 }
-async function saOpenAtt(mid, i) {
+const SA_ATT = { mid: null, i: 0, mode: 'ask', cache: {} };
+async function saAttUrl(mid, i) {
+    const k = mid + ':' + i, c = SA_ATT.cache[k];
+    if (c && Date.now() - c.t < 240000) return c.j;
+    const ses = await sb.auth.getSession(), tok = ses && ses.data && ses.data.session && ses.data.session.access_token;
+    const r = await fetch('/.netlify/functions/crm-mail-attachment', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ message_id: mid, index: i }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.url) { const e = new Error('att'); e.status = r.status; throw e; }
+    SA_ATT.cache[k] = { t: Date.now(), j };
+    return j;
+}
+function saAttMsg(mid) { const m = (S.sa.msgs || []).find(x => x.id === mid); return m ? (m.attachments || []) : []; }
+function saAttKind(a) {
+    const n = String(a.filename || '').toLowerCase(), t = String(a.content_type || '').toLowerCase();
+    if (t.startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp|svg)$/.test(n)) return 'img';
+    if (t === 'application/pdf' || /\.pdf$/.test(n)) return 'pdf';
+    if (t.startsWith('text/') || /\.(txt|csv|log|json|xml)$/.test(n)) return 'txt';
+    if (t.startsWith('video/') || /\.(mp4|webm|mov)$/.test(n)) return 'vid';
+    if (t.startsWith('audio/') || /\.(mp3|wav|m4a|ogg)$/.test(n)) return 'aud';
+    return '';
+}
+function saAttOpen(mid, i) { SA_ATT.mid = mid; SA_ATT.i = i; SA_ATT.mode = 'ask'; saAttRender(); }
+async function saOpenAtt(mid, i) { saAttOpen(mid, i); }
+async function saAttRender() {
+    let el = $('sa-att-ov');
+    if (!el) { el = document.createElement('div'); el.id = 'sa-att-ov'; el.className = 'fixed inset-0 z-[80] bg-black/90 flex flex-col'; document.body.appendChild(el); }
+    const list = saAttMsg(SA_ATT.mid), a = list[SA_ATT.i] || {}, mid = SA_ATT.mid, i = SA_ATT.i;
+    const sz = a.size ? ' (' + (a.size > 1048576 ? (a.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(a.size / 1024)) + ' kB') + ')' : '';
+    const btn = 'rounded-xl font-black px-5 py-4 active:scale-95 text-base ';
+    if (SA_ATT.mode === 'ask') {
+        el.innerHTML = `<div class="m-auto w-[92%] max-w-md bg-gray-900 border border-gray-700 rounded-2xl p-5 text-center">
+            <i class="fa-solid fa-file text-4xl text-sky-300 mb-3"></i>
+            <p class="font-black text-white break-words">${esc(a.filename || 'fil')}</p><p class="text-xs text-gray-400 mb-4">${esc(sz)}</p>
+            <div class="grid gap-2">
+              <button type="button" data-act="sa-att-view" class="${btn}bg-sky-500 text-white"><i class="fa-solid fa-eye mr-2"></i>Åbn her i appen</button>
+              <button type="button" data-act="sa-att-dl" class="${btn}bg-gray-700 text-white"><i class="fa-solid fa-download mr-2"></i>Download</button>
+              <button type="button" data-act="sa-att-close" class="text-sm font-bold text-gray-400 py-2">Annuller</button></div></div>`;
+        return;
+    }
+    el.innerHTML = `<div class="flex items-center gap-2 p-3 bg-gray-950 border-b border-gray-800">
+        <button type="button" data-act="sa-att-nav" data-d="-1" class="w-11 h-11 rounded-xl bg-gray-800 text-white ${list.length > 1 ? '' : 'opacity-30'}"><i class="fa-solid fa-chevron-left"></i></button>
+        <div class="flex-1 min-w-0 text-center"><p class="text-sm font-black text-white truncate">${esc(a.filename || 'fil')}</p><p class="text-[11px] text-gray-400">${i + 1} af ${list.length}${esc(sz)}</p></div>
+        <button type="button" data-act="sa-att-nav" data-d="1" class="w-11 h-11 rounded-xl bg-gray-800 text-white ${list.length > 1 ? '' : 'opacity-30'}"><i class="fa-solid fa-chevron-right"></i></button>
+        <button type="button" data-act="sa-att-dl" class="w-11 h-11 rounded-xl bg-gray-800 text-white" title="Download"><i class="fa-solid fa-download"></i></button>
+        <button type="button" data-act="sa-att-close" class="w-11 h-11 rounded-xl bg-red-600 text-white" title="Luk"><i class="fa-solid fa-xmark"></i></button></div>
+        <div id="sa-att-body" class="flex-1 min-h-0 overflow-auto flex items-center justify-center text-gray-300 text-sm p-2"><i class="fa-solid fa-spinner fa-spin text-2xl"></i></div>`;
+    const body = $('sa-att-body');
+    try {
+        const j = await saAttUrl(mid, i);
+        if (SA_ATT.mid !== mid || SA_ATT.i !== i || SA_ATT.mode !== 'view') return;
+        const k = saAttKind({ filename: j.filename, content_type: j.content_type });
+        const u = esc(j.url);
+        if (k === 'img') body.innerHTML = `<img src="${u}" class="max-w-full max-h-full object-contain" alt="">`;
+        else if (k === 'pdf' || k === 'txt') body.innerHTML = `<iframe src="${u}" class="w-full h-full bg-white rounded-lg border-0"></iframe>`;
+        else if (k === 'vid') body.innerHTML = `<video src="${u}" controls class="max-w-full max-h-full"></video>`;
+        else if (k === 'aud') body.innerHTML = `<audio src="${u}" controls></audio>`;
+        else body.innerHTML = `<div class="text-center p-6"><i class="fa-solid fa-file-circle-question text-4xl text-gray-500 mb-3"></i><p class="font-bold text-white mb-1">Denne filtype kan ikke vises i appen.</p><p class="text-xs text-gray-400 mb-4">Tryk på download-knappen øverst.</p><button type="button" data-act="sa-att-dl" class="${btn}bg-sky-500 text-white">Download</button></div>`;
+    } catch (e) { if (body) body.innerHTML = '<p class="p-6 text-center">' + (e.status === 404 ? 'Vedhæftningen blev ikke fundet.' : 'Filen kunne ikke hentes lige nu.') + '</p>'; }
+}
+async function saAttDl() {
     const w = window.open('', '_blank');
     try {
-        const ses = await sb.auth.getSession(), tok = ses && ses.data && ses.data.session && ses.data.session.access_token;
-        const r = await fetch('/.netlify/functions/crm-mail-attachment', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ message_id: mid, index: i }) });
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok || !j.url) { if (w) w.close(); return toast(r.status === 404 ? 'Vedhæftningen blev ikke fundet.' : 'Filen kunne ikke hentes lige nu.'); }
-        if (w) w.location.href = j.url; else location.href = j.url;
+        const j = await saAttUrl(SA_ATT.mid, SA_ATT.i);
+        const a = document.createElement('a'); a.href = j.url; a.download = j.filename || ''; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
+        if (w) setTimeout(() => { try { w.close(); } catch (e) {} }, 800);
     } catch (e) { if (w) w.close(); toast('Filen kunne ikke hentes lige nu.'); }
 }
+function saAttClose() { const el = $('sa-att-ov'); if (el) el.remove(); SA_ATT.mid = null; }
 async function crmSend(p) {
     try {
         const ses = await sb.auth.getSession(), tok = ses && ses.data && ses.data.session && ses.data.session.access_token;
@@ -5131,6 +5189,10 @@ async function saAct(act, el) {
         case 'sa-ifilter': S.sa.ifilter = d.f; return saRender();
         case 'sa-isearch': return saISearch();
         case 'sa-att': return saOpenAtt(d.mid, +d.i);
+        case 'sa-att-view': SA_ATT.mode = 'view'; return saAttRender();
+        case 'sa-att-dl': return saAttDl();
+        case 'sa-att-close': return saAttClose();
+        case 'sa-att-nav': { const n = saAttMsg(SA_ATT.mid).length; if (n > 1) { SA_ATT.i = (SA_ATT.i + +d.d + n) % n; SA_ATT.mode = 'view'; saAttRender(); } return; }
         case 'sa-file-rm': S.sa.files.splice(+d.i, 1); return saFilesRefresh();
         case 'sa-fwd': {
             const m = S.sa.msgs.find(x => x.id === d.id), th = S.sa.threads.find(x => x.id === S.sa.selThread); if (!m) return;
