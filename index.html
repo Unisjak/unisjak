@@ -4745,6 +4745,21 @@ async function saISearch() {
     const e = $('sa-main').querySelector('[data-sa-f="iq"]'); if (e) e.value = q;
 }
 const SA_ATT = { mid: null, i: 0, mode: 'ask', cache: {} };
+async function saAttCad(mid, i, name) {
+    let blob = null;
+    try { const j = await saAttUrl(mid, i); const r = await fetch(j.url); if (r.ok) blob = await r.blob(); } catch (e) { /* CORS – brug funktionen */ }
+    if (!blob) {
+        const ses = await sb.auth.getSession(), tok = ses && ses.data && ses.data.session && ses.data.session.access_token;
+        const r = await fetch('/.netlify/functions/crm-mail-attachment', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ message_id: mid, index: i, data: true }) });
+        const j = await r.json().catch(() => ({}));
+        if (r.status === 413) throw new Error('Tegningen er for stor til at vise her (over 4 MB). Brug Download.');
+        if (!r.ok || !j.b64) throw new Error('Filen kunne ikke hentes lige nu.');
+        const bin = atob(j.b64), u = new Uint8Array(bin.length); for (let q = 0; q < bin.length; q++) u[q] = bin.charCodeAt(q); blob = new Blob([u]);
+    }
+    const st = await mapDwgPrepare(new File([blob], name || 'tegning.dwg'), null);
+    const Wk = Math.min(3200, st.W * 2), sc = Wk / st.W, Hk = Math.round(st.H * sc);
+    return await st.band(0, sc, Wk, 0, Hk);
+}
 async function saAttUrl(mid, i) {
     const k = mid + ':' + i, c = SA_ATT.cache[k];
     if (c && Date.now() - c.t < 240000) return c.j;
@@ -4759,6 +4774,7 @@ function saAttMsg(mid) { const m = (S.sa.msgs || []).find(x => x.id === mid); re
 function saAttKind(a) {
     const n = String(a.filename || '').toLowerCase(), t = String(a.content_type || '').toLowerCase();
     if (t.startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp|svg)$/.test(n)) return 'img';
+    if (/\.(dwg|dxf|dgn)$/.test(n)) return 'cad';
     if (t === 'application/pdf' || /\.pdf$/.test(n)) return 'pdf';
     if (t.startsWith('text/') || /\.(txt|csv|log|json|xml)$/.test(n)) return 'txt';
     if (t.startsWith('video/') || /\.(mp4|webm|mov)$/.test(n)) return 'vid';
@@ -4796,12 +4812,21 @@ async function saAttRender() {
         if (SA_ATT.mid !== mid || SA_ATT.i !== i || SA_ATT.mode !== 'view') return;
         const k = saAttKind({ filename: j.filename, content_type: j.content_type });
         const u = esc(j.url);
+        if (k === 'cad') {
+            body.innerHTML = '<div class="text-center"><i class="fa-solid fa-spinner fa-spin text-2xl"></i><p class="mt-2">Læser tegningen…</p></div>';
+            const cv = await saAttCad(mid, i, j.filename);
+            if (SA_ATT.mid !== mid || SA_ATT.i !== i || SA_ATT.mode !== 'view') return;
+            cv.style.cssText = 'width:100%;height:auto;background:#fff;display:block'; cv.id = 'sa-att-cv';
+            body.className = 'flex-1 min-h-0 overflow-auto text-gray-300 text-sm p-2';
+            body.innerHTML = '<div class="sticky top-0 z-10 flex gap-2 justify-end mb-2"><button type="button" data-act="sa-att-zoom" data-z="0.6" class="w-11 h-11 rounded-xl bg-gray-800 text-white font-black">−</button><button type="button" data-act="sa-att-zoom" data-z="1.6" class="w-11 h-11 rounded-xl bg-gray-800 text-white font-black">+</button></div><div id="sa-att-cvw" style="width:100%"></div>';
+            $('sa-att-cvw').appendChild(cv); return;
+        }
         if (k === 'img') body.innerHTML = `<img src="${u}" class="max-w-full max-h-full object-contain" alt="">`;
         else if (k === 'pdf' || k === 'txt') body.innerHTML = `<iframe src="${u}" class="w-full h-full bg-white rounded-lg border-0"></iframe>`;
         else if (k === 'vid') body.innerHTML = `<video src="${u}" controls class="max-w-full max-h-full"></video>`;
         else if (k === 'aud') body.innerHTML = `<audio src="${u}" controls></audio>`;
         else body.innerHTML = `<div class="text-center p-6"><i class="fa-solid fa-file-circle-question text-4xl text-gray-500 mb-3"></i><p class="font-bold text-white mb-1">Denne filtype kan ikke vises i appen.</p><p class="text-xs text-gray-400 mb-4">Tryk på download-knappen øverst.</p><button type="button" data-act="sa-att-dl" class="${btn}bg-sky-500 text-white">Download</button></div>`;
-    } catch (e) { if (body) body.innerHTML = '<p class="p-6 text-center">' + (e.status === 404 ? 'Vedhæftningen blev ikke fundet.' : 'Filen kunne ikke hentes lige nu.') + '</p>'; }
+    } catch (e) { if (body) body.innerHTML = '<p class="p-6 text-center">' + (e.message && e.message !== 'att' ? esc(e.message) : e.status === 404 ? 'Vedhæftningen blev ikke fundet.' : 'Filen kunne ikke hentes lige nu.') + '</p>'; }
 }
 async function saAttDl() {
     const w = window.open('', '_blank');
@@ -5192,6 +5217,7 @@ async function saAct(act, el) {
         case 'sa-att-view': SA_ATT.mode = 'view'; return saAttRender();
         case 'sa-att-dl': return saAttDl();
         case 'sa-att-close': return saAttClose();
+        case 'sa-att-zoom': { const w = $('sa-att-cvw'); if (w) { const c = parseFloat(w.style.width) || 100; w.style.width = Math.max(40, Math.min(800, c * +d.z)) + '%'; } return; }
         case 'sa-att-nav': { const n = saAttMsg(SA_ATT.mid).length; if (n > 1) { SA_ATT.i = (SA_ATT.i + +d.d + n) % n; SA_ATT.mode = 'view'; saAttRender(); } return; }
         case 'sa-file-rm': S.sa.files.splice(+d.i, 1); return saFilesRefresh();
         case 'sa-fwd': {

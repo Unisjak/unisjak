@@ -24,6 +24,13 @@ export default async (req) => {
     if (!r.ok) { console.error('att', r.status, (await r.text()).slice(0, 200)); return json({ error: 'upstream' }, 502); }
     const j = await r.json();
     if (!j.download_url) return json({ error: 'upstream' }, 502);
+    if (b.data === true) {   // filen selv som base64 (til fremviseren, hvis browseren ikke må hente linket direkte); maks ca. 4 MB
+      const f = await fetch(j.download_url);
+      if (!f.ok) return json({ error: 'upstream' }, 502);
+      const buf = Buffer.from(await f.arrayBuffer());
+      if (buf.length > 4000000) return json({ error: 'too big' }, 413);
+      return json({ ok: true, b64: buf.toString('base64'), filename: j.filename || att.filename, content_type: j.content_type || att.content_type });
+    }
     return json({ ok: true, url: j.download_url, filename: j.filename || att.filename, content_type: j.content_type || att.content_type, size: j.size || att.size || null });
   } catch (e) { console.error(e); return json({ error: 'upstream' }, 502); }
 };
