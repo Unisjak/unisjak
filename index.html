@@ -16632,7 +16632,7 @@ async function mapEditSave(id) {
 function mapUploadHtml(hasMaps) {
     return `<div class="bg-card border border-card rounded-2xl p-5 space-y-3"><div><p class="font-black text-white text-base">${MP.replace ? 'Ny version af «' + esc((MP.list.find(z => z.id === MP.replace) || {}).name || 'tegningen') + '»' : hasMaps ? 'Nyt kort' : 'Opret byggepladskort'}</p>${MP.replace ? '<p class="text-xs text-sky-300">Den nye fil afløser den gamle. Den gamle version gemmes, og du kan se, hvad der er ændret.</p>' : ''}<p class="text-xs text-gray-400 mt-0.5">Upload en plantegning (PDF) eller et luftfoto/billede. Bagefter placerer du den på kortet, så din position og KS-punkterne passer.</p></div>` +
         `<div><label class="lbl">Navn</label><input id="map-name" maxlength="80" placeholder="Fx Situationsplan, Etage 1" value="${MP.replace ? esc((MP.list.find(z => z.id === MP.replace) || {}).name || '') : ''}" class="${mapInp}"></div>` +
-        `${mapMetaFields({})}<div><label class="lbl">Fil</label><input id="map-file" type="file" accept="image/*,application/pdf,.dwg,.dxf" class="${mapInp}"></div>` +
+        `${mapMetaFields({})}<div><label class="lbl">Fil</label><input id="map-file" type="file" accept="image/*,application/pdf,.dwg,.dxf,.dgn" class="${mapInp}"></div>` +
         `<div><label class="lbl">Sider i PDF</label><input id="map-page" type="text" inputmode="text" value="1" placeholder="Fx 1, 2-4 eller alle" class="${mapInp}"><p class="text-[11px] text-gray-500 mt-1">Hver side bliver et kort. Store tegninger gøres klar, så de åbner hurtigt og kan zoomes helt ind.</p></div>` +
         `<div class="flex gap-2"><button id="map-up-btn" type="button" onclick="mapUpload()" class="flex-1 brand-orange text-white py-3.5 rounded-xl font-black text-sm">Upload</button>${hasMaps ? `<button type="button" onclick="mapCancelNew()" class="bg-gray-800 border border-gray-700 text-gray-200 px-4 py-3.5 rounded-xl font-black text-sm">Annuller</button>` : ''}</div></div>`;
 }
@@ -18117,17 +18117,99 @@ function dwgDiag(txt) {
     d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:#111;color:#e5e7eb;font:12px/1.4 monospace;padding:12px;border-radius:12px;max-height:45vh;overflow:auto;white-space:pre-wrap';
     d.textContent = txt; const b = document.createElement('button'); b.textContent = 'Luk'; b.style.cssText = 'display:block;margin-top:8px;padding:8px 16px;background:#374151;color:#fff;border-radius:8px'; b.onclick = () => d.remove(); d.appendChild(b); document.body.appendChild(d);
 }
+/* ---- DGN (MicroStation V8): læses direkte i browseren – beholder (OLE2) → pakkede stykker → elementer. Ingen DWG-konvertering nødvendig ---- */
+function dgnOle(buf) {
+    const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength), u32 = o => dv.getUint32(o, true);
+    if (buf.length < 512 || u32(0) !== 0xE011CFD0) throw new Error('Det er ikke en MicroStation V8-fil (DGN v8).');
+    const ss = 1 << dv.getUint16(30, true), mss = 1 << dv.getUint16(32, true), nfat = u32(44), dirStart = u32(48), cutoff = u32(56), mfStart = u32(60), difStart = u32(68), ndif = u32(72);
+    const sec = n => buf.subarray((n + 1) * ss, (n + 2) * ss), per = ss / 4, END = 0xFFFFFFFA;
+    const fs = []; for (let i = 0; i < 109; i++) fs.push(u32(76 + i * 4));
+    let d = difStart; for (let i = 0; i < ndif && d < END; i++) { const sc = sec(d), sv = new DataView(sc.buffer, sc.byteOffset, sc.byteLength); for (let k = 0; k < per - 1; k++) fs.push(sv.getUint32(k * 4, true)); d = sv.getUint32((per - 1) * 4, true); }
+    const fat = []; for (let i = 0; i < nfat; i++) { const sc = sec(fs[i]), sv = new DataView(sc.buffer, sc.byteOffset, sc.byteLength); for (let k = 0; k < per; k++) fat.push(sv.getUint32(k * 4, true)); }
+    const chain = (n, tab) => { const o = []; let g = 0; while (n < END && g++ < 4e6) { o.push(n); n = tab[n]; } return o; };
+    const rd = n => { const c = chain(n, fat), out = new Uint8Array(c.length * ss); c.forEach((x, i) => out.set(sec(x), i * ss)); return out; };
+    const dir = rd(dirStart), dd = new DataView(dir.buffer, dir.byteOffset, dir.byteLength), ents = [];
+    for (let i = 0; i < dir.length / 128; i++) {
+        const o = i * 128, nl = dd.getUint16(o + 64, true); let name = ''; for (let k = 0; k < Math.max(0, nl / 2 - 1); k++) name += String.fromCharCode(dd.getUint16(o + k * 2, true));
+        ents.push({ name, type: dir[o + 66], l: dd.getInt32(o + 68, true), r: dd.getInt32(o + 72, true), c: dd.getInt32(o + 76, true), start: dd.getUint32(o + 116, true), size: Number(dd.getBigUint64(o + 120, true)) });
+    }
+    let mini = null, miniFat = null;
+    const readMini = e => { if (!mini) { mini = rd(ents[0].start).subarray(0, ents[0].size); const mf = rd(mfStart), mv = new DataView(mf.buffer, mf.byteOffset, mf.byteLength); miniFat = []; for (let k = 0; k < mf.length / 4; k++) miniFat.push(mv.getUint32(k * 4, true)); } const c = chain(e.start, miniFat), out = new Uint8Array(c.length * mss); c.forEach((x, i) => out.set(mini.subarray(x * mss, (x + 1) * mss), i * mss)); return out.subarray(0, e.size); };
+    const read = e => e.size < cutoff ? readMini(e) : rd(e.start).subarray(0, e.size);
+    const kids = e => { const out = []; const walk = i => { if (i < 0 || out.length > 5000) return; walk(ents[i].l); out.push(ents[i]); walk(ents[i].r); }; walk(e.c); return out; };
+    return { ents, read, kids, root: ents[0] };
+}
+async function dgnInflate(bytes) {
+    const st = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
+    return new Uint8Array(await new Response(st).arrayBuffer());
+}
+async function dgnBuild(buf, prog) {
+    const o = dgnOle(new Uint8Array(buf)), find = (par, nm) => o.kids(par).find(e => e.name === nm);
+    const md = find(o.root, 'Dgn-Md'); if (!md) throw new Error('Det er ikke en MicroStation V8-fil (DGN v8).');
+    const model = o.kids(md)[0], G = model && find(model, 'Dgn^G'); if (!G) throw new Error('Fandt ingen tegning i DGN-filen.');
+    let crs = null;   // koordinatsystem står i teksten i modellen (fx "DKTM2" → EPSG:4094)
+    try { const C = find(model, 'Dgn^C'), c1 = C && o.kids(C)[0]; if (c1) { const raw = o.read(c1), txt = new TextDecoder('latin1').decode(await dgnInflate(raw.subarray(raw[0] === 0x78 ? 0 : 16))); const mm = /DKTM\s?([1-4])/i.exec(txt); if (mm) crs = 'EPSG:409' + (2 + +mm[1]); else { const ut = /UTM\s?(?:zone\s?)?(3[23])/i.exec(txt) || /EPSG:258(3[23])/.exec(txt); if (ut) crs = 'EPSG:258' + ut[1]; } } } catch (e) { /* ignore */ }
+    const chunks = o.kids(G).filter(e => e.size > 100); let nChunk = 0;
+    const raw = [], types = {}, lc = {}; let nEl = 0;
+    const UOR = 1e4;   // 10.000 enheder pr. meter (ses i tegningens enheder; bekræftes af udstrækningen nedenfor)
+    for (const e of chunks) {
+        prog && prog('Læser tegningen… ' + Math.round(++nChunk * 100 / chunks.length) + ' %');
+        let u; try { const r = o.read(e); u = await dgnInflate(r.subarray(16)); } catch (x) { continue; }
+        const dv = new DataView(u.buffer, u.byteOffset, u.byteLength); let i = 4;
+        while (i + 12 < u.length) {
+            const sz = dv.getUint32(i + 4, true); if (sz < 16 || sz > 1e7 || u[i + 1] !== 0 || u[i + 2] !== 0x80) break; const L = 2 * sz + 4; if (i + L > u.length + 4) break;
+            const t = u[i], lv = dv.getUint32(i + 12, true), f = o2 => dv.getFloat64(i + o2, true); nEl++; types[t] = (types[t] || 0) + 1;
+            try {
+                if (t === 3 && L >= 104 + 48) { raw.push({ k: 'l', p: [[f(104), f(112)], [f(128), f(136)]], lv, t }); }
+                else if (t === 4 && L >= 112 + 20 + 24) { const n = Math.floor((L - 132) / 24), p = []; for (let k = 0; k < n && k < 5000; k++) p.push([f(112 + k * 24), f(120 + k * 24)]); if (p.length > 1) raw.push({ k: 'l', p, lv, t }); }
+                else if (t === 16 && L >= 176 + 24) {
+                    const st0 = f(104), sw = f(112), ra = f(120), rb = f(128), q = [f(136), f(144), f(152), f(160)], ox = f(168), oy = f(176);
+                    if (ra > 0 && rb > 0 && isFinite(ox) && isFinite(oy)) raw.push({ k: 'a', st: st0, sw, ra, rb, q, ox, oy, lv, t });
+                }
+                else if (t === 17 && L >= 210) {
+                    const n = dv.getUint16(i + 110, true) - 4, h = f(136), q = [f(144), f(152), f(160), f(168)], ox = f(176), oy = f(184);
+                    if (n > 0 && n < 400 && h > 0 && isFinite(ox) && isFinite(oy)) { let tx = ''; for (let k = 0; k < n; k++) { const c = u[i + 206 + k]; if (!c) break; tx += String.fromCharCode(c); } if (tx.trim()) raw.push({ k: 't', x: ox, y: oy, h, q, tx, lv, t }); }
+                }
+            } catch (x) { /* ignore */ }
+            i += L;
+        }
+        if (raw.length > 3e6) break;
+    }
+    // skala: normalt 10.000 enheder pr. meter; ellers vælges den, så tegningen er mellem 200 m og 200 km
+    let x0 = 1e300, x1 = -1e300; raw.forEach(r => { if (r.k === 'l') r.p.forEach(a => { if (a[0] < x0) x0 = a[0]; if (a[0] > x1) x1 = a[0]; }); });
+    let sc = UOR; if (isFinite(x1 - x0) && x1 > x0) { for (const c of [1e4, 1e3, 1e5, 1e6, 1e7, 100, 10, 1]) { const w = (x1 - x0) / c; if (w >= 200 && w <= 2e5) { sc = c; break; } } }
+    const PAL = ['#1F2937', '#B91C1C', '#1D4ED8', '#047857', '#B45309', '#6D28D9', '#0E7490', '#9D174D', '#4D7C0F', '#374151'], col = lv => PAL[lv % PAL.length];
+    const prims = [], rotOf = q => 2 * Math.atan2(q[3], q[0]);
+    for (const r of raw) {
+        const ly = 'Niveau ' + r.lv; lc[ly] = (lc[ly] || 0) + 1;
+        if (r.k === 'l') prims.push({ k: 'l', p: r.p.map(a => [a[0] / sc, a[1] / sc]), c: col(r.lv), ly, ty: 'LINE' });
+        else if (r.k === 't') prims.push({ k: 't', x: r.x / sc, y: r.y / sc, s: r.h / sc, r: rotOf(r.q), tx: r.tx, c: col(r.lv), ly, ty: 'TEXT' });
+        else {   // cirkel/bue: regnes ud fra den drejning (quaternion), den ligger i
+            const [w, qx, qy, qz] = r.q, nrm = Math.hypot(w, qx, qy, qz) || 1, a = w / nrm, b = qx / nrm, c = qy / nrm, d = qz / nrm;
+            const m00 = 1 - 2 * (c * c + d * d), m10 = 2 * (b * c + a * d), m01 = 2 * (b * c - a * d), m11 = 1 - 2 * (b * b + d * d);
+            const full = Math.abs(r.sw) >= Math.PI * 2 - 1e-6, nn = Math.max(8, Math.min(72, Math.ceil(Math.abs(r.sw) / (Math.PI / 18)))), pts = [];
+            for (let k = 0; k <= nn; k++) { const th = r.st + r.sw * k / nn, lx = r.ra * Math.cos(th), ly2 = r.rb * Math.sin(th); pts.push([(r.ox + m00 * lx + m01 * ly2) / sc, (r.oy + m10 * lx + m11 * ly2) / sc]); }
+            if (full) pts.pop();
+            const o2 = { k: 'l', p: pts, c: col(r.lv), ly, ty: 'ARC' }; if (full) { o2.z = true; o2.r = Math.max(r.ra, r.rb) / sc; } prims.push(o2);
+        }
+    }
+    return { prims, types, lc, top: [], nTop: nEl, nBlocks: 0, nLayers: Object.keys(lc).length, unres: {}, keys: ['dgn'], crs, scale: sc };
+}
 async function mapDwgPrepare(file, prog) {
-    prog && prog('Henter DWG-læser…');
-    const { m, L } = await mapLoadDwgLib();
+    const isDgn = /\.dgn$/i.test(file.name);
+    let m = null, L = null; if (!isDgn) { prog && prog('Henter DWG-læser…'); ({ m, L } = await mapLoadDwgLib()); }
     prog && prog('Læser tegningen…');
     const buf = await file.arrayBuffer();
-    let db, dwg;
-    const isDxf = /\.dxf$/i.test(file.name), ft = isDxf ? (m.Dwg_File_Type.DXF != null ? m.Dwg_File_Type.DXF : 1) : m.Dwg_File_Type.DWG;
-    try { dwg = L.dwg_read_data(buf, ft); db = L.convert(dwg); }
-    catch (e) { throw new Error('Tegningen kunne ikke læses som ' + (isDxf ? 'DXF' : 'DWG') + '. Upload en PDF af den.'); }
-    finally { try { if (dwg) L.dwg_free(dwg); } catch (e) { /* ignore */ } }
-    const st = dwgBuild(db, 3000000), prims = st.prims, types = st.types;
+    let db, dwg, st;
+    if (isDgn) { try { st = await dgnBuild(buf, prog); } catch (e) { console.error(e); throw new Error(e && e.message && /MicroStation|DGN/.test(e.message) ? e.message : 'Tegningen kunne ikke læses som DGN. Bed om en DWG eller DXF.'); } }
+    else {
+        const isDxf = /\.dxf$/i.test(file.name), ft = isDxf ? (m.Dwg_File_Type.DXF != null ? m.Dwg_File_Type.DXF : 1) : m.Dwg_File_Type.DWG;
+        try { dwg = L.dwg_read_data(buf, ft); db = L.convert(dwg); }
+        catch (e) { throw new Error('Tegningen kunne ikke læses som ' + (isDxf ? 'DXF' : 'DWG') + '. Upload en PDF af den.'); }
+        finally { try { if (dwg) L.dwg_free(dwg); } catch (e) { /* ignore */ } }
+        st = dwgBuild(db, 3000000);
+    }
+    const prims = st.prims, types = st.types;
     const bb = dwgExtent(prims);
     if (!bb) throw new Error('Fandt ingen tegneelementer i DWG-filen (' + (Object.keys(types).slice(0, 6).join(', ') || 'tom') + '). Upload en PDF af den.');
     const fx = v => Math.round(v * 100) / 100;
@@ -18150,7 +18232,7 @@ async function mapDwgPrepare(file, prog) {
             else { const sz = q.s * kk; if (sz < 3 || sz > 400) continue; g.save(); g.translate(X(q.x), Y(q.y)); g.rotate(-q.r); g.fillStyle = q.c; g.font = sz + 'px sans-serif'; g.fillText(q.tx, 0, 0); g.restore(); }
         }
     };
-    const crs = GEO.detect((bb.x0 + bb.x1) / 2, (bb.y0 + bb.y1) / 2), ctrl = [];
+    const crs = (st.crs && GEO.NAMES[st.crs] ? st.crs : null) || GEO.detect((bb.x0 + bb.x1) / 2, (bb.y0 + bb.y1) / 2), ctrl = [];
     if (crs) [[0, 0], [W, 0], [W, H], [0, H]].forEach(([px, py]) => { const x = bb.x0 + px / k, y = bb.y0 + (H - py) / k, ll = GEO.fromUtm(x, y, GEO.zoneOf(crs)); ctrl.push({ px, py, lat: Math.round(ll.lat * 1e8) / 1e8, lng: Math.round(ll.lng * 1e8) / 1e8, e: Math.round(x * 100) / 100, n: Math.round(y * 100) / 100, src: 'dwg' }); });
     return {
         W, H, count: prims.length, types, crs, ctrl, k, bb,
@@ -18228,7 +18310,7 @@ async function mapUpload() {
     const made = [];
     try {
         let vec = null;
-        if (/\.(dwg|dxf)$/i.test(file.name)) { vec = await mapDwgPrepare(file, t => { if (btn) btn.textContent = t; }); dwgDiag(window.__dwgDiag); }
+        if (/\.(dwg|dxf|dgn)$/i.test(file.name)) { vec = await mapDwgPrepare(file, t => { if (btn) btn.textContent = t; }); dwgDiag(window.__dwgDiag); }
         const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
         let doc = null, pages = [0];
         if (isPdf) { const lib = await mapLoadPdfJs(); doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise; pages = mapParsePages(spec, doc.numPages); }
