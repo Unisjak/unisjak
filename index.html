@@ -18278,20 +18278,48 @@ async function utRemote() {
 }
 /* ---- tegning ---- */
 function utRedraw() { if (UT.raf || !UT.on) return; UT.raf = requestAnimationFrame(() => { UT.raf = 0; utPaint(); }); }
+function utSupp() {      // skjuler underlægstekst der dublerer UniTegn-brøndnumre og koter (beregnes kun når tegningen er ændret)
+    const u = UT.under; if (!u || u.suppRev === UT.rev) return; u.suppRev = UT.rev;
+    if (!u.ord) { const tx = u.prims.filter(q => q.k === 't').sort((a, b) => b.s - a.s); u.ord = tx.concat(u.prims.filter(q => q.k !== 't')); u.nt = tx.length; }
+    const ws = Object.values(UT.wm); if (!ws.length) { for (let i = 0; i < u.nt; i++) u.ord[i].hid = 0; return; }
+    const PG = {}, pc = 3; for (const e of UT.doc.ents) if (e.t === 'r') { const pp = utPipePts(e); for (let i = 1; i < pp.length; i++) { const L = Math.hypot(pp[i][0] - pp[i - 1][0], pp[i][1] - pp[i - 1][1]), n = Math.max(1, Math.ceil(L / 1)); for (let k = 0; k <= n; k++) { const x = pp[i - 1][0] + (pp[i][0] - pp[i - 1][0]) * k / n, y = pp[i - 1][1] + (pp[i][1] - pp[i - 1][1]) * k / n, c = Math.floor(x / pc) + '_' + Math.floor(y / pc); (PG[c] = PG[c] || []).push([x, y]); } } }
+    const onPipe = q => { const ci = Math.floor(q.x / pc), cj = Math.floor(q.y / pc); for (let a = ci - 1; a <= ci + 1; a++) for (let b = cj - 1; b <= cj + 1; b++) for (const z of PG[a + '_' + b] || []) if (Math.hypot(z[0] - q.x, z[1] - q.y) <= 2.2) return true; return false; };
+    const cell = 6, G = {}; ws.forEach(w => { const k = Math.floor(w.x / cell) + '_' + Math.floor(w.y / cell); (G[k] = G[k] || []).push(w); });
+    for (let i = 0; i < u.nt; i++) {
+        const q = u.ord[i]; q.hid = 0; const tx = String(q.tx || '').trim(), isK = utIsKote(tx), isNo = /^\d{3,7}$/.test(tx);
+        if (!isK && !isNo) { if (/(\bDN\b|Ø|ø|PVC|\bPP\b|\bPE\b|\bBT\b|beton|dræn|kombi|\bKL\b|\bRV\b|\bSV\b|‰|\bL\s*=|\d+\s*m\b)/i.test(tx) && onPipe(q)) q.hid = UT.rev; continue; }
+        const ci = Math.floor(q.x / cell), cj = Math.floor(q.y / cell);
+        loop: for (let a = ci - 1; a <= ci + 1; a++) for (let b = cj - 1; b <= cj + 1; b++) for (const w of G[a + '_' + b] || []) {
+            const d = Math.hypot(w.x - q.x, w.y - q.y), R = Math.max(2.5, (w.dia || 1000) / 1000 * 2);
+            if (isNo && w.no === tx && d <= 4) { q.hid = UT.rev; break loop; }
+            if (isK && (w.kt != null || w.bk != null) && d <= R) { q.hid = UT.rev; break loop; }
+        }
+    }
+}
+function utTxFree(q, sz, X, Y) {      // underlægstekster må ikke ligge oven i hinanden: de største vinder
+    const w = Math.max(1, String(q.tx || '').length) * sz * 0.55, h = sz, c = Math.cos(q.r || 0), sn = Math.sin(q.r || 0), x0 = X(q.x), y0 = Y(q.y);
+    const xs = [0, w * c, -h * sn, w * c - h * sn].map(v => x0 + v), ys = [0, -w * sn, -h * c, -w * sn - h * c].map(v => y0 + v);
+    const b = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], T = UT.tp, cl = T.cell, shrink = 0.12;
+    const bx0 = b[0] + (b[2] - b[0]) * shrink, bx1 = b[2] - (b[2] - b[0]) * shrink, by0 = b[1] + (b[3] - b[1]) * shrink, by1 = b[3] - (b[3] - b[1]) * shrink;
+    const i0 = Math.floor(b[0] / cl), i1 = Math.floor(b[2] / cl), j0 = Math.floor(b[1] / cl), j1 = Math.floor(b[3] / cl); if ((i1 - i0 + 1) * (j1 - j0 + 1) > 400) return true;
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const o of T.g[i + '_' + j] || []) if (bx0 < o[2] && bx1 > o[0] && by0 < o[3] && by1 > o[1]) return false;
+    const r = [bx0, by0, bx1, by1]; for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) (T.g[i + '_' + j] = T.g[i + '_' + j] || []).push(r);
+    return true;
+}
 function utPaint() {
     const cv = $('ut-cv'); if (!cv || !UT.doc) return; if (!(UT.v.s > 0) || !isFinite(UT.v.x) || !isFinite(UT.v.y) || cv.width < 50) { utSize(); utFit(); } const g = cv.getContext('2d'), s = UT.v.s > 0 ? UT.v.s : 1, D = UT.dpr;
     g.setTransform(D, 0, 0, D, 0, 0); g.fillStyle = '#fff'; g.fillRect(0, 0, UT.cw, UT.ch);
     const X = x => (x - UT.v.x) * s + UT.cw / 2, Y = y => UT.ch / 2 - (y - UT.v.y) * s;
     const w0 = utS2W(0, UT.ch), w1 = utS2W(UT.cw, 0);
     g.lineJoin = 'round'; g.lineCap = 'round';
-    const u = UT.under;
+    const u = UT.under; UT.tp = { cell: 60, g: {} }; if (u) utSupp();
     if (u && u.prims) {
         g.globalAlpha = 0.55; g.lineWidth = 1;
-        for (const q of u.prims) {
+        for (const q of (u.ord || u.prims)) {
             const b = q.b; if (b[2] < w0[0] || b[0] > w1[0] || b[3] < w0[1] || b[1] > w1[1]) continue;
             if (UT.doc.hu && UT.doc.hu[q.ly || '0']) continue;
             if (q.k === 'l') { if ((b[2] - b[0]) * s < 0.6 && (b[3] - b[1]) * s < 0.6) continue; g.strokeStyle = q.c; g.beginPath(); q.p.forEach((a, i) => i ? g.lineTo(X(a[0]), Y(a[1])) : g.moveTo(X(a[0]), Y(a[1]))); if (q.z) g.closePath(); g.stroke(); }
-            else if (q.k === 't') { const sz = q.s * s; if (sz < 4 || sz > 600) continue; g.save(); g.translate(X(q.x), Y(q.y)); g.rotate(-q.r); g.fillStyle = q.c; g.font = sz + 'px sans-serif'; g.fillText(q.tx, 0, 0); g.restore(); }
+            else if (q.k === 't') { const sz = q.s * s; if (sz < 4 || sz > 600) continue; if (q.hid === UT.rev) continue; if (!utTxFree(q, sz, X, Y)) continue; g.save(); g.translate(X(q.x), Y(q.y)); g.rotate(-q.r); g.fillStyle = q.c; g.font = sz + 'px sans-serif'; g.fillText(q.tx, 0, 0); g.restore(); }
             else { g.fillStyle = q.c; g.fillRect(X(q.x) - 1, Y(q.y) - 1, 2, 2); }
         }
         g.globalAlpha = 1;
@@ -18626,7 +18654,7 @@ function utEdit(row) {
         <p id="ut-hint" class="absolute left-2 top-2 right-2 text-[11px] font-bold text-gray-700 bg-white/85 rounded-lg px-2 py-1 pointer-events-none"></p>
         <p id="ut-xy" class="absolute right-2 top-10 text-[10px] font-mono text-gray-600 bg-white/80 rounded px-1.5 py-0.5 pointer-events-none"></p></div>
         <div id="ut-panel" class="${UT.side ? '' : 'hidden'} md:block w-full md:w-80 max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:max-h-[60%] z-10 overflow-auto bg-gray-900 border-l border-gray-800"></div></div>`;
-    utToolbar(); utHint(); utSize(); utFit(); utPanelRefresh(); utRedraw(); [0, 60, 250, 800].forEach(ms => setTimeout(() => { if (UT.doc && !UT.userView) { utSize(); utFit(); utRedraw(); } }, ms));
+    utToolbar(); utHint(); utSize(); utFit(); utPanelRefresh(); utRedraw(); if (UT.under && !UT.doc.auto && !UT.doc.ents.some(e => e.t === 'w' || e.t === 'r')) setTimeout(() => { if (UT.doc && UT.under && !UT.doc.auto) { try { utAuto(false); } catch (er) { console.error(er); } } }, 400); [0, 60, 250, 800].forEach(ms => setTimeout(() => { if (UT.doc && !UT.userView) { utSize(); utFit(); utRedraw(); } }, ms));
     const cv = $('ut-cv'); ['down', 'move', 'up'].forEach(t => cv.addEventListener('pointer' + t, ev => utPtr(ev, t)));
     cv.addEventListener('pointercancel', ev => { delete UT.ptr[ev.pointerId]; UT.pinch = null; UT.drag = null; });
     cv.addEventListener('contextmenu', ev => ev.preventDefault());
@@ -18695,6 +18723,8 @@ function utPanelMng() {
 }
 function utPanelSmart() {
     return `<p class="text-xs text-gray-400 mb-3 leading-relaxed">Gør et dødt CAD-underlæg til et intelligent system: brønde og rør, der hænger sammen, kender deres længde og fald, og følger med når du flytter dem.</p>
+      <button type="button" data-act="ut-auto" class="w-full rounded-xl bg-emerald-600 font-black py-3 mb-2"><i class="fa-solid fa-bolt mr-1"></i>Genkend alt automatisk</button>
+      <button type="button" data-act="ut-koter" class="w-full rounded-xl bg-sky-700 font-black py-3 mb-2"><i class="fa-solid fa-water mr-1"></i>Aflæs koter fra tegningen</button>
       <button type="button" data-act="ut-find-wells" class="w-full rounded-xl bg-sky-500 font-black py-3 mb-2"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Find brønde i underlæg</button>
       <button type="button" data-act="ut-find-pipes" class="w-full rounded-xl bg-sky-600 font-black py-3 mb-2"><i class="fa-solid fa-diagram-project mr-1"></i>Find rør mellem brønde</button>
       <p class="text-[11px] text-gray-500 mb-4">Kør først brønde, derefter rør. Alt kan fortrydes med Ctrl+Z.</p>
@@ -18731,16 +18761,16 @@ function utSuggestKote() {      // udfylder manglende bundkoter langs markeret s
     if (!n) { UT.undo.pop(); return toast('Alle brønde på strækningen har allerede bundkote.'); }
     utChanged(); toast(n + ' bundkoter foreslået ud fra mindstefald. Ret dem, hvis jeres projekt kræver andet.');
 }
-function utFindWells() {
-    const u = UT.under; if (!u) return toast('Der er intet underlæg at søge i.');
-    let n = 0; utPush();
+function utFindWells(silent) {
+    const u = UT.under; if (!u) { if (!silent) toast('Der er intet underlæg at søge i.'); return 0; }
+    let n = 0; if (!silent) utPush();
     for (const q of u.prims) {
         if (q.k !== 'l' || !q.z || !q.r || q.r < 0.25 || q.r > 2.2) continue; if (UT.doc.hu[q.ly || '0']) continue;
         const x = (q.b[0] + q.b[2]) / 2, y = (q.b[1] + q.b[3]) / 2;
         if (UT.doc.ents.some(e => e.t === 'w' && Math.hypot(e.x - x, e.y - y) < 0.3)) continue;
         UT.doc.ents.push({ id: utId(), t: 'w', x, y, no: utNearNo(x, y) || '', dia: Math.round(q.r * 2 * 10) * 100, kt: null, bk: null, ly: 'Brønde' }); n++;
     }
-    utIndex(); if (!n) { UT.undo.pop(); return toast('Fandt ingen brønde (cirkler mellem 0,5 og 4 m i diameter).'); }
+    utIndex(); if (silent) return n; if (!n) { UT.undo.pop(); return toast('Fandt ingen brønde (cirkler mellem 0,5 og 4 m i diameter).'); }
     utChanged(); toast(n + ' brønde fundet og oprettet. Tjek numrene.');
 }
 function utTextGrid() {
@@ -18757,11 +18787,11 @@ function utAttr(tg, pts, layer) {      // dimension og materiale ud fra tekst t�
     let sys = ''; for (const t of texts) { sys = utSysOf(t); if (sys) break; }
     return { dn, mat, sys };
 }
-function utFindPipes() {
-    const u = UT.under, W = Object.values(UT.wm); if (!u) return toast('Der er intet underlæg at søge i.'); if (!W.length) return toast('Find brønde først.');
+function utFindPipes(silent) {
+    const u = UT.under, W = Object.values(UT.wm); if (!u) { if (!silent) toast('Der er intet underlæg at søge i.'); return 0; } if (!W.length) { if (!silent) toast('Find brønde først.'); return 0; }
     const cell = 3, G = {}, key = (i, j) => i + '_' + j; W.forEach(w => { const k = key(Math.floor(w.x / cell), Math.floor(w.y / cell)); (G[k] = G[k] || []).push(w); });
     const near = (x, y) => { let b = null, bd = 1.2; const ci = Math.floor(x / cell), cj = Math.floor(y / cell); for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) for (const w of G[key(i, j)] || []) { const d = Math.hypot(w.x - x, w.y - y); if (d < bd) { bd = d; b = w; } } return b; };
-    const have = new Set(UT.doc.ents.filter(e => e.t === 'r').map(e => e.a + '|' + e.b)); let n = 0, nd = 0; utPush(); const tg = utTextGrid();
+    const have = new Set(UT.doc.ents.filter(e => e.t === 'r').map(e => e.a + '|' + e.b)); let n = 0, nd = 0; if (!silent) utPush(); const tg = utTextGrid();
     for (const q of u.prims) {
         if (q.k !== 'l' || q.z || q.p.length < 2 || UT.doc.hu[q.ly || '0']) continue;
         let last = null, via = [], len = 0; const dnm = /(\d{2,3})/.exec(q.ly || ''); const dn = dnm && +dnm[1] >= 50 && +dnm[1] <= 1200 ? +dnm[1] : 160;
@@ -18773,8 +18803,29 @@ function utFindPipes() {
             else if (last) { via.push([pt[0], pt[1]]); }
         }
     }
-    utIndex(); if (!n) { UT.undo.pop(); return toast('Fandt ingen rør, der ender i to brønde.'); }
+    utIndex(); if (silent) return n; if (!n) { UT.undo.pop(); return toast('Fandt ingen rør, der ender i to brønde.'); }
     utChanged(); toast(n + ' rør oprettet. Dimension fundet for ' + nd + ' – tjek resten.');
+}
+const utIsKote = t => /^\s*[+-]?\d{1,3}[.,]\d{2}\s*$/.test(String(t || ''));
+function utReadKoter(silent) {      // læser terræn- og bundkoter fra tal tæt på hver brønd i underlægget
+    const u = UT.under; if (!u) return 0; const ws = Object.values(UT.wm).filter(w => w.kt == null && w.bk == null); if (!ws.length) return 0;
+    const T = u.prims.filter(q => q.k === 't' && utIsKote(q.tx)), cell = 6, G = {}; T.forEach(q => { const k = Math.floor(q.x / cell) + '_' + Math.floor(q.y / cell); (G[k] = G[k] || []).push(q); });
+    let n = 0; if (!silent) utPush();
+    for (const w of ws) {
+        const R = Math.max(2.5, (w.dia || 1000) / 1000 * 2), v = []; const c0 = Math.floor((w.x - R) / cell), c1 = Math.floor((w.x + R) / cell), d0 = Math.floor((w.y - R) / cell), d1 = Math.floor((w.y + R) / cell);
+        for (let i = c0; i <= c1; i++) for (let j = d0; j <= d1; j++) for (const q of G[i + '_' + j] || []) if (Math.hypot(q.x - w.x, q.y - w.y) <= R) { const x = parseFloat(String(q.tx).replace(',', '.')); if (isFinite(x)) v.push(Math.round(x * 100) / 100); }
+        const uq = [...new Set(v)].sort((a, b) => b - a); if (!uq.length) continue;
+        if (uq.length === 1) { w.kt = uq[0]; n++; continue; }
+        const hi = uq[0], lo = uq[uq.length - 1]; if (hi - lo >= 0.3 && hi - lo <= 8) { w.kt = hi; w.bk = lo; n++; }
+    }
+    utIndex(); if (silent) return n; if (!n) { UT.undo.pop(); return toast('Fandt ingen koter ved brøndene.'); }
+    utChanged(); toast(n + ' brønde har fået koter fra tegningen. Tjek dem.');
+}
+function utAuto(manual) {      // genkender brønde, rør og koter i underlægget i ét hug
+    if (!UT.under) return; if (!manual) UT.doc.auto = 1; utPush();
+    const a = utFindWells(true), b = utFindPipes(true), c = utReadKoter(true);
+    if (!a && !b && !c) { UT.undo.pop(); if (manual) toast('Fandt ikke noget at genkende.'); return; }
+    utChanged(); toast(a + ' brønde, ' + b + ' rør og ' + c + ' koter genkendt – tjek dem.');
 }
 function utDxf(withUnder) {
     const o = []; const w = (c, v) => { o.push(String(c)); o.push(String(v)); };
@@ -18889,6 +18940,8 @@ function utAct(a, d) {
         case 'ut-under-all': { UT.doc.hu = {}; if (d.on === '0' && UT.under) Object.keys(UT.under.ly).forEach(n => { UT.doc.hu[n] = true; }); utChanged(); return; }
         case 'ut-goto': { const e = UT.doc.ents.find(x => x.id === d.id); if (e) { const p = e.t === 'r' ? utPipePts(e)[0] : [e.x, e.y]; UT.sel = [e.id]; UT.v = { x: p[0], y: p[1], s: Math.max(UT.v.s, 10) }; UT.panel = 'egn'; utPanelRefresh(); utRedraw(); } return; }
         case 'ut-copy-qty': { const q = utQty(); const t = 'Mængdeliste – ' + UT.cur.name + '\n' + Object.keys(q.pipes).map(k => k + ': ' + utFmt(q.pipes[k], 1) + ' m').join('\n') + '\nRør i alt: ' + utFmt(q.tot, 1) + ' m\n' + Object.keys(q.wells).map(k => 'Brønd ' + k + ': ' + q.wells[k] + ' stk').join('\n'); if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast('Mængdeliste kopieret.')).catch(() => toast(t)); else toast(t); return; }
+        case 'ut-auto': return utAuto(true);
+        case 'ut-koter': return utReadKoter();
         case 'ut-find-wells': return utFindWells();
         case 'ut-find-pipes': return utFindPipes();
         case 'ut-dxf': return utDxf(d.u === '1');
