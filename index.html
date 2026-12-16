@@ -16694,13 +16694,14 @@ async function mapVecInit(m, T, map, el, setup) {
     V.sched = sched; map.on('move zoom resize moveend zoomend viewreset', sched); try { vecKsLinks(V); } catch (e) { console.error('ks', e); } vecProgLoad(V, m); vecPlanLoad(V, m); sched(); try { mapPins(); } catch (e) { /* ignore */ }
     const box = (id, css) => { const d = document.createElement('div'); d.id = id; d.style.cssText = css; (el.parentNode || el).appendChild(d); if (window.L && L.DomEvent) { L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); } return d; };
     const lb = box('map-lay-btn', 'position:absolute;top:10px;right:10px;z-index:1000');
-    lb.innerHTML = '<button type="button" id="map-lay-toggle" style="background:#fff;border:2px solid rgba(0,0,0,.25);border-radius:10px;padding:10px 14px;font:800 13px system-ui;color:#12233F">Lag</button>';
+    lb.innerHTML = '<div style="display:flex;gap:6px"><button type="button" id="map-diff-toggle" style="display:none;background:#fff;border:2px solid rgba(0,0,0,.25);border-radius:10px;padding:10px 14px;font:800 13px system-ui;color:#12233F"></button><button type="button" id="map-lay-toggle" style="background:#fff;border:2px solid rgba(0,0,0,.25);border-radius:10px;padding:10px 14px;font:800 13px system-ui;color:#12233F">Lag</button></div>';
     box('map-lay', 'position:absolute;top:56px;right:10px;z-index:1000;background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.3);padding:10px;max-height:60%;overflow:auto;display:none;min-width:240px;max-width:85%');
     box('map-feat', 'position:absolute;left:8px;right:8px;bottom:8px;z-index:1000;background:#fff;border-radius:14px;box-shadow:0 2px 12px rgba(0,0,0,.35);padding:12px 14px;display:none;max-height:55%;overflow:auto;font:13px/1.45 system-ui;color:#12233F');
     const fb = box('map-find', 'position:absolute;top:10px;left:' + (isTouchDevice() ? 10 : 56) + 'px;right:96px;z-index:1000;max-width:420px');
     fb.innerHTML = '<input id="map-find-q" type="search" inputmode="search" autocomplete="off" autocapitalize="none" enterkeyhint="search" placeholder="Find brønd, nummer eller tekst" style="width:100%;box-sizing:border-box;background:#fff;border:2px solid rgba(0,0,0,.25);border-radius:10px;padding:11px 12px;font:700 15px system-ui;color:#12233F"><div id="map-find-res" style="display:none;margin-top:6px;background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.3);max-height:46vh;overflow:auto"></div>';
     const fq = $('map-find-q'); fq.oninput = () => vecFind(fq.value); fq.onfocus = () => { if (fq.value) vecFind(fq.value); };
     fq.onkeydown = ev => { if (ev.key === 'Enter') { const b = document.querySelector('#map-find-res [data-fi]'); if (b) b.click(); ev.preventDefault(); } };
+    vecDiffBtn();
     $('map-lay-toggle').onclick = () => { const p = $('map-lay'); if (p.style.display === 'none') { vecLayHtml(); p.style.display = 'block'; } else p.style.display = 'none'; };
     if (MP.deep && MP.deep.m === m.id) mapDeepApply(map, true);
     if (!setup) map.on('click', ev => { if (MP.vec !== V || MP.mode === 'setup' || MK.tool || PR.on) return; vecPick(ev.containerPoint.x, ev.containerPoint.y); });
@@ -16989,19 +16990,37 @@ function vecGoto(o) {
     V.sel = o; V.sched();
     const f = $('map-feat'); if (f) { f.innerHTML = vecInfoHtml(o, o.x, o.y); f.style.display = 'block'; const c = $('map-feat-x'); if (c) c.onclick = () => { V.sel = null; f.style.display = 'none'; V.sched(); }; }
 }
+function vecDiffBtn() {   // knap "Ændringer" på kortet, når tegningen afløser en tidligere version
+    const V = MP.vec, b = $('map-diff-toggle'); if (!b || !V) return;
+    const cm = mapCur(), pv = cm && cm.prev_id && (MP.arch || []).find(a => a.id === cm.prev_id);
+    if (!pv || !(pv.tiles && pv.tiles.feat && cm.tiles && cm.tiles.feat)) { b.style.display = 'none'; return; }
+    const D = V.diff, on = !!(D && D.on); b.style.display = 'block';
+    b.style.background = on ? '#FF5500' : '#fff'; b.style.color = on ? '#fff' : '#12233F';
+    b.textContent = on ? 'Ændringer: +' + D.add.length + ' −' + D.rem.length : 'Ændringer';
+    b.onclick = async () => {
+        if (V.diff && V.diff.on) { V.diff.on = false; vecDiffBtn(); vecLayHtml(); V.sched(); return; }
+        b.textContent = 'Sammenligner …'; await vecDiffOn(V, pv); vecDiffBtn(); vecLayHtml(); V.sched();
+        const D2 = V.diff; if (D2 && D2.on) { if (D2.add.length + D2.rem.length) { toast(D2.add.length + ' nye og ' + D2.rem.length + ' fjernet siden forrige version.', 'ok'); vecDiffZoom(V); } else toast('Ingen forskelle fundet.', 'info'); } else if (D2 && D2.msg) toast(D2.msg, 'info');
+    };
+}
 function vecLayHtml() {
     const V = MP.vec, p = $('map-lay'); if (!V || !p) return;
     const idx = V.L.map((n, i) => i).sort((a, b) => V.cnt[b] - V.cnt[a]);
     p.innerHTML = '<div style="display:flex;gap:8px;margin-bottom:8px"><button type="button" data-vl="all" style="flex:1;padding:8px;border-radius:8px;background:#eef;font-weight:800">Alle til</button><button type="button" data-vl="none" style="flex:1;padding:8px;border-radius:8px;background:#eef;font-weight:800">Alle fra</button></div>' +
-        idx.map(i => `<label style="display:flex;align-items:center;gap:8px;padding:7px 2px;border-top:1px solid #eee"><input type="checkbox" data-vli="${i}" ${V.hidden.has(i) ? '' : 'checked'} style="width:20px;height:20px"><span style="flex:1;font:700 12px system-ui;word-break:break-all">${esc(V.L[i])}</span><span style="color:#888;font-size:11px">${V.cnt[i]}</span></label>`).join('');
+        idx.map(i => `<label style="display:flex;align-items:center;gap:8px;padding:7px 2px;border-top:1px solid #eee"><input type="checkbox" data-vli="${i}" ${V.hidden.has(i) ? '' : 'checked'} style="width:20px;height:20px"><span style="flex:1;font:700 12px system-ui;word-break:break-all">${esc(V.L[i])}</span><span style="color:#888;font-size:11px">${V.cnt[i]}</span>${V.diff && V.diff.on && V.diff.ar && V.diff.ar[V.L[i]] ? `<span style="font:800 11px system-ui;white-space:nowrap">${V.diff.ar[V.L[i]].a ? `<span style="color:#0A8F3C"> +${V.diff.ar[V.L[i]].a}</span>` : ''}${V.diff.ar[V.L[i]].r ? `<span style="color:#D00000"> −${V.diff.ar[V.L[i]].r}</span>` : ''}</span>` : ''}</label>`).join('');
     const cm = mapCur(), pv = cm && cm.prev_id && (MP.arch || []).find(a => a.id === cm.prev_id);
     if (pv) {
         const D = V.diff, ok = !!(pv.tiles && pv.tiles.feat && cm.tiles && cm.tiles.feat);
         p.insertAdjacentHTML('afterbegin', '<div style="margin-bottom:10px;padding-bottom:8px;border-bottom:2px solid #cbd"><div style="font:900 13px system-ui;margin-bottom:4px">Ændringer siden forrige version</div>' +
             (ok ? `<label style="display:flex;align-items:center;gap:8px;padding:4px 0"><input type="checkbox" id="map-diff-on" ${D && D.on ? 'checked' : ''} style="width:20px;height:20px"><span style="font:700 12px system-ui">Vis ændringer</span></label>` : '<div style="font:600 11px system-ui;color:#667">Sammenligning virker kun, når begge versioner er DWG-tegninger.</div>') +
-            (D && D.on ? `<div style="font:700 12px system-ui;margin:4px 0"><span style="color:#0A8F3C">● ${D.add.length} nye</span> &nbsp; <span style="color:#D00000">● ${D.rem.length} fjernet</span></div>${D.add.length + D.rem.length ? '<button type="button" id="map-diff-zoom" style="width:100%;padding:8px;border-radius:8px;background:#eef;font-weight:800;margin-bottom:4px">Zoom til ændringerne</button>' : '<div style="font:600 11px system-ui;color:#667">Ingen forskelle fundet.</div>'}<div style="font:600 11px system-ui;color:#667">${esc(D.lay.slice(0, 8).map(x => x[0] + ' (' + x[1] + ')').join(', '))}</div>` : D && D.msg ? `<div style="font:600 11px system-ui;color:#B00">${esc(D.msg)}</div>` : '') + '</div>');
-        const dc = p.querySelector('#map-diff-on'); if (dc) dc.onchange = async () => { if (!dc.checked) { if (V.diff) V.diff.on = false; vecLayHtml(); V.sched(); return; } await vecDiffOn(V, pv); vecLayHtml(); V.sched(); };
+            (D && D.on ? `<div style="font:700 12px system-ui;margin:4px 0"><span style="color:#0A8F3C">● ${D.add.length} nye</span> &nbsp; <span style="color:#D00000">● ${D.rem.length} fjernet</span></div>${D.add.length + D.rem.length ? '<button type="button" id="map-diff-zoom" style="width:100%;padding:8px;border-radius:8px;background:#eef;font-weight:800;margin-bottom:4px">Zoom til ændringerne</button><button type="button" id="map-diff-only" style="width:100%;padding:8px;border-radius:8px;background:#eef;font-weight:800;margin-bottom:4px">' + (V.diffOnly ? 'Vis alle lag igen' : 'Vis kun lag med ændringer') + '</button>' : '<div style="font:600 11px system-ui;color:#667">Ingen forskelle fundet.</div>'}<div style="font:600 11px system-ui;color:#667">${esc(D.lay.slice(0, 8).map(x => x[0] + ' (' + x[1] + ')').join(', '))}</div>` : D && D.msg ? `<div style="font:600 11px system-ui;color:#B00">${esc(D.msg)}</div>` : '') + '</div>');
+        const dc = p.querySelector('#map-diff-on'); if (dc) dc.onchange = async () => { if (!dc.checked) { if (V.diff) V.diff.on = false; vecDiffBtn(); vecLayHtml(); V.sched(); return; } await vecDiffOn(V, pv); vecDiffBtn(); vecLayHtml(); V.sched(); };
         const dz = p.querySelector('#map-diff-zoom'); if (dz) dz.onclick = () => vecDiffZoom(V);
+        const dof = p.querySelector('#map-diff-only'); if (dof) dof.onclick = () => {
+            if (V.diffOnly) { V.hidden = new Set(V.diffOnly.prev); V.diffOnly = null; }
+            else { const ch = new Set(Object.keys((V.diff && V.diff.ar) || {})); V.diffOnly = { prev: [...V.hidden] }; V.hidden = new Set(V.L.map((n, i) => i).filter(i => !ch.has(V.L[i]))); }
+            vecLayHtml(); V.sched();
+        };
     }
     const others = isTouchDevice() ? [] : (MP.list || []).filter(x => x.id !== (mapCur() || {}).id && x.tiles && x.tiles.feat);
     if (others.length) {
@@ -17043,10 +17062,10 @@ async function vecDiffOn(V, pv) {
         const F = vecParse(JSON.parse(await dl.data.text()));
         if (V.crs && F.crs && V.crs !== F.crs) { V.diff.msg = 'Versionerne har forskelligt koordinatsystem og kan ikke sammenlignes.'; return; }
         const sn = vecSigs(V), so = vecSigs(F), A = new Map(), B = new Map(); so.forEach(h => A.set(h, (A.get(h) || 0) + 1)); sn.forEach(h => B.set(h, (B.get(h) || 0) + 1));
-        const add = [], rem = [], lay = new Map();
-        V.items.forEach((o, i) => { const c = A.get(sn[i]) || 0; if (c > 0) A.set(sn[i], c - 1); else { add.push(o); const n = V.L[o.li] || ''; lay.set(n, (lay.get(n) || 0) + 1); } });
-        F.items.forEach((o, i) => { const c = B.get(so[i]) || 0; if (c > 0) B.set(so[i], c - 1); else { rem.push(o); const n = F.L[o.li] || ''; lay.set(n, (lay.get(n) || 0) + 1); } });
-        V.diff = { on: true, msg: '', id: pv.id, F, add, rem, lay: [...lay.entries()].sort((a, b) => b[1] - a[1]) };
+        const add = [], rem = [], lay = new Map(), ar = {};
+        V.items.forEach((o, i) => { const c = A.get(sn[i]) || 0; if (c > 0) A.set(sn[i], c - 1); else { add.push(o); const n = V.L[o.li] || ''; lay.set(n, (lay.get(n) || 0) + 1); (ar[n] = ar[n] || { a: 0, r: 0 }).a++; } });
+        F.items.forEach((o, i) => { const c = B.get(so[i]) || 0; if (c > 0) B.set(so[i], c - 1); else { rem.push(o); const n = F.L[o.li] || ''; lay.set(n, (lay.get(n) || 0) + 1); (ar[n] = ar[n] || { a: 0, r: 0 }).r++; } });
+        V.diff = { on: true, msg: '', id: pv.id, F, add, rem, ar, lay: [...lay.entries()].sort((a, b) => b[1] - a[1]) };
     } catch (e) { console.error(e); V.diff.msg = 'Kunne ikke hente forrige version.'; }
 }
 function vecDiffZoom(V) {
