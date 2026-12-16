@@ -18497,13 +18497,13 @@ function utToolbar() {
 function utPanelRefresh() {
     const p = $('ut-panel'); if (!p || !UT.doc) return;
     const tab = (k, l) => `<button type="button" data-act="ut-ptab" data-k="${k}" class="flex-1 py-2.5 text-xs font-black ${UT.panel === k ? 'text-sky-300 border-b-2 border-sky-400' : 'text-gray-400'}">${l}</button>`;
-    p.innerHTML = `<div class="flex border-b border-gray-800 sticky top-0 bg-gray-900">${tab('egn', 'Egenskaber')}${tab('lag', 'Lag')}${tab('mng', 'Mængder')}${tab('smart', 'Smart')}</div><div class="p-3 text-sm">${UT.panel === 'lag' ? utPanelLag() : UT.panel === 'mng' ? utPanelMng() : UT.panel === 'smart' ? utPanelSmart() : utPanelEgn()}</div>`;
+    p.innerHTML = `<div class="flex border-b border-gray-800 sticky top-0 bg-gray-900">${tab('egn', 'Egenskaber')}${tab('lag', 'Lag')}${tab('mng', 'Mængder')}${tab('best', 'Bestil')}${tab('smart', 'Smart')}</div><div class="p-3 text-sm">${UT.panel === 'lag' ? utPanelLag() : UT.panel === 'mng' ? utPanelMng() : UT.panel === 'best' ? utPanelBest() : UT.panel === 'smart' ? utPanelSmart() : utPanelEgn()}</div>`;
 }
 function utFld(l, k, v, type, extra) { return `<label class="block mb-2"><span class="text-[11px] text-gray-400">${l}</span><input data-ut-f="1" data-k="${k}" type="${type || 'text'}" ${type === 'number' ? 'step="any"' : ''} value="${esc(v == null ? '' : String(v).replace('.', type === 'number' ? '.' : '.'))}" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-2.5 py-2 text-white" ${extra || ''}></label>`; }
 function utPanelEgn() {
     const sel = UT.sel.map(id => UT.doc.ents.find(e => e.id === id)).filter(Boolean);
     if (!sel.length) return `<p class="text-gray-400 text-xs leading-relaxed">Intet valgt. Vælg et element for at se og rette dets egenskaber – eller brug værktøjerne foroven.</p><p class="text-gray-500 text-xs mt-3">Brønde: ${UT.doc.ents.filter(e => e.t === 'w').length} · Rør: ${UT.doc.ents.filter(e => e.t === 'r').length}</p>`;
-    if (sel.length > 1) return `<p class="font-bold mb-2">${sel.length} elementer valgt</p>${utLySel(sel)}<button type="button" data-act="ut-del-sel" class="w-full mt-2 rounded-xl bg-red-600 font-black py-3">Slet valgte</button>`;
+    if (sel.length > 1) return `<p class="font-bold mb-2">${sel.length} elementer valgt</p>${sel.length === 2 && sel.every(e => e.t === 'w') ? '<button type="button" data-act="ut-selpath" class="w-full mb-2 rounded-xl bg-sky-500 font-black py-3"><i class="fa-solid fa-route mr-1"></i>Marker strækning mellem de to brønde</button>' : ''}${utLySel(sel)}<button type="button" data-act="ut-del-sel" class="w-full mt-2 rounded-xl bg-red-600 font-black py-3">Slet valgte</button>`;
     const e = sel[0]; let h = '';
     if (e.t === 'w') h = `<p class="font-black mb-2"><i class="fa-solid fa-circle-dot text-sky-300 mr-1"></i>Brønd</p>${utFld('Nummer', 'no', e.no)}${utFld('Diameter (mm)', 'dia', e.dia, 'number')}${utFld('Terrænkote (m)', 'kt', e.kt, 'number')}${utFld('Bundkote (m)', 'bk', e.bk, 'number')}<p class="text-[11px] text-gray-500">X ${e.x.toFixed(2)} · Y ${e.y.toFixed(2)}</p>${e.kt != null && e.bk != null ? `<p class="text-xs text-gray-300 mt-1">Dybde: ${utFmt(e.kt - e.bk, 2)} m</p>` : ''}`;
     else if (e.t === 'r') {
@@ -18639,6 +18639,7 @@ function utCmd(str) {
     if (/^r[øo]r/.test(w[0])) { const d = parseInt(w[1], 10); if (d >= 40 && d <= 2000) UT.dn = d; const mt = UT_MAT.find(x => x.toLowerCase() === (w[2] || '')); if (mt) UT.mat = mt; utTool('r'); return toast('Rør DN' + UT.dn + ' ' + UT.mat); }
     if (w[0] === 'find' || w[0] === 'søg') { const q = s.split(/\s+/).slice(1).join(' ').toLowerCase(); if (!q) return; const e = UT.doc.ents.find(x => (x.t === 'w' && String(x.no).toLowerCase() === q) || (x.t === 't' && String(x.tx).toLowerCase().includes(q))) || (UT.under && UT.under.prims.find(x => x.k === 't' && String(x.tx).toLowerCase() === q));
         if (!e) return toast('Fandt ikke "' + q + '".'); const x = e.x != null ? e.x : 0, y = e.y != null ? e.y : 0; UT.v = { x, y, s: Math.max(UT.v.s, 8) }; if (e.id) UT.sel = [e.id]; utPanelRefresh(); return utRedraw(); }
+    if (/^str[æe]kning/.test(w[0])) { const a = Object.values(UT.wm).find(x => String(x.no) === w[1]), c = Object.values(UT.wm).find(x => String(x.no) === w[2]); if (!a || !c) return toast('Skriv fx: strækning 86531 86540 (to brøndnumre).'); return utSelPath(a.id, c.id); }
     if (w[0] === 'zoom' || w[0] === 'alt') { utFit(); return utRedraw(); }
     if (w[0] === 'fortryd') return utUndo();
     toast('Kender ikke "' + s + '". Prøv: linje, cirkel, tekst, brønd 85609, rør 200, find 85609, zoom.');
@@ -18703,8 +18704,131 @@ function utAct(a, d) {
         case 'ut-find-wells': return utFindWells();
         case 'ut-find-pipes': return utFindPipes();
         case 'ut-dxf': return utDxf(d.u === '1');
+        default: return utBomAct(a, d);
     }
 }
+
+/* ---- bestillingsliste (mængder) ---- */
+const UT_RING = [2, 1, 0.75, 0.5];       // højder i meter – samme mål til ringe og konus
+const utBst = () => { const b = UT.doc.bst = UT.doc.bst || {}; if (b.spild == null) b.spild = 5; if (!b.rod) b.rod = 3; if (!b.konus) b.konus = 0.75; if (b.bund == null) b.bund = true; if (b.defd == null) b.defd = 2; return b; };
+const utHm = h => utFmt(h, 2) + ' m';
+function utRings(h) {      // billigste kombination af ringe, der mindst når højden h (enheder á 25 cm)
+    const U = Math.ceil(h / 0.25 - 1e-6); if (U <= 0) return {};
+    const coins = UT_RING.map(x => Math.round(x / 0.25)), best = {};
+    const dp = [{ n: 0, c: [] }]; for (let t = 1; t <= U + 8; t++) { let b = null; for (let i = 0; i < coins.length; i++) { const p = dp[t - coins[i]]; if (t >= coins[i] && p && (!b || p.n + 1 < b.n)) b = { n: p.n + 1, c: p.c.concat(i) }; } dp[t] = b; }
+    let pick = null; for (let t = U; t <= U + 8; t++) if (dp[t]) { pick = dp[t]; break; }
+    (pick ? pick.c : []).forEach(i => { best[UT_RING[i]] = (best[UT_RING[i]] || 0) + 1; }); return best;
+}
+function utScope() {
+    const E = UT.doc.ents, sel = UT.sel.map(id => E.find(e => e.id === id)).filter(Boolean);
+    let pipes = sel.filter(e => e.t === 'r'), wells = sel.filter(e => e.t === 'w'), whole = false;
+    if (!pipes.length && !wells.length) { pipes = E.filter(e => e.t === 'r'); wells = E.filter(e => e.t === 'w'); whole = true; }
+    const ws = new Map(); wells.forEach(w => ws.set(w.id, w)); pipes.forEach(p => { [UT.wm[p.a], UT.wm[p.b]].forEach(w => { if (w) ws.set(w.id, w); }); });
+    return { pipes, wells: [...ws.values()], whole };
+}
+function utWellParts(w, b) {
+    const D = (typeof w.kt === 'number' && typeof w.bk === 'number') ? w.kt - w.bk : null, d = D != null ? D : b.defd, dia = w.dia || 1000, o = { w, d, miss: D == null, dia, items: [] };
+    if (dia <= 500) { o.items.push({ k: 'vej', t: 'NSF vejbrønd Ø' + dia + ' PVC', q: 1 }, { k: 'rist', t: 'Rist/dæksel til Ø' + dia + ' brønd', q: 1 }); return o; }
+    const lab = 'Ø' + dia, ring = utRings(d - b.konus), nr = Object.values(ring).reduce((a, c) => a + c, 0);
+    if (b.bund) o.items.push({ k: 'bund' + dia, t: 'Bund ' + lab + ' beton', q: 1 });
+    Object.keys(ring).map(Number).sort((a, c) => c - a).forEach(h => o.items.push({ k: 'ring' + dia + '_' + h, t: 'Ring ' + lab + ' beton, ' + utHm(h), q: ring[h] }));
+    o.items.push({ k: 'konus' + dia + '_' + b.konus, t: 'Konus ' + lab + ' beton, ' + utHm(b.konus), q: 1 });
+    o.items.push({ k: 'pak' + dia, t: 'Gummipakning ' + lab, q: nr + 1 });          // 1 pr. lag (ringe + konus)
+    o.items.push({ k: 'dk' + dia, t: 'Dæksel og ramme til ' + lab + ' brønd', q: 1 });
+    return o;
+}
+function utBend(p, i) { const a = p[i - 1], c = p[i], n = p[i + 1]; let d = Math.abs(Math.atan2(n[1] - c[1], n[0] - c[0]) - Math.atan2(c[1] - a[1], c[0] - a[0])) * 180 / Math.PI; if (d > 180) d = 360 - d; return d < 7 ? 0 : [15, 30, 45, 60, 90].reduce((x, y) => Math.abs(y - d) < Math.abs(x - d) ? y : x); }
+function utBom() {
+    const b = utBst(), sc = utScope(), L = new Map(), warn = []; const add = (g, k, t, q, u, n) => { const x = L.get(k); if (x) x.q += q; else L.set(k, { g, k, t, q, u: u || 'stk', n: n || '' }); };
+    const run = {};
+    for (const p of sc.pipes) { const pts = utPipePts(p), len = utLen(pts), key = 'DN' + (p.dn || '?') + (p.mat ? ' ' + p.mat : ''); (run[key] = run[key] || { len: 0, n: 0 }); run[key].len += len; run[key].n++;
+        for (let i = 1; i < pts.length - 1; i++) { const a = utBend(pts, i); if (a) add('Samlinger og fittings', 'bend' + key + a, 'Bøjning ' + a + '° ' + key, 1); }
+        [p.a, p.b].forEach(id => { if (UT.wm[id]) add('Samlinger og fittings', 'ind' + (p.dn || '?'), 'Brøndindføring DN' + (p.dn || '?'), 1); }); }
+    Object.keys(run).sort().forEach(k => { const r = run[k], m = r.len * (1 + b.spild / 100); add('Rør', 'rør' + k, 'Rør ' + k, Math.ceil(m / b.rod - 1e-9), 'stk', utFmt(r.len, 1) + ' m + ' + b.spild + ' % spild, rør à ' + utFmt(b.rod, 1) + ' m'); });
+    const parts = sc.wells.map(w => utWellParts(w, b)); parts.forEach(o => { if (o.miss) warn.push((o.w.no || 'Brønd uden nr.') + ': mangler terræn- og bundkote – regnet med ' + utFmt(b.defd, 1) + ' m dybde'); o.items.forEach(i => add('Brønde', i.k, i.t, i.q)); });
+    const order = { 'Rør': 0, 'Brønde': 1, 'Samlinger og fittings': 2 };
+    return { lines: [...L.values()].sort((a, c) => order[a.g] - order[c.g] || a.t.localeCompare(c.t, 'da', { numeric: true })), parts, sc, warn, pipes: sc.pipes, run };
+}
+function utPlads(bom) {     // rækker til pladsen: pr. brønd og pr. rør
+    const rows = [], b = utBst();
+    bom.parts.slice().sort((x, y) => String(x.w.no || '').localeCompare(String(y.w.no || ''), 'da', { numeric: true })).forEach(o => rows.push({ k: 'w' + o.w.id, g: 'Brønde', t: 'Brønd ' + (o.w.no || '(uden nr.)') + ' · Ø' + o.dia + ' · ' + utFmt(o.d, 1) + ' m dyb' + (o.miss ? ' (skønnet)' : ''), n: o.items.map(i => i.q + ' × ' + i.t).join('\n') }));
+    for (const p of bom.pipes) { const a = UT.wm[p.a], c = UT.wm[p.b], pts = utPipePts(p), len = utLen(pts), nb = []; for (let i = 1; i < pts.length - 1; i++) { const x = utBend(pts, i); if (x) nb.push(x + '°'); }
+        rows.push({ k: 'r' + p.id, g: 'Rør', t: (a ? a.no || '?' : '?') + ' → ' + (c ? c.no || '?' : '?') + ' · DN' + (p.dn || '?') + (p.mat ? ' ' + p.mat : '') + ' · ' + utFmt(len, 1) + ' m', n: Math.ceil(len * (1 + b.spild / 100) / b.rod - 1e-9) + ' stk à ' + utFmt(b.rod, 1) + ' m' + (nb.length ? '\nBøjninger: ' + nb.join(', ') : '') + '\n2 × brøndindføring' }); }
+    return rows;
+}
+function utBomText(bom, title) {
+    let g = '', o = (title || 'Bestilling') + '\n'; bom.lines.forEach(l => { if (l.g !== g) { g = l.g; o += '\n' + g + '\n'; } o += '  ' + l.q + ' ' + l.u + '  ' + l.t + (l.n ? '  (' + l.n + ')' : '') + '\n'; }); return o;
+}
+function utPanelBest() {
+    const b = utBst(), bom = utBom(), n = bom.sc;
+    let g = '', h = `<p class="font-black mb-1">Bestillingsliste</p><p class="text-[11px] text-gray-400 mb-3">${n.whole ? 'Hele tegningen' : 'Markeret strækning'}: ${n.pipes.length} rør · ${n.wells.length} brønde${n.whole ? '. Marker en strækning for kun at få dens materialer.' : ''}</p>`;
+    h += `<div class="grid grid-cols-2 gap-2 mb-3">${[['spild', 'Spild %', b.spild], ['rod', 'Rørlængde m', b.rod], ['defd', 'Antaget dybde m', b.defd]].map(f => `<label><span class="text-[10px] text-gray-400">${f[1]}</span><input data-ut-b="${f[0]}" type="number" step="any" value="${f[2]}" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-2 py-1.5"></label>`).join('')}
+      <label><span class="text-[10px] text-gray-400">Konushøjde</span><select data-ut-b="konus" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-2 py-1.5">${UT_RING.slice().reverse().map(x => `<option value="${x}" ${x === b.konus ? 'selected' : ''}>${utHm(x)}</option>`).join('')}</select></label>
+      <label class="col-span-2 flex items-center gap-2 text-xs"><input data-ut-b="bund" type="checkbox" ${b.bund ? 'checked' : ''}> Betonbrønde har separat bund</label></div>`;
+    h += bom.lines.map(l => (l.g !== g ? (g = l.g, `<p class="font-black text-sky-300 mt-3 mb-1 text-xs">${esc(g)}</p>`) : '') + `<div class="flex gap-2 py-1 border-b border-gray-800"><b class="w-14 shrink-0 text-right">${l.q} <span class="text-[10px] font-normal text-gray-400">${l.u}</span></b><div class="min-w-0"><p>${esc(l.t)}</p>${l.n ? `<p class="text-[10px] text-gray-500">${esc(l.n)}</p>` : ''}</div></div>`).join('') || '<p class="text-xs text-gray-500">Ingen rør eller brønde endnu.</p>';
+    if (bom.warn.length) h += `<div class="mt-3 text-[11px] text-amber-300 bg-amber-950/40 border border-amber-800/50 rounded-lg p-2">${bom.warn.slice(0, 6).map(esc).join('<br>')}${bom.warn.length > 6 ? '<br>+ ' + (bom.warn.length - 6) + ' flere' : ''}<br>Skriv kote i brøndene for præcist antal ringe.</div>`;
+    h += `<div class="grid gap-2 mt-4"><button type="button" data-act="ut-bom-copy" class="rounded-xl bg-gray-800 font-bold py-2.5 text-sm"><i class="fa-solid fa-copy mr-1"></i>Kopiér til mail</button><button type="button" data-act="ut-bom-csv" class="rounded-xl bg-gray-800 font-bold py-2.5 text-sm"><i class="fa-solid fa-file-csv mr-1"></i>Hent som CSV</button><button type="button" data-act="ut-bom-save" class="rounded-xl bg-sky-500 font-black py-3"><i class="fa-solid fa-clipboard-check mr-1"></i>Gem som bestilling og pladsliste</button><button type="button" data-act="ut-ord-list" class="rounded-xl bg-gray-800 font-bold py-2.5 text-sm">Gemte bestillinger</button></div>`;
+    return h;
+}
+function utPath(a, c) {     // korteste vej gennem rørnettet mellem to brønde
+    const adj = {}; UT.doc.ents.forEach(e => { if (e.t === 'r' && UT.wm[e.a] && UT.wm[e.b]) { (adj[e.a] = adj[e.a] || []).push([e.b, e.id]); (adj[e.b] = adj[e.b] || []).push([e.a, e.id]); } });
+    const prev = { [a]: null }, q = [a]; while (q.length) { const x = q.shift(); if (x === c) break; (adj[x] || []).forEach(([y, pid]) => { if (!(y in prev)) { prev[y] = [x, pid]; q.push(y); } }); }
+    if (!(c in prev)) return null; const ids = []; let x = c; while (prev[x]) { ids.push(prev[x][1]); x = prev[x][0]; } return ids;
+}
+function utSelPath(a, c) { const ids = utPath(a, c); if (!ids) return toast('Der er ingen rørforbindelse mellem de to brønde.'); UT.sel = ids; UT.panel = 'best'; utPanelRefresh(); utRedraw(); toast(ids.length + ' rør markeret. Se bestillingslisten under Bestil.'); }
+/* ---- gemte bestillinger / pladsliste ---- */
+const ORD = { list: [], cur: null, tab: 'plads' };
+async function utOrdOpen() {
+    let el = $('ut-ord'); if (!el) { el = document.createElement('div'); el.id = 'ut-ord'; el.className = 'fixed inset-0 z-[85] bg-gray-950 text-white flex flex-col'; document.body.appendChild(el); }
+    el.innerHTML = '<div class="m-auto text-gray-400"><i class="fa-solid fa-spinner fa-spin text-2xl"></i></div>';
+    try { const r = await sb.from('bestillinger').select('id,name,lines,checked,created_at').eq('project_id', mapProjectId()).order('created_at', { ascending: false }); if (r.error) throw r.error; ORD.list = r.data || []; } catch (e) { console.error(e); ORD.list = []; toast('Bestillinger kunne ikke hentes.'); }
+    ORD.cur = null; utOrdRender();
+}
+function utOrdRender() {
+    const el = $('ut-ord'); if (!el) return; const o = ORD.cur;
+    const head = `<div class="flex items-center gap-2 p-3 border-b border-gray-800"><button type="button" data-act="${o ? 'ut-ord-back' : 'ut-ord-close'}" class="w-11 h-11 rounded-xl bg-gray-800"><i class="fa-solid fa-arrow-left"></i></button><h2 class="font-black flex-1 truncate">${o ? esc(o.name) : 'Bestillinger'}</h2>${o && utOk() ? '<button type="button" data-act="ut-ord-del" class="w-11 h-11 rounded-xl bg-gray-800 text-red-400"><i class="fa-solid fa-trash"></i></button>' : ''}</div>`;
+    if (!o) { el.innerHTML = head + `<div class="flex-1 overflow-auto p-4"><div class="max-w-2xl mx-auto grid gap-2">${ORD.list.map(x => { const pl = (x.lines || []).filter(l => l.v === 'p'), dn = pl.filter(l => x.checked && x.checked[l.k]).length; return `<button type="button" data-act="ut-ord-open" data-id="${x.id}" class="text-left rounded-2xl bg-gray-900 border border-gray-800 p-4"><p class="font-black">${esc(x.name)}</p><p class="text-xs text-gray-400">${new Date(x.created_at).toLocaleDateString('da-DK')} · pakket ${dn} af ${pl.length}</p></button>`; }).join('') || '<p class="text-center text-gray-500 py-10 text-sm">Ingen bestillinger gemt endnu.</p>'}</div></div>`; return; }
+    const ch = o.checked || {}, pl = o.lines.filter(l => l.v === 'p'), bs = o.lines.filter(l => l.v === 'b'), dn = pl.filter(l => ch[l.k]).length;
+    const tab = (k, t) => `<button type="button" data-act="ut-ord-tab" data-k="${k}" class="flex-1 py-3 text-sm font-black ${ORD.tab === k ? 'text-sky-300 border-b-2 border-sky-400' : 'text-gray-400'}">${t}</button>`;
+    let body = '';
+    if (ORD.tab === 'plads') { let g = ''; body = `<p class="text-xs text-gray-400 mb-3">Pakket ${dn} af ${pl.length}</p><div class="h-2 rounded-full bg-gray-800 mb-4 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${pl.length ? Math.round(dn / pl.length * 100) : 0}%"></div></div>` + pl.map(l => (l.g !== g ? (g = l.g, `<p class="font-black text-sky-300 mt-4 mb-2 text-sm">${esc(g)}</p>`) : '') + `<button type="button" data-act="ut-chk" data-k="${esc(l.k)}" class="w-full text-left flex gap-3 items-start rounded-2xl p-3 mb-2 border ${ch[l.k] ? 'bg-emerald-950/50 border-emerald-700/60' : 'bg-gray-900 border-gray-800'} active:scale-[.99]"><span class="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center text-lg ${ch[l.k] ? 'bg-emerald-500 text-white' : 'bg-gray-800 text-transparent'}"><i class="fa-solid fa-check"></i></span><span class="min-w-0"><span class="block font-bold ${ch[l.k] ? 'line-through text-gray-400' : ''}">${esc(l.t)}</span><span class="block text-xs text-gray-400 whitespace-pre-line mt-0.5">${esc(l.n || '')}</span></span></button>`).join(''); }
+    else { let g = ''; body = bs.map(l => (l.g !== g ? (g = l.g, `<p class="font-black text-sky-300 mt-4 mb-1 text-sm">${esc(g)}</p>`) : '') + `<div class="flex gap-3 py-1.5 border-b border-gray-800"><b class="w-16 shrink-0 text-right">${l.q} <span class="text-[10px] font-normal text-gray-400">${l.u}</span></b><div><p>${esc(l.t)}</p>${l.n ? `<p class="text-[11px] text-gray-500">${esc(l.n)}</p>` : ''}</div></div>`).join('') + `<button type="button" data-act="ut-ord-copy" class="w-full mt-5 rounded-xl bg-gray-800 font-bold py-3"><i class="fa-solid fa-copy mr-1"></i>Kopiér til mail</button>`; }
+    el.innerHTML = head + `<div class="flex border-b border-gray-800">${tab('plads', 'Pladsliste')}${tab('best', 'Bestilling')}</div><div class="flex-1 overflow-auto p-4"><div class="max-w-2xl mx-auto">${body}</div></div>`;
+}
+async function utBomSave() {
+    const bom = utBom(); if (!bom.lines.length) return toast('Der er ingen materialer at gemme.');
+    const nm = (prompt('Navn på bestillingen (fx "Strækning 86531–86540"):', (UT.cur ? UT.cur.name : '') + ' – ' + new Date().toLocaleDateString('da-DK')) || '').trim().slice(0, 80); if (!nm) return;
+    const lines = bom.lines.map(l => ({ v: 'b', g: l.g, k: l.k, t: l.t, q: l.q, u: l.u, n: l.n })).concat(utPlads(bom).map(r => ({ v: 'p', g: r.g, k: r.k, t: r.t, n: r.n })));
+    if (lines.length > 400) return toast('Strækningen er for stor til én bestilling (' + lines.length + ' linjer). Marker en kortere strækning.');
+    const r = await sb.from('bestillinger').insert({ company_id: mapCompanyId(), project_id: mapProjectId(), tegning_id: UT.cur ? UT.cur.id : null, name: nm, lines }).select('id'); if (r.error) { console.error(r.error); return toast('Bestillingen kunne ikke gemmes.'); }
+    toast('Bestillingen er gemt. Pladsliste og bestilling ligger under Gemte bestillinger.');
+}
+async function utChk(k) {
+    const o = ORD.cur; if (!o) return; const v = !(o.checked && o.checked[k]); o.checked = o.checked || {}; if (v) o.checked[k] = true; else delete o.checked[k]; utOrdRender();
+    const r = await sb.rpc('bestilling_afkryds', { p_id: o.id, p_key: k, p_val: v }); if (r.error) { console.error(r.error); toast('Afkrydsningen blev ikke gemt.'); if (v) delete o.checked[k]; else o.checked[k] = true; utOrdRender(); }
+}
+function utCsv(bom) { const q = s => '"' + String(s).replace(/"/g, '""') + '"'; const rows = [['Gruppe', 'Antal', 'Enhed', 'Vare', 'Note']].concat(bom.lines.map(l => [l.g, l.q, l.u, l.t, l.n])); const blob = new Blob(['﻿' + rows.map(r => r.map(q).join(';')).join('\r\n')], { type: 'text/csv' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'bestilling.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+function utBomAct(a, d) {
+    switch (a) {
+        case 'ut-bom-copy': { const t = utBomText(utBom(), 'Bestilling – ' + UT.cur.name); if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast('Bestilling kopieret.')).catch(() => toast(t)); else toast(t); return; }
+        case 'ut-bom-csv': return utCsv(utBom());
+        case 'ut-bom-save': return utBomSave();
+        case 'ut-ord-list': return utOrdOpen();
+        case 'ut-ord-close': { const e = $('ut-ord'); if (e) e.remove(); return; }
+        case 'ut-ord-back': ORD.cur = null; return utOrdRender();
+        case 'ut-ord-open': ORD.cur = ORD.list.find(x => x.id === d.id) || null; ORD.tab = 'plads'; return utOrdRender();
+        case 'ut-ord-tab': ORD.tab = d.k; return utOrdRender();
+        case 'ut-chk': return utChk(d.k);
+        case 'ut-ord-copy': { const o = ORD.cur; if (!o) return; const t = utBomText({ lines: o.lines.filter(l => l.v === 'b') }, 'Bestilling – ' + o.name); if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast('Bestilling kopieret.')).catch(() => toast(t)); else toast(t); return; }
+        case 'ut-ord-del': { const o = ORD.cur; if (!o || !confirm('Slet bestillingen "' + o.name + '" for altid?')) return; sb.from('bestillinger').delete().eq('id', o.id).then(r => { if (r.error) return toast('Kunne ikke slettes.'); ORD.list = ORD.list.filter(x => x.id !== o.id); ORD.cur = null; utOrdRender(); }); return; }
+        case 'ut-selpath': { const w = UT.sel.map(id => UT.wm[id]).filter(Boolean); if (w.length === 2) utSelPath(w[0].id, w[1].id); return; }
+    }
+}
+document.addEventListener('change', ev => {
+    const t = ev.target; if (!UT.on || !t || !t.dataset || !t.dataset.utB) return; const b = utBst(), k = t.dataset.utB;
+    if (k === 'bund') b.bund = t.checked; else { const n = parseFloat(String(t.value).replace(',', '.')); if (isFinite(n) && n >= 0) b[k] = n; }
+    utChanged();
+});
 
 async function mapLoadDwgLib() {
     if (MP.dwg) return MP.dwg;
