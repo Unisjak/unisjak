@@ -18149,7 +18149,7 @@ function utSegD(px, py, a, b) {
 }
 const utLen = pts => { let s = 0; for (let i = 1; i < pts.length; i++) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return s; };
 const utArea = pts => { let s = 0; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; s += a[0] * b[1] - b[0] * a[1]; } return Math.abs(s) / 2; };
-function utIndex() { UT.wm = {}; if (UT.doc) UT.doc.ents.forEach(e => { if (e.t === 'w') UT.wm[e.id] = e; }); }
+function utIndex() { UT.rev = (UT.rev || 0) + 1; UT.wm = {}; UT.em = {}; if (UT.doc) UT.doc.ents.forEach(e => { UT.em[e.id] = e; if (e.t === 'w') UT.wm[e.id] = e; }); }
 function utPipePts(r) {
     const a = UT.wm[r.a], b = UT.wm[r.b];
     return [a ? [a.x, a.y] : (r.pa || [0, 0])].concat(r.via || [], [b ? [b.x, b.y] : (r.pb || [0, 0])]);
@@ -18314,19 +18314,21 @@ function utPaint() {
                 g.fillStyle = ink; let acc = 0;
                 for (let i = 1; i < p.length; i++) { const sl = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); if (sl * s > 70) { const mx = (p[i][0] + p[i - 1][0]) / 2, my = (p[i][1] + p[i - 1][1]) / 2; let an = Math.atan2(p[i][1] - p[i - 1][1], p[i][0] - p[i - 1][0]); if (!fwd) an += Math.PI; g.save(); g.translate(X(mx), Y(my)); g.rotate(-an); g.beginPath(); g.moveTo(9, 0); g.lineTo(-5, -6); g.lineTo(-5, 6); g.closePath(); g.fill(); g.restore(); } acc += sl; }
             }
-            if (L * s > 90) {
-                let acc = 0, mx = p[0][0], my = p[0][1], ang = 0; for (let i = 1; i < p.length; i++) { const sl = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); if (acc + sl >= L / 2) { const t = (L / 2 - acc) / (sl || 1); mx = p[i - 1][0] + (p[i][0] - p[i - 1][0]) * t; my = p[i - 1][1] + (p[i][1] - p[i - 1][1]) * t; ang = Math.atan2(p[i][1] - p[i - 1][1], p[i][0] - p[i - 1][0]); break; } acc += sl; }
-                if (ang > Math.PI / 2) ang -= Math.PI; if (ang < -Math.PI / 2) ang += Math.PI;
-                g.save(); g.translate(X(mx), Y(my)); g.rotate(-ang); g.font = 'bold 11px sans-serif'; g.textAlign = 'center'; g.fillStyle = ink;
-                g.fillText(lab.l1, 0, -17); g.fillText(lab.l2, 0, -6); g.restore();
-            }
         }
     }
     for (const e of UT.doc.ents) if (e.t === 'w' && utVisible(e)) {
         const sel = selSet.has(e.id), r = Math.max(5, e.dia / 2000 * s), x = X(e.x), y = Y(e.y);
         g.beginPath(); g.arc(x, y, r, 0, 6.2832); if (sel) { g.strokeStyle = 'rgba(14,165,233,.4)'; g.lineWidth = 9; g.stroke(); }
         g.fillStyle = '#fff'; g.fill(); g.strokeStyle = col(e); g.lineWidth = 2; g.stroke();
-        if (e.no && s > 1.2) { g.font = 'bold 12px sans-serif'; g.fillStyle = '#075985'; g.textAlign = 'left'; g.fillText(e.no, x + r + 3, y - r - 2); }
+    }
+    {   // tekster, placeret så intet overlapper
+        const lay = utLayCached(s), ox = -UT.v.x * s + UT.cw / 2, oy = UT.v.y * s + UT.ch / 2; g.textAlign = 'left'; g.lineJoin = 'round';
+        for (const id in lay.w) { const q = lay.w[id], x0 = q.x0 + ox, y0 = q.y0 + oy; if (x0 > UT.cw + 40 || y0 > UT.ch + 40 || x0 + q.w < -40 || y0 + q.h < -40) continue; const sel = selSet.has(id);
+            if (q.lead) { g.strokeStyle = '#94A3B8'; g.lineWidth = 1; g.beginPath(); g.moveTo(q.lead[0] + ox, q.lead[1] + oy); g.lineTo(x0 + q.w / 2, y0 + q.h / 2); g.stroke(); }
+            q.lines.forEach((l, i) => { g.font = (l.b ? 'bold ' : '') + '12px sans-serif'; const tx = x0 + 2, ty = y0 + 12 + i * 13; g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 3; g.strokeText(l.t, tx, ty); g.fillStyle = sel ? '#0284C7' : (l.b ? '#075985' : '#374151'); g.fillText(l.t, tx, ty); }); }
+        for (const id in lay.p) { const q = lay.p[id], e = UT.em[id]; if (!e) continue; const cx = q.cx + ox, cy = q.cy + oy; if (cx > UT.cw + 120 || cy > UT.ch + 120 || cx < -120 || cy < -120) continue; const f = utFall(e), bad = f != null && f < utFmin(e.dn || 160) * 0.999;
+            g.save(); g.translate(cx, cy); g.rotate(q.ang); g.textAlign = 'center'; g.font = 'bold 11px sans-serif'; q.lines.forEach((t, i) => { const ty = -6 + i * 13 + 3; g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 3; g.strokeText(t, 0, ty); g.fillStyle = bad ? '#DC2626' : '#7C2D12'; g.fillText(t, 0, ty); }); g.restore(); }
+        g.textAlign = 'left';
     }
     g.textAlign = 'left';
     const t = UT.tmp, m = UT.mouse;
@@ -18356,6 +18358,67 @@ function utDrawSym(g, k, x, y, r) {     // r = radius i pixels; kalder tegner me
     g.moveTo(-r, r * 0.6); g.lineTo(r, -r * 0.6); g.moveTo(-r, -r * 0.6); g.lineTo(r, r * 0.6); g.stroke();
 }
 function utLabel(g, x, y, tx) { g.font = 'bold 12px sans-serif'; const w = g.measureText(tx).width + 10; g.fillStyle = 'rgba(17,24,39,.88)'; g.fillRect(x, y - 14, w, 19); g.fillStyle = '#fff'; g.fillText(tx, x + 5, y); }
+/* ---- automatisk tekstplacering: ingen tekst må stå oven på anden tekst, brønde eller rør ---- */
+function utWellLines(e, full) {
+    const L = [{ t: e.no || '', b: true }]; if (!e.no) L.length = 0;
+    if (full) { const k2 = v => v.toFixed(2).replace('.', ','); if (typeof e.kt === 'number') L.push({ t: 'T ' + k2(e.kt), b: false }); if (typeof e.bk === 'number') L.push({ t: 'B ' + k2(e.bk), b: false }); }
+    return L;
+}
+function utLayout(s) {
+    const mc = UT.mc || (UT.mc = document.createElement('canvas').getContext('2d')), E = UT.doc.ents, G = {}, CS = 64, LH = 13;
+    const tw = (t, b) => { mc.font = (b ? 'bold ' : '') + '12px sans-serif'; return mc.measureText(t).width; };
+    const cells = (r, f) => { for (let i = Math.floor(r[0] / CS); i <= Math.floor(r[2] / CS); i++) for (let j = Math.floor(r[1] / CS); j <= Math.floor(r[3] / CS); j++) f(i + '_' + j); };
+    const add = r => cells(r, k => { (G[k] = G[k] || []).push(r); });
+    const addPt = (x, y) => add([x - 1.5, y - 1.5, x + 1.5, y + 1.5]);
+    const hitR = r => { let h = false; cells(r, k => { if (h) return; const c = G[k]; if (c) for (const q of c) if (q[0] < r[2] && q[2] > r[0] && q[1] < r[3] && q[3] > r[1]) { h = true; return; } }); return h; };
+    const X = x => x * s, Y = y => -y * s, lay = { w: {}, p: {}, s };
+    const vis = E.filter(utVisible);
+    // faste forhindringer
+    for (const e of vis) {
+        if (e.t === 'w') { const r = Math.max(5, (e.dia || 1000) / 2000 * s) + 1; add([X(e.x) - r, Y(e.y) - r, X(e.x) + r, Y(e.y) + r]); }
+        else if (e.t === 't') { const h = Math.max(8, e.s * s), w = (e.tx || ' ').length * h * 0.6; add([X(e.x), Y(e.y) - h, X(e.x) + w, Y(e.y) + 3]); }
+        else if (e.t === 's') { const r = Math.max(6, e.s * s * 0.5) + 2; add([X(e.x) - r, Y(e.y) - r, X(e.x) + r, Y(e.y) + r]); }
+        else if (e.t === 'd') { const gm = utDimGeo(e), a = [X(gm.p1[0]), Y(gm.p1[1])], b = [X(gm.p2[0]), Y(gm.p2[1])], n = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6)); for (let i = 0; i <= n; i++) addPt(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n); }
+        else if (e.t === 'r') {
+            const p = utPipePts(e); for (let i = 1; i < p.length; i++) { const a = [X(p[i - 1][0]), Y(p[i - 1][1])], b = [X(p[i][0]), Y(p[i][1])], sl = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.min(500, Math.max(1, Math.ceil(sl / 6))); for (let k = 0; k <= n; k++) addPt(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n); if (sl > 70) { const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; add([mx - 9, my - 8, mx + 9, my + 8]); } }
+        }
+    }
+    // brøndtekster
+    const ws = vis.filter(e => e.t === 'w').sort((a, b) => a.x - b.x || a.y - b.y);
+    for (const e of ws) {
+        const cx = X(e.x), cy = Y(e.y), r = Math.max(5, (e.dia || 1000) / 2000 * s);
+        for (const full of [true, false]) {
+            const lines = utWellLines(e, full); if (!lines.length) break;
+            if (!full && lines.length === utWellLines(e, true).length) break;
+            const w = Math.max(...lines.map(l => tw(l.t, l.b))) + 4, h = lines.length * LH + 2; let done = false;
+            for (let ring = 0; ring < 4 && !done; ring++) {
+                const gp = r + 4 + ring * 20, cand = [[gp, -h - 1], [gp, 1], [-gp - w, -h - 1], [-gp - w, 1], [-w / 2, -gp - h], [-w / 2, gp], [gp, -h / 2], [-gp - w, -h / 2]];
+                for (const c of cand) { const x0 = cx + c[0], y0 = cy + c[1], rc = [x0 - 1, y0 - 1, x0 + w + 1, y0 + h + 1]; if (!hitR(rc)) { add(rc); lay.w[e.id] = { x0, y0, lines, w, h, lead: ring > 0 ? [cx, cy] : null }; done = true; break; } }
+            }
+            if (done) break;
+        }
+    }
+    // rørtekster (drejet langs røret)
+    for (const e of vis) {
+        if (e.t !== 'r') continue; const pts = utPipePts(e).map(q => [X(q[0]), Y(q[1])]), f = utFall(e), Ltot = utLen(utPipePts(e)), lab = utPipeLabel(e, Ltot, f), lines = [lab.l1, lab.l2];
+        const w = Math.max(tw(lines[0], true), tw(lines[1], true)) + 6, h = 2 * LH, tot = utLen(pts); if (tot < w + 16) continue;
+        let done = false;
+        for (const fr of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.12, 0.88]) {
+            let acc = 0, px = pts[0][0], py = pts[0][1], ang = 0; const tg = tot * fr;
+            for (let i = 1; i < pts.length; i++) { const sl = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (acc + sl >= tg) { const t = (tg - acc) / (sl || 1); px = pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t; py = pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t; ang = Math.atan2(pts[i][1] - pts[i - 1][1], pts[i][0] - pts[i - 1][0]); break; } acc += sl; }
+            if (ang > Math.PI / 2) ang -= Math.PI; if (ang < -Math.PI / 2) ang += Math.PI;
+            const co = Math.cos(ang), si = Math.sin(ang), nx = -si, ny = co, off = h / 2 + 5;
+            for (const sd of [-1, 1]) {
+                const cx = px + nx * off * sd, cy = py + ny * off * sd, hx = Math.abs(co) * w / 2 + Math.abs(si) * h / 2, hy = Math.abs(si) * w / 2 + Math.abs(co) * h / 2, bb = [cx - hx, cy - hy, cx + hx, cy + hy];
+                let bad = false; cells(bb, k => { if (bad) return; const c = G[k]; if (!c) return; for (const q of c) { if (!(q[0] < bb[2] && q[2] > bb[0] && q[1] < bb[3] && q[3] > bb[1])) continue; const qx = (q[0] + q[2]) / 2 - cx, qy = (q[1] + q[3]) / 2 - cy, hx2 = (q[2] - q[0]) / 2, hy2 = (q[3] - q[1]) / 2, lx = qx * co + qy * si, ly = -qx * si + qy * co; if (Math.abs(lx) < w / 2 + Math.abs(co) * hx2 + Math.abs(si) * hy2 && Math.abs(ly) < h / 2 + Math.abs(si) * hx2 + Math.abs(co) * hy2) { bad = true; return; } } });
+                if (!bad) { add(bb); lay.p[e.id] = { cx, cy, ang, lines, w, h }; done = true; break; }
+            }
+            if (done) break;
+        }
+    }
+    return lay;
+}
+function utLayCached(s) { const k = s.toFixed(5) + '|' + UT.rev + '|' + (UT.doc.ents.length); if (!UT.lay || UT.layKey !== k) { UT.lay = utLayout(s); UT.layKey = k; } return UT.lay; }
 function utFit() {
     let x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300; const add = (x, y) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; };
     for (const e of UT.doc.ents) { if (e.t === 'l') e.p.forEach(a => add(a[0], a[1])); else if (e.t === 'r') utPipePts(e).forEach(a => add(a[0], a[1])); else if (e.t === 'd') { add(e.a[0], e.a[1]); add(e.b[0], e.b[1]); } else add(e.x, e.y); }
@@ -18477,7 +18540,7 @@ function utPtr(ev, type) {
     if (type === 'up') delete UT.ptr[ev.pointerId];
 }
 function utMoveSel(dx, dy) {
-    const sel = new Set(UT.sel);
+    UT.rev = (UT.rev || 0) + 1; const sel = new Set(UT.sel);
     for (const e of UT.doc.ents) {
         if (!sel.has(e.id)) continue;
         if (e.t === 'd') { e.a = [e.a[0] + dx, e.a[1] + dy]; e.b = [e.b[0] + dx, e.b[1] + dy]; } else if (e.t === 'l') e.p = e.p.map(a => [a[0] + dx, a[1] + dy]); else if (e.t === 'r') { e.via = (e.via || []).map(a => [a[0] + dx, a[1] + dy]); } else { e.x += dx; e.y += dy; }
@@ -18719,14 +18782,19 @@ function utDxf(withUnder) {
     const text = (x, y, h, tx, l, rot) => { w(0, 'TEXT'); w(8, lay(l)); w(10, f(x)); w(20, f(y)); w(30, '0.0'); w(40, f(h)); w(1, String(tx).replace(/[\r\n]/g, ' ')); if (rot) w(50, f(rot * 180 / Math.PI)); };
     for (const e of UT.doc.ents) {
         if (e.t === 'l') poly(e.p, e.ly, e.z); else if (e.t === 'c') circle(e.x, e.y, e.r, e.ly); else if (e.t === 't') text(e.x, e.y, e.s, e.tx, e.ly);
-        else if (e.t === 'w') { circle(e.x, e.y, (e.dia || 1000) / 2000, 'Brønde'); if (e.no) text(e.x + (e.dia || 1000) / 2000 + 0.2, e.y + 0.2, 0.6, e.no, 'Brønde'); }
+        else if (e.t === 'w') { circle(e.x, e.y, (e.dia || 1000) / 2000, 'Brønde'); }
         else if (e.t === 'd') { const gm = utDimGeo(e); line(e.a, gm.p1, 'Mål'); line(e.b, gm.p2, 'Mål'); line(gm.p1, gm.p2, 'Mål'); text((gm.p1[0] + gm.p2[0]) / 2, (gm.p1[1] + gm.p2[1]) / 2 + 0.2, 0.5, utFmt(gm.l, 2) + ' m', 'Mål', gm.ang); }
         else if (e.t === 's') { circle(e.x, e.y, e.s / 2, 'Symboler'); text(e.x + e.s * 0.6, e.y, e.s * 0.4, (UT_SYM.find(x => x[0] === e.k) || ['', ''])[1], 'Symboler'); }
         else if (e.t === 'r') { const p = utPipePts(e); poly(p, 'Rør_DN' + (e.dn || '')); const L = utLen(p), fl = utFall(e), lab = utPipeLabel(e, L, fl); let acc = 0, mx = p[0][0], my = p[0][1], an = 0;
             for (let i = 1; i < p.length; i++) { const sl = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); if (acc + sl >= L / 2) { const t = (L / 2 - acc) / (sl || 1); mx = p[i - 1][0] + (p[i][0] - p[i - 1][0]) * t; my = p[i - 1][1] + (p[i][1] - p[i - 1][1]) * t; an = Math.atan2(p[i][1] - p[i - 1][1], p[i][0] - p[i - 1][0]); break; } acc += sl; }
             const fw = utFlowFwd(e, fl); let ta = an; if (ta > Math.PI / 2) ta -= Math.PI; if (ta < -Math.PI / 2) ta += Math.PI; const nx = -Math.sin(ta), ny = Math.cos(ta);
-            text(mx + nx * 0.35, my + ny * 0.35, 0.45, lab.l1, 'Rør_tekst', ta); text(mx - nx * 0.8, my - ny * 0.8, 0.45, lab.l2, 'Rør_tekst', ta);
+            void lab; void nx; void ny; void ta;
             const da = fw ? an : an + Math.PI, hx = mx + Math.cos(da) * 0.6, hy = my + Math.sin(da) * 0.6; poly([[mx - Math.cos(da) * 0.6, my - Math.sin(da) * 0.6], [hx, hy]], 'Rør_tekst'); poly([[hx - Math.cos(da - 0.5) * 0.35, hy - Math.sin(da - 0.5) * 0.35], [hx, hy], [hx - Math.cos(da + 0.5) * 0.35, hy - Math.sin(da + 0.5) * 0.35]], 'Rør_tekst'); }
+    }
+    {   // tekster placeret af samme motor som på skærmen (skala 22 px pr. m → tekst ca. 0,5 m høj), så intet overlapper
+        const S = 22, lay = utLayout(S), lh = 13 / S, th = 0.5;
+        for (const id in lay.w) { const q = lay.w[id]; q.lines.forEach((ln, i) => text(( q.x0 + 2) / S, -(q.y0 + 12 + i * 13) / S, th, ln.t, 'Brønde_tekst')); if (q.lead) { line([q.lead[0] / S, -q.lead[1] / S], [(q.x0 + q.w / 2) / S, -(q.y0 + q.h / 2) / S], 'Brønde_tekst'); } }
+        for (const id in lay.p) { const q = lay.p[id], cx = q.cx / S, cy = -q.cy / S, a = -q.ang, nx = -Math.sin(a), ny = Math.cos(a); [[q.lines[0], 0.5], [q.lines[1], -0.5]].forEach(([t, k]) => { const x = cx + nx * k * lh, y = cy + ny * k * lh; w(0, 'TEXT'); w(8, 'Rør_tekst'); w(10, f(x)); w(20, f(y)); w(30, '0.0'); w(40, f(th)); w(1, t); w(50, f(a * 180 / Math.PI)); w(72, 1); w(73, 2); w(11, f(x)); w(21, f(y)); w(31, '0.0'); }); }
     }
     if (withUnder && UT.under) for (const q of UT.under.prims) { const l = 'U_' + (q.ly || '0'); if (q.k === 'l') poly(q.p, l, q.z); else if (q.k === 't') text(q.x, q.y, q.s, q.tx, l, q.r); }
     w(0, 'ENDSEC'); w(0, 'EOF');
