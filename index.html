@@ -18755,19 +18755,41 @@ function utPanelMng() {
       <p class="font-black mt-4 mb-2">Kontrol</p>${hard.map(i => `<button type="button" data-act="ut-goto" data-id="${i[1]}" class="block w-full text-left text-red-300 py-1 text-xs"><i class="fa-solid fa-triangle-exclamation mr-1"></i>${esc(i[0])}</button>`).join('') || '<p class="text-xs text-emerald-400">Ingen fald-fejl fundet ✓</p>'}${soft.length ? `<p class="text-[11px] text-gray-500 mt-2">${soft.length} rør mangler kote i en eller begge brønde.</p>` : ''}
       <button type="button" data-act="ut-copy-qty" class="w-full mt-4 rounded-xl bg-gray-800 font-bold py-2.5 text-sm"><i class="fa-solid fa-copy mr-1"></i>Kopiér mængdeliste</button>`;
 }
+function utSmartStat() {      // status over tegningen: hvad mangler, med knap til at markere det
+    const W = UT.doc.ents.filter(e => e.t === 'w'), R = UT.doc.ents.filter(e => e.t === 'r');
+    if (!W.length && !R.length) return `<div class="mb-3 rounded-xl p-3 text-xs bg-gray-800 text-gray-300">Tegningen har endnu ingen brønde eller rør. ${UT.under ? 'Tryk <b>Genkend alt automatisk</b> herunder.' : 'Tegn dem med værktøjerne Brønd og Rør.'}</div>`;
+    const rows = [['Brønde uden nummer', W.filter(w => !w.no).length, 'noNo'], ['Brønde uden kote', W.filter(w => w.kt == null && w.bk == null).length, 'noKote'], ['Brønde uden bundkote', W.filter(w => w.bk == null).length, 'noBk'], ['Rør uden fald (?‰)', R.filter(e => utFall(e) == null).length, 'noFall'], ['Rør med gættet dimension', R.filter(e => e.dg).length, 'dg'], ['Rør med for lavt eller forkert fald', R.filter(e => { const f = utFall(e); return f != null && f < utFmin(e.dn || 160); }).length, 'lowFall']];
+    const bad = rows.filter(r => r[1]);
+    return `<div class="mb-3 rounded-xl p-3 text-xs ${bad.length ? 'bg-amber-950/50 border border-amber-800/60 text-amber-100' : 'bg-emerald-950/50 border border-emerald-800/60 text-emerald-200'}"><p class="font-black mb-1">${W.length} brønde · ${R.length} rør · ${R.length - R.filter(e => utFall(e) == null).length} viser promille</p>${bad.length ? bad.map(r => `<div class="flex items-center justify-between gap-2 py-1 border-t border-amber-900/50"><span>${r[0]}: <b>${r[1]}</b></span><button type="button" data-act="ut-pick" data-k="${r[2]}" class="shrink-0 px-3 h-8 rounded-lg bg-amber-600 text-white font-black">Vis</button></div>`).join('') : 'Alt ser komplet ud.'}</div>`;
+}
+function utPick(k) {
+    const E = UT.doc.ents, f = {
+        noNo: e => e.t === 'w' && !e.no, noKote: e => e.t === 'w' && e.kt == null && e.bk == null, noBk: e => e.t === 'w' && e.bk == null,
+        noFall: e => e.t === 'r' && utFall(e) == null, dg: e => e.t === 'r' && e.dg, lowFall: e => { if (e.t !== 'r') return false; const x = utFall(e); return x != null && x < utFmin(e.dn || 160); }
+    }[k]; if (!f) return;
+    UT.sel = E.filter(f).map(e => e.id); UT.panel = 'egn';
+    const m = UT.sel.map(i => UT.em[i]).filter(Boolean); if (m.length) { const pts = []; m.forEach(e => e.t === 'w' ? pts.push([e.x, e.y]) : utPipePts(e).forEach(a => pts.push(a))); const xs = pts.map(a => a[0]), ys = pts.map(a => a[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); UT.userView = true; UT.v.x = (x0 + x1) / 2; UT.v.y = (y0 + y1) / 2; if (m.length === 1) UT.v.s = Math.max(UT.v.s, 8); else UT.v.s = Math.max(0.05, Math.min(60, 0.8 * Math.min(UT.cw / Math.max(x1 - x0, 1), UT.ch / Math.max(y1 - y0, 1)))); }
+    utPanelRefresh(); utRedraw(); toast(m.length + ' markeret' + (m.length ? '. Ret dem i Egenskaber, eller brug "Foreslå bundkoter".' : '.'));
+}
 function utPanelSmart() {
-    return `<p class="text-xs text-gray-400 mb-3 leading-relaxed">Gør et dødt CAD-underlæg til et intelligent system: brønde og rør, der hænger sammen, kender deres længde og fald, og følger med når du flytter dem.</p>
-      ${utFallStat()}
-      <button type="button" data-act="ut-auto" class="w-full rounded-xl bg-emerald-600 font-black py-3 mb-2"><i class="fa-solid fa-bolt mr-1"></i>Genkend alt automatisk</button>
-      <button type="button" data-act="ut-koter" class="w-full rounded-xl bg-sky-700 font-black py-3 mb-2"><i class="fa-solid fa-water mr-1"></i>Aflæs koter fra tegningen</button>
-      <button type="button" data-act="ut-find-wells" class="w-full rounded-xl bg-sky-500 font-black py-3 mb-2"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Find brønde i underlæg</button>
-      <button type="button" data-act="ut-find-pipes" class="w-full rounded-xl bg-sky-600 font-black py-3 mb-2"><i class="fa-solid fa-diagram-project mr-1"></i>Find rør mellem brønde</button>
-      <p class="text-[11px] text-gray-500 mb-4">Kør først brønde, derefter rør. Alt kan fortrydes med Ctrl+Z.</p>
-      <button type="button" data-act="ut-kote" class="w-full rounded-xl bg-sky-600 font-black py-3 mb-2"><i class="fa-solid fa-arrow-down-wide-short mr-1"></i>Foreslå bundkoter (mindstefald)</button>
-      <button type="button" data-act="ut-prof" class="w-full rounded-xl bg-emerald-600 font-black py-3 mb-4"><i class="fa-solid fa-chart-line mr-1"></i>Længdeprofil af markeret strækning</button>
-      <p class="font-black mb-2">Eksport</p>
+    const hasU = !!UT.under;
+    return `${utSmartStat()}
+      <p class="font-black text-sm mb-1">1. Genkend</p>
+      ${hasU ? `<button type="button" data-act="ut-auto" class="w-full rounded-xl bg-emerald-600 font-black py-3 mb-1"><i class="fa-solid fa-bolt mr-1"></i>Genkend alt automatisk</button>
+      <p class="text-[11px] text-gray-500 mb-2">Finder brønde, rør, dimensioner og koter i den importerede tegning. Kan fortrydes.</p>
+      <details class="mb-4"><summary class="text-xs text-gray-400 cursor-pointer py-1">Enkeltvis</summary>
+        <button type="button" data-act="ut-find-wells" class="w-full rounded-xl bg-sky-500 font-black py-2.5 mt-2 text-sm"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Find brønde</button>
+        <button type="button" data-act="ut-find-pipes" class="w-full rounded-xl bg-sky-600 font-black py-2.5 mt-2 text-sm"><i class="fa-solid fa-diagram-project mr-1"></i>Find rør mellem brønde</button>
+        <button type="button" data-act="ut-koter" class="w-full rounded-xl bg-sky-700 font-black py-2.5 mt-2 text-sm"><i class="fa-solid fa-water mr-1"></i>Aflæs koter</button></details>` : '<p class="text-[11px] text-gray-500 mb-4">Der er ikke importeret nogen tegning at genkende noget i. Importér en DWG, DXF eller DGN fra tegningslisten, eller tegn selv med Brønd og Rør.</p>'}
+      <p class="font-black text-sm mb-1">2. Fald og koter</p>
+      <button type="button" data-act="ut-tool" data-t="q" class="w-full rounded-xl bg-gray-800 font-bold py-2.5 mb-2 text-sm"><i class="fa-solid fa-route mr-1"></i>Marker strækning først</button>
+      <button type="button" data-act="ut-kote" class="w-full rounded-xl bg-sky-600 font-black py-3 mb-1"><i class="fa-solid fa-arrow-down-wide-short mr-1"></i>Foreslå bundkoter</button>
+      <p class="text-[11px] text-gray-500 mb-3">Virker på den markerede strækning. Første brønd skal have bundkote (eller terrænkote). Resten får mindstefald: Ø160 10 ‰, Ø250 5 ‰, større 3 ‰.</p>
+      <button type="button" data-act="ut-prof" class="w-full rounded-xl bg-emerald-600 font-black py-3 mb-1"><i class="fa-solid fa-chart-line mr-1"></i>Længdeprofil</button>
+      <p class="text-[11px] text-gray-500 mb-4">Vises for den markerede strækning.</p>
+      <p class="font-black text-sm mb-2">3. Eksport</p>
       <button type="button" data-act="ut-dxf" data-u="0" class="w-full rounded-xl bg-gray-800 font-bold py-2.5 text-sm mb-2">DXF – kun mit arbejde</button>
-      <button type="button" data-act="ut-dxf" data-u="1" class="w-full rounded-xl bg-gray-800 font-bold py-2.5 text-sm">DXF – inkl. underlæg</button>
+      ${hasU ? '<button type="button" data-act="ut-dxf" data-u="1" class="w-full rounded-xl bg-gray-800 font-bold py-2.5 text-sm">DXF – inkl. underlæg</button>' : ''}
       <p class="text-[11px] text-gray-500 mt-2">DXF åbnes i alle CAD-programmer, også AutoCAD.</p>`;
 }
 
@@ -18776,6 +18798,7 @@ function utSetField(k, val) {
     const sel = UT.sel.map(id => UT.doc.ents.find(e => e.id === id)).filter(Boolean); if (!sel.length) return;
     utPush(); const num = ['dia', 'kt', 'bk', 'dn', 's', 'r', 'rot'].includes(k); if (k === 'rot') { sel.forEach(e => { const n = parseFloat(String(val).replace(',', '.')); if (isFinite(n)) e.rot = n * Math.PI / 180; }); return utChanged(); }
     for (const e of sel) {
+        if (k === 'dn') e.dg = 0;
         if (k === 'ly') { e.ly = val; continue; }
         if (num) { const n = parseFloat(String(val).replace(',', '.')); if (val === '' && (k === 'kt' || k === 'bk')) e[k] = null; else if (isFinite(n) && n > 0 || ((k === 'kt' || k === 'bk') && isFinite(n))) e[k] = n; }
         else e[k] = val;
@@ -18790,7 +18813,7 @@ function utSetFall() {
 }
 function utSuggestKote() {      // udfylder manglende bundkoter langs markeret strækning med mindstefald
     const ch = utChain(); if (!ch) return toast('Marker en strækning først (klik på rørene, eller vælg to brønde).');
-    let cur = UT.wm[ch.start]; if (!cur || typeof cur.bk !== 'number') return toast('Skriv bundkote i den første brønd, så regner jeg resten.');
+    let cur = UT.wm[ch.start]; if (cur && typeof cur.bk !== 'number' && typeof cur.kt === 'number') { cur.bk = Math.round((cur.kt - utBst().defd) * 100) / 100; toast('Første brønd havde kun terrænkote: bundkote sat til ' + utFmt(cur.bk, 2) + ' (terræn minus ' + utFmt(utBst().defd, 1) + ' m). Ret den, hvis den er forkert.'); } if (!cur || typeof cur.bk !== 'number') return toast('Skriv kote i den første brønd, så regner jeg resten.');
     utPush(); let n = 0;
     for (const sq of ch.seq) { const nxt = UT.wm[sq.fw ? sq.p.b : sq.p.a], len = utLen(utPipePts(sq.p)); if (!nxt) break; if (typeof nxt.bk !== 'number') { nxt.bk = Math.round((cur.bk - len * utFmin(sq.p.dn || 160) / 1000) * 1000) / 1000; n++; } cur = nxt; }
     if (!n) { UT.undo.pop(); return toast('Alle brønde på strækningen har allerede bundkote.'); }
@@ -18834,7 +18857,7 @@ function utFindPipes(silent) {
             const pt = q.p[i], w = near(pt[0], pt[1]);
             if (i > 0 && last) len += Math.hypot(pt[0] - q.p[i - 1][0], pt[1] - q.p[i - 1][1]);
             if (i > 0 && !last) { /* start uden brønd */ }
-            if (w) { if (last && last.id !== w.id && len > 0.5) { const k = last.id + '|' + w.id, k2 = w.id + '|' + last.id; if (!have.has(k) && !have.has(k2)) { have.add(k); const pp = [[last.x, last.y]].concat(via, [[w.x, w.y]]), at = utAttr(tg, pp, q.ly); if (at.dn) nd++; UT.doc.ents.push({ id: utId(), t: 'r', a: last.id, b: w.id, via: via.slice(), dn: at.dn || dn, mat: at.mat || '', sys: at.sys || '', ly: 'Rør' }); n++; } } last = w; via = []; len = 0; }
+            if (w) { if (last && last.id !== w.id && len > 0.5) { const k = last.id + '|' + w.id, k2 = w.id + '|' + last.id; if (!have.has(k) && !have.has(k2)) { have.add(k); const pp = [[last.x, last.y]].concat(via, [[w.x, w.y]]), at = utAttr(tg, pp, q.ly); if (at.dn) nd++; UT.doc.ents.push({ id: utId(), t: 'r', a: last.id, b: w.id, via: via.slice(), dn: at.dn || dn, mat: at.mat || '', sys: at.sys || '', ly: 'Rør', dg: at.dn || (dnm && +dnm[1] >= 50 && +dnm[1] <= 1200) ? 0 : 1 }); n++; } } last = w; via = []; len = 0; }
             else if (last) { via.push([pt[0], pt[1]]); }
         }
     }
@@ -18982,6 +19005,7 @@ function utAct(a, d) {
         case 'ut-goto': { const e = UT.doc.ents.find(x => x.id === d.id); if (e) { const p = e.t === 'r' ? utPipePts(e)[0] : [e.x, e.y]; UT.sel = [e.id]; UT.v = { x: p[0], y: p[1], s: Math.max(UT.v.s, 10) }; UT.panel = 'egn'; utPanelRefresh(); utRedraw(); } return; }
         case 'ut-copy-qty': { const q = utQty(); const t = 'Mængdeliste – ' + UT.cur.name + '\n' + Object.keys(q.pipes).map(k => k + ': ' + utFmt(q.pipes[k], 1) + ' m').join('\n') + '\nRør i alt: ' + utFmt(q.tot, 1) + ' m\n' + Object.keys(q.wells).map(k => 'Brønd ' + k + ': ' + q.wells[k] + ' stk').join('\n'); if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast('Mængdeliste kopieret.')).catch(() => toast(t)); else toast(t); return; }
         case 'ut-auto': return utAuto(true);
+        case 'ut-pick': return utPick(d.k);
         case 'ut-nofall': { UT.sel = UT.doc.ents.filter(e => e.t === 'r' && utFall(e) == null).map(e => e.id); UT.panel = 'egn'; utPanelRefresh(); utRedraw(); toast(UT.sel.length + ' rør markeret. Skriv bundkote i brøndene, eller brug Foreslå bundkoter.'); return; }
         case 'ut-koter': return utReadKoter();
         case 'ut-find-wells': return utFindWells();
