@@ -17562,18 +17562,23 @@ function mapPins() {
     const fit = MP.mode === 'setup' ? null : mapFitOf(m), PT = mapPts(), pts = PT.list;
     let out = 0, inn = 0;
     if (fit && !mapPinsHidden()) pts.forEach(p => {
-        const q = fit.toPx(p.lat, p.lng);
+        let q = fit.toPx(p.lat, p.lng);
+        // Nummeret i KS-teksten passer til en brønd i tegningen: sæt prikken på brønden (GPS er kun fallback)
+        const VS = MP.vec && MP.vec.assets && MP.vec.ksOk ? MP.vec.assets.find(a => a.label && a.pins.some(x => x.p.id === p.id && x.sure)) : null;
+        let offM = null;
+        if (VS) { offM = Math.hypot(q.px - VS.cx, q.py - VS.cy) / (fit.ppm || 1); q = { px: VS.cx, py: VS.cy }; }
         if (!mapInside(m, q)) { out++; return; }
         inn++;
         const ic = L.divIcon({ className: '', iconSize: [28, 28], iconAnchor: [14, 14], html: `<div style="width:28px;height:28px;border-radius:50%;background:${p.color};color:#fff;border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font:900 11px/1 system-ui">${esc(String(p.num || ''))}</div>` });
         const mk = L.marker([-q.py, q.px], { icon: ic, keyboard: false }).addTo(MP.layer);
         const VA = MP.vec && MP.vec.assets && MP.vec.ksOk ? MP.vec.assets.find(a => a.label && a.pins.some(x => x.p.id === p.id && x.sure)) : null;
-        mk.bindTooltip(esc((p.title || p.cat || 'KS') + '') + (VA ? ' · brønd ' + esc(VA.label) : ''), { direction: 'top', offset: [0, -12] });
+        mk.bindTooltip(esc((p.title || p.cat || 'KS') + '') + (VA ? ' · brønd ' + esc(VA.label) + (offM != null && offM >= 1 ? ' (GPS ' + Math.round(offM) + ' m fra)' : '') : ''), { direction: 'top', offset: [0, -12] });
         if (!MP.sa) mk.on('click', () => openPhoto(p.id));
     });
     if (MP.focus) {
         const id = MP.focus; MP.focus = null;
-        const fp = pts.find(x => x.id === id), q = fit && fp ? fit.toPx(fp.lat, fp.lng) : null;
+        const fp = pts.find(x => x.id === id); let q = fit && fp ? fit.toPx(fp.lat, fp.lng) : null;
+        const fa = MP.vec && MP.vec.assets && fp ? MP.vec.assets.find(a => a.label && a.pins.some(x => x.p.id === id && x.sure)) : null; if (fa) q = { px: fa.cx, py: fa.cy };
         if (!fit) toast('Tegningen er ikke justeret endnu, så punktet kan ikke vises.', 'info');
         else if (!q || !mapInside(m, q)) toast('Punktet ligger uden for tegningen.', 'info');
         else if (MP.map) {
