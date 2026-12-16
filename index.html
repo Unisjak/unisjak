@@ -18126,10 +18126,18 @@ async function mapUploadOne(file, isPdf, doc, page, name, prog, vec) {
 const DWG_TOP = 30000, DWG_PIX = 6e8;
 const DWG_LIB = 'https://cdn.jsdelivr.net/npm/@mlightcad/libredwg-web@0.9.6/dist/libredwg-web.js';
 /* ===================== UniTegn – tegnemodul (smart CAD) ===================== */
-const UT = { on: false, list: [], cur: null, doc: null, under: null, v: { x: 0, y: 0, s: 1 }, tool: 'v', sel: [], undo: [], redo: [], tmp: null, sym: 'nord', mouse: null, snapOn: true, ortho: false, dirty: false, tm: 0, raf: 0, ptr: {}, pinch: null, drag: null, panel: 'egn', side: false, nextNo: '', dn: 160, mat: 'PP', stat: '', hit: null, snapPt: null, cw: 800, ch: 600, dpr: 1, space: false, wm: {}, msg: '', saving: false };
+const UT = { on: false, list: [], cur: null, doc: null, under: null, v: { x: 0, y: 0, s: 1 }, tool: 'v', sel: [], undo: [], redo: [], tmp: null, sym: 'nord', sys: '', mouse: null, snapOn: true, ortho: false, dirty: false, tm: 0, raf: 0, ptr: {}, pinch: null, drag: null, panel: 'egn', side: false, nextNo: '', dn: 160, mat: 'PP', stat: '', hit: null, snapPt: null, cw: 800, ch: 600, dpr: 1, space: false, wm: {}, msg: '', saving: false };
 const UT_LY = [{ n: 'Tegning', c: '#111827' }, { n: 'Brønde', c: '#0369A1' }, { n: 'Rør', c: '#B45309' }, { n: 'Tekst', c: '#111827' }, { n: 'Mål', c: '#7C3AED' }, { n: 'Symboler', c: '#047857' }];
 const UT_SYM = [['nord', 'Nordpil'], ['spule', 'Spulebrønd'], ['rist', 'Afvandingsrist'], ['ventil', 'Ventil/stophane'], ['hydrant', 'Hydrant'], ['pumpe', 'Pumpe'], ['pil', 'Strømretning'], ['ledn', 'Ledning/kabel-krydsning']];
 const UT_MAT = ['PP', 'PVC', 'PE', 'Beton', 'Støbejern', 'Andet'];
+const UT_MAB = { Beton: 'BT', Støbejern: 'ST', Andet: '' };
+const UT_SYS = [['', 'Ikke angivet', ''], ['Dræn', 'Dræn', 'dræn'], ['RV', 'Regnvand', 'RV'], ['SV', 'Spildevand', 'SV'], ['KL', 'Kombinationsledning', 'KL'], ['OV', 'Overfladevand', 'OV'], ['Vand', 'Vandledning', 'Vand']];
+const utMatAb = m => m in UT_MAB ? UT_MAB[m] : (m || '');
+const utSysAb = k => { const x = UT_SYS.find(y => y[0] === k); return x ? x[2] : ''; };
+function utPipeLabel(e, L, f) {      // tekst, der sættes automatisk på røret: dimension, materiale, type, længde og fald
+    return { l1: ['Ø' + (e.dn || '?'), utMatAb(e.mat), utSysAb(e.sys)].filter(Boolean).join(' '), l2: 'L=' + utFmt(L, 1) + ' m' + (f != null ? '   ' + utFmt(Math.abs(f), 1) + '‰' : '') };
+}
+function utFlowFwd(e, f) { return !(f != null && f < 0); }
 const utId = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
 const utFmt = (n, d) => (Math.round(n * Math.pow(10, d == null ? 1 : d)) / Math.pow(10, d == null ? 1 : d)).toString().replace('.', ',');
 const utW2S = (x, y) => [(x - UT.v.x) * UT.v.s + UT.cw / 2, UT.ch / 2 - (y - UT.v.y) * UT.v.s];
@@ -18301,11 +18309,16 @@ function utPaint() {
             const p = utPipePts(e), f = utFall(e), bad = f != null && f < utFmin(e.dn || 160) * 0.999;
             trace(p); if (sel) { g.strokeStyle = 'rgba(14,165,233,.35)'; g.lineWidth = 11; g.stroke(); }
             g.strokeStyle = bad ? '#DC2626' : col(e); g.lineWidth = Math.max(2, Math.min(7, (e.dn || 160) / 1000 * s)); g.stroke();
-            const L = utLen(p); if (L * s > 90) {
+            const L = utLen(p), fwd = utFlowFwd(e, f), lab = utPipeLabel(e, L, f), ink = bad ? '#DC2626' : '#7C2D12';
+            if (L * s > 40) {       // pile i faldretningen
+                g.fillStyle = ink; let acc = 0;
+                for (let i = 1; i < p.length; i++) { const sl = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); if (sl * s > 70) { const mx = (p[i][0] + p[i - 1][0]) / 2, my = (p[i][1] + p[i - 1][1]) / 2; let an = Math.atan2(p[i][1] - p[i - 1][1], p[i][0] - p[i - 1][0]); if (!fwd) an += Math.PI; g.save(); g.translate(X(mx), Y(my)); g.rotate(-an); g.beginPath(); g.moveTo(9, 0); g.lineTo(-5, -6); g.lineTo(-5, 6); g.closePath(); g.fill(); g.restore(); } acc += sl; }
+            }
+            if (L * s > 90) {
                 let acc = 0, mx = p[0][0], my = p[0][1], ang = 0; for (let i = 1; i < p.length; i++) { const sl = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); if (acc + sl >= L / 2) { const t = (L / 2 - acc) / (sl || 1); mx = p[i - 1][0] + (p[i][0] - p[i - 1][0]) * t; my = p[i - 1][1] + (p[i][1] - p[i - 1][1]) * t; ang = Math.atan2(p[i][1] - p[i - 1][1], p[i][0] - p[i - 1][0]); break; } acc += sl; }
                 if (ang > Math.PI / 2) ang -= Math.PI; if (ang < -Math.PI / 2) ang += Math.PI;
-                g.save(); g.translate(X(mx), Y(my)); g.rotate(-ang); g.font = 'bold 11px sans-serif'; g.textAlign = 'center'; g.fillStyle = bad ? '#DC2626' : '#7C2D12';
-                g.fillText('DN' + (e.dn || '') + (e.mat ? ' ' + e.mat : '') + ' · ' + utFmt(L, 1) + ' m' + (f != null ? ' · ' + utFmt(f, 1) + '‰' : ''), 0, -6); g.restore();
+                g.save(); g.translate(X(mx), Y(my)); g.rotate(-ang); g.font = 'bold 11px sans-serif'; g.textAlign = 'center'; g.fillStyle = ink;
+                g.fillText(lab.l1, 0, -17); g.fillText(lab.l2, 0, -6); g.restore();
             }
         }
     }
@@ -18413,7 +18426,7 @@ function utPipeClick(x, y, bend) {
     if (!w) w = utNewWell(x, y);
     if (w.id === UT.tmp.a) return;
     const dup = UT.doc.ents.some(e => e.t === 'r' && ((e.a === UT.tmp.a && e.b === w.id) || (e.b === UT.tmp.a && e.a === w.id)) && !UT.tmp.via.length);
-    if (!dup) utAddEnt({ t: 'r', a: UT.tmp.a, b: w.id, via: UT.tmp.via, dn: UT.dn, mat: UT.mat, ly: 'Rør' });
+    if (!dup) utAddEnt({ t: 'r', a: UT.tmp.a, b: w.id, via: UT.tmp.via, dn: UT.dn, mat: UT.mat, sys: UT.sys || '', ly: 'Rør' });
     else toast('Der er allerede et rør mellem de to brønde.');
     UT.tmp = { k: 'r', a: w.id, via: [] }; utChanged();
 }
@@ -18572,6 +18585,7 @@ function utPanelEgn() {
         const p = utPipePts(e), L = utLen(p), f = utFall(e), a = UT.wm[e.a], b = UT.wm[e.b], mn = utFmin(e.dn || 160);
         h = `<p class="font-black mb-2"><i class="fa-solid fa-grip-lines text-amber-400 mr-1"></i>Rør ${a ? esc(a.no || '?') : '?'} → ${b ? esc(b.no || '?') : '?'}</p>${utFld('Dimension DN (mm)', 'dn', e.dn, 'number')}
           <label class="block mb-2"><span class="text-[11px] text-gray-400">Materiale</span><select data-ut-f="1" data-k="mat" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-2.5 py-2">${UT_MAT.map(m => `<option ${m === e.mat ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
+          <label class="block mb-2"><span class="text-[11px] text-gray-400">Type (dræn, KL …)</span><select data-ut-f="1" data-k="sys" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-2.5 py-2">${UT_SYS.map(x => `<option value="${x[0]}" ${x[0] === (e.sys || '') ? 'selected' : ''}>${x[1]}</option>`).join('')}</select></label>
           <p class="text-sm">Længde: <b>${utFmt(L, 2)} m</b></p>${f == null ? '<p class="text-xs text-gray-400 mt-1">Skriv bundkote i begge brønde for at se faldet.</p>' : `<p class="text-sm mt-1 ${f < mn ? 'text-red-400 font-bold' : 'text-emerald-400'}">Fald: <b>${utFmt(f, 1)} ‰</b> ${f < 0 ? '– løber den forkerte vej!' : f < mn ? '– under anbefalet min. ' + mn + ' ‰' : '✓'}</p>`}
           ${a && typeof a.bk === 'number' ? `<div class="mt-3 flex gap-2 items-end"><label class="flex-1"><span class="text-[11px] text-gray-400">Sæt fald (‰) – beregner bundkote i ${b ? esc(b.no || 'brønd 2') : 'brønd 2'}</span><input id="ut-fall" type="number" step="any" value="${mn}" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-2.5 py-2"></label><button type="button" data-act="ut-setfall" class="rounded-xl bg-sky-500 font-black px-3 py-2.5">Sæt</button></div>` : ''}
           <button type="button" data-act="ut-flip" class="w-full mt-3 rounded-xl bg-gray-800 font-bold py-2.5 text-sm"><i class="fa-solid fa-right-left mr-1"></i>Vend retning</button>`;
@@ -18614,6 +18628,7 @@ function utPanelSmart() {
       <button type="button" data-act="ut-find-wells" class="w-full rounded-xl bg-sky-500 font-black py-3 mb-2"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Find brønde i underlæg</button>
       <button type="button" data-act="ut-find-pipes" class="w-full rounded-xl bg-sky-600 font-black py-3 mb-2"><i class="fa-solid fa-diagram-project mr-1"></i>Find rør mellem brønde</button>
       <p class="text-[11px] text-gray-500 mb-4">Kør først brønde, derefter rør. Alt kan fortrydes med Ctrl+Z.</p>
+      <button type="button" data-act="ut-kote" class="w-full rounded-xl bg-sky-600 font-black py-3 mb-2"><i class="fa-solid fa-arrow-down-wide-short mr-1"></i>Foreslå bundkoter (mindstefald)</button>
       <button type="button" data-act="ut-prof" class="w-full rounded-xl bg-emerald-600 font-black py-3 mb-4"><i class="fa-solid fa-chart-line mr-1"></i>Længdeprofil af markeret strækning</button>
       <p class="font-black mb-2">Eksport</p>
       <button type="button" data-act="ut-dxf" data-u="0" class="w-full rounded-xl bg-gray-800 font-bold py-2.5 text-sm mb-2">DXF – kun mit arbejde</button>
@@ -18638,6 +18653,14 @@ function utSetFall() {
     if (!a || !b || typeof a.bk !== 'number' || !isFinite(f)) return toast('Skriv bundkote i den første brønd først.');
     utPush(); b.bk = Math.round((a.bk - utLen(utPipePts(e)) * f / 1000) * 1000) / 1000; utChanged(); toast('Bundkote i ' + (b.no || 'brønd 2') + ' sat til ' + utFmt(b.bk, 3) + ' m');
 }
+function utSuggestKote() {      // udfylder manglende bundkoter langs markeret strækning med mindstefald
+    const ch = utChain(); if (!ch) return toast('Marker en strækning først (klik på rørene, eller vælg to brønde).');
+    let cur = UT.wm[ch.start]; if (!cur || typeof cur.bk !== 'number') return toast('Skriv bundkote i den første brønd, så regner jeg resten.');
+    utPush(); let n = 0;
+    for (const sq of ch.seq) { const nxt = UT.wm[sq.fw ? sq.p.b : sq.p.a], len = utLen(utPipePts(sq.p)); if (!nxt) break; if (typeof nxt.bk !== 'number') { nxt.bk = Math.round((cur.bk - len * utFmin(sq.p.dn || 160) / 1000) * 1000) / 1000; n++; } cur = nxt; }
+    if (!n) { UT.undo.pop(); return toast('Alle brønde på strækningen har allerede bundkote.'); }
+    utChanged(); toast(n + ' bundkoter foreslået ud fra mindstefald. Ret dem, hvis jeres projekt kræver andet.');
+}
 function utFindWells() {
     const u = UT.under; if (!u) return toast('Der er intet underlæg at søge i.');
     let n = 0; utPush();
@@ -18652,15 +18675,17 @@ function utFindWells() {
 }
 function utTextGrid() {
     const G = {}, cell = 5, u = UT.under; if (!u) return { at: () => [] };
-    for (const q of u.prims) if (q.k === 't' && /(\bDN\b|Ø|ø|PVC|\bPP\b|\bPE\b|beton|støbejern|\d{2,3}\s*(mm|pvc|pp|pe))/i.test(q.tx || '')) { const k = Math.floor(q.x / cell) + '_' + Math.floor(q.y / cell); (G[k] = G[k] || []).push(q); }
+    for (const q of u.prims) if (q.k === 't' && /(\bDN\b|Ø|ø|PVC|\bPP\b|\bPE\b|\bBT\b|beton|støbejern|dræn|kombi|\bKL\b|\bRV\b|\bSV\b|\d{2,3}\s*(mm|pvc|pp|pe|bt))/i.test(q.tx || '')) { const k = Math.floor(q.x / cell) + '_' + Math.floor(q.y / cell); (G[k] = G[k] || []).push(q); }
     return { at: (x, y, r) => { const o = [], c0 = Math.floor((x - r) / cell), c1 = Math.floor((x + r) / cell), d0 = Math.floor((y - r) / cell), d1 = Math.floor((y + r) / cell); for (let i = c0; i <= c1; i++) for (let j = d0; j <= d1; j++) for (const q of G[i + '_' + j] || []) { const d = Math.hypot(q.x - x, q.y - y); if (d <= r) o.push([d, q]); } return o.sort((a, b) => a[0] - b[0]).map(z => z[1]); } };
 }
+function utSysOf(t) { t = String(t || ''); if (/kombi|\bKL\b/i.test(t)) return 'KL'; if (/dræn|draen/i.test(t)) return 'Dræn'; if (/regnvand|\bRV\b/i.test(t)) return 'RV'; if (/spildevand|\bSV\b/i.test(t)) return 'SV'; if (/overflade|\bOV\b/i.test(t)) return 'OV'; return ''; }
 function utAttr(tg, pts, layer) {      // dimension og materiale ud fra tekst tæt på røret og lagnavn
     let dn = 0, mat = ''; const L = utLen(pts), samp = [0.25, 0.5, 0.75].map(f => { let acc = 0; for (let i = 1; i < pts.length; i++) { const sl = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (acc + sl >= L * f) { const t = (L * f - acc) / (sl || 1); return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t]; } acc += sl; } return pts[0]; });
-    const mm = t => { const x = /(pvc|\bpp\b|\bpe\b|beton|støbejern)/i.exec(t); if (!x) return ''; const v = x[1].toLowerCase(); return v === 'pvc' ? 'PVC' : v === 'pp' ? 'PP' : v === 'pe' ? 'PE' : v === 'beton' ? 'Beton' : 'Støbejern'; };
+    const mm = t => { const x = /(pvc|\bpp\b|\bpe\b|\bbt\b|beton|støbejern)/i.exec(t); if (!x) return ''; const v = x[1].toLowerCase(); return v === 'pvc' ? 'PVC' : v === 'pp' ? 'PP' : v === 'pe' ? 'PE' : (v === 'beton' || v === 'bt') ? 'Beton' : 'Støbejern'; };
     const texts = [layer || ''].concat(...samp.map(q => tg.at(q[0], q[1], 3).map(t => t.tx)));
     for (const t of texts) { const x = /(?:DN|Ø|ø)\s*(\d{2,4})|(\d{2,4})\s*(?:mm|pvc|pp|pe|beton)/i.exec(t || ''); if (x && !dn) { const v = +(x[1] || x[2]); if (v >= 50 && v <= 1500) dn = v; } if (!mat) mat = mm(t || ''); }
-    return { dn, mat };
+    let sys = ''; for (const t of texts) { sys = utSysOf(t); if (sys) break; }
+    return { dn, mat, sys };
 }
 function utFindPipes() {
     const u = UT.under, W = Object.values(UT.wm); if (!u) return toast('Der er intet underlæg at søge i.'); if (!W.length) return toast('Find brønde først.');
@@ -18674,7 +18699,7 @@ function utFindPipes() {
             const pt = q.p[i], w = near(pt[0], pt[1]);
             if (i > 0 && last) len += Math.hypot(pt[0] - q.p[i - 1][0], pt[1] - q.p[i - 1][1]);
             if (i > 0 && !last) { /* start uden brønd */ }
-            if (w) { if (last && last.id !== w.id && len > 0.5) { const k = last.id + '|' + w.id, k2 = w.id + '|' + last.id; if (!have.has(k) && !have.has(k2)) { have.add(k); const pp = [[last.x, last.y]].concat(via, [[w.x, w.y]]), at = utAttr(tg, pp, q.ly); if (at.dn) nd++; UT.doc.ents.push({ id: utId(), t: 'r', a: last.id, b: w.id, via: via.slice(), dn: at.dn || dn, mat: at.mat || '', ly: 'Rør' }); n++; } } last = w; via = []; len = 0; }
+            if (w) { if (last && last.id !== w.id && len > 0.5) { const k = last.id + '|' + w.id, k2 = w.id + '|' + last.id; if (!have.has(k) && !have.has(k2)) { have.add(k); const pp = [[last.x, last.y]].concat(via, [[w.x, w.y]]), at = utAttr(tg, pp, q.ly); if (at.dn) nd++; UT.doc.ents.push({ id: utId(), t: 'r', a: last.id, b: w.id, via: via.slice(), dn: at.dn || dn, mat: at.mat || '', sys: at.sys || '', ly: 'Rør' }); n++; } } last = w; via = []; len = 0; }
             else if (last) { via.push([pt[0], pt[1]]); }
         }
     }
@@ -18697,7 +18722,11 @@ function utDxf(withUnder) {
         else if (e.t === 'w') { circle(e.x, e.y, (e.dia || 1000) / 2000, 'Brønde'); if (e.no) text(e.x + (e.dia || 1000) / 2000 + 0.2, e.y + 0.2, 0.6, e.no, 'Brønde'); }
         else if (e.t === 'd') { const gm = utDimGeo(e); line(e.a, gm.p1, 'Mål'); line(e.b, gm.p2, 'Mål'); line(gm.p1, gm.p2, 'Mål'); text((gm.p1[0] + gm.p2[0]) / 2, (gm.p1[1] + gm.p2[1]) / 2 + 0.2, 0.5, utFmt(gm.l, 2) + ' m', 'Mål', gm.ang); }
         else if (e.t === 's') { circle(e.x, e.y, e.s / 2, 'Symboler'); text(e.x + e.s * 0.6, e.y, e.s * 0.4, (UT_SYM.find(x => x[0] === e.k) || ['', ''])[1], 'Symboler'); }
-        else if (e.t === 'r') { const p = utPipePts(e); poly(p, 'Rør_DN' + (e.dn || '')); const L = utLen(p), fl = utFall(e); const mid = p[Math.floor(p.length / 2)]; text(mid[0], mid[1] + 0.3, 0.5, 'DN' + (e.dn || '') + ' ' + (e.mat || '') + ' L=' + utFmt(L, 1) + 'm' + (fl != null ? ' ' + utFmt(fl, 1) + 'promille' : ''), 'Rør_tekst'); }
+        else if (e.t === 'r') { const p = utPipePts(e); poly(p, 'Rør_DN' + (e.dn || '')); const L = utLen(p), fl = utFall(e), lab = utPipeLabel(e, L, fl); let acc = 0, mx = p[0][0], my = p[0][1], an = 0;
+            for (let i = 1; i < p.length; i++) { const sl = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); if (acc + sl >= L / 2) { const t = (L / 2 - acc) / (sl || 1); mx = p[i - 1][0] + (p[i][0] - p[i - 1][0]) * t; my = p[i - 1][1] + (p[i][1] - p[i - 1][1]) * t; an = Math.atan2(p[i][1] - p[i - 1][1], p[i][0] - p[i - 1][0]); break; } acc += sl; }
+            const fw = utFlowFwd(e, fl); let ta = an; if (ta > Math.PI / 2) ta -= Math.PI; if (ta < -Math.PI / 2) ta += Math.PI; const nx = -Math.sin(ta), ny = Math.cos(ta);
+            text(mx + nx * 0.35, my + ny * 0.35, 0.45, lab.l1, 'Rør_tekst', ta); text(mx - nx * 0.8, my - ny * 0.8, 0.45, lab.l2, 'Rør_tekst', ta);
+            const da = fw ? an : an + Math.PI, hx = mx + Math.cos(da) * 0.6, hy = my + Math.sin(da) * 0.6; poly([[mx - Math.cos(da) * 0.6, my - Math.sin(da) * 0.6], [hx, hy]], 'Rør_tekst'); poly([[hx - Math.cos(da - 0.5) * 0.35, hy - Math.sin(da - 0.5) * 0.35], [hx, hy], [hx - Math.cos(da + 0.5) * 0.35, hy - Math.sin(da + 0.5) * 0.35]], 'Rør_tekst'); }
     }
     if (withUnder && UT.under) for (const q of UT.under.prims) { const l = 'U_' + (q.ly || '0'); if (q.k === 'l') poly(q.p, l, q.z); else if (q.k === 't') text(q.x, q.y, q.s, q.tx, l, q.r); }
     w(0, 'ENDSEC'); w(0, 'EOF');
@@ -18716,7 +18745,7 @@ function utCmd(str) {
     const tool = { linje: 'l', l: 'l', cirkel: 'c', c: 'c', tekst: 't', t: 't', mål: 'm', maal: 'm', m: 'm', vælg: 'v', v: 'v' }[w[0]];
     if (tool) return utTool(tool);
     if (/^br[øo]nd/.test(w[0])) { if (w[1]) UT.nextNo = s.split(/\s+/)[1]; utTool('b'); return toast('Brønd – næste nummer ' + (UT.nextNo || '(ingen)')); }
-    if (/^r[øo]r/.test(w[0])) { const d = parseInt(w[1], 10); if (d >= 40 && d <= 2000) UT.dn = d; const mt = UT_MAT.find(x => x.toLowerCase() === (w[2] || '')); if (mt) UT.mat = mt; utTool('r'); return toast('Rør DN' + UT.dn + ' ' + UT.mat); }
+    if (/^r[øo]r/.test(w[0])) { const d = parseInt(w[1], 10); if (d >= 40 && d <= 2000) UT.dn = d; w.slice(1).forEach(t => { const sy = UT_SYS.find(y => y[0] && (y[0].toLowerCase() === t || y[2].toLowerCase() === t || y[1].toLowerCase() === t)); if (sy) UT.sys = sy[0]; if (t === 'bt') UT.mat = 'Beton'; if (t === 'st') UT.mat = 'Støbejern'; }); const mt = UT_MAT.find(x => w.slice(1).includes(x.toLowerCase())); if (mt) UT.mat = mt; utTool('r'); return toast('Rør DN' + UT.dn + ' ' + UT.mat + (UT.sys ? ' ' + utSysAb(UT.sys) : '')); }
     if (w[0] === 'find' || w[0] === 'søg') { const q = s.split(/\s+/).slice(1).join(' ').toLowerCase(); if (!q) return; const e = UT.doc.ents.find(x => (x.t === 'w' && String(x.no).toLowerCase() === q) || (x.t === 't' && String(x.tx).toLowerCase().includes(q))) || (UT.under && UT.under.prims.find(x => x.k === 't' && String(x.tx).toLowerCase() === q));
         if (!e) return toast('Fandt ikke "' + q + '".'); const x = e.x != null ? e.x : 0, y = e.y != null ? e.y : 0; UT.v = { x, y, s: Math.max(UT.v.s, 8) }; if (e.id) UT.sel = [e.id]; utPanelRefresh(); return utRedraw(); }
     if (/^str[æe]kning/.test(w[0])) { const a = Object.values(UT.wm).find(x => String(x.no) === w[1]), c = Object.values(UT.wm).find(x => String(x.no) === w[2]); if (!a || !c) return toast('Skriv fx: strækning 86531 86540 (to brøndnumre).'); return utSelPath(a.id, c.id); }
@@ -18906,6 +18935,7 @@ function utBomAct(a, d) {
         case 'ut-ord-copy': { const o = ORD.cur; if (!o) return; const t = utBomText({ lines: o.lines.filter(l => l.v === 'b') }, 'Bestilling – ' + o.name); if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast('Bestilling kopieret.')).catch(() => toast(t)); else toast(t); return; }
         case 'ut-ord-del': { const o = ORD.cur; if (!o || !confirm('Slet bestillingen "' + o.name + '" for altid?')) return; sb.from('bestillinger').delete().eq('id', o.id).then(r => { if (r.error) return toast('Kunne ikke slettes.'); ORD.list = ORD.list.filter(x => x.id !== o.id); ORD.cur = null; utOrdRender(); }); return; }
         case 'ut-prof': return utProfile();
+        case 'ut-kote': return utSuggestKote();
         case 'ut-prof-close': { const e = $('ut-prof'); if (e) e.remove(); return; }
         case 'ut-prof-png': { const cv = $('ut-prof-cv'); if (cv) cv.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'laengdeprofil.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }); return; }
         case 'ut-selpath': { const w = UT.sel.map(id => UT.wm[id]).filter(Boolean); if (w.length === 2) utSelPath(w[0].id, w[1].id); return; }
