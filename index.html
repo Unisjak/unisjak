@@ -17029,6 +17029,9 @@ function vecDraw() {
             if (o.t === 0) {
                 const dn = V.done && V.done.has(o.i), ps = V.psel && V.psel.has(o.i);
                 const pl = !dn && !ps && V.planSet && V.planSet.has(o.i);
+                if (dn) {   // færdigt arbejde: bred, gennemsigtig orange markering bag linjen
+                    g.save(); g.globalAlpha = 0.32; g.strokeStyle = '#FF5500'; g.lineWidth = 18; g.beginPath(); for (let i = 0; i < o.px.length; i++) { const a = X(o.px[i]), b = Y(o.py[i]); if (i) g.lineTo(a, b); else g.moveTo(a, b); } if (o.z) g.closePath(); g.stroke(); g.restore();
+                }
                 g.strokeStyle = ps ? '#FACC15' : dn ? '#FF5500' : pl ? '#0284C7' : (far && V.CD ? V.CD : V.C)[o.ci]; if (dn || ps || pl) g.lineWidth = Math.max(4.5, lw0 + 3); if (pl) g.setLineDash([9, 6]);
                 g.beginPath(); for (let i = 0; i < o.px.length; i++) { const a = X(o.px[i]), b = Y(o.py[i]); if (i) g.lineTo(a, b); else g.moveTo(a, b); } if (o.z) g.closePath(); g.stroke(); if (dn || ps || pl) g.lineWidth = lw0; if (pl) g.setLineDash([]);
             }
