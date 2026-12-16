@@ -18157,10 +18157,10 @@ function utPipePts(r) {
     return [a ? [a.x, a.y] : (r.pa || [0, 0])].concat(r.via || [], [b ? [b.x, b.y] : (r.pb || [0, 0])]);
 }
 const utFmin = dn => dn <= 160 ? 10 : dn <= 250 ? 5 : 3;       // anbefalet mindstefald i promille
-function utFall(r) {
-    if (typeof r.ia === 'number' && typeof r.ib === 'number') { const l0 = utLen(utPipePts(r)); return l0 > 0.01 ? (r.ia - r.ib) / l0 * 1000 : null; }
-    const a = UT.wm[r.a], b = UT.wm[r.b]; if (!a || !b || typeof a.bk !== 'number' || typeof b.bk !== 'number') return null;
-    const l = utLen(utPipePts(r)); return l > 0.01 ? (a.bk - b.bk) / l * 1000 : null;
+function utFall(r) {      // fald i ‰: bundkote i hver ende (fra rørets egne tal eller brøndens bundkote)
+    const a = UT.wm[r.a], b = UT.wm[r.b]; if (!a || !b) return null;
+    const va = typeof r.ia === 'number' ? r.ia : a.bk, vb = typeof r.ib === 'number' ? r.ib : b.bk; if (typeof va !== 'number' || typeof vb !== 'number') return null;
+    const l = utLen(utPipePts(r)); return l > 0.01 ? (va - vb) / l * 1000 : null;
 }
 const utLayer = n => (UT.doc.layers.find(l => l.n === n)) || UT.doc.layers[0];
 const utVisible = e => { const l = utLayer(e.ly); return l && l.on !== false; };
@@ -18798,7 +18798,7 @@ function utSetField(k, val) {
     utPush(); const num = ['dia', 'kt', 'bk', 'dn', 's', 'r', 'rot'].includes(k); if (k === 'rot') { sel.forEach(e => { const n = parseFloat(String(val).replace(',', '.')); if (isFinite(n)) e.rot = n * Math.PI / 180; }); return utChanged(); }
     for (const e of sel) {
         if (k === 'dn') e.dg = 0;
-        if (k === 'bk' && e.t === 'w') UT.doc.ents.forEach(r => { if (r.t === 'r' && (r.a === e.id || r.b === e.id)) { delete r.ia; delete r.ib; } });
+        if (k === 'bk' && e.t === 'w') UT.doc.ents.forEach(r => { if (r.t === 'r') { if (r.a === e.id) delete r.ia; if (r.b === e.id) delete r.ib; } });
         if (k === 'ly') { e.ly = val; continue; }
         if (num) { const n = parseFloat(String(val).replace(',', '.')); if (val === '' && (k === 'kt' || k === 'bk')) e[k] = null; else if (isFinite(n) && n > 0 || ((k === 'kt' || k === 'bk') && isFinite(n))) e[k] = n; }
         else e[k] = val;
@@ -18870,6 +18870,30 @@ function utWellNear() {      // finder nærmeste brønd til et punkt (bruges til
     const cell = 6, G = {}; Object.values(UT.wm).forEach(w => { const k = Math.floor(w.x / cell) + '_' + Math.floor(w.y / cell); (G[k] = G[k] || []).push(w); });
     return (x, y, r) => { let b = null, bd = r; const c0 = Math.floor((x - r) / cell), c1 = Math.floor((x + r) / cell), d0 = Math.floor((y - r) / cell), d1 = Math.floor((y + r) / cell); for (let i = c0; i <= c1; i++) for (let j = d0; j <= d1; j++) for (const w of G[i + '_' + j] || []) { const d = Math.hypot(w.x - x, w.y - y); if (d <= bd) { bd = d; b = w; } } return b; };
 }
+function utReadPipeInverts(silent) {      // bundkote i rørets ender: tal der står langs røret tæt på enden
+    const u = UT.under; if (!u) return 0; const R = UT.doc.ents.filter(e => e.t === 'r' && (typeof e.ia !== 'number' || typeof e.ib !== 'number')); if (!R.length) return 0;
+    const cell = 6, G = {}; for (const q of u.prims) if (q.k === 't' && utIsKote(q.tx)) { const w = Math.max(1, String(q.tx).length) * q.s * 0.55, h = q.s * 0.5, c = Math.cos(q.r || 0), sn = Math.sin(q.r || 0), cx = q.x + c * w / 2 - sn * h / 2, cy = q.y + sn * w / 2 + c * h / 2, v = parseFloat(String(q.tx).replace(',', '.')); if (!isFinite(v)) continue; const o = { x: cx, y: cy, r: q.r || 0, v }; const k = Math.floor(cx / cell) + '_' + Math.floor(cy / cell); (G[k] = G[k] || []).push(o); }
+    const angD = (x, y) => { let d = Math.abs(x - y) % Math.PI; return Math.min(d, Math.PI - d); };
+    let n = 0; if (!silent) utPush();
+    for (const e of R) {
+        const p = utPipePts(e); if (p.length < 2) continue; const used = [];
+        for (const end of [0, 1]) {
+            const key = end ? 'ib' : 'ia'; if (typeof e[key] === 'number') continue;
+            const pt = end ? p[p.length - 1] : p[0], s0 = end ? p[p.length - 2] : p[1], seg = Math.atan2(pt[1] - s0[1], pt[0] - s0[0]); let best = null, bs = 1e9;
+            const c0 = Math.floor((pt[0] - 8) / cell), c1 = Math.floor((pt[0] + 8) / cell), d0 = Math.floor((pt[1] - 8) / cell), d1 = Math.floor((pt[1] + 8) / cell);
+            for (let a = c0; a <= c1; a++) for (let b = d0; b <= d1; b++) for (const o of G[a + '_' + b] || []) {
+                const de = Math.hypot(o.x - pt[0], o.y - pt[1]); if (de > 8) continue;
+                let dl = 1e9; for (let k = 1; k < p.length; k++) { const sd = utSegD(o.x, o.y, p[k - 1], p[k]).d; if (sd < dl) dl = sd; } if (dl > 2) continue;
+                const ad = angD(o.r, seg); if (ad > 0.5) continue;
+                const sc = de + dl * 2 + ad * 4; if (sc < bs && !used.includes(o)) { bs = sc; best = o; }
+            }
+            if (best) { used.push(best); e[key] = Math.round(best.v * 1000) / 1000; n++; }
+        }
+    }
+    for (const e of UT.doc.ents) if (e.t === 'r') for (const [id, v] of [[e.a, e.ia], [e.b, e.ib]]) { const w = UT.wm[id]; if (w && typeof v === 'number' && (w.bk == null || v < w.bk)) w.bk = v; }
+    utIndex(); if (silent) return n; if (!n) { UT.undo.pop(); return toast('Fandt ingen tal langs rørene.'); }
+    utChanged(); toast(n + ' rørender har fået bundkote fra tal langs røret. Tjek dem.');
+}
 const UT_KMAX = 7;      // m: længst fra en brønd et kotetal må stå og stadig høre til den
 function utReadKoter(silent) {      // læser terræn- og bundkoter fra tal i underlægget: hvert tal hører til den nærmeste brønd
     const u = UT.under; if (!u) return 0; const ws = Object.values(UT.wm).filter(w => w.kt == null); if (!ws.length) return 0;
@@ -18886,9 +18910,9 @@ function utReadKoter(silent) {      // læser terræn- og bundkoter fra tal i un
 }
 function utAuto(manual) {      // genkender brønde, rør og koter i underlægget i ét hug
     if (!UT.under) return; if (!manual) UT.doc.auto = 1; utPush();
-    const a = utFindWells(true), b = utFindPipes(true), c = utReadKoter(true);
-    if (!a && !b && !c) { UT.undo.pop(); if (manual) toast('Fandt ikke noget at genkende.'); return; }
-    utChanged(); toast(a + ' brønde, ' + b + ' rør og ' + c + ' koter genkendt – tjek dem.');
+    const a = utFindWells(true), b = utFindPipes(true), d0 = utReadPipeInverts(true), c = utReadKoter(true);
+    if (!a && !b && !c && !d0) { UT.undo.pop(); if (manual) toast('Fandt ikke noget at genkende.'); return; }
+    utChanged(); toast(a + ' brønde, ' + b + ' rør og ' + (c + d0) + ' koter genkendt – tjek dem.');
 }
 function utDxf(withUnder) {
     const o = []; const w = (c, v) => { o.push(String(c)); o.push(String(v)); };
@@ -19012,7 +19036,7 @@ function utAct(a, d) {
         case 'ut-auto': return utAuto(true);
         case 'ut-pick': return utPick(d.k);
         case 'ut-nofall': { UT.sel = UT.doc.ents.filter(e => e.t === 'r' && utFall(e) == null).map(e => e.id); UT.panel = 'egn'; utPanelRefresh(); utRedraw(); toast(UT.sel.length + ' rør markeret. Skriv bundkote i brøndene, eller brug Foreslå bundkoter.'); return; }
-        case 'ut-koter': return utReadKoter();
+        case 'ut-koter': { const n0 = utReadPipeInverts(true), n1 = utReadKoter(true); if (!n0 && !n1) return toast('Fandt ingen nye koter i tegningen.'); utChanged(); return toast((n0 + n1) + ' koter aflæst fra tegningen. Tjek dem.'); }
         case 'ut-find-wells': return utFindWells();
         case 'ut-find-pipes': return utFindPipes();
         case 'ut-dxf': return utDxf(d.u === '1');
