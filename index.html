@@ -18126,7 +18126,7 @@ async function mapUploadOne(file, isPdf, doc, page, name, prog, vec) {
 const DWG_TOP = 30000, DWG_PIX = 6e8;
 const DWG_LIB = 'https://cdn.jsdelivr.net/npm/@mlightcad/libredwg-web@0.9.6/dist/libredwg-web.js';
 /* ===================== UniTegn – tegnemodul (smart CAD) ===================== */
-const UT = { on: false, list: [], cur: null, doc: null, under: null, v: { x: 0, y: 0, s: 1 }, tool: 'v', sel: [], undo: [], redo: [], tmp: null, sym: 'nord', sys: '', mouse: null, snapOn: true, ortho: false, dirty: false, tm: 0, raf: 0, ptr: {}, pinch: null, drag: null, panel: 'egn', side: false, nextNo: '', dn: 160, mat: 'PP', stat: '', hit: null, snapPt: null, cw: 800, ch: 600, dpr: 1, space: false, wm: {}, msg: '', saving: false };
+const UT = { on: false, list: [], cur: null, doc: null, under: null, v: { x: 0, y: 0, s: 1 }, tool: 'v', sel: [], undo: [], redo: [], tmp: null, sym: 'nord', sys: '', mouse: null, snapOn: true, ortho: false, dirty: false, tm: 0, raf: 0, ptr: {}, pinch: null, drag: null, panel: 'egn', side: undefined, nextNo: '', dn: 160, mat: 'PP', stat: '', hit: null, snapPt: null, cw: 800, ch: 600, dpr: 1, space: false, wm: {}, msg: '', saving: false };
 const UT_LY = [{ n: 'Tegning', c: '#111827' }, { n: 'Brønde', c: '#0369A1' }, { n: 'Rør', c: '#B45309' }, { n: 'Tekst', c: '#111827' }, { n: 'Mål', c: '#7C3AED' }, { n: 'Symboler', c: '#047857' }];
 const UT_SYM = [['nord', 'Nordpil'], ['spule', 'Spulebrønd'], ['rist', 'Afvandingsrist'], ['ventil', 'Ventil/stophane'], ['hydrant', 'Hydrant'], ['pumpe', 'Pumpe'], ['pil', 'Strømretning'], ['ledn', 'Ledning/kabel-krydsning']];
 const UT_MAT = ['PP', 'PVC', 'PE', 'Beton', 'Støbejern', 'Andet'];
@@ -18465,7 +18465,7 @@ function utFit() {
 }
 
 /* ---- værktøjer ---- */
-const UT_TOOLS = [['v', 'Vælg', 'fa-arrow-pointer'], ['l', 'Linje', 'fa-minus'], ['c', 'Cirkel', 'fa-circle-notch'], ['t', 'Tekst', 'fa-font'], ['b', 'Brønd', 'fa-circle-dot'], ['r', 'Rør', 'fa-grip-lines'], ['d', 'Mål på tegning', 'fa-arrows-left-right'], ['s', 'Symbol', 'fa-icons'], ['m', 'Måle (kun se)', 'fa-ruler'], ['q', 'Marker strækning', 'fa-route'], ['k', 'Marker område', 'fa-vector-square']];
+const UT_TOOLS = [['v', 'Vælg', 'fa-arrow-pointer'], ['l', 'Linje', 'fa-minus'], ['c', 'Cirkel', 'fa-circle-notch'], ['t', 'Tekst', 'fa-font'], ['b', 'Brønd', 'fa-circle-dot'], ['r', 'Rør', 'fa-grip-lines'], ['d', 'Mål', 'fa-arrows-left-right'], ['s', 'Symbol', 'fa-icons'], ['m', 'Måle', 'fa-ruler'], ['q', 'Strækning', 'fa-route'], ['k', 'Område', 'fa-vector-square']];
 function utTool(t) { UT.tool = t; UT.tmp = null; UT.qa = null; UT.box = null; if (t === 'q' || t === 'k') { UT.panel = 'best'; utPanelRefresh(); } utHint(); utToolbar(); utRedraw(); }
 function utHint() {
     const h = { v: 'Klik for at vælge. Træk for at flytte. Træk i tomt felt for at panorere.', l: 'Klik punkter. Tryk Færdig (eller dobbeltklik / Enter) når linjen er slut. Skriv en længde + Enter for præcis længde.', c: 'Klik centrum, derefter radius (eller skriv radius + Enter).', t: 'Klik hvor teksten skal stå.', b: 'Klik for at sætte brønd' + (UT.nextNo ? ' (næste nr. ' + UT.nextNo + ')' : '') + '. På et underlæg-nummer tages nummeret automatisk.', r: 'Klik brønd for at starte. Klik tomt sted = ny brønd. Skift+klik = knæk. Esc stopper.', m: 'Klik punkter. Enter afslutter og viser længde/areal.', q: 'Klik første brønd og derefter sidste brønd: strækningen mellem dem markeres. Klik videre brønd for at forlænge. Klik et rør for at tage det med eller fra.', k: 'Træk en firkant omkring de brønde og rør, der skal bestilles.', d: 'Klik første og andet punkt, derefter hvor målelinjen skal ligge.', s: 'Vælg symbol nedenfor og klik hvor det skal stå.' }[UT.tool];
@@ -18673,14 +18673,14 @@ function utEdit(row) {
       <button type="button" data-act="ut-undo" class="w-10 h-10 rounded-xl bg-gray-800" title="Fortryd (Ctrl+Z)"><i class="fa-solid fa-rotate-left"></i></button>
       <button type="button" data-act="ut-redo" class="w-10 h-10 rounded-xl bg-gray-800" title="Gentag (Ctrl+Y)"><i class="fa-solid fa-rotate-right"></i></button>
       <button type="button" data-act="ut-fit" class="w-10 h-10 rounded-xl bg-gray-800" title="Vis alt"><i class="fa-solid fa-expand"></i></button>
-      <button type="button" data-act="ut-side" class="w-10 h-10 rounded-xl bg-gray-800 md:hidden" title="Panel"><i class="fa-solid fa-sliders"></i></button></div>
-      <div id="ut-tb" class="flex gap-1.5 p-2 overflow-x-auto border-b border-gray-800"></div>
+      <button type="button" data-act="ut-side" class="h-10 px-3 rounded-xl bg-gray-800 text-sm font-bold shrink-0" title="Vis / skjul menuen"><i class="fa-solid fa-table-columns mr-1.5"></i>Menu</button></div>
+      <div id="ut-tb" class="flex flex-wrap gap-1.5 p-2 border-b border-gray-800"></div>
       <div class="flex-1 min-h-0 flex"><div id="ut-wrap" class="relative flex-1 min-w-0 bg-white"><canvas id="ut-cv" class="absolute inset-0 w-full h-full touch-none"></canvas>
         <div class="absolute left-2 right-2 bottom-2 flex gap-2 items-center"><div class="flex-1 min-w-0 bg-gray-900/95 border border-gray-700 rounded-xl px-3 py-2 flex items-center gap-2"><i class="fa-solid fa-terminal text-sky-300 text-xs"></i><input id="ut-cmd" autocomplete="off" placeholder="Kommando: fx  brønd 85609 · rør 200 · find 85609 · skriv en længde" class="flex-1 min-w-0 bg-transparent text-sm outline-none text-white placeholder-gray-500"></div></div>
         <div id="ut-fab" class="hidden absolute right-2 bottom-16 flex flex-wrap justify-end gap-2"></div>
         <p id="ut-hint" class="absolute left-2 top-2 right-2 text-[11px] font-bold text-gray-700 bg-white/85 rounded-lg px-2 py-1 pointer-events-none"></p>
         <p id="ut-xy" class="absolute right-2 top-10 text-[10px] font-mono text-gray-600 bg-white/80 rounded px-1.5 py-0.5 pointer-events-none"></p></div>
-        <div id="ut-panel" class="${UT.side ? '' : 'hidden'} md:block w-full md:w-80 max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:max-h-[60%] z-10 overflow-auto bg-gray-900 border-l border-gray-800"></div></div>`;
+        <div id="ut-panel" class="${utSideOpen() ? '' : 'hidden'} w-full md:w-80 max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:max-h-[60%] z-10 overflow-auto bg-gray-900 border-l border-gray-800"></div></div>`;
     utToolbar(); utHint(); utSize(); utFit(); utPanelRefresh(); utRedraw(); if (UT.under && !UT.doc.auto && !UT.doc.ents.some(e => e.t === 'w' || e.t === 'r')) setTimeout(() => { if (UT.doc && UT.under && !UT.doc.auto) { try { utAuto(false); } catch (er) { console.error(er); } } }, 400); [0, 60, 250, 800].forEach(ms => setTimeout(() => { if (UT.doc && !UT.userView) { utSize(); utFit(); utRedraw(); } }, ms));
     const cv = $('ut-cv'); ['down', 'move', 'up'].forEach(t => cv.addEventListener('pointer' + t, ev => utPtr(ev, t)));
     cv.addEventListener('pointercancel', ev => { delete UT.ptr[ev.pointerId]; UT.pinch = null; UT.drag = null; });
@@ -18689,15 +18689,16 @@ function utEdit(row) {
     if (window.ResizeObserver) { UT.ro = new ResizeObserver(() => { utSize(); if (UT.needFit || !UT.userView || !(UT.v.s > 0) || !isFinite(UT.v.x) || !isFinite(UT.v.y)) utFit(); utRedraw(); }); UT.ro.observe($('ut-wrap')); }
 }
 function utSize() { const w = $('ut-wrap'), cv = $('ut-cv'); if (!w || !cv) return; UT.dpr = Math.min(2, window.devicePixelRatio || 1); UT.cw = w.clientWidth; UT.ch = w.clientHeight; cv.width = Math.round(UT.cw * UT.dpr); cv.height = Math.round(UT.ch * UT.dpr); }
+const utSideOpen = () => UT.side === undefined ? window.innerWidth >= 768 : !!UT.side;
 function utToolbar() {
     const tb = $('ut-tb'); if (!tb) return;
-    tb.innerHTML = UT_TOOLS.map(t => `<button type="button" data-act="ut-tool" data-t="${t[0]}" class="shrink-0 px-3 h-11 rounded-xl text-sm font-bold flex items-center gap-2 ${UT.tool === t[0] ? 'bg-sky-500 text-white' : 'bg-gray-800 text-gray-200'}"><i class="fa-solid ${t[2]}"></i>${t[1]}</button>`).join('') +
-        `<span class="w-px bg-gray-700 mx-1 shrink-0"></span><button type="button" data-act="ut-snap" class="shrink-0 px-3 h-11 rounded-xl text-sm font-bold ${UT.snapOn ? 'bg-emerald-600' : 'bg-gray-800 text-gray-400'}"><i class="fa-solid fa-magnet mr-1"></i>Snap</button><button type="button" data-act="ut-ortho" class="shrink-0 px-3 h-11 rounded-xl text-sm font-bold ${UT.ortho ? 'bg-emerald-600' : 'bg-gray-800 text-gray-400'}"><i class="fa-solid fa-border-all mr-1"></i>Lige</button>` + (UT.tool === 's' ? '<span class="w-px bg-gray-700 mx-1 shrink-0"></span>' + UT_SYM.map(x => `<button type="button" data-act="ut-sym" data-k="${x[0]}" class="shrink-0 px-3 h-11 rounded-xl text-xs font-bold ${UT.sym === x[0] ? 'bg-emerald-600' : 'bg-gray-800 text-gray-300'}">${x[1]}</button>`).join('') : '');
+    tb.innerHTML = UT_TOOLS.map(t => `<button type="button" data-act="ut-tool" data-t="${t[0]}" class="px-2.5 h-10 rounded-xl text-xs font-bold flex items-center gap-1.5 ${UT.tool === t[0] ? 'bg-sky-500 text-white' : 'bg-gray-800 text-gray-200'}"><i class="fa-solid ${t[2]}"></i>${t[1]}</button>`).join('') +
+        `<span class="w-px bg-gray-700 mx-1"></span><button type="button" data-act="ut-snap" class="px-2.5 h-10 rounded-xl text-xs font-bold ${UT.snapOn ? 'bg-emerald-600' : 'bg-gray-800 text-gray-400'}"><i class="fa-solid fa-magnet mr-1"></i>Snap</button><button type="button" data-act="ut-ortho" class="px-2.5 h-10 rounded-xl text-xs font-bold ${UT.ortho ? 'bg-emerald-600' : 'bg-gray-800 text-gray-400'}"><i class="fa-solid fa-border-all mr-1"></i>Lige</button>` + (UT.tool === 's' ? '<span class="w-px bg-gray-700 mx-1 shrink-0"></span>' + UT_SYM.map(x => `<button type="button" data-act="ut-sym" data-k="${x[0]}" class="shrink-0 px-3 h-11 rounded-xl text-xs font-bold ${UT.sym === x[0] ? 'bg-emerald-600' : 'bg-gray-800 text-gray-300'}">${x[1]}</button>`).join('') : '');
 }
 function utPanelRefresh() {
     const p = $('ut-panel'); if (!p || !UT.doc) return;
     const tab = (k, l) => `<button type="button" data-act="ut-ptab" data-k="${k}" class="flex-1 py-2.5 text-xs font-black ${UT.panel === k ? 'text-sky-300 border-b-2 border-sky-400' : 'text-gray-400'}">${l}</button>`;
-    p.innerHTML = `<div class="flex border-b border-gray-800 sticky top-0 bg-gray-900">${tab('egn', 'Egenskaber')}${tab('lag', 'Lag')}${tab('mng', 'Mængder')}${tab('best', 'Bestil')}${tab('smart', 'Smart')}</div><div class="p-3 text-sm">${UT.panel === 'lag' ? utPanelLag() : UT.panel === 'mng' ? utPanelMng() : UT.panel === 'best' ? utPanelBest() : UT.panel === 'smart' ? utPanelSmart() : utPanelEgn()}</div>`;
+    p.innerHTML = `<div class="flex border-b border-gray-800 sticky top-0 bg-gray-900">${tab('egn', 'Egenskaber')}${tab('lag', 'Lag')}${tab('mng', 'Mængder')}${tab('best', 'Bestil')}${tab('smart', 'Smart')}<button type="button" data-act="ut-side" class="w-11 shrink-0 text-gray-300" title="Luk menuen"><i class="fa-solid fa-xmark"></i></button></div><div class="p-3 text-sm">${UT.panel === 'lag' ? utPanelLag() : UT.panel === 'mng' ? utPanelMng() : UT.panel === 'best' ? utPanelBest() : UT.panel === 'smart' ? utPanelSmart() : utPanelEgn()}</div>`;
 }
 function utFld(l, k, v, type, extra) { return `<label class="block mb-2"><span class="text-[11px] text-gray-400">${l}</span><input data-ut-f="1" data-k="${k}" type="${type || 'text'}" ${type === 'number' ? 'step="any"' : ''} value="${esc(v == null ? '' : String(v).replace('.', type === 'number' ? '.' : '.'))}" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-2.5 py-2 text-white" ${extra || ''}></label>`; }
 function utPanelEgn() {
@@ -18961,7 +18962,7 @@ function utAct(a, d) {
         case 'ut-undo': return utUndo();
         case 'ut-redo': return utRedo();
         case 'ut-fit': UT.userView = false; utFit(); return utRedraw();
-        case 'ut-side': { const p = $('ut-panel'); UT.side = !UT.side; if (p) p.classList.toggle('hidden', !UT.side); return; }
+        case 'ut-side': { const p = $('ut-panel'); UT.side = !utSideOpen(); if (p) p.classList.toggle('hidden', !UT.side); utSize(); if (!UT.userView) utFit(); utRedraw(); return; }
         case 'ut-ptab': UT.panel = d.k; return utPanelRefresh();
         case 'ut-del-sel': return utDelSel();
         case 'ut-setfall': return utSetFall();
