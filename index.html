@@ -18284,16 +18284,12 @@ function utSupp() {      // skjuler underlægstekst der dublerer UniTegn-brøndn
     const ws = Object.values(UT.wm); if (!ws.length) { for (let i = 0; i < u.nt; i++) u.ord[i].hid = 0; return; }
     const PG = {}, pc = 3; for (const e of UT.doc.ents) if (e.t === 'r') { const pp = utPipePts(e); for (let i = 1; i < pp.length; i++) { const L = Math.hypot(pp[i][0] - pp[i - 1][0], pp[i][1] - pp[i - 1][1]), n = Math.max(1, Math.ceil(L / 1)); for (let k = 0; k <= n; k++) { const x = pp[i - 1][0] + (pp[i][0] - pp[i - 1][0]) * k / n, y = pp[i - 1][1] + (pp[i][1] - pp[i - 1][1]) * k / n, c = Math.floor(x / pc) + '_' + Math.floor(y / pc); (PG[c] = PG[c] || []).push([x, y]); } } }
     const onPipe = q => { const ci = Math.floor(q.x / pc), cj = Math.floor(q.y / pc); for (let a = ci - 1; a <= ci + 1; a++) for (let b = cj - 1; b <= cj + 1; b++) for (const z of PG[a + '_' + b] || []) if (Math.hypot(z[0] - q.x, z[1] - q.y) <= 2.2) return true; return false; };
-    const cell = 6, G = {}; ws.forEach(w => { const k = Math.floor(w.x / cell) + '_' + Math.floor(w.y / cell); (G[k] = G[k] || []).push(w); });
+    const near = utWellNear();
     for (let i = 0; i < u.nt; i++) {
         const q = u.ord[i]; q.hid = 0; const tx = String(q.tx || '').trim(), isK = utIsKote(tx), isNo = /^\d{3,7}$/.test(tx);
         if (!isK && !isNo) { if (/(\bDN\b|Ø|ø|PVC|\bPP\b|\bPE\b|\bBT\b|beton|dræn|kombi|\bKL\b|\bRV\b|\bSV\b|‰|\bL\s*=|\d+\s*m\b)/i.test(tx) && onPipe(q)) q.hid = UT.rev; continue; }
-        const ci = Math.floor(q.x / cell), cj = Math.floor(q.y / cell);
-        loop: for (let a = ci - 1; a <= ci + 1; a++) for (let b = cj - 1; b <= cj + 1; b++) for (const w of G[a + '_' + b] || []) {
-            const d = Math.hypot(w.x - q.x, w.y - q.y), R = Math.max(2.5, (w.dia || 1000) / 1000 * 2);
-            if (isNo && w.no === tx && d <= 4) { q.hid = UT.rev; break loop; }
-            if (isK && (w.kt != null || w.bk != null) && d <= R) { q.hid = UT.rev; break loop; }
-        }
+        if (isNo) { const w = near(q.x, q.y, 4); if (w && w.no === tx) q.hid = UT.rev; }
+        else { const w = near(q.x, q.y, UT_KMAX); if (w && (w.kt != null || w.bk != null)) q.hid = UT.rev; }
     }
 }
 function utTxFree(q, sz, X, Y) {      // underlægstekster må ikke ligge oven i hinanden: de største vinder
@@ -18865,14 +18861,17 @@ function utFindPipes(silent) {
     utChanged(); toast(n + ' rør oprettet. Dimension fundet for ' + nd + ' – tjek resten.');
 }
 const utIsKote = t => /^\s*[+-]?\d{1,3}[.,]\d{2}\s*$/.test(String(t || ''));
-function utReadKoter(silent) {      // læser terræn- og bundkoter fra tal tæt på hver brønd i underlægget
+function utWellNear() {      // finder nærmeste brønd til et punkt (bruges til at koble kotetal til brønde)
+    const cell = 6, G = {}; Object.values(UT.wm).forEach(w => { const k = Math.floor(w.x / cell) + '_' + Math.floor(w.y / cell); (G[k] = G[k] || []).push(w); });
+    return (x, y, r) => { let b = null, bd = r; const c0 = Math.floor((x - r) / cell), c1 = Math.floor((x + r) / cell), d0 = Math.floor((y - r) / cell), d1 = Math.floor((y + r) / cell); for (let i = c0; i <= c1; i++) for (let j = d0; j <= d1; j++) for (const w of G[i + '_' + j] || []) { const d = Math.hypot(w.x - x, w.y - y); if (d <= bd) { bd = d; b = w; } } return b; };
+}
+const UT_KMAX = 7;      // m: længst fra en brønd et kotetal må stå og stadig høre til den
+function utReadKoter(silent) {      // læser terræn- og bundkoter fra tal i underlægget: hvert tal hører til den nærmeste brønd
     const u = UT.under; if (!u) return 0; const ws = Object.values(UT.wm).filter(w => w.kt == null && w.bk == null); if (!ws.length) return 0;
-    const T = u.prims.filter(q => q.k === 't' && utIsKote(q.tx)), cell = 6, G = {}; T.forEach(q => { const k = Math.floor(q.x / cell) + '_' + Math.floor(q.y / cell); (G[k] = G[k] || []).push(q); });
-    let n = 0; if (!silent) utPush();
+    const near = utWellNear(), val = {}; let n = 0; if (!silent) utPush();
+    for (const q of u.prims) { if (q.k !== 't' || !utIsKote(q.tx)) continue; const w = near(q.x, q.y, UT_KMAX); if (!w || w.kt != null || w.bk != null) continue; const x = parseFloat(String(q.tx).replace(',', '.')); if (isFinite(x)) (val[w.id] = val[w.id] || []).push(Math.round(x * 100) / 100); }
     for (const w of ws) {
-        const R = Math.max(2.5, (w.dia || 1000) / 1000 * 2), v = []; const c0 = Math.floor((w.x - R) / cell), c1 = Math.floor((w.x + R) / cell), d0 = Math.floor((w.y - R) / cell), d1 = Math.floor((w.y + R) / cell);
-        for (let i = c0; i <= c1; i++) for (let j = d0; j <= d1; j++) for (const q of G[i + '_' + j] || []) if (Math.hypot(q.x - w.x, q.y - w.y) <= R) { const x = parseFloat(String(q.tx).replace(',', '.')); if (isFinite(x)) v.push(Math.round(x * 100) / 100); }
-        const uq = [...new Set(v)].sort((a, b) => b - a); if (!uq.length) continue;
+        const uq = [...new Set(val[w.id] || [])].sort((a, b) => b - a); if (!uq.length) continue;
         if (uq.length === 1) { w.kt = uq[0]; n++; continue; }
         const hi = uq[0], lo = uq[uq.length - 1]; if (hi - lo >= 0.3 && hi - lo <= 8) { w.kt = hi; w.bk = lo; n++; }
     }
