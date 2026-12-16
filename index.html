@@ -13370,8 +13370,46 @@ function ugBoardHtml() {
         h += `</tr>`;
     });
     h += `</tbody></table></div>`;
-    if (admin) { ugDndInit(); h += ugDockHtml(days.map(i => fmtDate(addDays(mon, i))), todayS); }
+    if (admin) { ugDndInit(); ugTouchInit(); h += ugDockHtml(days.map(i => fmtDate(addDays(mon, i))), todayS); }
     return h;
+}
+/* ---- tryk og hold (telefon/tablet): flyt en blok til en anden dag eller et andet fag ---- */
+let UGP = null, UGNoClick = 0;
+function ugTouchInit() {
+    if (window.__ugTouch) return; window.__ugTouch = true;
+    const st = document.createElement('style');
+    st.textContent = '[data-ug-drag]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.ug-dragging [data-ug-drop],.ug-dragging [data-ug-dayd]{outline:2px dashed #38bdf8;outline-offset:2px}.ug-dragging .ug-over{outline:3px solid #f97316!important;background:rgba(249,115,22,.18)!important}.ug-ghost{position:fixed;z-index:9999;pointer-events:none;transform:translate(-50%,-130%);background:#12233F;color:#fff;font:900 13px system-ui;padding:8px 12px;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.4);max-width:70vw}';
+    document.head.appendChild(st);
+    document.addEventListener('pointerdown', e => {
+        if (e.pointerType === 'mouse' || UGP || !isAdmin()) return; const el = e.target.closest && e.target.closest('[data-ug-drag]'); if (!el) return;
+        el.draggable = false; UGP = { el, sx: e.clientX, sy: e.clientY, id: e.pointerId, on: false, t: setTimeout(ugTouchStart, 450), ghost: null, tgt: null, sc: null, y: 0 };
+    }, true);
+    document.addEventListener('pointermove', e => {
+        const P = UGP; if (!P || e.pointerId !== P.id) return;
+        if (!P.on) { if (Math.hypot(e.clientX - P.sx, e.clientY - P.sy) > 10) ugTouchEnd(); return; }
+        e.preventDefault(); P.y = e.clientY; P.ghost.style.left = e.clientX + 'px'; P.ghost.style.top = e.clientY + 'px';
+        const el = document.elementFromPoint(e.clientX, e.clientY), t = el && el.closest ? el.closest('[data-ug-drop],[data-ug-dayd]') : null;
+        if (t !== P.tgt) { if (P.tgt) P.tgt.classList.remove('ug-over'); P.tgt = t; if (t) t.classList.add('ug-over'); }
+    }, { capture: true, passive: false });
+    document.addEventListener('touchmove', e => { if (UGP && UGP.on && e.cancelable) e.preventDefault(); }, { passive: false });
+    document.addEventListener('pointerup', e => {
+        const P = UGP; if (!P || e.pointerId !== P.id) return;
+        if (P.on) { UGNoClick = Date.now(); const t = P.tgt, id = P.el.dataset.ugDrag; ugTouchEnd(); if (t) setTimeout(() => { if (t.dataset.ugDayd) ugMoveCell(id, null, t.dataset.ugDayd, false); else { const [x, ds] = (t.dataset.ugDrop || '').split('|'); if (t.dataset.ugTrade) ugMoveCell(id, null, ds, false, x); else ugMoveCell(id, x, ds, false); } }, 0); } else ugTouchEnd();
+    }, true);
+    document.addEventListener('pointercancel', e => { if (UGP && e.pointerId === UGP.id) ugTouchEnd(); }, true);
+    document.addEventListener('contextmenu', e => { if (UGP && e.target.closest && e.target.closest('[data-ug-drag]')) e.preventDefault(); }, true);
+    document.addEventListener('click', e => { if (Date.now() - UGNoClick < 450) { e.stopPropagation(); e.preventDefault(); } }, true);
+}
+function ugTouchStart() {
+    const P = UGP; if (!P || P.on) return; P.on = true;
+    const c = U.cells.find(x => x.id === P.el.dataset.ugDrag), z = c && zoneOf(c.zone_id), g = document.createElement('div'); g.className = 'ug-ghost'; g.textContent = '↔ ' + (z ? z.name : 'Blok');
+    document.body.appendChild(g); P.ghost = g; document.body.classList.add('ug-dragging'); try { navigator.vibrate && navigator.vibrate(30); } catch (e) { /* ignore */ }
+    g.style.left = P.sx + 'px'; g.style.top = P.sy + 'px';
+    P.sc = setInterval(() => { if (P.y < 90) window.scrollBy(0, -14); else if (P.y > innerHeight - 90) window.scrollBy(0, 14); }, 30);
+}
+function ugTouchEnd() {
+    const P = UGP; if (!P) return; clearTimeout(P.t); clearInterval(P.sc); if (P.ghost) P.ghost.remove(); if (P.tgt) P.tgt.classList.remove('ug-over');
+    document.body.classList.remove('ug-dragging'); try { P.el.draggable = true; } catch (e) { /* ignore */ } UGP = null;
 }
 /* ---- længere perioder: 4 uger (dag for dag) og hele sagen (uge for uge) ---- */
 function ugPeriodHtml(trRows, pid, mon, lang, todayS) {
@@ -13382,7 +13420,7 @@ function ugPeriodHtml(trRows, pid, mon, lang, todayS) {
         const ds = cs0.map(c => c.work_date).sort(), a = mondayOf(parseDate(ds[0])), b = mondayOf(parseDate(ds[ds.length - 1])), n = Math.min(80, Math.round((b - a) / 604800000) + 1);
         for (let i = 0; i < n; i++) weeks.push(addDays(a, i * 7));
     } else for (let i = 0; i < 4; i++) weeks.push(addDays(mon, i * 7));
-    const dow = tr('dow', lang), thisMon = fmtDate(mondayOf(new Date())), adm = isAdmin() && !all; if (adm) ugDndInit();
+    const dow = tr('dow', lang), thisMon = fmtDate(mondayOf(new Date())), adm = isAdmin() && !all; if (adm) { ugDndInit(); ugTouchInit(); }
     let h = `<div class="overflow-x-auto bg-card border border-card rounded-2xl"><table class="border-collapse text-xs ${all ? '' : 'w-full'}"><thead><tr><th class="sticky left-0 z-10 bg-white text-left text-[10px] uppercase text-gray-400 px-2 py-2 w-28">Fag</th>`;
     if (all) h += weeks.map(w => `<th class="px-0.5 py-2 text-[10px] ${fmtDate(w) === thisMon ? 'text-orange-400' : 'text-gray-400'}"><button data-act="ug-gowk" data-date="${fmtDate(w)}" class="font-black">${isoWeek(w).week}</button></th>`).join('');
     else h += weeks.map(w => `<th colspan="5" class="px-1 py-2 text-[10px] uppercase border-l-2 border-gray-300 ${fmtDate(w) === thisMon ? 'text-orange-400' : 'text-gray-400'}">${esc(tr('week'))} ${isoWeek(w).week} · ${dkDate(w)}</th>`).join('') + '</tr><tr><th class="sticky left-0 bg-white"></th>' + weeks.map(w => [0, 1, 2, 3, 4].map(i => `<th class="px-0.5 pb-1 text-[9px] ${fmtDate(addDays(w, i)) === todayS ? 'text-orange-400' : 'text-gray-400'} ${i === 0 ? 'border-l-2 border-gray-300' : ''}">${esc(dow[i])}</th>`).join('')).join('');
@@ -13514,6 +13552,7 @@ function ugTodayCells() {
 function ugMobileAdminHtml() {
     const lang = myLang(), pid = S.currentProject, mon = ugMonday(), conf = ugConflicts(), todayS = fmtDate(new Date());
     if (!pid) return '<div class="bg-card border border-card rounded-2xl p-5 text-sm text-gray-400">Opret først en sag.</div>';
+    ugTouchInit();
     const wkDays = [0, 1, 2, 3, 4].map(i => fmtDate(addDays(mon, i)));
     if (!U.day || wkDays.indexOf(U.day) < 0) U.day = wkDays.indexOf(todayS) >= 0 ? todayS : wkDays[0];
     const zones = U.zones.filter(z => z.project_id === pid && z.active !== false).sort((a, b) => (a.sort - b.sort) || String(a.created_at).localeCompare(String(b.created_at)));
@@ -13526,7 +13565,7 @@ function ugMobileAdminHtml() {
     if (!U.trades.some(t => t.active !== false)) h += `<button data-act="ug-seed" class="w-full brand-orange text-white py-4 rounded-xl font-black text-sm">Opret standardfag</button>`;
     h += `<div class="grid grid-cols-5 gap-1.5">` + wkDays.map((ds, i) => {
         const n = U.cells.filter(c => c.project_id === pid && c.work_date === ds).length;
-        return `<button data-act="ug-day" data-date="${ds}" class="rounded-xl py-2 text-center border ${U.day === ds ? 'bg-orange-950/60 border-orange-500 text-orange-200' : 'bg-card border-card text-gray-300'}"><div class="text-[10px] font-black uppercase">${esc(tr('dow', lang)[i])}</div><div class="text-[11px] font-bold">${dkDate(parseDate(ds)).slice(0, 5)}</div><div class="text-[9px] ${n ? 'text-emerald-300' : 'text-gray-600'}">${n || '–'}</div></button>`;
+        return `<button data-act="ug-day" data-date="${ds}" data-ug-dayd="${ds}" class="rounded-xl py-2 text-center border ${U.day === ds ? 'bg-orange-950/60 border-orange-500 text-orange-200' : 'bg-card border-card text-gray-300'}"><div class="text-[10px] font-black uppercase">${esc(tr('dow', lang)[i])}</div><div class="text-[11px] font-bold">${dkDate(parseDate(ds)).slice(0, 5)}</div><div class="text-[9px] ${n ? 'text-emerald-300' : 'text-gray-600'}">${n || '–'}</div></button>`;
     }).join('') + `</div>`;
     if (!zones.length) return h + `<div class="bg-card border border-card rounded-2xl p-5 text-sm text-gray-300 space-y-3"><p>Der er ingen etaper på sagen endnu.</p><button data-act="ug-manage" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm">Opret etaper</button></div>`;
     // fag som farvede bånd, under hvert bånd ligger dagens kasser (én pr. etape)
@@ -13534,7 +13573,7 @@ function ugMobileAdminHtml() {
     h += trades.map(t => {
         const col = safeColor(t.color), cs = U.cells.filter(c => c.project_id === pid && c.trade_id === t.id && c.work_date === U.day).sort((a, b) => ((zoneOf(a.zone_id) || {}).sort || 0) - ((zoneOf(b.zone_id) || {}).sort || 0));
         return `<div class="rounded-2xl overflow-hidden border" style="border-color:${col}"><div class="px-3 py-2 font-black text-sm text-white flex items-center justify-between" style="background:${col}"><span>${esc(t.icon || '')} ${esc(tradeName(t, lang))}</span><span class="text-[11px] font-bold opacity-90">${cs.length ? cs.length + (cs.length === 1 ? ' etape' : ' etaper') : ''}</span></div>` +
-            `<div class="p-2 space-y-2" style="background:${col}1f">` + cs.map(c => ugBox(c, conf, lang, true)).join('') +
+            `<div class="p-2 space-y-2" data-ug-drop="${t.id}|${U.day}" data-ug-trade="1" style="background:${col}1f">` + cs.map(c => ugBox(c, conf, lang, true)).join('') +
             `<button data-act="ug-newt" data-trade="${t.id}" data-date="${U.day}" class="w-full h-12 rounded-xl border border-dashed border-gray-400 text-gray-600 font-black text-sm">＋ Tilføj</button></div></div>`;
     }).join('');
     return h;
