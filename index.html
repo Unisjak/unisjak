@@ -18279,7 +18279,7 @@ async function utRemote() {
 /* ---- tegning ---- */
 function utRedraw() { if (UT.raf || !UT.on) return; UT.raf = requestAnimationFrame(() => { UT.raf = 0; utPaint(); }); }
 function utPaint() {
-    const cv = $('ut-cv'); if (!cv || !UT.doc) return; const g = cv.getContext('2d'), s = UT.v.s, D = UT.dpr;
+    const cv = $('ut-cv'); if (!cv || !UT.doc) return; if (!(UT.v.s > 0) || !isFinite(UT.v.x) || !isFinite(UT.v.y) || cv.width < 50) { utSize(); utFit(); } const g = cv.getContext('2d'), s = UT.v.s > 0 ? UT.v.s : 1, D = UT.dpr;
     g.setTransform(D, 0, 0, D, 0, 0); g.fillStyle = '#fff'; g.fillRect(0, 0, UT.cw, UT.ch);
     const X = x => (x - UT.v.x) * s + UT.cw / 2, Y = y => UT.ch / 2 - (y - UT.v.y) * s;
     const w0 = utS2W(0, UT.ch), w1 = utS2W(UT.cw, 0);
@@ -18508,7 +18508,7 @@ function utPtr(ev, type) {
     if (ids.length >= 2) {   // klem = zoom + panorér
         const a = UT.ptr[ids[0]], b = UT.ptr[ids[1]]; if (type === 'move') { UT.ptr[ev.pointerId] = { x: ev.clientX, y: ev.clientY, t: UT.ptr[ev.pointerId] ? UT.ptr[ev.pointerId].t : 0 }; }
         const A = UT.ptr[ids[0]], B = UT.ptr[ids[1]], d = Math.hypot(A.x - B.x, A.y - B.y), cx = (A.x + B.x) / 2, cy = (A.y + B.y) / 2;
-        if (!UT.pinch) UT.pinch = { d, cx, cy }; else if (type === 'move') {
+        if (!UT.pinch) UT.pinch = { d, cx, cy }; else if (type === 'move') { UT.userView = true;
             const rc = cv.getBoundingClientRect(), k = d / UT.pinch.d; const [wx, wy] = utS2W(UT.pinch.cx - rc.left, UT.pinch.cy - rc.top);
             UT.v.s = Math.max(0.02, Math.min(4000, UT.v.s * k)); const [ux, uy] = utS2W(cx - rc.left, cy - rc.top); UT.v.x += wx - ux; UT.v.y += wy - uy; UT.pinch = { d, cx, cy }; utRedraw();
         }
@@ -18529,7 +18529,7 @@ function utPtr(ev, type) {
         UT.drag = { k: 'click', sx: ev.clientX, sy: ev.clientY, x, y, t: Date.now() };
     } else if (type === 'move') {
         const d = UT.drag;
-        if (d && d.k === 'pan') { d.moved = true; UT.v.x = d.v.x - (ev.clientX - d.sx) / UT.v.s; UT.v.y = d.v.y + (ev.clientY - d.sy) / UT.v.s; }
+        if (d && d.k === 'pan') { d.moved = true; UT.userView = true; UT.v.x = d.v.x - (ev.clientX - d.sx) / UT.v.s; UT.v.y = d.v.y + (ev.clientY - d.sy) / UT.v.s; }
         else if (d && d.k === 'move') {
             if (!d.moved) { if (Math.hypot(sx - d.vx, sy - d.vy) < 4) return; d.moved = true; utPush(); }
             const dx = x - d.x, dy = y - d.y; d.x = x; d.y = y; utMoveSel(dx, dy); UT.dirty = true;
@@ -18609,7 +18609,7 @@ async function utOpenId(id) {
 function utEdit(row) {
     UT.cur = { id: row.id, name: row.name, version: row.version, crs: row.crs };
     UT.doc = row.doc && row.doc.ents ? row.doc : utNewDoc(); UT.doc.hu = UT.doc.hu || {}; UT_LY.forEach(l => { if (!UT.doc.layers.some(x => x.n === l.n)) UT.doc.layers.push({ n: l.n, c: l.c, on: true, lk: false }); }); UT.under = utPrepUnder(row.under); utIndex();
-    utBaseSet(); utLive(row.id);
+    UT.userView = false; UT.needFit = false; utBaseSet(); utLive(row.id);
     UT.sel = []; UT.undo = []; UT.redo = []; UT.tmp = null; UT.tool = 'v'; UT.dirty = false; UT.panel = 'egn'; UT.stat = 'Gemt ✓';
     const ws = UT.doc.ents.filter(e => e.t === 'w' && /^\d+$/.test(e.no || '')); UT.nextNo = ws.length ? String(Math.max(...ws.map(w => +w.no)) + 1) : '';
     const el = $('ut-ov');
@@ -18626,12 +18626,12 @@ function utEdit(row) {
         <p id="ut-hint" class="absolute left-2 top-2 right-2 text-[11px] font-bold text-gray-700 bg-white/85 rounded-lg px-2 py-1 pointer-events-none"></p>
         <p id="ut-xy" class="absolute right-2 top-10 text-[10px] font-mono text-gray-600 bg-white/80 rounded px-1.5 py-0.5 pointer-events-none"></p></div>
         <div id="ut-panel" class="${UT.side ? '' : 'hidden'} md:block w-full md:w-80 max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:max-h-[60%] z-10 overflow-auto bg-gray-900 border-l border-gray-800"></div></div>`;
-    utToolbar(); utHint(); utSize(); utFit(); utPanelRefresh(); utRedraw(); requestAnimationFrame(() => { utSize(); if (UT.needFit || !(UT.v.s > 0)) { utFit(); utRedraw(); } });
+    utToolbar(); utHint(); utSize(); utFit(); utPanelRefresh(); utRedraw(); [0, 60, 250, 800].forEach(ms => setTimeout(() => { if (UT.doc && !UT.userView) { utSize(); utFit(); utRedraw(); } }, ms));
     const cv = $('ut-cv'); ['down', 'move', 'up'].forEach(t => cv.addEventListener('pointer' + t, ev => utPtr(ev, t)));
     cv.addEventListener('pointercancel', ev => { delete UT.ptr[ev.pointerId]; UT.pinch = null; UT.drag = null; });
     cv.addEventListener('contextmenu', ev => ev.preventDefault());
-    cv.addEventListener('wheel', ev => { ev.preventDefault(); const rc = cv.getBoundingClientRect(), [wx, wy] = utS2W(ev.clientX - rc.left, ev.clientY - rc.top); UT.v.s = Math.max(0.02, Math.min(4000, UT.v.s * (ev.deltaY < 0 ? 1.18 : 1 / 1.18))); const [ux, uy] = utS2W(ev.clientX - rc.left, ev.clientY - rc.top); UT.v.x += wx - ux; UT.v.y += wy - uy; utRedraw(); }, { passive: false });
-    if (window.ResizeObserver) { UT.ro = new ResizeObserver(() => { utSize(); if (UT.needFit || !(UT.v.s > 0) || !isFinite(UT.v.x) || !isFinite(UT.v.y)) utFit(); utRedraw(); }); UT.ro.observe($('ut-wrap')); }
+    cv.addEventListener('wheel', ev => { ev.preventDefault(); UT.userView = true; const rc = cv.getBoundingClientRect(), [wx, wy] = utS2W(ev.clientX - rc.left, ev.clientY - rc.top); UT.v.s = Math.max(0.02, Math.min(4000, UT.v.s * (ev.deltaY < 0 ? 1.18 : 1 / 1.18))); const [ux, uy] = utS2W(ev.clientX - rc.left, ev.clientY - rc.top); UT.v.x += wx - ux; UT.v.y += wy - uy; utRedraw(); }, { passive: false });
+    if (window.ResizeObserver) { UT.ro = new ResizeObserver(() => { utSize(); if (UT.needFit || !UT.userView || !(UT.v.s > 0) || !isFinite(UT.v.x) || !isFinite(UT.v.y)) utFit(); utRedraw(); }); UT.ro.observe($('ut-wrap')); }
 }
 function utSize() { const w = $('ut-wrap'), cv = $('ut-cv'); if (!w || !cv) return; UT.dpr = Math.min(2, window.devicePixelRatio || 1); UT.cw = w.clientWidth; UT.ch = w.clientHeight; cv.width = Math.round(UT.cw * UT.dpr); cv.height = Math.round(UT.ch * UT.dpr); }
 function utToolbar() {
@@ -18876,7 +18876,7 @@ function utAct(a, d) {
         case 'ut-ortho': UT.ortho = !UT.ortho; return utToolbar();
         case 'ut-undo': return utUndo();
         case 'ut-redo': return utRedo();
-        case 'ut-fit': utFit(); return utRedraw();
+        case 'ut-fit': UT.userView = false; utFit(); return utRedraw();
         case 'ut-side': { const p = $('ut-panel'); UT.side = !UT.side; if (p) p.classList.toggle('hidden', !UT.side); return; }
         case 'ut-ptab': UT.panel = d.k; return utPanelRefresh();
         case 'ut-del-sel': return utDelSel();
