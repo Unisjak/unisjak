@@ -736,6 +736,7 @@
                 <!-- MATERIALER -->
                 <div id="pc-view-materials" class="hidden space-y-4 max-w-5xl">
                     <div class="flex justify-between items-center gap-4"><h3 class="font-black text-xl text-white">Materialer</h3><div class="w-64"><div class="flex bg-gray-900 border border-gray-800 rounded-xl p-1 gap-1"><button type="button" data-mv="used" onclick="matView('used')" class="mv-b flex-1 py-2 rounded-lg text-sm font-bold">Brugt</button><button type="button" data-mv="recv" onclick="matView('recv')" class="mv-b flex-1 py-2 rounded-lg text-sm font-bold">Modtaget</button></div></div></div>
+                    <button type="button" data-act="ut-ord-mat" class="w-full flex items-center justify-center gap-2 rounded-xl bg-sky-600 text-white font-black py-3 text-sm"><i class="fa-solid fa-clipboard-check"></i>Pladsliste – bestillinger til sagen</button>
                     <div id="mu-root-pc"></div>
                     <div id="mat-recv-pc" class="hidden space-y-4">
                         <div class="flex justify-end space-x-2"><button onclick="openExport('materiale')" class="bg-gray-800 border border-gray-700 text-gray-200 px-4 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-file-export mr-1"></i>Eksportér</button><button data-voiceonly onclick="quickVoice('materiale')" class="bg-red-600 text-white px-4 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-microphone mr-1"></i>Indtal</button><button onclick="triggerCamera('materiale')" class="bg-purple-600 text-white px-4 py-2 rounded-xl text-xs font-bold"><i class="fa-solid fa-camera mr-1"></i>Foto</button></div>
@@ -903,6 +904,7 @@
             <div id="tab-materials" class="hidden space-y-3">
                 <h3 class="font-black text-xl text-white">Materialer</h3>
                 <div class="flex bg-gray-900 border border-gray-800 rounded-xl p-1 gap-1"><button type="button" data-mv="used" onclick="matView('used')" class="mv-b flex-1 py-2 rounded-lg text-sm font-bold">Brugt</button><button type="button" data-mv="recv" onclick="matView('recv')" class="mv-b flex-1 py-2 rounded-lg text-sm font-bold">Modtaget (<span id="mat-count">0</span>)</button></div>
+                <button type="button" data-act="ut-ord-mat" class="w-full flex items-center justify-center gap-2 rounded-xl bg-sky-600 text-white font-black py-3 text-sm"><i class="fa-solid fa-clipboard-check"></i>Pladsliste – bestillinger til sagen</button>
                 <div id="mu-root-m"></div>
                 <div id="mat-recv-m" class="hidden space-y-3">
                     <div class="grid grid-cols-2 gap-2"><button data-voiceonly onclick="quickVoice('materiale')" class="bg-red-600 text-white py-3 rounded-xl text-sm font-bold flex items-center justify-center space-x-1.5"><i class="fa-solid fa-microphone"></i><span>Indtal</span></button><button onclick="triggerCamera('materiale')" class="bg-purple-600 text-white py-3 rounded-xl text-sm font-bold flex items-center justify-center space-x-1.5"><i class="fa-solid fa-camera"></i><span>Foto</span></button></div>
@@ -18124,8 +18126,9 @@ async function mapUploadOne(file, isPdf, doc, page, name, prog, vec) {
 const DWG_TOP = 30000, DWG_PIX = 6e8;
 const DWG_LIB = 'https://cdn.jsdelivr.net/npm/@mlightcad/libredwg-web@0.9.6/dist/libredwg-web.js';
 /* ===================== UniTegn – tegnemodul (smart CAD) ===================== */
-const UT = { on: false, list: [], cur: null, doc: null, under: null, v: { x: 0, y: 0, s: 1 }, tool: 'v', sel: [], undo: [], redo: [], tmp: null, mouse: null, snapOn: true, ortho: false, dirty: false, tm: 0, raf: 0, ptr: {}, pinch: null, drag: null, panel: 'egn', side: false, nextNo: '', dn: 160, mat: 'PP', stat: '', hit: null, snapPt: null, cw: 800, ch: 600, dpr: 1, space: false, wm: {}, msg: '', saving: false };
-const UT_LY = [{ n: 'Tegning', c: '#111827' }, { n: 'Brønde', c: '#0369A1' }, { n: 'Rør', c: '#B45309' }, { n: 'Tekst', c: '#111827' }];
+const UT = { on: false, list: [], cur: null, doc: null, under: null, v: { x: 0, y: 0, s: 1 }, tool: 'v', sel: [], undo: [], redo: [], tmp: null, sym: 'nord', mouse: null, snapOn: true, ortho: false, dirty: false, tm: 0, raf: 0, ptr: {}, pinch: null, drag: null, panel: 'egn', side: false, nextNo: '', dn: 160, mat: 'PP', stat: '', hit: null, snapPt: null, cw: 800, ch: 600, dpr: 1, space: false, wm: {}, msg: '', saving: false };
+const UT_LY = [{ n: 'Tegning', c: '#111827' }, { n: 'Brønde', c: '#0369A1' }, { n: 'Rør', c: '#B45309' }, { n: 'Tekst', c: '#111827' }, { n: 'Mål', c: '#7C3AED' }, { n: 'Symboler', c: '#047857' }];
+const UT_SYM = [['nord', 'Nordpil'], ['spule', 'Spulebrønd'], ['rist', 'Afvandingsrist'], ['ventil', 'Ventil/stophane'], ['hydrant', 'Hydrant'], ['pumpe', 'Pumpe'], ['pil', 'Strømretning'], ['ledn', 'Ledning/kabel-krydsning']];
 const UT_MAT = ['PP', 'PVC', 'PE', 'Beton', 'Støbejern', 'Andet'];
 const utId = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
 const utFmt = (n, d) => (Math.round(n * Math.pow(10, d == null ? 1 : d)) / Math.pow(10, d == null ? 1 : d)).toString().replace('.', ',');
@@ -18180,6 +18183,7 @@ function utSnap(wx, wy) {
         if (!utVisible(e)) continue;
         if (e.t === 'w') cand(e.x, e.y, 'brønd', 0);
         else if (e.t === 'c') cand(e.x, e.y, 'centrum', 1);
+        else if (e.t === 's') cand(e.x, e.y, 'symbol', 1);
         else if (e.t === 'l') { e.p.forEach(a => cand(a[0], a[1], 'ende', 1)); for (let i = 1; i < e.p.length; i++) cand((e.p[i][0] + e.p[i - 1][0]) / 2, (e.p[i][1] + e.p[i - 1][1]) / 2, 'midt', 2); }
         else if (e.t === 'r') { const p = utPipePts(e); for (let i = 1; i < p.length; i++) cand((p[i][0] + p[i - 1][0]) / 2, (p[i][1] + p[i - 1][1]) / 2, 'midt', 2); }
     }
@@ -18208,6 +18212,8 @@ function utHit(wx, wy) {
         const e = E[i]; if (!utVisible(e) || utLocked(e)) continue;
         if (e.t === 'w') { if (Math.hypot(e.x - wx, e.y - wy) <= Math.max(e.dia / 2000, tol)) return e; }
         else if (e.t === 'c') { if (Math.abs(Math.hypot(e.x - wx, e.y - wy) - e.r) <= tol) return e; }
+        else if (e.t === 's') { if (Math.hypot(e.x - wx, e.y - wy) <= Math.max(e.s * 0.6, tol)) return e; }
+        else if (e.t === 'd') { const g = utDimGeo(e); if (utSegD(wx, wy, g.p1, g.p2).d <= tol) return e; }
         else if (e.t === 't') { if (wx >= e.x - tol && wx <= e.x + (e.tx || ' ').length * e.s * 0.6 + tol && wy >= e.y - tol && wy <= e.y + e.s + tol) return e; }
         else { const p = e.t === 'r' ? utPipePts(e) : e.p; const n = e.z ? p.length : p.length - 1; for (let k = 0; k < n; k++) if (utSegD(wx, wy, p[k], p[(k + 1) % p.length]).d <= tol) return e; }
     }
@@ -18221,18 +18227,45 @@ function utUndo() { if (!UT.undo.length) return; UT.redo.push(utSnapDoc()); utRe
 function utRedo() { if (!UT.redo.length) return; UT.undo.push(utSnapDoc()); utRestore(UT.redo.pop()); }
 function utChanged(noPush) { UT.dirty = true; utIndex(); utStat('Ikke gemt'); clearTimeout(UT.tm); UT.tm = setTimeout(utSave, 1800); utPanelRefresh(); utRedraw(); }
 function utStat(t) { UT.stat = t; const e = $('ut-stat'); if (e) e.textContent = t; }
+function utBaseSet() { UT.base = {}; UT.doc.ents.forEach(e => { UT.base[e.id] = JSON.stringify(e); }); }
+function utMerge(rdoc) {     // tre-vejs sammenfletning pr. element: det der kun er ændret ét sted, vinder; ændret begge steder = min ændring
+    const L = {}, R = {}; UT.doc.ents.forEach(e => { L[e.id] = e; }); (rdoc.ents || []).forEach(e => { R[e.id] = e; });
+    const ids = new Set(Object.keys(L).concat(Object.keys(R), Object.keys(UT.base))), out = [];
+    ids.forEach(id => { const l = L[id], r = R[id], b = UT.base[id], lj = l ? JSON.stringify(l) : undefined, rj = r ? JSON.stringify(r) : undefined; const pick = lj === b ? r : l; if (pick) out.push(pick); });
+    UT.doc.ents = out; (rdoc.layers || []).forEach(rl => { if (!UT.doc.layers.some(x => x.n === rl.n)) UT.doc.layers.push(rl); });
+    UT.sel = UT.sel.filter(id => out.some(e => e.id === id)); utIndex();
+}
 async function utSave() {
     if (!UT.cur || !UT.dirty || UT.saving) return; UT.saving = true; clearTimeout(UT.tm); utStat('Gemmer…');
-    const id = UT.cur.id, v = UT.cur.version;
+    const id = UT.cur.id;
     try {
-        const r = await sb.from('tegninger').update({ doc: UT.doc, version: v + 1, updated_at: new Date().toISOString() }).eq('id', id).eq('version', v).select('version');
-        if (r.error) throw r.error;
-        if (!r.data || !r.data.length) { utStat('Konflikt – tegningen er ændret et andet sted'); UT.saving = false; return toast('Tegningen er ændret et andet sted. Luk og åbn den igen – dine seneste ændringer er ikke gemt.'); }
-        UT.cur.version = r.data[0].version; UT.dirty = false; utStat('Gemt ✓');
+        for (let tries = 0; tries < 4; tries++) {
+            const v = UT.cur.version, snap = UT.doc;
+            const r = await sb.from('tegninger').update({ doc: UT.doc, version: v + 1, updated_at: new Date().toISOString() }).eq('id', id).eq('version', v).select('version');
+            if (r.error) throw r.error;
+            if (r.data && r.data.length) { UT.cur.version = r.data[0].version; UT.dirty = false; utBaseSet(); utStat('Gemt ✓'); utRedraw(); break; }
+            const f = await sb.from('tegninger').select('doc,version').eq('id', id).single(); if (f.error) throw f.error;
+            utMerge(f.data.doc || {}); UT.cur.version = f.data.version; utPanelRefresh(); utRedraw(); void snap;
+            if (tries === 3) { utStat('Kunne ikke gemme – prøv igen'); toast('Tegningen ændres hele tiden af andre. Prøv at gemme igen om lidt.'); }
+        }
     } catch (e) { console.error(e); utStat('Kunne ikke gemme – prøver igen'); UT.tm = setTimeout(utSave, 5000); }
-    UT.saving = false; if (UT.dirty && !UT.tm) UT.tm = setTimeout(utSave, 1800);
+    UT.saving = false;
 }
-
+function utLive(id) {      // andre ændringer dukker op med det samme (og der spørges hvert 20. sekund som reserve)
+    utLiveStop();
+    try { UT.ch = sb.channel('ut-' + id).on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'tegninger', filter: 'id=eq.' + id }, () => utRemote()).subscribe(); } catch (e) { /* reserve: polling */ }
+    UT.poll = setInterval(() => { if (!document.hidden) utRemote(); }, 20000);
+}
+function utLiveStop() { clearInterval(UT.poll); UT.poll = 0; if (UT.ch) { try { sb.removeChannel(UT.ch); } catch (e) { /* ignorer */ } UT.ch = null; } }
+async function utRemote() {
+    if (!UT.cur || !UT.doc || UT.saving || UT.mergeBusy) return; UT.mergeBusy = true;
+    try {
+        const v = await sb.from('tegninger').select('version').eq('id', UT.cur.id).single(); if (v.error || !v.data || v.data.version <= UT.cur.version) return;
+        const f = await sb.from('tegninger').select('doc,version').eq('id', UT.cur.id).single(); if (f.error || !f.data) return;
+        const was = UT.dirty; utMerge(f.data.doc || {}); UT.cur.version = f.data.version; if (!was) utBaseSet(); else { UT.dirty = true; clearTimeout(UT.tm); UT.tm = setTimeout(utSave, 600); }
+        UT.undo = []; UT.redo = []; utStat(was ? 'Henter andres ændringer…' : 'Opdateret af en anden ✓'); utPanelRefresh(); utRedraw();
+    } catch (e) { /* prøver igen næste gang */ } finally { UT.mergeBusy = false; }
+}
 /* ---- tegning ---- */
 function utRedraw() { if (UT.raf || !UT.on) return; UT.raf = requestAnimationFrame(() => { UT.raf = 0; utPaint(); }); }
 function utPaint() {
@@ -18261,6 +18294,8 @@ function utPaint() {
         const sel = selSet.has(e.id);
         if (e.t === 'l') { trace(e.p); if (e.z) g.closePath(); if (sel) { g.strokeStyle = 'rgba(14,165,233,.35)'; g.lineWidth = 9; g.stroke(); } g.strokeStyle = col(e); g.lineWidth = 1.6; g.stroke(); }
         else if (e.t === 'c') { g.beginPath(); g.arc(X(e.x), Y(e.y), e.r * s, 0, 6.2832); if (sel) { g.strokeStyle = 'rgba(14,165,233,.35)'; g.lineWidth = 9; g.stroke(); } g.strokeStyle = col(e); g.lineWidth = 1.6; g.stroke(); }
+        else if (e.t === 's') { const x = X(e.x), y = Y(e.y); g.save(); g.translate(x, y); g.rotate(-(e.rot || 0)); g.strokeStyle = sel ? '#0284C7' : col(e); g.fillStyle = g.strokeStyle; utDrawSym(g, e.k, x, y, Math.max(6, e.s * s * 0.5)); g.restore(); }
+        else if (e.t === 'd') { const gm = utDimGeo(e), a = utW2S(e.a[0], e.a[1]), b = utW2S(e.b[0], e.b[1]), p1 = utW2S(gm.p1[0], gm.p1[1]), p2 = utW2S(gm.p2[0], gm.p2[1]); g.strokeStyle = sel ? '#0284C7' : col(e); g.lineWidth = 1.2; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(p1[0], p1[1]); g.moveTo(b[0], b[1]); g.lineTo(p2[0], p2[1]); g.moveTo(p1[0], p1[1]); g.lineTo(p2[0], p2[1]); g.stroke(); g.save(); g.translate((p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2); let an = -gm.ang; if (an > Math.PI / 2) an -= Math.PI; if (an < -Math.PI / 2) an += Math.PI; g.rotate(an); g.font = 'bold 12px sans-serif'; g.textAlign = 'center'; g.fillStyle = sel ? '#0284C7' : col(e); g.fillText(utFmt(gm.l, 2) + ' m', 0, -4); g.restore(); }
         else if (e.t === 't') { const sz = Math.max(8, e.s * s); g.font = 'bold ' + sz + 'px sans-serif'; g.fillStyle = sel ? '#0284C7' : col(e); g.fillText(e.tx || '', X(e.x), Y(e.y)); }
         else if (e.t === 'r') {
             const p = utPipePts(e), f = utFall(e), bad = f != null && f < utFmin(e.dn || 160) * 0.999;
@@ -18286,6 +18321,7 @@ function utPaint() {
         g.strokeStyle = '#EA580C'; g.lineWidth = 1.6; g.setLineDash([6, 4]);
         if (t.k === 'l' || t.k === 'm') { const pts = t.p.concat([m]); trace(pts); g.stroke(); const L = utLen(pts); utLabel(g, X(m[0]) + 12, Y(m[1]) - 12, utFmt(L, 2) + ' m' + (t.k === 'm' && t.p.length > 2 ? ' · ' + utFmt(utArea(pts), 1) + ' m²' : '')); }
         else if (t.k === 'c') { const r = Math.hypot(m[0] - t.x, m[1] - t.y); g.beginPath(); g.arc(X(t.x), Y(t.y), r * s, 0, 6.2832); g.stroke(); utLabel(g, X(m[0]) + 12, Y(m[1]) - 12, 'r = ' + utFmt(r, 2) + ' m'); }
+        else if (t.k === 'd') { const pp = t.p.concat([m]); trace(pp); g.stroke(); utLabel(g, X(m[0]) + 12, Y(m[1]) - 12, utFmt(Math.hypot(pp[1][0] - pp[0][0], pp[1][1] - pp[0][1]), 2) + ' m'); }
         else if (t.k === 'r') { const a = UT.wm[t.a], pts = [[a.x, a.y]].concat(t.via, [m]); trace(pts); g.stroke(); utLabel(g, X(m[0]) + 12, Y(m[1]) - 12, 'DN' + UT.dn + ' · ' + utFmt(utLen(pts), 2) + ' m'); }
         g.setLineDash([]);
     }
@@ -18294,20 +18330,32 @@ function utPaint() {
     const nice = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000]; let sc = nice[0]; for (const n of nice) if (n * s <= 160) sc = n;
     g.fillStyle = '#111'; g.fillRect(14, UT.ch - 20, sc * s, 3); g.font = '11px sans-serif'; g.fillText(sc >= 1 ? sc + ' m' : (sc * 100) + ' cm', 14, UT.ch - 26);
 }
+function utDimGeo(e) { const dx = e.b[0] - e.a[0], dy = e.b[1] - e.a[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l; return { l, nx, ny, p1: [e.a[0] + nx * e.off, e.a[1] + ny * e.off], p2: [e.b[0] + nx * e.off, e.b[1] + ny * e.off], ang: Math.atan2(dy, dx) }; }
+function utDrawSym(g, k, x, y, r) {     // r = radius i pixels; kalder tegner med g allerede flyttet til (x,y)
+    g.lineWidth = 2; g.beginPath();
+    if (k === 'nord') { g.moveTo(0, -r); g.lineTo(r * 0.55, r * 0.8); g.lineTo(0, r * 0.4); g.lineTo(-r * 0.55, r * 0.8); g.closePath(); g.stroke(); g.font = 'bold ' + Math.round(r * 0.8) + 'px sans-serif'; g.textAlign = 'center'; g.fillText('N', 0, -r * 1.15); g.textAlign = 'left'; return; }
+    if (k === 'spule') { g.arc(0, 0, r, 0, 6.2832); g.moveTo(-r * 0.7, -r * 0.7); g.lineTo(r * 0.7, r * 0.7); g.moveTo(r * 0.7, -r * 0.7); g.lineTo(-r * 0.7, r * 0.7); g.stroke(); return; }
+    if (k === 'rist') { g.rect(-r, -r * 0.7, r * 2, r * 1.4); for (let i = -2; i <= 2; i++) { g.moveTo(i * r * 0.4, -r * 0.7); g.lineTo(i * r * 0.4, r * 0.7); } g.stroke(); return; }
+    if (k === 'ventil') { g.moveTo(-r, -r * 0.6); g.lineTo(r, r * 0.6); g.lineTo(r, -r * 0.6); g.lineTo(-r, r * 0.6); g.closePath(); g.stroke(); return; }
+    if (k === 'hydrant') { g.arc(0, 0, r, 0, 6.2832); g.moveTo(0, -r); g.lineTo(0, r); g.moveTo(-r, 0); g.lineTo(r, 0); g.stroke(); return; }
+    if (k === 'pumpe') { g.arc(0, 0, r, 0, 6.2832); g.moveTo(-r * 0.5, r * 0.8); g.lineTo(0, -r); g.lineTo(r * 0.5, r * 0.8); g.stroke(); return; }
+    if (k === 'pil') { g.moveTo(-r, 0); g.lineTo(r, 0); g.moveTo(r * 0.4, -r * 0.5); g.lineTo(r, 0); g.lineTo(r * 0.4, r * 0.5); g.stroke(); return; }
+    g.moveTo(-r, r * 0.6); g.lineTo(r, -r * 0.6); g.moveTo(-r, -r * 0.6); g.lineTo(r, r * 0.6); g.stroke();
+}
 function utLabel(g, x, y, tx) { g.font = 'bold 12px sans-serif'; const w = g.measureText(tx).width + 10; g.fillStyle = 'rgba(17,24,39,.88)'; g.fillRect(x, y - 14, w, 19); g.fillStyle = '#fff'; g.fillText(tx, x + 5, y); }
 function utFit() {
     let x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300; const add = (x, y) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; };
-    for (const e of UT.doc.ents) { if (e.t === 'l') e.p.forEach(a => add(a[0], a[1])); else if (e.t === 'r') utPipePts(e).forEach(a => add(a[0], a[1])); else add(e.x, e.y); }
+    for (const e of UT.doc.ents) { if (e.t === 'l') e.p.forEach(a => add(a[0], a[1])); else if (e.t === 'r') utPipePts(e).forEach(a => add(a[0], a[1])); else if (e.t === 'd') { add(e.a[0], e.a[1]); add(e.b[0], e.b[1]); } else add(e.x, e.y); }
     const u = UT.under; if (u && u.prims) for (const q of u.prims) { add(q.b[0], q.b[1]); add(q.b[2], q.b[3]); }
     if (x0 > x1) { UT.v = { x: 0, y: 0, s: 5 }; return; }
     const w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0); UT.v = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, s: Math.min(UT.cw / w, UT.ch / h) * 0.92 };
 }
 
 /* ---- værktøjer ---- */
-const UT_TOOLS = [['v', 'Vælg', 'fa-arrow-pointer'], ['l', 'Linje', 'fa-minus'], ['c', 'Cirkel', 'fa-circle-notch'], ['t', 'Tekst', 'fa-font'], ['b', 'Brønd', 'fa-circle-dot'], ['r', 'Rør', 'fa-grip-lines'], ['m', 'Mål', 'fa-ruler']];
+const UT_TOOLS = [['v', 'Vælg', 'fa-arrow-pointer'], ['l', 'Linje', 'fa-minus'], ['c', 'Cirkel', 'fa-circle-notch'], ['t', 'Tekst', 'fa-font'], ['b', 'Brønd', 'fa-circle-dot'], ['r', 'Rør', 'fa-grip-lines'], ['d', 'Mål på tegning', 'fa-arrows-left-right'], ['s', 'Symbol', 'fa-icons'], ['m', 'Måle (kun se)', 'fa-ruler']];
 function utTool(t) { UT.tool = t; UT.tmp = null; utHint(); utToolbar(); utRedraw(); }
 function utHint() {
-    const h = { v: 'Klik for at vælge. Træk for at flytte. Træk i tomt felt for at panorere.', l: 'Klik punkter. Dobbeltklik eller Enter afslutter. Skriv en længde + Enter for præcis længde.', c: 'Klik centrum, derefter radius (eller skriv radius + Enter).', t: 'Klik hvor teksten skal stå.', b: 'Klik for at sætte brønd' + (UT.nextNo ? ' (næste nr. ' + UT.nextNo + ')' : '') + '. På et underlæg-nummer tages nummeret automatisk.', r: 'Klik brønd for at starte. Klik tomt sted = ny brønd. Skift+klik = knæk. Esc stopper.', m: 'Klik punkter. Enter afslutter og viser længde/areal.' }[UT.tool];
+    const h = { v: 'Klik for at vælge. Træk for at flytte. Træk i tomt felt for at panorere.', l: 'Klik punkter. Dobbeltklik eller Enter afslutter. Skriv en længde + Enter for præcis længde.', c: 'Klik centrum, derefter radius (eller skriv radius + Enter).', t: 'Klik hvor teksten skal stå.', b: 'Klik for at sætte brønd' + (UT.nextNo ? ' (næste nr. ' + UT.nextNo + ')' : '') + '. På et underlæg-nummer tages nummeret automatisk.', r: 'Klik brønd for at starte. Klik tomt sted = ny brønd. Skift+klik = knæk. Esc stopper.', m: 'Klik punkter. Enter afslutter og viser længde/areal.', d: 'Klik første og andet punkt, derefter hvor målelinjen skal ligge.', s: 'Vælg symbol nedenfor og klik hvor det skal stå.' }[UT.tool];
     UT.msg = h; const e = $('ut-hint'); if (e) e.textContent = h;
 }
 function utAddEnt(e) { e.id = utId(); UT.doc.ents.push(e); utIndex(); return e; }
@@ -18353,6 +18401,10 @@ function utClick(x, y) {
         const ex = utWellAt(x, y); if (ex) { UT.sel = [ex.id]; return utChanged(); }
         utPush(); const w = utNewWell(x, y); UT.sel = [w.id]; utChanged();
     } else if (tool === 'r') utPipeClick(x, y, UT.shift);
+    else if (tool === 'd') {
+        if (!UT.tmp) UT.tmp = { k: 'd', p: [[x, y]] }; else if (UT.tmp.p.length === 1) UT.tmp.p.push([x, y]);
+        else { const a = UT.tmp.p[0], b = UT.tmp.p[1], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, off = ((x - a[0]) * -dy + (y - a[1]) * dx) / l; utPush(); utAddEnt({ t: 'd', a, b, off, ly: 'Mål' }); UT.tmp = null; utChanged(); }
+    } else if (tool === 's') { utPush(); const e = utAddEnt({ t: 's', x, y, k: UT.sym, s: Math.max(0.5, 28 / UT.v.s), rot: 0, ly: 'Symboler' }); UT.sel = [e.id]; utChanged(); }
 }
 function utPipeClick(x, y, bend) {
     let w = utWellAt(x, y);
@@ -18415,7 +18467,7 @@ function utMoveSel(dx, dy) {
     const sel = new Set(UT.sel);
     for (const e of UT.doc.ents) {
         if (!sel.has(e.id)) continue;
-        if (e.t === 'l') e.p = e.p.map(a => [a[0] + dx, a[1] + dy]); else if (e.t === 'r') { e.via = (e.via || []).map(a => [a[0] + dx, a[1] + dy]); } else { e.x += dx; e.y += dy; }
+        if (e.t === 'd') { e.a = [e.a[0] + dx, e.a[1] + dy]; e.b = [e.b[0] + dx, e.b[1] + dy]; } else if (e.t === 'l') e.p = e.p.map(a => [a[0] + dx, a[1] + dy]); else if (e.t === 'r') { e.via = (e.via || []).map(a => [a[0] + dx, a[1] + dy]); } else { e.x += dx; e.y += dy; }
     }
 }
 
@@ -18442,29 +18494,39 @@ function utListRender() {
       ${UT.list.map(t => `<div class="flex gap-2"><button type="button" data-act="ut-open" data-id="${t.id}" class="flex-1 text-left rounded-2xl bg-gray-900 border border-gray-800 p-4 active:scale-[.99]"><p class="font-black">${esc(t.name)}</p><p class="text-xs text-gray-400">Sidst ændret ${new Date(t.updated_at).toLocaleString('da-DK')}</p></button><button type="button" data-act="ut-del" data-id="${t.id}" class="w-12 rounded-2xl bg-gray-900 border border-gray-800 text-red-400" title="Slet"><i class="fa-solid fa-trash"></i></button></div>`).join('') || '<p class="text-center text-gray-500 py-8 text-sm">Ingen tegninger på denne sag endnu.</p>'}
     </div></div>`;
 }
-async function utCreate(name, doc, under, crs) {
-    const r = await sb.from('tegninger').insert({ company_id: mapCompanyId(), project_id: mapProjectId(), name, doc, under: under || null, crs: crs || null }).select('id,name,doc,under,crs,version').single();
+async function utCreate(name, doc, under, crs, id) {
+    const r = await sb.from('tegninger').insert({ ...(id ? { id } : {}), company_id: mapCompanyId(), project_id: mapProjectId(), name, doc, under: under || null, crs: crs || null }).select('id,name,doc,under,crs,version').single();
     if (r.error) throw r.error; return r.data;
 }
 async function utNew() { const n = 'Tegning ' + (UT.list.length + 1); try { const d = await utCreate(n, utNewDoc()); UT.list.unshift(d); utEdit(d); } catch (e) { console.error(e); toast('Tegningen kunne ikke oprettes.'); } }
+const utGz = async str => await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
+const utGunzip = async blob => await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text();
 async function utImport(file) {
     const el = $('ut-ov'); const prog = t => { if (el) el.innerHTML = '<div class="m-auto text-center text-gray-300"><i class="fa-solid fa-spinner fa-spin text-2xl mb-3"></i><p class="text-sm">' + esc(t) + '</p></div>'; };
     try {
         prog('Læser tegningen…'); const st = await mapDwgPrepare(file, prog);
-        const prims = utCompact(st.prims), under = { prims, bb: st.bb }, js = JSON.stringify(under);
-        if (js.length > 14e6) throw new Error('Tegningen er for stor (' + Math.round(js.length / 1e6) + ' MB). Skær den til i CAD og prøv igen.');
-        prog('Gemmer tegningen…'); const name = file.name.replace(/\.[^.]+$/, '').slice(0, 70) || 'Importeret';
-        const d = await utCreate(name, utNewDoc(), under, st.crs); UT.list.unshift(d); utEdit(d);
+        const prims = utCompact(st.prims), under = { prims, bb: st.bb }; prog('Pakker tegningen…');
+        const js = JSON.stringify(under); if (js.length > 160e6) throw new Error('Tegningen er for stor (' + Math.round(js.length / 1e6) + ' MB). Skær den til i CAD og prøv igen.');
+        const gz = await utGz(js); if (gz.size > 29e6) throw new Error('Tegningen er for stor, selv pakket (' + Math.round(gz.size / 1e6) + ' MB). Skær den til i CAD og prøv igen.');
+        const id = (crypto.randomUUID ? crypto.randomUUID() : null), path = mapCompanyId() + '/' + mapProjectId() + '/' + id + '.json.gz';
+        prog('Gemmer tegningen (' + Math.max(1, Math.round(gz.size / 1e6)) + ' MB)…'); const up = await sb.storage.from('unitegn').upload(path, gz, { contentType: 'application/gzip' }); if (up.error) throw up.error;
+        const name = file.name.replace(/\.[^.]+$/, '').slice(0, 70) || 'Importeret';
+        const d = await utCreate(name, utNewDoc(), { f: path, n: prims.length }, st.crs, id); UT.list.unshift(d); utEdit({ ...d, under });
     } catch (e) { console.error(e); toast(e && e.message ? e.message : 'Tegningen kunne ikke importeres.'); utListRender(); }
 }
 async function utOpenId(id) {
     const el = $('ut-ov'); el.innerHTML = '<div class="m-auto text-gray-400"><i class="fa-solid fa-spinner fa-spin text-2xl"></i></div>';
-    try { const r = await sb.from('tegninger').select('id,name,doc,under,crs,version').eq('id', id).single(); if (r.error) throw r.error; utEdit(r.data); }
+    try {
+        const r = await sb.from('tegninger').select('id,name,doc,under,crs,version').eq('id', id).single(); if (r.error) throw r.error; const row = r.data;
+        if (row.under && row.under.f) { el.innerHTML = '<div class="m-auto text-center text-gray-300"><i class="fa-solid fa-spinner fa-spin text-2xl mb-3"></i><p class="text-sm">Henter underlæg…</p></div>'; const dl = await sb.storage.from('unitegn').download(row.under.f); if (dl.error) throw dl.error; row.under = JSON.parse(await utGunzip(dl.data)); }
+        utEdit(row);
+    }
     catch (e) { console.error(e); toast('Tegningen kunne ikke åbnes.'); utListRender(); }
 }
 function utEdit(row) {
     UT.cur = { id: row.id, name: row.name, version: row.version, crs: row.crs };
-    UT.doc = row.doc && row.doc.ents ? row.doc : utNewDoc(); UT.doc.hu = UT.doc.hu || {}; UT.under = utPrepUnder(row.under); utIndex();
+    UT.doc = row.doc && row.doc.ents ? row.doc : utNewDoc(); UT.doc.hu = UT.doc.hu || {}; UT_LY.forEach(l => { if (!UT.doc.layers.some(x => x.n === l.n)) UT.doc.layers.push({ n: l.n, c: l.c, on: true, lk: false }); }); UT.under = utPrepUnder(row.under); utIndex();
+    utBaseSet(); utLive(row.id);
     UT.sel = []; UT.undo = []; UT.redo = []; UT.tmp = null; UT.tool = 'v'; UT.dirty = false; UT.panel = 'egn'; UT.stat = 'Gemt ✓';
     const ws = UT.doc.ents.filter(e => e.t === 'w' && /^\d+$/.test(e.no || '')); UT.nextNo = ws.length ? String(Math.max(...ws.map(w => +w.no)) + 1) : '';
     const el = $('ut-ov');
@@ -18492,7 +18554,7 @@ function utSize() { const w = $('ut-wrap'), cv = $('ut-cv'); if (!w || !cv) retu
 function utToolbar() {
     const tb = $('ut-tb'); if (!tb) return;
     tb.innerHTML = UT_TOOLS.map(t => `<button type="button" data-act="ut-tool" data-t="${t[0]}" class="shrink-0 px-3 h-11 rounded-xl text-sm font-bold flex items-center gap-2 ${UT.tool === t[0] ? 'bg-sky-500 text-white' : 'bg-gray-800 text-gray-200'}"><i class="fa-solid ${t[2]}"></i>${t[1]}</button>`).join('') +
-        `<span class="w-px bg-gray-700 mx-1 shrink-0"></span><button type="button" data-act="ut-snap" class="shrink-0 px-3 h-11 rounded-xl text-sm font-bold ${UT.snapOn ? 'bg-emerald-600' : 'bg-gray-800 text-gray-400'}"><i class="fa-solid fa-magnet mr-1"></i>Snap</button><button type="button" data-act="ut-ortho" class="shrink-0 px-3 h-11 rounded-xl text-sm font-bold ${UT.ortho ? 'bg-emerald-600' : 'bg-gray-800 text-gray-400'}"><i class="fa-solid fa-border-all mr-1"></i>Lige</button>`;
+        `<span class="w-px bg-gray-700 mx-1 shrink-0"></span><button type="button" data-act="ut-snap" class="shrink-0 px-3 h-11 rounded-xl text-sm font-bold ${UT.snapOn ? 'bg-emerald-600' : 'bg-gray-800 text-gray-400'}"><i class="fa-solid fa-magnet mr-1"></i>Snap</button><button type="button" data-act="ut-ortho" class="shrink-0 px-3 h-11 rounded-xl text-sm font-bold ${UT.ortho ? 'bg-emerald-600' : 'bg-gray-800 text-gray-400'}"><i class="fa-solid fa-border-all mr-1"></i>Lige</button>` + (UT.tool === 's' ? '<span class="w-px bg-gray-700 mx-1 shrink-0"></span>' + UT_SYM.map(x => `<button type="button" data-act="ut-sym" data-k="${x[0]}" class="shrink-0 px-3 h-11 rounded-xl text-xs font-bold ${UT.sym === x[0] ? 'bg-emerald-600' : 'bg-gray-800 text-gray-300'}">${x[1]}</button>`).join('') : '');
 }
 function utPanelRefresh() {
     const p = $('ut-panel'); if (!p || !UT.doc) return;
@@ -18514,8 +18576,11 @@ function utPanelEgn() {
           ${a && typeof a.bk === 'number' ? `<div class="mt-3 flex gap-2 items-end"><label class="flex-1"><span class="text-[11px] text-gray-400">Sæt fald (‰) – beregner bundkote i ${b ? esc(b.no || 'brønd 2') : 'brønd 2'}</span><input id="ut-fall" type="number" step="any" value="${mn}" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-2.5 py-2"></label><button type="button" data-act="ut-setfall" class="rounded-xl bg-sky-500 font-black px-3 py-2.5">Sæt</button></div>` : ''}
           <button type="button" data-act="ut-flip" class="w-full mt-3 rounded-xl bg-gray-800 font-bold py-2.5 text-sm"><i class="fa-solid fa-right-left mr-1"></i>Vend retning</button>`;
     } else if (e.t === 't') h = `<p class="font-black mb-2">Tekst</p>${utFld('Tekst', 'tx', e.tx)}${utFld('Højde (m)', 's', Math.round(e.s * 100) / 100, 'number')}`;
+    else if (e.t === 's') h = `<p class="font-black mb-2">Symbol</p><label class="block mb-2"><span class="text-[11px] text-gray-400">Type</span><select data-ut-f="1" data-k="k" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-2.5 py-2">${UT_SYM.map(x => `<option value="${x[0]}" ${x[0] === e.k ? 'selected' : ''}>${x[1]}</option>`).join('')}</select></label>${utFld('Størrelse (m)', 's', Math.round(e.s * 100) / 100, 'number')}${utFld('Drejning (grader)', 'rot', Math.round((e.rot || 0) * 180 / Math.PI), 'number')}`;
+    else if (e.t === 'd') h = `<p class="font-black mb-2">Mål</p><p class="text-sm">${utFmt(utDimGeo(e).l, 2)} m</p>`;
     else if (e.t === 'c') h = `<p class="font-black mb-2">Cirkel</p>${utFld('Radius (m)', 'r', Math.round(e.r * 1000) / 1000, 'number')}`;
     else h = `<p class="font-black mb-2">${e.z ? 'Lukket figur' : 'Linje'}</p><p class="text-sm">Længde: <b>${utFmt(utLen(e.p) + (e.z ? Math.hypot(e.p[0][0] - e.p[e.p.length - 1][0], e.p[0][1] - e.p[e.p.length - 1][1]) : 0), 2)} m</b></p>${e.z ? `<p class="text-sm">Areal: <b>${utFmt(utArea(e.p), 1)} m²</b></p>` : ''}`;
+    if (UT.tool === 's' && !sel.length) h += '';
     return h + (e.t !== 'r' && e.t !== 'w' ? utLySel([e]) : '') + `<button type="button" data-act="ut-del-sel" class="w-full mt-3 rounded-xl bg-red-600/90 font-black py-2.5">Slet</button>`;
 }
 const utLySel = sel => `<label class="block mt-2"><span class="text-[11px] text-gray-400">Lag</span><select data-ut-f="1" data-k="ly" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-2.5 py-2">${UT.doc.layers.map(l => `<option ${l.n === sel[0].ly ? 'selected' : ''}>${esc(l.n)}</option>`).join('')}</select></label>`;
@@ -18549,6 +18614,7 @@ function utPanelSmart() {
       <button type="button" data-act="ut-find-wells" class="w-full rounded-xl bg-sky-500 font-black py-3 mb-2"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Find brønde i underlæg</button>
       <button type="button" data-act="ut-find-pipes" class="w-full rounded-xl bg-sky-600 font-black py-3 mb-2"><i class="fa-solid fa-diagram-project mr-1"></i>Find rør mellem brønde</button>
       <p class="text-[11px] text-gray-500 mb-4">Kør først brønde, derefter rør. Alt kan fortrydes med Ctrl+Z.</p>
+      <button type="button" data-act="ut-prof" class="w-full rounded-xl bg-emerald-600 font-black py-3 mb-4"><i class="fa-solid fa-chart-line mr-1"></i>Længdeprofil af markeret strækning</button>
       <p class="font-black mb-2">Eksport</p>
       <button type="button" data-act="ut-dxf" data-u="0" class="w-full rounded-xl bg-gray-800 font-bold py-2.5 text-sm mb-2">DXF – kun mit arbejde</button>
       <button type="button" data-act="ut-dxf" data-u="1" class="w-full rounded-xl bg-gray-800 font-bold py-2.5 text-sm">DXF – inkl. underlæg</button>
@@ -18558,7 +18624,7 @@ function utPanelSmart() {
 /* ---- handlinger ---- */
 function utSetField(k, val) {
     const sel = UT.sel.map(id => UT.doc.ents.find(e => e.id === id)).filter(Boolean); if (!sel.length) return;
-    utPush(); const num = ['dia', 'kt', 'bk', 'dn', 's', 'r'].includes(k);
+    utPush(); const num = ['dia', 'kt', 'bk', 'dn', 's', 'r', 'rot'].includes(k); if (k === 'rot') { sel.forEach(e => { const n = parseFloat(String(val).replace(',', '.')); if (isFinite(n)) e.rot = n * Math.PI / 180; }); return utChanged(); }
     for (const e of sel) {
         if (k === 'ly') { e.ly = val; continue; }
         if (num) { const n = parseFloat(String(val).replace(',', '.')); if (val === '' && (k === 'kt' || k === 'bk')) e[k] = null; else if (isFinite(n) && n > 0 || ((k === 'kt' || k === 'bk') && isFinite(n))) e[k] = n; }
@@ -18584,11 +18650,23 @@ function utFindWells() {
     utIndex(); if (!n) { UT.undo.pop(); return toast('Fandt ingen brønde (cirkler mellem 0,5 og 4 m i diameter).'); }
     utChanged(); toast(n + ' brønde fundet og oprettet. Tjek numrene.');
 }
+function utTextGrid() {
+    const G = {}, cell = 5, u = UT.under; if (!u) return { at: () => [] };
+    for (const q of u.prims) if (q.k === 't' && /(\bDN\b|Ø|ø|PVC|\bPP\b|\bPE\b|beton|støbejern|\d{2,3}\s*(mm|pvc|pp|pe))/i.test(q.tx || '')) { const k = Math.floor(q.x / cell) + '_' + Math.floor(q.y / cell); (G[k] = G[k] || []).push(q); }
+    return { at: (x, y, r) => { const o = [], c0 = Math.floor((x - r) / cell), c1 = Math.floor((x + r) / cell), d0 = Math.floor((y - r) / cell), d1 = Math.floor((y + r) / cell); for (let i = c0; i <= c1; i++) for (let j = d0; j <= d1; j++) for (const q of G[i + '_' + j] || []) { const d = Math.hypot(q.x - x, q.y - y); if (d <= r) o.push([d, q]); } return o.sort((a, b) => a[0] - b[0]).map(z => z[1]); } };
+}
+function utAttr(tg, pts, layer) {      // dimension og materiale ud fra tekst tæt på røret og lagnavn
+    let dn = 0, mat = ''; const L = utLen(pts), samp = [0.25, 0.5, 0.75].map(f => { let acc = 0; for (let i = 1; i < pts.length; i++) { const sl = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (acc + sl >= L * f) { const t = (L * f - acc) / (sl || 1); return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t]; } acc += sl; } return pts[0]; });
+    const mm = t => { const x = /(pvc|\bpp\b|\bpe\b|beton|støbejern)/i.exec(t); if (!x) return ''; const v = x[1].toLowerCase(); return v === 'pvc' ? 'PVC' : v === 'pp' ? 'PP' : v === 'pe' ? 'PE' : v === 'beton' ? 'Beton' : 'Støbejern'; };
+    const texts = [layer || ''].concat(...samp.map(q => tg.at(q[0], q[1], 3).map(t => t.tx)));
+    for (const t of texts) { const x = /(?:DN|Ø|ø)\s*(\d{2,4})|(\d{2,4})\s*(?:mm|pvc|pp|pe|beton)/i.exec(t || ''); if (x && !dn) { const v = +(x[1] || x[2]); if (v >= 50 && v <= 1500) dn = v; } if (!mat) mat = mm(t || ''); }
+    return { dn, mat };
+}
 function utFindPipes() {
     const u = UT.under, W = Object.values(UT.wm); if (!u) return toast('Der er intet underlæg at søge i.'); if (!W.length) return toast('Find brønde først.');
     const cell = 3, G = {}, key = (i, j) => i + '_' + j; W.forEach(w => { const k = key(Math.floor(w.x / cell), Math.floor(w.y / cell)); (G[k] = G[k] || []).push(w); });
     const near = (x, y) => { let b = null, bd = 1.2; const ci = Math.floor(x / cell), cj = Math.floor(y / cell); for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) for (const w of G[key(i, j)] || []) { const d = Math.hypot(w.x - x, w.y - y); if (d < bd) { bd = d; b = w; } } return b; };
-    const have = new Set(UT.doc.ents.filter(e => e.t === 'r').map(e => e.a + '|' + e.b)); let n = 0; utPush();
+    const have = new Set(UT.doc.ents.filter(e => e.t === 'r').map(e => e.a + '|' + e.b)); let n = 0, nd = 0; utPush(); const tg = utTextGrid();
     for (const q of u.prims) {
         if (q.k !== 'l' || q.z || q.p.length < 2 || UT.doc.hu[q.ly || '0']) continue;
         let last = null, via = [], len = 0; const dnm = /(\d{2,3})/.exec(q.ly || ''); const dn = dnm && +dnm[1] >= 50 && +dnm[1] <= 1200 ? +dnm[1] : 160;
@@ -18596,12 +18674,12 @@ function utFindPipes() {
             const pt = q.p[i], w = near(pt[0], pt[1]);
             if (i > 0 && last) len += Math.hypot(pt[0] - q.p[i - 1][0], pt[1] - q.p[i - 1][1]);
             if (i > 0 && !last) { /* start uden brønd */ }
-            if (w) { if (last && last.id !== w.id && len > 0.5) { const k = last.id + '|' + w.id, k2 = w.id + '|' + last.id; if (!have.has(k) && !have.has(k2)) { have.add(k); UT.doc.ents.push({ id: utId(), t: 'r', a: last.id, b: w.id, via: via.slice(), dn, mat: '', ly: 'Rør' }); n++; } } last = w; via = []; len = 0; }
+            if (w) { if (last && last.id !== w.id && len > 0.5) { const k = last.id + '|' + w.id, k2 = w.id + '|' + last.id; if (!have.has(k) && !have.has(k2)) { have.add(k); const pp = [[last.x, last.y]].concat(via, [[w.x, w.y]]), at = utAttr(tg, pp, q.ly); if (at.dn) nd++; UT.doc.ents.push({ id: utId(), t: 'r', a: last.id, b: w.id, via: via.slice(), dn: at.dn || dn, mat: at.mat || '', ly: 'Rør' }); n++; } } last = w; via = []; len = 0; }
             else if (last) { via.push([pt[0], pt[1]]); }
         }
     }
     utIndex(); if (!n) { UT.undo.pop(); return toast('Fandt ingen rør, der ender i to brønde.'); }
-    utChanged(); toast(n + ' rør oprettet mellem brønde. Tjek dimensioner.');
+    utChanged(); toast(n + ' rør oprettet. Dimension fundet for ' + nd + ' – tjek resten.');
 }
 function utDxf(withUnder) {
     const o = []; const w = (c, v) => { o.push(String(c)); o.push(String(v)); };
@@ -18617,6 +18695,8 @@ function utDxf(withUnder) {
     for (const e of UT.doc.ents) {
         if (e.t === 'l') poly(e.p, e.ly, e.z); else if (e.t === 'c') circle(e.x, e.y, e.r, e.ly); else if (e.t === 't') text(e.x, e.y, e.s, e.tx, e.ly);
         else if (e.t === 'w') { circle(e.x, e.y, (e.dia || 1000) / 2000, 'Brønde'); if (e.no) text(e.x + (e.dia || 1000) / 2000 + 0.2, e.y + 0.2, 0.6, e.no, 'Brønde'); }
+        else if (e.t === 'd') { const gm = utDimGeo(e); line(e.a, gm.p1, 'Mål'); line(e.b, gm.p2, 'Mål'); line(gm.p1, gm.p2, 'Mål'); text((gm.p1[0] + gm.p2[0]) / 2, (gm.p1[1] + gm.p2[1]) / 2 + 0.2, 0.5, utFmt(gm.l, 2) + ' m', 'Mål', gm.ang); }
+        else if (e.t === 's') { circle(e.x, e.y, e.s / 2, 'Symboler'); text(e.x + e.s * 0.6, e.y, e.s * 0.4, (UT_SYM.find(x => x[0] === e.k) || ['', ''])[1], 'Symboler'); }
         else if (e.t === 'r') { const p = utPipePts(e); poly(p, 'Rør_DN' + (e.dn || '')); const L = utLen(p), fl = utFall(e); const mid = p[Math.floor(p.length / 2)]; text(mid[0], mid[1] + 0.3, 0.5, 'DN' + (e.dn || '') + ' ' + (e.mat || '') + ' L=' + utFmt(L, 1) + 'm' + (fl != null ? ' ' + utFmt(fl, 1) + 'promille' : ''), 'Rør_tekst'); }
     }
     if (withUnder && UT.under) for (const q of UT.under.prims) { const l = 'U_' + (q.ly || '0'); if (q.k === 'l') poly(q.p, l, q.z); else if (q.k === 't') text(q.x, q.y, q.s, q.tx, l, q.r); }
@@ -18645,12 +18725,14 @@ function utCmd(str) {
     toast('Kender ikke "' + s + '". Prøv: linje, cirkel, tekst, brønd 85609, rør 200, find 85609, zoom.');
 }
 function utClose() {
-    if (UT.dirty) utSave(); clearTimeout(UT.tm); if (UT.ro) { UT.ro.disconnect(); UT.ro = null; }
+    if (UT.dirty) utSave(); clearTimeout(UT.tm); utLiveStop(); if (UT.ro) { UT.ro.disconnect(); UT.ro = null; }
     const el = $('ut-ov'); if (el) el.remove(); UT.on = false; UT.cur = null; UT.doc = null; UT.under = null;
 }
 async function utDelete(id) {
     const t = UT.list.find(x => x.id === id); if (!t || !confirm('Slet tegningen "' + t.name + '" for altid?')) return;
+    let pth = null; try { const u = await sb.from('tegninger').select('under->f').eq('id', id).single(); pth = u.data && (u.data.f || null); } catch (e) { /* ignorer */ }
     const r = await sb.from('tegninger').delete().eq('id', id); if (r.error) return toast('Tegningen kunne ikke slettes.');
+    if (pth) sb.storage.from('unitegn').remove([pth]).then(() => {});
     UT.list = UT.list.filter(x => x.id !== id); utListRender();
 }
 document.addEventListener('keydown', ev => {
@@ -18678,12 +18760,14 @@ document.addEventListener('change', ev => {
 function utAct(a, d) {
     switch (a) {
         case 'ut-open-mod': return utOpen();
+        case 'ut-ord-mat': return utOrdOpen();
         case 'ut-close': return utClose();
-        case 'ut-back': if (UT.dirty) utSave(); UT.cur = null; UT.doc = null; if (UT.ro) { UT.ro.disconnect(); UT.ro = null; } return utOpen();
+        case 'ut-back': if (UT.dirty) utSave(); utLiveStop(); UT.cur = null; UT.doc = null; if (UT.ro) { UT.ro.disconnect(); UT.ro = null; } return utOpen();
         case 'ut-new': return utNew();
         case 'ut-open': return utOpenId(d.id);
         case 'ut-del': return utDelete(d.id);
         case 'ut-tool': return utTool(d.t);
+        case 'ut-sym': UT.sym = d.k; return utToolbar();
         case 'ut-snap': UT.snapOn = !UT.snapOn; return utToolbar();
         case 'ut-ortho': UT.ortho = !UT.ortho; return utToolbar();
         case 'ut-undo': return utUndo();
@@ -18710,7 +18794,7 @@ function utAct(a, d) {
 
 /* ---- bestillingsliste (mængder) ---- */
 const UT_RING = [2, 1, 0.75, 0.5];       // højder i meter – samme mål til ringe og konus
-const utBst = () => { const b = UT.doc.bst = UT.doc.bst || {}; if (b.spild == null) b.spild = 5; if (!b.rod) b.rod = 3; if (!b.konus) b.konus = 0.75; if (b.bund == null) b.bund = true; if (b.defd == null) b.defd = 2; return b; };
+const utBst = () => { const b = UT.doc.bst = UT.doc.bst || {}; if (b.spild == null) b.spild = 5; if (!b.rod) b.rod = 3; if (!b.konus) b.konus = 0.75; if (b.bund == null) b.bund = true; if (!b.bundh) b.bundh = 1; if (b.defd == null) b.defd = 2; return b; };
 const utHm = h => utFmt(h, 2) + ' m';
 function utRings(h) {      // billigste kombination af ringe, der mindst når højden h (enheder á 25 cm)
     const U = Math.ceil(h / 0.25 - 1e-6); if (U <= 0) return {};
@@ -18729,8 +18813,8 @@ function utScope() {
 function utWellParts(w, b) {
     const D = (typeof w.kt === 'number' && typeof w.bk === 'number') ? w.kt - w.bk : null, d = D != null ? D : b.defd, dia = w.dia || 1000, o = { w, d, miss: D == null, dia, items: [] };
     if (dia <= 500) { o.items.push({ k: 'vej', t: 'NSF vejbrønd Ø' + dia + ' PVC', q: 1 }, { k: 'rist', t: 'Rist/dæksel til Ø' + dia + ' brønd', q: 1 }); return o; }
-    const lab = 'Ø' + dia, ring = utRings(d - b.konus), nr = Object.values(ring).reduce((a, c) => a + c, 0);
-    if (b.bund) o.items.push({ k: 'bund' + dia, t: 'Bund ' + lab + ' beton', q: 1 });
+    const lab = 'Ø' + dia, ring = utRings(d - b.konus - (b.bund ? b.bundh : 0)), nr = Object.values(ring).reduce((a, c) => a + c, 0);
+    if (b.bund) o.items.push({ k: 'bund' + dia, t: 'Bund ' + lab + ' beton, ' + utHm(b.bundh), q: 1 });
     Object.keys(ring).map(Number).sort((a, c) => c - a).forEach(h => o.items.push({ k: 'ring' + dia + '_' + h, t: 'Ring ' + lab + ' beton, ' + utHm(h), q: ring[h] }));
     o.items.push({ k: 'konus' + dia + '_' + b.konus, t: 'Konus ' + lab + ' beton, ' + utHm(b.konus), q: 1 });
     o.items.push({ k: 'pak' + dia, t: 'Gummipakning ' + lab, q: nr + 1 });          // 1 pr. lag (ringe + konus)
@@ -18762,7 +18846,7 @@ function utBomText(bom, title) {
 function utPanelBest() {
     const b = utBst(), bom = utBom(), n = bom.sc;
     let g = '', h = `<p class="font-black mb-1">Bestillingsliste</p><p class="text-[11px] text-gray-400 mb-3">${n.whole ? 'Hele tegningen' : 'Markeret strækning'}: ${n.pipes.length} rør · ${n.wells.length} brønde${n.whole ? '. Marker en strækning for kun at få dens materialer.' : ''}</p>`;
-    h += `<div class="grid grid-cols-2 gap-2 mb-3">${[['spild', 'Spild %', b.spild], ['rod', 'Rørlængde m', b.rod], ['defd', 'Antaget dybde m', b.defd]].map(f => `<label><span class="text-[10px] text-gray-400">${f[1]}</span><input data-ut-b="${f[0]}" type="number" step="any" value="${f[2]}" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-2 py-1.5"></label>`).join('')}
+    h += `<div class="grid grid-cols-2 gap-2 mb-3">${[['spild', 'Spild %', b.spild], ['rod', 'Rørlængde m', b.rod], ['defd', 'Antaget dybde m', b.defd], ['bundh', 'Bundhøjde m', b.bundh]].map(f => `<label><span class="text-[10px] text-gray-400">${f[1]}</span><input data-ut-b="${f[0]}" type="number" step="any" value="${f[2]}" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-2 py-1.5"></label>`).join('')}
       <label><span class="text-[10px] text-gray-400">Konushøjde</span><select data-ut-b="konus" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-2 py-1.5">${UT_RING.slice().reverse().map(x => `<option value="${x}" ${x === b.konus ? 'selected' : ''}>${utHm(x)}</option>`).join('')}</select></label>
       <label class="col-span-2 flex items-center gap-2 text-xs"><input data-ut-b="bund" type="checkbox" ${b.bund ? 'checked' : ''}> Betonbrønde har separat bund</label></div>`;
     h += bom.lines.map(l => (l.g !== g ? (g = l.g, `<p class="font-black text-sky-300 mt-3 mb-1 text-xs">${esc(g)}</p>`) : '') + `<div class="flex gap-2 py-1 border-b border-gray-800"><b class="w-14 shrink-0 text-right">${l.q} <span class="text-[10px] font-normal text-gray-400">${l.u}</span></b><div class="min-w-0"><p>${esc(l.t)}</p>${l.n ? `<p class="text-[10px] text-gray-500">${esc(l.n)}</p>` : ''}</div></div>`).join('') || '<p class="text-xs text-gray-500">Ingen rør eller brønde endnu.</p>';
@@ -18821,6 +18905,9 @@ function utBomAct(a, d) {
         case 'ut-chk': return utChk(d.k);
         case 'ut-ord-copy': { const o = ORD.cur; if (!o) return; const t = utBomText({ lines: o.lines.filter(l => l.v === 'b') }, 'Bestilling – ' + o.name); if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast('Bestilling kopieret.')).catch(() => toast(t)); else toast(t); return; }
         case 'ut-ord-del': { const o = ORD.cur; if (!o || !confirm('Slet bestillingen "' + o.name + '" for altid?')) return; sb.from('bestillinger').delete().eq('id', o.id).then(r => { if (r.error) return toast('Kunne ikke slettes.'); ORD.list = ORD.list.filter(x => x.id !== o.id); ORD.cur = null; utOrdRender(); }); return; }
+        case 'ut-prof': return utProfile();
+        case 'ut-prof-close': { const e = $('ut-prof'); if (e) e.remove(); return; }
+        case 'ut-prof-png': { const cv = $('ut-prof-cv'); if (cv) cv.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'laengdeprofil.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }); return; }
         case 'ut-selpath': { const w = UT.sel.map(id => UT.wm[id]).filter(Boolean); if (w.length === 2) utSelPath(w[0].id, w[1].id); return; }
     }
 }
@@ -18829,6 +18916,53 @@ document.addEventListener('change', ev => {
     if (k === 'bund') b.bund = t.checked; else { const n = parseFloat(String(t.value).replace(',', '.')); if (isFinite(n) && n >= 0) b[k] = n; }
     utChanged();
 });
+
+/* ---- længdeprofil ---- */
+function utChain() {
+    let pipes = UT.sel.map(id => UT.doc.ents.find(e => e.id === id)).filter(e => e && e.t === 'r');
+    if (!pipes.length) { const w = UT.sel.map(id => UT.wm[id]).filter(Boolean); if (w.length === 2) { const ids = utPath(w[0].id, w[1].id); if (ids) pipes = ids.map(id => UT.doc.ents.find(e => e.id === id)); } }
+    if (!pipes.length) return null;
+    const deg = {}; pipes.forEach(p => { deg[p.a] = (deg[p.a] || 0) + 1; deg[p.b] = (deg[p.b] || 0) + 1; });
+    const start = Object.keys(deg).find(k => deg[k] === 1) || pipes[0].a, left = pipes.slice(), seq = []; let cur = start;
+    while (left.length) { const i = left.findIndex(p => p.a === cur || p.b === cur); if (i < 0) break; const p = left.splice(i, 1)[0]; const fw = p.a === cur; seq.push({ p, fw }); cur = fw ? p.b : p.a; }
+    return seq.length ? { seq, start, skipped: left.length } : null;
+}
+function utProfile() {
+    const ch = utChain(); if (!ch) return toast('Marker en strækning først: klik på rørene, eller vælg to brønde.');
+    const pts = []; let x = 0; const first = UT.wm[ch.start]; pts.push({ w: first, x: 0 });
+    const segs = ch.seq.map(sq => { const len = utLen(utPipePts(sq.p)), a = pts[pts.length - 1].w, b = UT.wm[sq.fw ? sq.p.b : sq.p.a]; x += len; pts.push({ w: b, x }); return { p: sq.p, len, x0: x - len, x1: x, a, b, f: a && b && typeof a.bk === 'number' && typeof b.bk === 'number' && len > 0.01 ? (a.bk - b.bk) / len * 1000 : null }; });
+    PROF.d = { pts, segs, total: x, skipped: ch.skipped, ex: PROF.d ? PROF.d.ex : 10 };
+    let el = $('ut-prof'); if (!el) { el = document.createElement('div'); el.id = 'ut-prof'; el.className = 'fixed inset-0 z-[90] bg-gray-950 text-white flex flex-col'; document.body.appendChild(el); }
+    utProfRender();
+}
+const PROF = { d: null };
+function utProfRender() {
+    const el = $('ut-prof'), D = PROF.d; if (!el || !D) return;
+    el.innerHTML = `<div class="flex items-center gap-2 p-3 border-b border-gray-800"><button type="button" data-act="ut-prof-close" class="w-11 h-11 rounded-xl bg-gray-800"><i class="fa-solid fa-arrow-left"></i></button><h2 class="font-black flex-1">Længdeprofil · ${utFmt(D.total, 1)} m</h2><button type="button" data-act="ut-prof-png" class="w-11 h-11 rounded-xl bg-gray-800" title="Hent som billede"><i class="fa-solid fa-image"></i></button></div>
+      <div class="flex-1 overflow-auto bg-white"><canvas id="ut-prof-cv" style="display:block"></canvas></div>
+      <div class="max-h-[36%] overflow-auto border-t border-gray-800 p-3 text-xs"><table class="w-full"><tr class="text-gray-400 text-left"><th>Brønd</th><th>Afst. (m)</th><th>Terræn</th><th>Bund</th><th>Dybde</th><th>Rør til næste</th></tr>${D.pts.map((q, i) => { const sg = D.segs[i], w = q.w || {}; return `<tr class="border-t border-gray-800"><td class="py-1 font-bold">${esc(w.no || '?')}</td><td>${utFmt(q.x, 1)}</td><td>${typeof w.kt === 'number' ? utFmt(w.kt, 2) : '–'}</td><td>${typeof w.bk === 'number' ? utFmt(w.bk, 2) : '–'}</td><td>${typeof w.kt === 'number' && typeof w.bk === 'number' ? utFmt(w.kt - w.bk, 2) : '–'}</td><td>${sg ? `DN${sg.p.dn || '?'} ${esc(sg.p.mat || '')} · ${utFmt(sg.len, 1)} m · ` + (sg.f == null ? '–' : `<b class="${sg.f < utFmin(sg.p.dn || 160) ? 'text-red-400' : 'text-emerald-400'}">${utFmt(sg.f, 1)} ‰</b>`) : ''}</td></tr>`; }).join('')}</table>${D.skipped ? '<p class="text-amber-300 mt-2">Markeringen forgrener sig – kun den længste sammenhængende strækning vises.</p>' : ''}</div>`;
+    utProfDraw();
+}
+function utProfDraw() {
+    const cv = $('ut-prof-cv'), D = PROF.d; if (!cv || !D) return; const g = cv.getContext('2d');
+    const W = Math.max(900, Math.round(D.total * 14) + 160), H = 460, L = 70, T = 50, B = 60, R = 50; cv.width = W; cv.height = H; cv.style.width = W + 'px';
+    const ks = []; D.pts.forEach(q => { if (q.w) { if (typeof q.w.kt === 'number') ks.push(q.w.kt); if (typeof q.w.bk === 'number') ks.push(q.w.bk); } });
+    g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+    if (!ks.length) { g.fillStyle = '#374151'; g.font = 'bold 16px sans-serif'; g.fillText('Skriv terrænkote og bundkote i brøndene for at få profilet.', 30, 60); return; }
+    const kmin = Math.min(...ks) - 0.5, kmax = Math.max(...ks) + 0.5, sx = (W - L - R) / Math.max(1, D.total), ky = Math.min((H - T - B) / (kmax - kmin), (H - T - B) / ((kmax - kmin)));
+    const X = m => L + m * sx, Y = k => H - B - (k - kmin) * ky; void D.ex;
+    g.strokeStyle = '#E5E7EB'; g.lineWidth = 1; g.fillStyle = '#6B7280'; g.font = '11px sans-serif';
+    const step = (kmax - kmin) > 8 ? 1 : (kmax - kmin) > 3 ? 0.5 : 0.25; for (let k = Math.ceil(kmin / step) * step; k <= kmax; k += step) { g.beginPath(); g.moveTo(L, Y(k)); g.lineTo(W - R, Y(k)); g.stroke(); g.fillText(utFmt(k, 2), 8, Y(k) + 4); }
+    g.fillText('kote (m)', 8, T - 20);
+    // terræn
+    g.strokeStyle = '#92400E'; g.lineWidth = 2; g.setLineDash([8, 5]); g.beginPath(); let st = false; D.pts.forEach(q => { if (q.w && typeof q.w.kt === 'number') { if (!st) { g.moveTo(X(q.x), Y(q.w.kt)); st = true; } else g.lineTo(X(q.x), Y(q.w.kt)); } }); g.stroke(); g.setLineDash([]);
+    // brønde
+    D.pts.forEach(q => { const w = q.w; if (!w) return; const x = X(q.x), r = Math.max(8, Math.min(22, (w.dia || 1000) / 1000 * 14)); if (typeof w.kt === 'number' && typeof w.bk === 'number') { g.fillStyle = 'rgba(14,165,233,.12)'; g.strokeStyle = '#0369A1'; g.lineWidth = 2; g.fillRect(x - r, Y(w.kt), r * 2, Y(w.bk) - Y(w.kt)); g.strokeRect(x - r, Y(w.kt), r * 2, Y(w.bk) - Y(w.kt)); }
+        g.fillStyle = '#075985'; g.font = 'bold 12px sans-serif'; g.textAlign = 'center'; g.fillText(w.no || '?', x, T - 8); g.font = '11px sans-serif'; g.fillStyle = '#374151'; g.fillText(utFmt(q.x, 1) + ' m', x, H - B + 36); if (typeof w.bk === 'number') g.fillText(utFmt(w.bk, 2), x, H - B + 20); g.textAlign = 'left'; });
+    // rør (bund-kote)
+    D.segs.forEach(sg => { if (!sg.a || !sg.b || typeof sg.a.bk !== 'number' || typeof sg.b.bk !== 'number') return; const bad = sg.f != null && sg.f < utFmin(sg.p.dn || 160); g.strokeStyle = bad ? '#DC2626' : '#B45309'; g.lineWidth = 5; g.beginPath(); g.moveTo(X(sg.x0), Y(sg.a.bk)); g.lineTo(X(sg.x1), Y(sg.b.bk)); g.stroke(); g.save(); g.translate((X(sg.x0) + X(sg.x1)) / 2, (Y(sg.a.bk) + Y(sg.b.bk)) / 2); g.fillStyle = bad ? '#DC2626' : '#7C2D12'; g.font = 'bold 12px sans-serif'; g.textAlign = 'center'; g.fillText('DN' + (sg.p.dn || '?') + ' ' + utFmt(sg.len, 1) + ' m ' + utFmt(sg.f, 1) + '‰', 0, -12); g.restore(); });
+    g.textAlign = 'left';
+}
 
 async function mapLoadDwgLib() {
     if (MP.dwg) return MP.dwg;
