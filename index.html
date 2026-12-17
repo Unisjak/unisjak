@@ -19432,7 +19432,7 @@ function utFindPipes(silent) {
             if (i > 0 && last) len += Math.hypot(pt[0] - q.p[i - 1][0], pt[1] - q.p[i - 1][1]);
             if (i > 0 && !last) { /* start uden brønd */ }
             if (w && !last && head < 0 && i > 0) { head = i; if (utFreePipe(w, q.p.slice(0, i + 1).reverse(), q.ly, tg, haveF)) { n++; nf++; } }
-            if (w) { if (last && last.id !== w.id && len > 0.5) { const k = last.id + '|' + w.id, k2 = w.id + '|' + last.id; if (!have.has(k) && !have.has(k2)) { have.add(k); const pp = [[last.x, last.y]].concat(via, [[w.x, w.y]]), at = utAttr(tg, pp, q.ly); if (at.dn) nd++; const za = q.p[li][2], zb = pt[2], zok = typeof za === 'number' && typeof zb === 'number' && za !== 0 && zb !== 0 && Math.abs(za) < 2000 && Math.abs(zb) < 2000 && Math.abs(za - zb) <= 0.5 * utLen(pp); if (zok) nz++; UT.doc.ents.push({ ...(zok ? { ia: Math.round(za * 1000) / 1000, ib: Math.round(zb * 1000) / 1000, ua: 1 } : {}), id: utId(), t: 'r', a: last.id, b: w.id, via: via.slice(), dn: at.dn || dn, mat: at.mat || '', sys: at.sys || '', ly: 'Rør', dg: at.dn || (dnm && +dnm[1] >= 50 && +dnm[1] <= 1200) ? 0 : 1 }); n++; } } last = w; li = i; via = []; len = 0; }
+            if (w) { if (last && last.id !== w.id && len > 0.5) { const k = last.id + '|' + w.id, k2 = w.id + '|' + last.id; if (!have.has(k) && !have.has(k2)) { have.add(k); const pp = [[last.x, last.y]].concat(via, [[w.x, w.y]]), at = utAttr(tg, pp, q.ly); if (at.dn) nd++; const za = q.p[li][2], zb = pt[2], zok = typeof za === 'number' && typeof zb === 'number' && za !== 0 && zb !== 0 && Math.abs(za) < 2000 && Math.abs(zb) < 2000 && Math.abs(za - zb) <= 0.5 * utLen(pp); if (zok) nz++; UT.doc.ents.push({ ...(zok ? { ia: Math.round(za * 1000) / 1000, ib: Math.round(zb * 1000) / 1000, ua: 1, zs: 1, za: Math.round(za * 1000) / 1000, zb: Math.round(zb * 1000) / 1000 } : {}), id: utId(), t: 'r', a: last.id, b: w.id, via: via.slice(), dn: at.dn || dn, mat: at.mat || '', sys: at.sys || '', ly: 'Rør', dg: at.dn || (dnm && +dnm[1] >= 50 && +dnm[1] <= 1200) ? 0 : 1 }); n++; } } last = w; li = i; via = []; len = 0; }
             else if (last) { via.push([pt[0], pt[1]]); }
         }
         if (last && li < q.p.length - 1 && utFreePipe(last, q.p.slice(li), q.ly, tg, haveF)) { n++; nf++; }
@@ -19447,14 +19447,14 @@ function utWellNear() {      // finder nærmeste brønd til et punkt (bruges til
     return (x, y, r) => { let b = null, bd = r; const c0 = Math.floor((x - r) / cell), c1 = Math.floor((x + r) / cell), d0 = Math.floor((y - r) / cell), d1 = Math.floor((y + r) / cell); for (let i = c0; i <= c1; i++) for (let j = d0; j <= d1; j++) for (const w of G[i + '_' + j] || []) { const d = Math.hypot(w.x - x, w.y - y); if (d <= bd) { bd = d; b = w; } } return b; };
 }
 function utReadPipeInverts(silent) {      // bundkote i rørets ender: tal der står langs røret tæt på enden
-    const u = UT.under; if (!u) return 0; const R = UT.doc.ents.filter(e => e.t === 'r' && (typeof e.ia !== 'number' || typeof e.ib !== 'number')); if (!R.length) return 0;
+    const u = UT.under; if (!u) return 0; const R = UT.doc.ents.filter(e => e.t === 'r' && (e.zs || typeof e.ia !== 'number' || typeof e.ib !== 'number')); if (!R.length) return 0;      // højder fra stregernes z er ofte rørets top/midte – står der en bundkote ved røret, vinder den
     const cell = 6, G = {}; for (const q of u.prims) if (q.k === 't' && utIsKote(q.tx)) { const w = Math.max(1, String(q.tx).length) * q.s * 0.55, h = q.s * 0.5, c = Math.cos(q.r || 0), sn = Math.sin(q.r || 0), cx = q.x + c * w / 2 - sn * h / 2, cy = q.y + sn * w / 2 + c * h / 2, v = parseFloat(String(q.tx).replace(',', '.')); if (!isFinite(v)) continue; const o = { x: cx, y: cy, r: q.r || 0, v }; const k = Math.floor(cx / cell) + '_' + Math.floor(cy / cell); (G[k] = G[k] || []).push(o); }
     const angD = (x, y) => { let d = Math.abs(x - y) % Math.PI; return Math.min(d, Math.PI - d); };
     let n = 0; if (!silent) utPush();
     for (const e of R) {
         const p = utPipePts(e); if (p.length < 2) continue; const used = [];
         for (const end of [0, 1]) {
-            const key = end ? 'ib' : 'ia'; if (typeof e[key] === 'number') continue;
+            const key = end ? 'ib' : 'ia'; if (typeof e[key] === 'number' && !e.zs) continue;
             const pt = end ? p[p.length - 1] : p[0], s0 = end ? p[p.length - 2] : p[1], seg = Math.atan2(pt[1] - s0[1], pt[0] - s0[0]); let best = null, bs = 1e9;
             const c0 = Math.floor((pt[0] - 8) / cell), c1 = Math.floor((pt[0] + 8) / cell), d0 = Math.floor((pt[1] - 8) / cell), d1 = Math.floor((pt[1] + 8) / cell);
             for (let a = c0; a <= c1; a++) for (let b = d0; b <= d1; b++) for (const o of G[a + '_' + b] || []) {
@@ -19463,9 +19463,17 @@ function utReadPipeInverts(silent) {      // bundkote i rørets ender: tal der s
                 const ad = angD(o.r, seg); if (ad > 0.5) continue;
                 const sc = de + dl * 2 + ad * 4; if (sc < bs && !used.includes(o)) { bs = sc; best = o; }
             }
-            if (best) { used.push(best); e[key] = Math.round(best.v * 1000) / 1000; e.ua = 1; n++; }
+            if (best) { used.push(best); e[key] = Math.round(best.v * 1000) / 1000; e.ua = 1; n++; e['t' + key] = 1; }
         }
+        if (e.zs && (e.tia || e.tib) && !(e.tia && e.tib) && typeof e.za === 'number' && typeof e.zb === 'number') { const off = e.tia ? e.ia - e.za : e.ib - e.zb; if (e.tia) e.ib = Math.round((e.zb + off) * 1000) / 1000; else e.ia = Math.round((e.za + off) * 1000) / 1000; }      // kun én ende har tekst: flyt den anden ende lige så meget
+        if (e.tia || e.tib) e.zs = 0; delete e.tia; delete e.tib;
     }
+    {      // rør hvor højden kun kommer fra stregens z: ret med den forskel, tekst og z har på andre rør med samme dimension (z er ofte toppen af røret)
+        const off = {}; for (const e of UT.doc.ents) if (e.t === 'r' && !e.zs && typeof e.za === 'number' && typeof e.ia === 'number') (off[e.dn] = off[e.dn] || []).push(e.ia - e.za);
+        const med = a => { const b = a.slice().sort((x, y) => x - y); return b[b.length >> 1]; };
+        for (const e of UT.doc.ents) if (e.t === 'r' && e.zs && typeof e.za === 'number' && off[e.dn] && off[e.dn].length >= 3) { const o = med(off[e.dn]); if (Math.abs(o) > 1) continue; e.ia = Math.round((e.za + o) * 1000) / 1000; e.ib = Math.round((e.zb + o) * 1000) / 1000; e.zs = 0; e.ua = 1; }
+    }
+    for (const w of Object.values(UT.wm)) if (w.ua) { let m = null; for (const e of UT.doc.ents) if (e.t === 'r') { if (e.a === w.id && typeof e.ia === 'number') m = m == null ? e.ia : Math.min(m, e.ia); if (e.b === w.id && typeof e.ib === 'number') m = m == null ? e.ib : Math.min(m, e.ib); } if (m != null) w.bk = m; }
     for (const e of UT.doc.ents) if (e.t === 'r') for (const [id, v] of [[e.a, e.ia], [e.b, e.ib]]) { const w = UT.wm[id]; if (w && typeof v === 'number' && (w.bk == null || v < w.bk)) { w.bk = v; w.ua = 1; } }
     utIndex(); if (silent) return n; if (!n) { UT.undo.pop(); return toast('Fandt ingen tal langs rørene.'); }
     utChanged(); toast(n + ' rørender har fået bundkote fra tal langs røret. Tjek dem.');
