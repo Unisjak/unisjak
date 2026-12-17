@@ -16790,7 +16790,7 @@ async function mapVecInit(m, T, map, el, setup) {
     const cv = document.createElement('canvas'); cv.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;z-index:399'; el.appendChild(cv);
     const V = MP.vec = Object.assign(F, { map, cv, W: m.width, tl: MP.tl, pc: mapPcMode(), hidden: new Set(), sel: null, raf: 0, last: null });
     const sched = () => { if (V.raf) return; V.raf = requestAnimationFrame(() => { V.raf = 0; if (MP.vec === V) try { vecDraw(); } catch (e) { console.error('vecDraw', e); } }); };
-    V.sched = sched; map.on('move zoom resize moveend zoomend viewreset', sched); try { vecKsLinks(V); } catch (e) { console.error('ks', e); } vecProgLoad(V, m); vecPlanLoad(V, m); sched(); try { mapPins(); } catch (e) { /* ignore */ }
+    V.sched = sched; map.on('move zoom resize moveend zoomend viewreset', sched); if (!setup) kutLoad(V).catch(() => {}); try { vecKsLinks(V); } catch (e) { console.error('ks', e); } vecProgLoad(V, m); vecPlanLoad(V, m); sched(); try { mapPins(); } catch (e) { /* ignore */ }
     const box = (id, css) => { const d = document.createElement('div'); d.id = id; d.style.cssText = css; (el.parentNode || el).appendChild(d); if (window.L && L.DomEvent) { L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); } return d; };
     const lb = box('map-lay-btn', 'position:absolute;top:10px;right:10px;z-index:1000');
     lb.innerHTML = '<div style="display:flex;gap:6px"><button type="button" id="map-diff-toggle" style="display:none;background:#fff;border:2px solid rgba(0,0,0,.25);border-radius:10px;padding:10px 14px;font:800 13px system-ui;color:#12233F"></button><button type="button" id="map-diff-only2" style="display:none;background:#fff;border:2px solid rgba(0,0,0,.25);border-radius:10px;padding:10px 14px;font:800 13px system-ui;color:#12233F">Kun ændringer</button><button type="button" id="map-lay-toggle" style="background:#fff;border:2px solid rgba(0,0,0,.25);border-radius:10px;padding:10px 14px;font:800 13px system-ui;color:#12233F">Lag</button></div>';
@@ -17114,6 +17114,10 @@ function vecLayHtml() {
     const idx = V.L.map((n, i) => i).sort((a, b) => V.cnt[b] - V.cnt[a]);
     p.innerHTML = '<div style="display:flex;gap:8px;margin-bottom:8px"><button type="button" data-vl="all" style="flex:1;padding:8px;border-radius:8px;background:#eef;font-weight:800">Alle til</button><button type="button" data-vl="none" style="flex:1;padding:8px;border-radius:8px;background:#eef;font-weight:800">Alle fra</button></div>' +
         idx.map(i => `<label style="display:flex;align-items:center;gap:8px;padding:7px 2px;border-top:1px solid #eee"><input type="checkbox" data-vli="${i}" ${V.hidden.has(i) ? '' : 'checked'} style="width:20px;height:20px"><span style="flex:1;font:700 12px system-ui;word-break:break-all">${esc(V.L[i])}</span><span style="color:#888;font-size:11px">${V.cnt[i]}</span>${V.diff && V.diff.on && V.diff.ar && V.diff.ar[V.L[i]] ? `<span style="font:800 11px system-ui;white-space:nowrap">${V.diff.ar[V.L[i]].a ? `<span style="color:#0A8F3C"> +${V.diff.ar[V.L[i]].a}</span>` : ''}${V.diff.ar[V.L[i]].r ? `<span style="color:#D00000"> −${V.diff.ar[V.L[i]].r}</span>` : ''}</span>` : ''}</label>`).join('');
+    if (V.ut && (V.ut.w.length || V.ut.r.length)) {
+        p.insertAdjacentHTML('afterbegin', `<label style="display:flex;align-items:center;gap:8px;padding:4px 0 8px;margin-bottom:8px;border-bottom:2px solid #cbd"><input type="checkbox" id="map-ut-on" ${kutOn() ? 'checked' : ''} style="width:20px;height:20px"><span style="font:800 12px system-ui">UniTegn: brønde, koter, rør og fald <span style="color:#667;font-weight:600">(${V.ut.w.length} brønde · ${V.ut.r.length} rør)</span></span></label>`);
+        const uo = p.querySelector('#map-ut-on'); if (uo) uo.onchange = () => { try { localStorage.setItem('unisjak_map_ut', uo.checked ? '1' : '0'); } catch (e) { /* ignorer */ } V.sched(); };
+    }
     const cm = mapCur(), pv = cm && cm.prev_id && (MP.arch || []).find(a => a.id === cm.prev_id);
     if (pv) {
         const D = V.diff, ok = !!(pv.tiles && pv.tiles.feat && cm.tiles && cm.tiles.feat);
@@ -17183,6 +17187,108 @@ function vecDiffZoom(V) {
     if (x0 > x1) return; const pad = Math.max(20, (x1 - x0) * 0.05);
     V.map.fitBounds([[-(y1 + pad), x0 - pad], [-(y0 - pad), x1 + pad]], { animate: true });
 }
+/* ---- Kort viser det samme som UniTegn (kun visning): brønde med nummer og koter, rør med dimension, længde og fald ----
+   Data hentes fra sagens UniTegn-tegninger. Det tegneren retter i UniTegn, ses derfor også her. */
+const KUT = { pid: null, ents: [], at: 0, busy: false };
+const kutOn = () => { try { return localStorage.getItem('unisjak_map_ut') !== '0'; } catch (e) { return true; } };
+async function kutLoad(V) {
+    const pid = mapProjectId(); if (!pid || MP.sa || KUT.busy) return; if (KUT.pid === pid && Date.now() - KUT.at < 60000) { kutBuild(V); return; }
+    KUT.busy = true;
+    try {
+        const r = await sb.from('tegninger').select('id,name,doc,crs,updated_at').eq('project_id', pid).order('updated_at', { ascending: false }); if (r.error) throw r.error;
+        KUT.pid = pid; KUT.at = Date.now(); KUT.rows = r.data || [];
+    } catch (e) { console.error('kut', e); KUT.rows = KUT.rows || []; } finally { KUT.busy = false; }
+    if (MP.vec === V) { kutBuild(V); V.sched(); }
+}
+function kutBuild(V) {      // regner UniTegn-koordinater om til kortets tegning (samme eller andet koordinatsystem)
+    const out = { w: [], r: [] }; if (!V || !V.crs || !V.k) { V.ut = out; return; }
+    const toV = (x, y) => [(x - V.ox) * V.k, V.H - (y - V.oy) * V.k];
+    for (const row of KUT.rows || []) {
+        const d = row.doc; if (!d || !Array.isArray(d.ents)) continue; const crs = row.crs && GEO.NAMES[row.crs] ? row.crs : V.crs;
+        let xf = null; if (crs !== V.crs && GEO.NAMES[V.crs]) { const zs = GEO.zoneOf(crs), zd = GEO.zoneOf(V.crs); xf = (x, y) => { const ll = GEO.fromUtm(x, y, zs), p = GEO.toUtm(ll.lat, ll.lng, zd); return [p.e, p.n]; }; }
+        const P = (x, y) => { const q = xf ? xf(x, y) : [x, y]; return toV(q[0], q[1]); };
+        const wm = {}; d.ents.forEach(e => { if (e.t === 'w') wm[e.id] = e; });
+        for (const e of d.ents) {
+            if (e.t === 'w') { const [x, y] = P(e.x, e.y); if (x < -V.W * 0.05 || x > V.W * 1.05 || y < -V.H * 0.05 || y > V.H * 1.05) continue; out.w.push({ x, y, no: e.no || '', kt: e.kt, bk: e.bk, dia: e.dia, vb: !!e.vb, doc: row.name }); }
+            else if (e.t === 'r') {
+                const a = wm[e.a], b = wm[e.b], pts = [a ? [a.x, a.y] : (e.pa || null)].concat(e.via || [], [b ? [b.x, b.y] : (e.pb || null)]).filter(Boolean); if (pts.length < 2) continue;
+                let L0 = 0; for (let i = 1; i < pts.length; i++) L0 += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+                const ia = typeof e.ia === 'number' ? e.ia : a && typeof a.bk === 'number' ? a.bk : null, ib = typeof e.ib === 'number' ? e.ib : b && typeof b.bk === 'number' ? b.bk : null;
+                const f = ia != null && ib != null && L0 > 0.01 ? (ia - ib) / L0 * 1000 : null, vp = pts.map(q => P(q[0], q[1]));
+                if (!vp.some(q => q[0] >= 0 && q[0] <= V.W && q[1] >= 0 && q[1] <= V.H)) continue;
+                out.r.push({ p: vp, dn: e.dn, mat: e.mat || '', sys: e.sys || '', L: L0, f, ia, ib, a: a && a.no, b: b && b.no });
+            }
+        }
+    }
+    const seen = new Set(), k2 = (x, y) => Math.round(x / V.k * 2) + ':' + Math.round(y / V.k * 2);      // samme brønd/rør i flere UniTegn-tegninger vises kun én gang
+    out.w = out.w.filter(w => { const k = k2(w.x, w.y); if (seen.has(k)) return false; seen.add(k); return true; });
+    out.r = out.r.filter(r => { const a = r.p[0], b = r.p[r.p.length - 1], k = 'r' + [k2(a[0], a[1]), k2(b[0], b[1])].sort().join('|'); if (seen.has(k)) return false; seen.add(k); return true; });
+    V.ut = out;
+}
+function kutDraw(g, V, X, Y, s, x0, y0, x1, y1) {
+    const U = V.ut; if (!U || !kutOn() || (!U.w.length && !U.r.length)) return null;
+    const ppm = V.k * s, occ = []; if (ppm < 1.2) return null;      // zoomet langt ud: kun tegningen
+    const fr = n => String(n == null ? '' : (Math.round(n * 100) / 100).toFixed(2)).replace('.', ',');
+    g.save(); g.lineJoin = 'round'; g.textBaseline = 'alphabetic';
+    const box = (x, y, w, h) => { for (const b of occ) if (x < b[2] && x + w > b[0] && y < b[3] && y + h > b[1]) return false; occ.push([x, y, x + w, y + h]); return true; };
+    const txt = (t, x, y, font, col) => { g.font = font; g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 3.5; g.strokeText(t, x, y); g.fillStyle = col; g.fillText(t, x, y); };
+    // rør: pil i flyderetning + dimension, længde og fald midt på
+    for (const r of U.r) {
+        let bx0 = 1e300, by0 = 1e300, bx1 = -1e300, by1 = -1e300; r.p.forEach(q => { bx0 = Math.min(bx0, q[0]); bx1 = Math.max(bx1, q[0]); by0 = Math.min(by0, q[1]); by1 = Math.max(by1, q[1]); }); if (bx1 < x0 || bx0 > x1 || by1 < y0 || by0 > y1) continue;
+        if (r.L * ppm < 40) continue;
+        let acc = 0, mi = 1, mt = 0.5; const half = r.L / 2; for (let i = 1; i < r.p.length; i++) { const sl = Math.hypot(r.p[i][0] - r.p[i - 1][0], r.p[i][1] - r.p[i - 1][1]) / V.k; if (acc + sl >= half) { mi = i; mt = (half - acc) / (sl || 1); break; } acc += sl; }
+        const A = r.p[mi - 1], B = r.p[mi], mx = X(A[0] + (B[0] - A[0]) * mt), my = Y(A[1] + (B[1] - A[1]) * mt); let an = Math.atan2(Y(B[1]) - Y(A[1]), X(B[0]) - X(A[0]));
+        const down = r.f == null || r.f >= 0; if (!down) an += Math.PI;
+        g.save(); g.translate(mx, my); g.rotate(an); g.fillStyle = '#7C2D12'; g.beginPath(); g.moveTo(7, 0); g.lineTo(-5, -5); g.lineTo(-5, 5); g.closePath(); g.fill(); g.restore();
+        if (r.L * ppm < 90) continue;
+        let ta = an + (down ? 0 : Math.PI); if (ta > Math.PI / 2) ta -= Math.PI; if (ta < -Math.PI / 2) ta += Math.PI;
+        const l1 = 'Ø' + (r.dn || '?') + (r.sys === 'Dræn' ? ' dræn' : r.mat ? ' ' + r.mat : ''), l2 = 'L=' + String(r.L.toFixed(1)).replace('.', ',') + ' m' + (r.f != null ? '   ' + String(Math.abs(r.f).toFixed(1)).replace('.', ',') + '‰' : '');
+        const w = Math.max(l1.length, l2.length) * 6.6; if (!box(mx - w / 2 - 4, my - 30, w + 8, 26)) continue;
+        g.save(); g.translate(mx, my); g.rotate(ta); g.textAlign = 'center'; txt(l1, 0, -16, '800 11px system-ui', '#7C2D12'); txt(l2, 0, -4, '700 11px system-ui', '#7C2D12'); g.restore();
+    }
+    // brønde: ring + nummer og koter
+    for (const w of U.w) {
+        if (w.x < x0 || w.x > x1 || w.y < y0 || w.y > y1) continue; const x = X(w.x), y = Y(w.y), rr = Math.max(4, (w.dia || 1000) / 2000 * ppm);
+        g.strokeStyle = w.vb ? '#0E7490' : '#0369A1'; g.lineWidth = 2.2; g.beginPath(); g.arc(x, y, rr, 0, 6.2832); g.stroke();
+        if (ppm < 3) continue;
+        const lines = [w.no || (w.vb ? 'Vejbrønd' : 'Brønd'), w.kt != null ? 'T ' + fr(w.kt) : '', w.bk != null ? 'B ' + fr(w.bk) : ''].filter(Boolean), tw = Math.max(...lines.map(t => t.length)) * 7 + 4, th = lines.length * 13;
+        let ok = false; for (const [ox, oy] of [[rr + 4, -rr - th], [rr + 4, rr + 2], [-rr - 4 - tw, -rr - th], [-rr - 4 - tw, rr + 2]]) { if (box(x + ox, y + oy, tw, th)) { g.textAlign = 'left'; lines.forEach((t, i) => txt(t, x + ox, y + oy + 11 + i * 13, (i ? '600 ' : '800 ') + '11px system-ui', i ? '#1F2937' : (w.vb ? '#0E7490' : '#075985'))); ok = true; break; } }
+        void ok;
+    }
+    g.restore(); return occ;
+}
+function kutPick(V, px, py, s) {      // tryk på en UniTegn-brønd eller -rør på kortet
+    const U = V.ut; if (!U || !kutOn()) return null; const tol = 14 / s;
+    let best = null, bd = tol;
+    for (const w of U.w) { const d = Math.hypot(w.x - px, w.y - py) - (w.dia || 1000) / 2000 * V.k; if (d < bd) { bd = d; best = ['w', w]; } }
+    if (!best) for (const r of U.r) for (let i = 1; i < r.p.length; i++) { const d = vecSegDist(px, py, r.p[i - 1][0], r.p[i - 1][1], r.p[i][0], r.p[i][1]); if (d < bd) { bd = d; best = ['r', r]; } }
+    if (!best) return null; const fr = n => n == null ? '–' : String(n.toFixed(2)).replace('.', ',');
+    const [k, o] = best;
+    const body = k === 'w' ? `<div style="font:900 16px system-ui">${o.vb ? 'Vejbrønd' : 'Brønd'} ${esc(o.no || '')}</div><div style="font:700 13px system-ui;margin-top:4px">Dæksel/terræn: ${fr(o.kt)} · Bund: ${fr(o.bk)}${o.kt != null && o.bk != null ? ' · Dybde: ' + fr(o.kt - o.bk) + ' m' : ''}</div><div style="font:600 12px system-ui;color:#667">Ø${o.dia || '?'} mm</div>`
+        : `<div style="font:900 16px system-ui">Rør Ø${o.dn || '?'} ${esc(o.sys === 'Dræn' ? 'dræn' : o.mat)}</div><div style="font:700 13px system-ui;margin-top:4px">${esc((o.a || '?') + ' → ' + (o.b || 'fri ende'))} · ${String(o.L.toFixed(1)).replace('.', ',')} m${o.f != null ? ' · fald ' + String(o.f.toFixed(1)).replace('.', ',') + ' ‰' : ''}</div><div style="font:600 12px system-ui;color:#667">Bundkote ${fr(o.ia)} → ${fr(o.ib)}</div>`;
+    return `<div style="display:flex;justify-content:space-between;gap:8px"><div>${body}<div style="font:600 11px system-ui;color:#889;margin-top:4px">Fra UniTegn</div></div><button type="button" id="map-feat-x" style="font:900 18px system-ui;background:none;border:0;padding:0 4px">✕</button></div>`;
+}
+function vecTexts(g, V, Q, X, Y, s, sz, skipUt) {      // læsbare tekster: brøndnumre og koter først, mindst 11 px, hvid kant, og aldrig oven i hinanden
+    const isNo = t => /^\d{4,6}[A-Za-z]?$/.test(t), isK = t => /^[+-]?\d{1,3}[.,]\d{2}$/.test(t);
+    const pri = o => { const t = String(o.tx || '').trim(); return isNo(t) ? 0 : isK(t) ? 1 : /^(PL|PVC|PP|PE|BT|KL|DR?|Ø|DN)\s*\d/i.test(t) ? 2 : 3; };
+    Q.sort((a, b) => pri(a) - pri(b) || b.sz - a.sz);
+    const cell = 6, occ = new Set(), MAX = 2500; let n = 0;
+    g.lineJoin = 'round'; g.textBaseline = 'alphabetic';
+    for (const o of Q) {
+        if (n >= MAX) break; const t = String(o.tx || ''), fs0 = o.sz * s, p = pri(o);
+        if (p === 3 && fs0 < 6) continue;      // øvrige småtekster først, når man zoomer ind
+        if (skipUt && p <= 2) continue;
+        const fs = Math.min(300, Math.max(11, fs0)), w = t.length * fs * 0.58, h = fs, c = Math.cos(-o.rot), sn = Math.sin(-o.rot), x = X(o.x), y = Y(o.y);
+        const cx = [0, w, w, 0].map((a, i) => x + a * c - (i > 1 ? -h : 0) * sn), cy = [0, w, w, 0].map((a, i) => y + a * sn + (i > 1 ? -h : 0) * c);
+        const bx0 = Math.min(...cx), bx1 = Math.max(...cx), by0 = Math.min(...cy), by1 = Math.max(...cy);
+        if (bx1 < 0 || by1 < 0 || bx0 > sz.x || by0 > sz.y) continue;
+        const keys = []; let hit = false;
+        for (let i = Math.floor(bx0 / cell); i <= Math.floor(bx1 / cell) && !hit; i++) for (let j = Math.floor(by0 / cell); j <= Math.floor(by1 / cell); j++) { const k = i * 100003 + j; if (occ.has(k)) { hit = true; break; } keys.push(k); }
+        if (hit) continue; keys.forEach(k => occ.add(k)); n++;
+        g.save(); g.translate(x, y); g.rotate(-o.rot); g.font = (p <= 1 ? '700 ' : '') + fs + 'px sans-serif';
+        g.strokeStyle = 'rgba(255,255,255,.92)'; g.lineWidth = Math.max(2.5, fs * 0.22); g.strokeText(t, 0, 0); g.fillStyle = V.C[o.ci]; g.fillText(t, 0, 0); g.restore();
+    }
+}
 function vecDraw() {
     const V = MP.vec; if (!V) return; const map = V.map, cv = V.cv, sz = map.getSize(), dpr = window.devicePixelRatio || 1;
     if (cv.width !== Math.round(sz.x * dpr) || cv.height !== Math.round(sz.y * dpr)) { cv.width = Math.round(sz.x * dpr); cv.height = Math.round(sz.y * dpr); cv.style.width = sz.x + 'px'; cv.style.height = sz.y + 'px'; }
@@ -17195,14 +17301,11 @@ function vecDraw() {
         g.fillStyle = '#fff'; g.fillRect(X(0), Y(0), X(V.W) - X(0), Y(V.H) - Y(0));
         g.lineJoin = 'round'; g.lineCap = 'round'; const lw0 = z < -4 ? 2.8 : z < -2 ? 2.2 : z < -1 ? 1.6 : 1.3, far = z < -1;   // langt væk: tykkere og mørkere streger
         if (far && !V.CD) V.CD = V.C.map(c => { const m = /^#?([0-9a-f]{6})$/i.exec(c || ''); if (!m) return c; const n = parseInt(m[1], 16); return 'rgb(' + [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.round((v & 255) * 0.45)).join(',') + ')'; }); g.lineWidth = lw0; let nt = 0; const occ = new Set(), pxm = 0.25 / s;
-        const dOnly = !!(V.donly && V.diff && V.diff.on); if (dOnly) g.globalAlpha = 0.1;      // kun ændringer: resten af tegningen ses svagt som baggrund
+        const TXQ = [], dOnly = !!(V.donly && V.diff && V.diff.on); if (dOnly) g.globalAlpha = 0.1;      // kun ændringer: resten af tegningen ses svagt som baggrund
         for (const o of V.items) {
             if (o.x1 < x0 || o.x0 > x1 || o.y1 < y0 || o.y0 > y1 || V.hidden.has(o.li)) continue;
             if (o.t === 0 && o.x1 - o.x0 < pxm && o.y1 - o.y0 < pxm) continue;
-            if (o.t === 1 && o.sz * s >= 3 && o.sz * s < 8) {   // tekst: vis den lidt større og undgå at tekster ligger oven i hinanden
-                const cx = Math.round(X(o.x) / 34), cy = Math.round(Y(o.y) / 12), key = cx * 100003 + cy; if (occ.has(key) || nt > 1500) continue; occ.add(key); nt++;
-                g.save(); g.translate(X(o.x), Y(o.y)); g.rotate(-o.rot); g.fillStyle = V.C[o.ci]; g.font = '8px sans-serif'; g.fillText(o.tx, 0, 0); g.restore(); continue;
-            }
+            if (o.t === 1) { const fs = o.sz * s; if (fs >= 3.5 && fs <= 300) TXQ.push(o); continue; }      // tekster tegnes til sidst, oven på stregerne og uden at overlappe
             if (o.t === 0) {
                 const dn = V.done && V.done.has(o.i), ps = V.psel && V.psel.has(o.i);
                 const pl = !dn && !ps && V.planSet && V.planSet.has(o.i);
@@ -17212,9 +17315,11 @@ function vecDraw() {
                 g.strokeStyle = ps ? '#FACC15' : dn ? '#FF5500' : pl ? '#0284C7' : (far && V.CD ? V.CD : V.C)[o.ci]; if (dn || ps || pl) g.lineWidth = Math.max(4.5, lw0 + 3); if (pl) g.setLineDash([9, 6]);
                 g.beginPath(); for (let i = 0; i < o.px.length; i++) { const a = X(o.px[i]), b = Y(o.py[i]); if (i) g.lineTo(a, b); else g.moveTo(a, b); } if (o.z) g.closePath(); g.stroke(); if (dn || ps || pl) g.lineWidth = lw0; if (pl) g.setLineDash([]);
             }
-            else if (o.t === 1) { const fs = o.sz * s; if (fs < 6 || fs > 300 || nt > 3500) continue; nt++; g.save(); g.translate(X(o.x), Y(o.y)); g.rotate(-o.rot); g.fillStyle = V.C[o.ci]; g.font = fs + 'px sans-serif'; g.fillText(o.tx, 0, 0); g.restore(); }
             else { g.fillStyle = V.C[o.ci]; g.beginPath(); g.arc(X(o.x), Y(o.y), 2.4, 0, 6.3); g.fill(); }
         }
+        const utShow = !!(V.ut && kutOn() && (V.ut.w.length || V.ut.r.length) && V.k * s >= 3);
+        vecTexts(g, V, TXQ, X, Y, s, sz, utShow);
+        if (!dOnly) kutDraw(g, V, X, Y, s, x0, y0, x1, y1);
         if (dOnly) g.globalAlpha = 1;
     }
     if (active && V.plan && V.plan.length && z >= -3) {   // planlagte strækninger: dato og fag ved strækningen
@@ -17269,6 +17374,7 @@ function vecDraw() {
 function vecSegDist(px, py, ax, ay, bx, by) { const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy; let t = l2 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(px - (ax + t * dx), py - (ay + t * dy)); }
 function vecPick(cx, cy) {
     const V = MP.vec; if (!V) return; const map = V.map, s = Math.pow(2, map.getZoom()), ll = map.containerPointToLatLng([cx, cy]), px = ll.lng, py = -ll.lat, tol = 16 / s;
+    { const h = V.k * s >= 3 ? kutPick(V, px, py, s) : null, f = $('map-feat'); if (h && f) { f.innerHTML = h; f.style.display = 'block'; const c = $('map-feat-x'); if (c) c.onclick = () => { f.style.display = 'none'; }; return; } }
     let best = null, bd = tol;
     for (const o of V.items) {
         if (V.hidden.has(o.li) && true) continue;
@@ -19404,9 +19510,18 @@ function utReadKoter(silent) {      // læser terræn- og bundkoter fra tal i un
     utIndex(); if (silent) return n; if (!n) { UT.undo.pop(); return toast('Fandt ingen koter ved brøndene.'); }
     utChanged(); toast(n + ' brønde har fået koter fra tegningen. Tjek dem.');
 }
+function utFixNos() {      // hvert nummer i tegningen hører til én brønd: står to brønde om samme nummer, får den nærmeste det, og den anden prøver næste nummer
+    const u = UT.under; if (!u) return; const W = UT.doc.ents.filter(e => e.t === 'w'); if (!W.length) return;
+    const T = u.prims.filter(q => q.k === 't' && /^\d{3,7}$/.test(String(q.tx || '').trim())), cell = 5, G = {}; T.forEach(q => { const k = Math.floor(q.x / cell) + '_' + Math.floor(q.y / cell); (G[k] = G[k] || []).push(q); });
+    const cands = w => { const o = []; const c0 = Math.floor(w.x / cell), d0 = Math.floor(w.y / cell); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of G[(c0 + i) + '_' + (d0 + j)] || []) { const d = Math.hypot(q.x - w.x, q.y - w.y); if (d < 4) o.push([d, String(q.tx).trim()]); } return o.sort((a, b) => a[0] - b[0]); };
+    const pairs = []; W.forEach(w => { const c = cands(w); c.forEach(([d, no]) => pairs.push([d, w, no])); if (!c.length) w.no = w.no || ''; });
+    pairs.sort((a, b) => a[0] - b[0]); const usedW = new Set(), usedN = new Set();
+    for (const [, w, no] of pairs) { if (usedW.has(w) || usedN.has(no)) continue; w.no = no; usedW.add(w); usedN.add(no); }
+    W.forEach(w => { if (!usedW.has(w) && pairs.some(p => p[1] === w)) w.no = ''; });
+}
 function utAuto(manual) {      // genkender brønde, rør og koter i underlægget i ét hug
     if (!UT.under) return; if (!manual) UT.doc.auto = 1; utPush();
-    const a = utFindWells(true), b = utFindPipes(true), d0 = utReadPipeInverts(true), c = utReadKoter(true);
+    const a = utFindWells(true); utFixNos(); const b = utFindPipes(true), d0 = utReadPipeInverts(true), c = utReadKoter(true);
     if (!a && !b && !c && !d0) { UT.undo.pop(); if (manual) toast('Fandt ikke noget at genkende.'); return; }
     utChanged(); toast(a + ' brønde, ' + b + ' rør og ' + (c + d0) + ' koter genkendt – tjek dem.');
 }
