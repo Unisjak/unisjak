@@ -6,6 +6,7 @@ const J = [
   ['@supabase/supabase-js/dist/umd/supabase.js', 'vendor/supabase/supabase.js'],
   ['@fortawesome/fontawesome-free/css/all.min.css', 'vendor/fontawesome/css/all.min.css'], ['@fortawesome/fontawesome-free/webfonts', 'vendor/fontawesome/webfonts'],
   ['shpjs/dist/shp.min.js', 'vendor/shpjs/shp.min.js'],
+  ['three/build/three.module.min.js', 'vendor/three/three.module.min.js'], ['delaunator/delaunator.min.js', 'vendor/delaunator/delaunator.min.js'],
   ['pdfjs-dist/build/pdf.min.js', 'vendor/pdfjs/pdf.min.js'], ['pdfjs-dist/build/pdf.worker.min.js', 'vendor/pdfjs/pdf.worker.min.js'],
 ];
 let ok = 0;

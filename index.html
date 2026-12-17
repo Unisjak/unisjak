@@ -18574,6 +18574,191 @@ function utWvXml() {      // DANDAS-knuder: Knudenavn, X/Y, bundkote, terræn-/d
     const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<!-- UniSjak: ${x(UT.cur.name || '')} · ${new Date().toISOString().slice(0, 10)} · koordinater ${x(UT.cur.crs && GEO.NAMES[UT.cur.crs] ? GEO.NAMES[UT.cur.crs] : 'ukendt')} -->\n<KnudeGroup xmlns="http://www.danva.dk/xml/schemas/dandas/20140701">\n${body}\n</KnudeGroup>\n`;
     saveBytesRaw(new TextEncoder().encode(xml), 'application/xml', utWvName() + '-Knuder.xml'); toast('DANDAS-XML hentet (' + ok.length + ' brønde).');
 }
+/* ===================== UniTegn 3D: rør, brønde, indmålinger og jordlag i 3D =====================
+   Bygges ud fra det, der allerede ligger i tegningen og i sagens målinger – ingen ekstra filer.
+   Jordlag (Råjord, Bundsand, Stabilgrus, Asfalt) bliver til flader (trianguleret mellem indmålte punkter), og skyderen skræller lagene af oppefra.
+   Biblioteker: three.js og Delaunator hentes fra /vendor (fallback: jsDelivr). Egen enkel kamerastyring, så der ikke skal bruges import-map. */
+const U3_THREE = ['vendor/three/three.module.min.js', 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js'];
+const U3_DEL = ['vendor/delaunator/delaunator.min.js', 'https://cdn.jsdelivr.net/npm/delaunator@5.0.1/delaunator.min.js'];
+const U3_SURF = ['Asfalt', 'Stabilgrus', 'Bundsand', 'Råjord'];      // oppefra og ned
+const U3 = { T: null, on: false, ex: 1, peel: 0, maxEdge: 25, hideSurf: {}, pts: true };
+async function u3Lib() {
+    if (!U3.T) { let err; for (const u of U3_THREE) { try { U3.T = await import(new URL(u, location.href).href); break; } catch (e) { err = e; } } if (!U3.T) throw err || new Error('three'); }
+    if (typeof window.Delaunator !== 'function') {
+        for (const u of U3_DEL) { try { await new Promise((ok, no) => { const s = document.createElement('script'); s.src = new URL(u, location.href).href; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); if (typeof window.Delaunator === 'function') break; } catch (e) { /* næste */ } }
+    }
+    return U3.T;
+}
+function u3Data() {      // samler alt med højde: rør, brønde, målinger. Returnerer også midtpunkt (store koordinater giver unøjagtig 3D)
+    const W = UT.doc.ents.filter(e => e.t === 'w' && utVisible(e)), R = UT.doc.ents.filter(e => e.t === 'r' && utVisible(e));
+    const P = (UTM.pid === mapProjectId() ? UTM.pts : []).filter(p => p.z != null && isFinite(p.z));
+    const xs = [], ys = [], zs = [];
+    W.forEach(w => { xs.push(w.x); ys.push(w.y); [w.kt, w.bk].forEach(z => { if (typeof z === 'number') zs.push(z); }); });
+    R.forEach(r => utPipePts(r).forEach(a => { xs.push(a[0]); ys.push(a[1]); }));
+    P.forEach(p => { xs.push(p.x); ys.push(p.y); zs.push(p.z); });
+    if (!xs.length) return null;
+    const mid = a => { const s = a.slice().sort((p, q) => p - q); return s[s.length >> 1]; };
+    return { W, R, P, ox: mid(xs), oy: mid(ys), oz: zs.length ? Math.min(...zs) : 0, zMid: zs.length ? mid(zs) : 0 };
+}
+function u3Open() {
+    if (!UT.cur) return;
+    const ov = document.createElement('div'); ov.id = 'u3-ov'; ov.className = 'fixed inset-0 z-[80] flex flex-col bg-gray-950 text-white';
+    ov.innerHTML = `<div class="flex items-center gap-2 px-3 py-2 bg-gray-900 border-b border-gray-800">
+        <button type="button" data-act="u3-close" class="h-10 px-3 rounded-xl bg-gray-800 font-bold"><i class="fa-solid fa-arrow-left mr-1"></i>Tegning</button>
+        <p class="flex-1 font-black truncate">3D · ${esc(UT.cur.name || '')}</p>
+        <button type="button" data-act="u3-home" class="w-10 h-10 rounded-xl bg-gray-800" title="Vis alt"><i class="fa-solid fa-expand"></i></button>
+        <button type="button" data-act="u3-side" class="w-10 h-10 rounded-xl bg-gray-800" title="Lag"><i class="fa-solid fa-layer-group"></i></button></div>
+      <div class="flex flex-1 min-h-0"><div id="u3-wrap" class="relative flex-1 min-w-0"><canvas id="u3-cv" class="absolute inset-0 w-full h-full touch-none"></canvas>
+        <p id="u3-msg" class="absolute inset-0 flex items-center justify-center text-sm text-gray-300"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Bygger 3D…</p>
+        <div id="u3-info" class="hidden absolute left-3 top-3 max-w-xs rounded-xl bg-gray-900/90 border border-gray-700 px-3 py-2 text-xs"></div>
+        <p class="absolute left-3 bottom-3 text-[11px] text-gray-400 bg-gray-900/70 rounded px-2 py-1">Træk: drej · Højreklik/Shift + træk eller to fingre: flyt · Hjul/knib: zoom · Tryk: vis punkt</p></div>
+        <div id="u3-side" class="w-72 shrink-0 bg-gray-900 border-l border-gray-800 overflow-y-auto p-3 text-sm ${window.innerWidth < 700 ? 'hidden' : ''}"></div></div>`;
+    document.body.appendChild(ov); U3.on = true; U3.sel = null; u3Side();
+    u3Build().catch(e => { console.error(e); const m = $('u3-msg'); if (m) m.innerHTML = '3D kunne ikke startes i denne browser.'; });
+}
+function u3Close() {
+    U3.on = false; if (U3.raf) cancelAnimationFrame(U3.raf); U3.raf = 0;
+    try { if (U3.ro) U3.ro.disconnect(); } catch (e) { /* ignorer */ }
+    try { if (U3.r) { U3.r.dispose(); U3.r.forceContextLoss && U3.r.forceContextLoss(); } } catch (e) { /* ignorer */ }
+    U3.r = null; U3.scene = null; const ov = $('u3-ov'); if (ov) ov.remove();
+}
+function u3Side() {
+    const el = $('u3-side'); if (!el) return;
+    const D = U3.d, have = {}; if (D) D.P.forEach(p => { have[p.ly] = (have[p.ly] || 0) + 1; });
+    const surfs = U3_SURF.filter(n => (have[n] || 0) >= 3);
+    const peelTxt = !surfs.length ? '' : U3.peel === 0 ? 'Alle lag vises' : 'Skjult: ' + surfs.slice(0, U3.peel).join(', ');
+    el.innerHTML = `<p class="font-black mb-2">Jordlag</p>${surfs.length ? `<input type="range" min="0" max="${surfs.length}" step="1" value="${Math.min(U3.peel, surfs.length)}" data-u3="peel" class="w-full"><p class="text-[11px] text-gray-400 mb-2">Skræl lag af oppefra · ${esc(peelTxt)}</p>
+        ${surfs.map((n, i) => `<label class="flex items-center gap-2 mb-1.5 ${i < U3.peel ? 'opacity-40' : ''}"><input type="checkbox" data-u3="surf" data-n="${esc(n)}" ${U3.hideSurf[n] ? '' : 'checked'}><span class="w-3.5 h-3.5 rounded-sm" style="background:${utmCol(n)}"></span><span class="flex-1">${esc(n)}</span><span class="text-xs text-gray-500">${have[n]}</span></label>`).join('')}`
+        : '<p class="text-xs text-gray-400 mb-2">Ingen jordlag endnu. Når landmålerens filer med råjord, bundsand, stabilgrus og asfalt er indlæst under Målinger, bliver de til flader her.</p>'}
+      <p class="font-black mt-4 mb-1">Overhøjning: ${U3.ex}×</p><input type="range" min="1" max="10" step="1" value="${U3.ex}" data-u3="ex" class="w-full"><p class="text-[11px] text-gray-400">Gør højdeforskelle tydeligere. Rørene beholder deres rigtige tykkelse.</p>
+      <label class="flex items-center gap-2 mt-4"><input type="checkbox" data-u3="pts" ${U3.pts ? 'checked' : ''}><span>Vis indmålte punkter</span></label>
+      <p class="font-black mt-4 mb-1">Indhold</p><p class="text-xs text-gray-400">${D ? `${D.R.length} rør · ${D.W.length} brønde · ${D.P.length.toLocaleString('da-DK')} målinger med kote` : ''}</p>
+      ${D && D.miss ? `<p class="text-[11px] text-orange-300 mt-2">${D.miss} rør mangler koter og er tegnet i gennemsnitshøjde (grå).</p>` : ''}`;
+}
+async function u3Build() {
+    const T = await u3Lib(); if (!U3.on) return;
+    const D = U3.d = u3Data(), msg = $('u3-msg');
+    if (!D) { if (msg) msg.textContent = 'Der er intet med højde at vise endnu – tegn rør og brønde med koter, eller indlæs målinger.'; return; }
+    const cv = $('u3-cv'), wrap = $('u3-wrap');
+    const r = U3.r = new T.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    const scene = U3.scene = new T.Scene(); scene.background = new T.Color(utDark() ? 0x0b0f19 : 0xe5e7eb);
+    scene.add(new T.HemisphereLight(0xffffff, 0x666666, 1.6)); const sun = new T.DirectionalLight(0xffffff, 1.4); sun.position.set(300, 800, 200); scene.add(sun);
+    const cam = U3.cam = new T.PerspectiveCamera(45, 1, 0.2, 200000);
+    U3.grp = new T.Group(); scene.add(U3.grp); u3Fill(); u3Side();
+    const size = () => { const w = wrap.clientWidth || 800, h = wrap.clientHeight || 600; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); U3.dirty = true; };
+    size(); if (window.ResizeObserver) { U3.ro = new ResizeObserver(size); U3.ro.observe(wrap); }
+    u3Home(); u3Input(cv); if (msg) msg.remove();
+    const loop = () => { if (!U3.on) return; U3.raf = requestAnimationFrame(loop); if (U3.dirty) { U3.dirty = false; u3Cam(); r.render(scene, cam); } };
+    U3.dirty = true; loop();
+}
+function u3Fill() {      // (gen)bygger alle figurer – kaldes også når overhøjning eller lag ændres
+    const T = U3.T, D = U3.d, G = U3.grp; if (!T || !D || !G) return;
+    while (G.children.length) { const o = G.children.pop(); o.geometry && o.geometry.dispose(); o.material && o.material.dispose(); }
+    const ex = U3.ex, X = x => x - D.ox, Y = z => (z - D.oz) * ex, Z = y => -(y - D.oy), pick = [];
+    const mat = (c, o) => new T.MeshLambertMaterial(Object.assign({ color: new T.Color(c) }, o || {}));
+    const cyl = (a, b, rad, m, tag) => {      // rør-/brøndstykke mellem to 3D-punkter
+        const va = new T.Vector3(...a), vb = new T.Vector3(...b), L0 = va.distanceTo(vb); if (L0 < 1e-4) return;
+        const g = new T.CylinderGeometry(rad, rad, L0, 14, 1), mesh = new T.Mesh(g, m);
+        mesh.position.copy(va).add(vb).multiplyScalar(0.5); mesh.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), vb.clone().sub(va).normalize());
+        mesh.userData = tag; G.add(mesh); pick.push(mesh);
+    };
+    // brønde: fra bund til dæksel
+    D.W.forEach(w => {
+        const top = typeof w.kt === 'number' ? w.kt : typeof w.bk === 'number' ? w.bk + 2 : D.zMid, bot = typeof w.bk === 'number' ? w.bk : top - 2;
+        const lc = (utLayer(w.ly) || {}).c || '#0369A1';
+        cyl([X(w.x), Y(bot), Z(w.y)], [X(w.x), Y(top), Z(w.y)], Math.max(0.2, (w.dia || 1000) / 2000), mat(lc, { transparent: true, opacity: 0.85 }), { k: 'w', t: 'Brønd ' + (w.no || ''), s: `Bund ${utFmt(w.bk, 3)} · Dæksel ${utFmt(w.kt, 3)} · Ø${w.dia || '?'}` });
+    });
+    // rør: bundkote i hver ende, lineært imellem, midt i røret = bund + radius
+    let miss = 0;
+    D.R.forEach(r => {
+        const pts = utPipePts(r), a = UT.wm[r.a], b = UT.wm[r.b];
+        const ia = typeof r.ia === 'number' ? r.ia : a && typeof a.bk === 'number' ? a.bk : null, ib = typeof r.ib === 'number' ? r.ib : b && typeof b.bk === 'number' ? b.bk : null;
+        const rad = Math.max(0.05, (r.dn || 160) / 2000), ok = ia != null && ib != null; if (!ok) miss++;
+        const z0 = ia != null ? ia : ib != null ? ib : D.zMid - 1.5, z1 = ib != null ? ib : z0, Ltot = utLen(pts) || 1; let acc = 0;
+        const m = mat(ok ? ((utLayer(r.ly) || {}).c || '#B45309') : '#9CA3AF'), f = utFall(r);
+        for (let i = 1; i < pts.length; i++) {
+            const p = pts[i - 1], q = pts[i], s = Math.hypot(q[0] - p[0], q[1] - p[1]), zA = z0 + (z1 - z0) * acc / Ltot, zB = z0 + (z1 - z0) * (acc + s) / Ltot; acc += s;
+            cyl([X(p[0]), Y(zA) + rad, Z(p[1])], [X(q[0]), Y(zB) + rad, Z(q[1])], rad, m, { k: 'r', t: 'Rør Ø' + (r.dn || '?') + ' ' + (r.mat || ''), s: `${utFmt(Ltot, 1)} m · bund ${utFmt(ia, 3)} → ${utFmt(ib, 3)}${f != null ? ' · fald ' + utFmt(f, 1) + ' ‰' : ''}` });
+        }
+    });
+    D.miss = miss;
+    // jordlag som flader
+    const surfs = U3_SURF.filter(n => D.P.filter(p => p.ly === n).length >= 3);
+    surfs.forEach((n, i) => {
+        if (i < U3.peel || U3.hideSurf[n] || typeof window.Delaunator !== 'function') return;
+        const P = D.P.filter(p => p.ly === n), co = new Float64Array(P.length * 2); P.forEach((p, k) => { co[2 * k] = p.x; co[2 * k + 1] = p.y; });
+        let tri; try { tri = new window.Delaunator(co).triangles; } catch (e) { return; }
+        const pos = new Float32Array(P.length * 3); P.forEach((p, k) => { pos[3 * k] = X(p.x); pos[3 * k + 1] = Y(p.z); pos[3 * k + 2] = Z(p.y); });
+        const idx = [], me = U3.maxEdge, d2 = (a, b) => Math.hypot(P[a].x - P[b].x, P[a].y - P[b].y);
+        for (let t = 0; t < tri.length; t += 3) { const a = tri[t], b = tri[t + 1], c = tri[t + 2]; if (d2(a, b) <= me && d2(b, c) <= me && d2(c, a) <= me) idx.push(a, c, b); }
+        if (!idx.length) return;
+        const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+        const mesh = new T.Mesh(g, mat(utmCol(n), { side: T.DoubleSide, transparent: true, opacity: 0.72, depthWrite: false }));
+        mesh.userData = { k: 's', t: n, s: P.length + ' indmålte punkter' }; mesh.renderOrder = 1; G.add(mesh);
+    });
+    // indmålte punkter
+    if (U3.pts && D.P.length) {
+        const off = new Set(surfs.filter((n, i) => i < U3.peel || U3.hideSurf[n]));      // skrællede lag: deres punkter forsvinder også
+        const vis = D.P.filter(p => !utmHidden(p.ly) && !off.has(p.ly)), pos = new Float32Array(vis.length * 3), col = new Float32Array(vis.length * 3), c = new T.Color();
+        vis.forEach((p, k) => { pos[3 * k] = X(p.x); pos[3 * k + 1] = Y(p.z); pos[3 * k + 2] = Z(p.y); c.set(utmCol(p.ly)); col[3 * k] = c.r; col[3 * k + 1] = c.g; col[3 * k + 2] = c.b; });
+        const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3));
+        const pts = new T.Points(g, new T.PointsMaterial({ size: 6, sizeAttenuation: false, vertexColors: true })); pts.userData = { k: 'p', list: vis }; G.add(pts); pick.push(pts);
+    }
+    U3.pick = pick; U3.dirty = true;
+}
+function u3Home() {      // kamera skråt oppefra over det hele
+    const G = U3.grp, T = U3.T; if (!G || !T) return; const bb = new T.Box3().setFromObject(G); if (bb.isEmpty()) return;
+    const c = bb.getCenter(new T.Vector3()), s = bb.getSize(new T.Vector3());
+    U3.tg = c; U3.rad = Math.max(20, Math.max(s.x, s.z) * 0.9, s.y * 2); U3.th = -0.6; U3.ph = 0.95; U3.dirty = true;
+}
+function u3Cam() {
+    const T = U3.T, c = U3.cam, t = U3.tg; if (!c || !t) return; U3.ph = Math.max(0.05, Math.min(Math.PI / 2 - 0.02, U3.ph));
+    c.position.set(t.x + U3.rad * Math.cos(U3.ph) * Math.sin(U3.th), t.y + U3.rad * Math.sin(U3.ph), t.z + U3.rad * Math.cos(U3.ph) * Math.cos(U3.th)); c.lookAt(t);
+    c.near = Math.max(0.05, U3.rad / 2000); c.far = U3.rad * 50 + 5000; c.updateProjectionMatrix(); void T;
+}
+function u3Pan(dx, dy) {      // flyt målet vandret i skærmens retning
+    const T = U3.T, s = U3.rad / 600, right = new T.Vector3(Math.cos(U3.th), 0, -Math.sin(U3.th)), fwd = new T.Vector3(-Math.sin(U3.th), 0, -Math.cos(U3.th));
+    U3.tg.add(right.multiplyScalar(-dx * s)).add(fwd.multiplyScalar(dy * s)); U3.dirty = true;
+}
+function u3Input(cv) {
+    const ptr = {}; let drag = null, pinch = null;
+    cv.addEventListener('contextmenu', e => e.preventDefault());
+    cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptr[e.pointerId] = { x: e.clientX, y: e.clientY }; drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey, moved: false }; });
+    cv.addEventListener('pointermove', e => {
+        if (!ptr[e.pointerId]) return; ptr[e.pointerId] = { x: e.clientX, y: e.clientY }; const ids = Object.keys(ptr);
+        if (ids.length >= 2) { const A = ptr[ids[0]], B = ptr[ids[1]], d = Math.hypot(A.x - B.x, A.y - B.y), cx = (A.x + B.x) / 2, cy = (A.y + B.y) / 2; if (pinch) { U3.rad = Math.max(2, Math.min(100000, U3.rad * pinch.d / d)); u3Pan(cx - pinch.cx, cy - pinch.cy); } pinch = { d, cx, cy }; if (drag) drag.moved = true; return; }
+        if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true; drag.x = e.clientX; drag.y = e.clientY;
+        if (drag.pan) u3Pan(dx, dy); else { U3.th -= dx * 0.006; U3.ph += dy * 0.006; U3.dirty = true; }
+    });
+    const up = e => { const d = drag; delete ptr[e.pointerId]; if (Object.keys(ptr).length < 2) pinch = null; if (!Object.keys(ptr).length) { drag = null; if (d && !d.moved && e.type === 'pointerup') u3Pick(e); } };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    cv.addEventListener('wheel', e => { e.preventDefault(); U3.rad = Math.max(2, Math.min(100000, U3.rad * (e.deltaY > 0 ? 1.15 : 0.87))); U3.dirty = true; }, { passive: false });
+}
+function u3Pick(e) {
+    const T = U3.T, cv = $('u3-cv'), info = $('u3-info'); if (!T || !cv || !U3.pick) return;
+    const rc = cv.getBoundingClientRect(), ray = new T.Raycaster(); ray.params.Points.threshold = Math.max(0.3, U3.rad / 300);
+    ray.setFromCamera(new T.Vector2((e.clientX - rc.left) / rc.width * 2 - 1, -(e.clientY - rc.top) / rc.height * 2 + 1), U3.cam);
+    const h = ray.intersectObjects(U3.pick, false)[0]; if (!h) { if (info) info.classList.add('hidden'); return; }
+    const u = h.object.userData; let t = u.t, s = u.s;
+    if (u.k === 'p') { const p = u.list[h.index]; t = p.n; s = p.ly + ' · kote ' + utFmt(p.z, 3); }
+    if (info) { info.innerHTML = `<p class="font-black">${esc(t || '')}</p><p class="text-gray-300">${esc(s || '')}</p>`; info.classList.remove('hidden'); }
+}
+function u3Act(a) {
+    switch (a) {
+        case 'ut-3d': u3Open(); return true;
+        case 'u3-close': u3Close(); return true;
+        case 'u3-home': u3Home(); return true;
+        case 'u3-side': { const s = $('u3-side'); if (s) s.classList.toggle('hidden'); return true; }
+    }
+    return false;
+}
+document.addEventListener('input', ev => {
+    const t = ev.target; if (!t || !t.dataset || !t.dataset.u3 || !U3.on) return;
+    const k = t.dataset.u3;
+    if (k === 'ex') U3.ex = +t.value || 1; else if (k === 'peel') U3.peel = +t.value || 0; else if (k === 'pts') U3.pts = t.checked; else if (k === 'surf') { if (t.checked) delete U3.hideSurf[t.dataset.n]; else U3.hideSurf[t.dataset.n] = true; }
+    u3Fill(); if (k !== 'ex') u3Side(); else { const p = t.parentNode && t.previousElementSibling; if (p) p.textContent = 'Overhøjning: ' + U3.ex + '×'; }
+});
+document.addEventListener('keydown', ev => { if (U3.on && ev.key === 'Escape') { ev.stopPropagation(); u3Close(); } }, true);
 /* ---- visning: lys/mørk tegning, drejning med kompas og genveje som i CAD ---- */
 const utLs = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } return v; };
 const utDark = () => utLs('ut-theme') === 'dark';
@@ -18899,6 +19084,7 @@ function utEdit(row) {
       <div class="min-w-0 flex-1"><input data-ut-name="1" value="${esc(UT.cur.name)}" class="w-full bg-transparent font-black text-sm outline-none truncate"><p id="ut-stat" class="text-[11px] text-gray-400">${esc(UT.stat)}</p></div>
       <button type="button" data-act="ut-undo" class="w-10 h-10 rounded-xl bg-gray-800" title="Fortryd (Ctrl+Z)"><i class="fa-solid fa-rotate-left"></i></button>
       <button type="button" data-act="ut-redo" class="w-10 h-10 rounded-xl bg-gray-800" title="Gentag (Ctrl+Y)"><i class="fa-solid fa-rotate-right"></i></button>
+      <button type="button" data-act="ut-3d" class="h-10 px-3 rounded-xl bg-sky-600 font-black text-sm" title="Vis projektet i 3D">3D</button>
       <button type="button" data-act="ut-theme" class="w-10 h-10 rounded-xl bg-gray-800" title="Lys / mørk tegning"><i class="fa-solid ${utDark() ? 'fa-sun' : 'fa-moon'}"></i></button>
       <button type="button" data-act="ut-keys" class="w-10 h-10 rounded-xl bg-gray-800" title="Genveje (?)"><i class="fa-solid fa-keyboard"></i></button>
       <button type="button" data-act="ut-fit" class="w-10 h-10 rounded-xl bg-gray-800" title="Vis alt"><i class="fa-solid fa-expand"></i></button>
@@ -19486,6 +19672,7 @@ document.addEventListener('drop', ev => {
 function utAct(a, d) {
     if (a.startsWith('ut-m-') && utmAct(a, d)) return;
     if (utViewAct(a, d)) return;
+    if (u3Act(a)) return;
     switch (a) {
         case 'ut-open-mod': return utOpen();
         case 'ut-ord-mat': return utOrdOpen();
