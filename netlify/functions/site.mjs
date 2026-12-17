@@ -55,7 +55,7 @@ export default async (req) => {
   const host = (req.headers.get('x-forwarded-host') || req.headers.get('host') || '').toLowerCase().split(':')[0];
   let sub = null, domain = null, action = parts[1] || '';
   if (parts[0]) sub = parts[0].toLowerCase();
-  else { const m = host.match(/^([a-z0-9-]+)\.unisjak\.dk$/); if (m && m[1] !== 'www') sub = m[1]; else if (!/(^|\.)unisjak\.dk$|netlify\.app$|localhost/.test(host)) domain = host.replace(/^www\./, ''); }
+  else { const m = host.match(/^([a-z0-9-]+)\.unisjak\.dk$/); if (m && m[1] !== 'www') sub = m[1]; else if (!/(^|\.)unisjak\.dk$|netlify\.app$|workers\.dev$|localhost/.test(host)) domain = host.replace(/^www\./, ''); }
   if (sub && !SUB.test(sub)) return notFound();
 
   // --- kontaktformular ---

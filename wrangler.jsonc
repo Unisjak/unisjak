@@ -1,0 +1,29 @@
+// UniSjak på Cloudflare Workers. Udrulles automatisk af Cloudflare (Workers Builds) ved push til GitHub.
+// Hemmelige nøgler lægges i Cloudflare under Worker > Indstillinger > Variabler (som "Secret"), aldrig her.
+{
+  "name": "unisjak",
+  "main": "cloudflare/worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none",
+    "run_worker_first": ["/.netlify/*", "/kalender/*", "/s/*"]
+  },
+  "triggers": {
+    "crons": ["* * * * *", "0 13-16 * * MON-FRI", "15 1 * * *", "30 2 * * *", "0 * * * *"]
+  },
+  "observability": { "enabled": true },
+  "vars": {
+    "SUPABASE_URL": "https://klxmtnjxmpnppdqdoxdd.supabase.co",
+    "SUPABASE_ANON_KEY": "sb_publishable_mlaHFHNNWOVstDlQTx3PMg_di6XJesf",
+    "VAPID_PUBLIC_KEY": "BFe7JZAp-uHs8zXxy5itMVYDmJEnWc-OKpPNWvbOnwjEGVbfht6zXfDs2SVOHRx8L1srQA5qQf0MfqMrCqpmu6g",
+    "RESEND_FROM_EMAIL": "UniSjak <noreply@unisjak.dk>",
+    "OPENAI_TRANSCRIBE_MODEL": "whisper-1",
+    "CRON_ENABLED": "0"
+  }
+}

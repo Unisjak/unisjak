@@ -1,0 +1,14 @@
+.git
+.gitignore
+.assetsignore
+node_modules
+netlify
+netlify.toml
+cloudflare
+wrangler.jsonc
+package.json
+package-lock.json
+tests
+migrations
+scripts
+docs
