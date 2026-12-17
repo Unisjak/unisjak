@@ -19325,16 +19325,42 @@ function utReadPipeInverts(silent) {      // bundkote i rørets ender: tal der s
     utIndex(); if (silent) return n; if (!n) { UT.undo.pop(); return toast('Fandt ingen tal langs rørene.'); }
     utChanged(); toast(n + ' rørender har fået bundkote fra tal langs røret. Tjek dem.');
 }
+function utLabelKoter(u) {      // koter der står lige under et brøndnummer (fx "87230" med "62.62" under) hører til det nummer – ikke til nærmeste brønd
+    const N = [], K = [], own = new Map();
+    for (const q of u.prims) if (q.k === 't') { const t = String(q.tx || '').trim(); if (/^\d{3,7}[A-Za-z]?$/.test(t)) N.push(q); else if (utIsKote(t)) K.push(q); }
+    if (!N.length || !K.length) return own;
+    const cell = 5, G = {}; N.forEach(q => { const k = Math.floor(q.x / cell) + '_' + Math.floor(q.y / cell); (G[k] = G[k] || []).push(q); });
+    for (const k of K) {
+        let best = null, bs = 1e9; const c0 = Math.floor(k.x / cell), d0 = Math.floor(k.y / cell);
+        for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const n of G[(c0 + i) + '_' + (d0 + j)] || []) {
+            if (n.ly !== k.ly) continue; const s0 = n.s || 1, r = n.r || 0, c = Math.cos(r), sn = Math.sin(r), dx = k.x - n.x, dy = k.y - n.y;
+            const lx = dx * c + dy * sn, ly = -dx * sn + dy * c, wdt = String(n.tx).trim().length * s0 * 0.6;      // i nummerets egen retning
+            if (ly > -0.15 * s0 || ly < -2.6 * s0 || lx < -0.4 * s0 || lx > wdt + 0.4 * s0) continue;      // skal stå under nummeret
+            const sc = Math.abs(ly + 0.8 * s0) + Math.abs(lx) * 0.2; if (sc < bs) { bs = sc; best = n; }
+        }
+        if (best) own.set(k, String(best.tx).trim());
+    }
+    return own;
+}
 const UT_KMAX = 7;      // m: længst fra en brønd et kotetal må stå og stadig høre til den
-function utReadKoter(silent) {      // læser terræn- og bundkoter fra tal i underlægget: hvert tal hører til den nærmeste brønd
+function utReadKoter(silent) {      // læser terræn- og bundkoter fra tal i underlægget. Først tal under brøndens eget nummer, ellers nærmeste brønd
     const u = UT.under; if (!u) return 0; const ws = Object.values(UT.wm).filter(w => w.kt == null); if (!ws.length) return 0;
-    const near = utWellNear(), val = {}; let n = 0; if (!silent) utPush();
-    for (const q of u.prims) { if (q.k !== 't' || !utIsKote(q.tx)) continue; const w = near(q.x, q.y, UT_KMAX); if (!w || w.kt != null) continue; const x = parseFloat(String(q.tx).replace(',', '.')); if (isFinite(x)) (val[w.id] = val[w.id] || []).push(Math.round(x * 100) / 100); }
+    const near = utWellNear(), own = utLabelKoter(u), val = {}, lab = {}; let n = 0; if (!silent) utPush();
+    const byNo = {}; ws.forEach(w => { if (w.no) (byNo[String(w.no)] = byNo[String(w.no)] || []).push(w); });
+    for (const q of u.prims) {
+        if (q.k !== 't' || !utIsKote(q.tx)) continue; const x = parseFloat(String(q.tx).replace(',', '.')); if (!isFinite(x)) continue; const v = Math.round(x * 100) / 100;
+        if (own.has(q)) {      // står under et nummer: hører kun til brønden med det nummer (står nummeret ved en anden konstruktion, fx en vejbrønd, bruges tallet ikke)
+            const no = own.get(q), cand = (byNo[no] || []).filter(w => Math.hypot(w.x - q.x, w.y - q.y) < UT_KMAX * 2); if (!cand.length) continue;
+            const w = cand.reduce((a, b) => Math.hypot(a.x - q.x, a.y - q.y) <= Math.hypot(b.x - q.x, b.y - q.y) ? a : b); (lab[w.id] = lab[w.id] || []).push(v); continue;
+        }
+        const w = near(q.x, q.y, UT_KMAX); if (!w || w.kt != null) continue; (val[w.id] = val[w.id] || []).push(v);
+    }
     for (const w of ws) {
-        const uq = [...new Set(val[w.id] || [])].sort((a, b) => b - a); if (!uq.length) continue;
+        const L0 = [...new Set(lab[w.id] || [])].sort((a, b) => b - a), uq = L0.length ? L0 : [...new Set(val[w.id] || [])].sort((a, b) => b - a); if (!uq.length) continue;
         if (w.bk != null) { if (uq[0] - w.bk >= 0.7 && uq[0] - w.bk <= 8) { w.kt = uq[0]; w.ua = 1; n++; } continue; }
         if (uq.length === 1) { w.kt = uq[0]; w.ua = 1; n++; continue; }
         const hi = uq[0], lo = uq[uq.length - 1]; if (hi - lo >= 0.7 && hi - lo <= 8) { w.kt = hi; w.bk = lo; w.ua = 1; n++; }
+        else if (L0.length) { w.kt = hi; w.ua = 1; n++; }
     }
     utIndex(); if (silent) return n; if (!n) { UT.undo.pop(); return toast('Fandt ingen koter ved brøndene.'); }
     utChanged(); toast(n + ' brønde har fået koter fra tegningen. Tjek dem.');
