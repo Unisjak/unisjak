@@ -35,3 +35,22 @@ jobs:
           name: UniTegn-Windows
           path: desktop/src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
+
+      # Lægger installeren på unisjak.dk/download (Supabase-mappen "downloads"). Kræver GitHub-secret SUPABASE_SERVICE_ROLE_KEY.
+      - name: Læg installeren op på unisjak.dk
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SB: https://klxmtnjxmpnppdqdoxdd.supabase.co
+        run: |
+          if [ -z "$KEY" ]; then echo "::warning::Mangler SUPABASE_SERVICE_ROLE_KEY i GitHub-secrets, så installeren er ikke lagt på unisjak.dk/download"; exit 0; fi
+          EXE=$(ls desktop/src-tauri/target/release/bundle/nsis/*.exe | head -1)
+          VER=$(node -p "require('./desktop/src-tauri/tauri.conf.json').version")
+          SIZE=$(stat -c %s "$EXE")
+          AUTH=(); case "$KEY" in sb_*) ;; *) AUTH=(-H "Authorization: Bearer $KEY") ;; esac
+          up() { curl -fsS -X POST "$SB/storage/v1/object/downloads/$1" "${AUTH[@]}" -H "apikey: $KEY" -H "x-upsert: true" -H "cache-control: max-age=60" -H "Content-Type: $2" --data-binary @"$3"; echo; }
+          up UniTegn-Setup.exe application/octet-stream "$EXE"
+          printf '{"version":"%s","size":%s,"date":"%s"}' "$VER" "$SIZE" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > version.json
+          up unitegn-version.json application/json version.json
+          echo "Lagt op: UniTegn $VER ($SIZE bytes) på https://unisjak.dk/download"

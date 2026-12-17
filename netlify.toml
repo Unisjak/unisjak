@@ -19,6 +19,19 @@
     Cache-Control = "no-cache"
     Service-Worker-Allowed = "/"
 
+# Programmer til download: ligger i Supabase-mappen "downloads", men hentes altid via unisjak.dk
+[[redirects]]
+  from = "/download/UniTegn-Setup.exe"
+  to = "https://klxmtnjxmpnppdqdoxdd.supabase.co/storage/v1/object/public/downloads/UniTegn-Setup.exe?download=UniTegn-Setup.exe"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/download/version.json"
+  to = "https://klxmtnjxmpnppdqdoxdd.supabase.co/storage/v1/object/public/downloads/unitegn-version.json"
+  status = 200
+  force = true
+
 [[redirects]]
   from = "/kalender/*"
   to = "/.netlify/functions/cal?t=:splat"

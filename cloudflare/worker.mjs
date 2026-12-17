@@ -102,6 +102,8 @@ async function runFn(name, req, url) {
   }
 }
 
+const DOWNLOADS = { '/download/UniTegn-Setup.exe': 'UniTegn-Setup.exe?download=UniTegn-Setup.exe', '/download/version.json': 'unitegn-version.json' };
+
 export default {
   async fetch(req, env, ctx) {
     loadEnv(env);
@@ -111,6 +113,10 @@ export default {
     if (m) return runFn(m[1], req, url);
     if (p.startsWith('/kalender/')) { url.searchParams.set('t', p.slice('/kalender/'.length)); return runFn('cal', req, url); }
     if (p.startsWith('/s/')) { url.searchParams.set('p', p.slice(3)); return runFn('site', req, url); }
+    if (DOWNLOADS[p]) {   // programmer hentes fra Supabase-mappen "downloads", men brugeren ser kun unisjak.dk
+      const r = await fetch(env.SUPABASE_URL + '/storage/v1/object/public/downloads/' + DOWNLOADS[p], { cf: { cacheTtl: 60 } });
+      return new Response(r.body, { status: r.status, headers: r.headers });
+    }
     return env.ASSETS.fetch(req);
   },
   async scheduled(event, env, ctx) {

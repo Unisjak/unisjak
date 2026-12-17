@@ -18651,6 +18651,22 @@ function utSagSelect() {
     if (list.length < 2) return '';
     return `<select data-ut-sag="1" title="Sag" class="h-11 max-w-[55%] rounded-xl bg-gray-800 px-3 text-sm font-bold outline-none">${list.map(p => `<option value="${esc(p.id)}" ${p.id === cur ? 'selected' : ''}>${esc(projLabel(p))}</option>`).join('')}</select>`;
 }
+/* Hent programmet (Windows i browseren) / ny version (i programmet) – alt hentes fra unisjak.dk */
+const utVerNewer = (a, b) => { const x = String(a || '').split('.').map(Number), y = String(b || '').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+async function utUpdCheck() {
+    if (UT.updChecked) return; UT.updChecked = true;
+    try {
+        const v = await (await fetch('/download/version.json', { cache: 'no-store' })).json(); if (!v || !v.version) return;
+        const T = window.__TAURI__; if (!T) { UT.dlv = v; return; }
+        const mine = T.app && T.app.getVersion ? await T.app.getVersion() : ''; if (mine && utVerNewer(v.version, mine)) UT.upd = v.version;
+    } catch (e) { /* ingen version lagt op endnu */ }
+    if ((UT.upd || UT.dlv) && $('ut-ov') && !UT.cur) utListRender();
+}
+function utDlBox() {
+    if (window.__TAURI__) return UT.upd ? `<div class="rounded-2xl bg-emerald-950 border border-emerald-700 p-4 flex items-center gap-3"><p class="flex-1 text-sm"><b>Ny version af UniTegn (${esc(UT.upd)})</b><br><span class="text-emerald-200 text-xs">Hent den, luk UniTegn og installer. Dine tegninger bliver liggende.</span></p><a href="/download/UniTegn-Setup.exe" download class="rounded-xl bg-emerald-500 font-black px-4 py-3 text-sm">Hent</a></div>` : '';
+    if (!UT.dlv || !/Windows/i.test(navigator.userAgent) || window.innerWidth < 900) return '';
+    return `<a href="/download" target="_blank" rel="noopener" class="rounded-2xl bg-gray-900 border border-gray-800 p-4 flex items-center gap-3 active:scale-[.99]"><i class="fa-brands fa-windows text-sky-300 text-xl"></i><p class="flex-1 text-sm"><b>Hent UniTegn til Windows</b><br><span class="text-gray-400 text-xs">Eget program på pc'en. Dobbeltklik på DWG/DXF åbner direkte i UniTegn.</span></p><i class="fa-solid fa-download text-gray-400"></i></a>`;
+}
 function utInboxBox() {
     const f = UT.inbox; if (!f) return '';
     const p = proj(mapProjectId());
@@ -18672,7 +18688,7 @@ async function utTauriPull() {      // Windows-programmet: filer, der er åbnet 
 if (window.__TAURI__) { utTauriPull(); try { window.__TAURI__.event.listen('unitegn-files', () => utTauriPull()); } catch (e) { console.error(e); } }
 async function utOpen() {
     if (!utOk()) return toast('UniTegn er ikke slået til for dig.');
-    UT.on = true; UT.cur = null; UT.doc = null; UT.under = null;
+    UT.on = true; UT.cur = null; UT.doc = null; UT.under = null; utUpdCheck();
     let el = $('ut-ov'); if (!el) { el = document.createElement('div'); el.id = 'ut-ov'; el.className = 'fixed inset-0 z-[70] bg-gray-950 text-white flex flex-col'; document.body.appendChild(el); }
     el.innerHTML = '<div class="m-auto text-gray-400"><i class="fa-solid fa-spinner fa-spin text-2xl"></i></div>';
     try {
@@ -18686,6 +18702,7 @@ function utListRender() {
     el.innerHTML = `<div class="flex items-center gap-3 p-3 border-b border-gray-800"><button type="button" data-act="ut-close" class="w-11 h-11 rounded-xl bg-gray-800"><i class="fa-solid fa-arrow-left"></i></button><h2 class="font-black text-lg flex-1">UniTegn</h2>${utSagSelect()}</div>
     <div class="flex-1 overflow-auto p-4"><div class="max-w-2xl mx-auto grid gap-3">
       ${utInboxBox()}
+      ${utDlBox()}
       <div class="grid sm:grid-cols-2 gap-3">
         <button type="button" data-act="ut-new" class="rounded-2xl bg-sky-500 font-black py-5 active:scale-95"><i class="fa-solid fa-plus mr-2"></i>Ny tegning</button>
         <label class="rounded-2xl bg-gray-800 font-black py-5 text-center cursor-pointer active:scale-95"><i class="fa-solid fa-file-import mr-2"></i>Ny fra DWG / DXF / DGN<input type="file" accept=".dwg,.dxf,.dgn" class="hidden" data-ut-file="1"></label></div>

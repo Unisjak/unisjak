@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hent UniTegn til Windows – UniSjak</title>
+<meta name="description" content="Hent UniTegn, UniSjaks tegneprogram, som eget program på din Windows-pc.">
+<meta name="robots" content="noindex, follow">
+<link rel="canonical" href="https://unisjak.dk/download">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<meta name="theme-color" content="#F7F5F1">
+<style>
+:root{--bg:#F7F5F1;--ink:#12233F;--muted:#566070;--line:#E7E3DA;--card:#fff;--orange:#FF5500;--navy:#12233F}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45}
+.wrap{max-width:600px;margin:0 auto;padding:24px 18px 56px}
+header{display:flex;align-items:center;gap:10px;margin-bottom:28px}
+header a{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none}
+header img{width:38px;height:38px;object-fit:contain}
+header b{font-size:20px}
+h1{font-size:clamp(30px,7vw,40px);line-height:1.08;letter-spacing:-.02em;margin:0 0 10px;font-weight:900}
+h1 span{color:var(--orange)}
+.lead{font-size:17px;color:var(--muted);margin:0 0 24px}
+.btn{display:block;text-align:center;text-decoration:none;background:var(--navy);color:#fff;font-weight:900;font-size:20px;padding:20px 16px;border-radius:18px}
+.btn[aria-disabled="true"]{background:#9AA3B2;pointer-events:none}
+.btn:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.meta{text-align:center;color:var(--muted);font-size:14px;margin:10px 0 28px}
+h2{font-size:18px;margin:0 0 12px}
+ol.steps{list-style:none;margin:0 0 24px;padding:0;display:grid;gap:10px;counter-reset:s}
+ol.steps li{counter-increment:s;display:flex;gap:14px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;font-size:16px}
+ol.steps li::before{content:counter(s);flex:none;width:32px;height:32px;border-radius:50%;background:var(--orange);color:#fff;font-weight:900;display:grid;place-items:center}
+ol.steps li small{display:block;color:var(--muted);font-size:14px;margin-top:2px}
+.note{background:#FFF3E8;border:1px solid #FFD2B0;border-radius:16px;padding:14px 16px;margin:0 0 18px;font-size:15px}
+.help{margin-top:26px;font-size:14px;color:var(--muted);text-align:center}
+.help a{color:var(--ink);font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><a href="/"><img src="/logo.png" alt=""><b>UniSjak</b></a></header>
+  <h1>UniTegn til <span>Windows</span></h1>
+  <p class="lead">Tegneprogrammet i UniSjak som eget program på pc'en. Dobbeltklik på en DWG-, DXF- eller DGN-fil, og den åbner direkte i UniTegn.</p>
+
+  <a id="dl" class="btn" href="/download/UniTegn-Setup.exe" download>Hent UniTegn</a>
+  <p id="meta" class="meta">Til Windows 10 og 11</p>
+
+  <h2>Sådan gør du</h2>
+  <ol class="steps">
+    <li><div><b>Hent og åbn filen</b><small>Den ligger i Overførsler, når den er hentet.</small></div></li>
+    <li><div><b>Tryk "Installer"</b><small>Det tager under et minut og kræver ikke administrator.</small></div></li>
+    <li><div><b>Log ind med din UniSjak-bruger</b><small>Det er den samme bruger som i appen.</small></div></li>
+  </ol>
+
+  <div class="note"><b>Viser Windows "Windows beskyttede din pc"?</b><br>Tryk på <b>Flere oplysninger</b> og derefter <b>Kør alligevel</b>. Det sker, fordi programmet er nyt.</div>
+
+  <p class="help">Har du ikke Windows? Du kan bruge UniTegn direkte på <a href="/">unisjak.dk</a>.<br>Brug for hjælp? Skriv til <a href="mailto:hej@unisjak.dk">hej@unisjak.dk</a></p>
+</div>
+<script>
+fetch('/download/version.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(v => {
+  const m = document.getElementById('meta'), b = document.getElementById('dl');
+  if (!v || !v.version) { b.textContent = 'Kommer snart'; b.setAttribute('aria-disabled', 'true'); m.textContent = 'Programmet bliver gjort klar. Prøv igen lidt senere.'; return; }
+  m.textContent = 'Version ' + v.version + (v.size ? ' · ' + Math.max(1, Math.round(v.size / 1e6)) + ' MB' : '') + ' · Til Windows 10 og 11';
+}).catch(() => {});
+</script>
+</body>
+</html>
