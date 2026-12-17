@@ -18342,6 +18342,7 @@ function utPaint() {
         }
         g.globalAlpha = 1;
     }
+    utmPaint(g, X, Y, s, w0, w1);
     const selSet = new Set(UT.sel);
     const trace = pts => { g.beginPath(); pts.forEach((a, i) => i ? g.lineTo(X(a[0]), Y(a[1])) : g.moveTo(X(a[0]), Y(a[1]))); };
     const col = e => (utLayer(e.ly) || { c: '#111' }).c;
@@ -18595,7 +18596,7 @@ function utPtr(ev, type) {
         if (UT.tool === 'v') {
             const h = utHit(x, y);
             if (h) { if (ev.shiftKey) UT.sel = UT.sel.includes(h.id) ? UT.sel.filter(i => i !== h.id) : UT.sel.concat(h.id); else if (!UT.sel.includes(h.id)) UT.sel = [h.id]; UT.drag = { k: 'move', x, y, moved: false, vx: sx, vy: sy }; utPanelRefresh(); }
-            else { if (!ev.shiftKey) UT.sel = []; UT.drag = { k: 'pan', sx: ev.clientX, sy: ev.clientY, v: { ...UT.v }, moved: false }; utPanelRefresh(); }
+            else { { const mp = utmHit(x, y); if (mp !== UTM.pick) { UTM.pick = mp; if (mp) UT.panel = 'maal'; } } if (!ev.shiftKey) UT.sel = []; UT.drag = { k: 'pan', sx: ev.clientX, sy: ev.clientY, v: { ...UT.v }, moved: false }; utPanelRefresh(); }
             utRedraw(); return;
         }
         if (UT.tool === 'k') { UT.box = [x, y, x, y]; UT.drag = { k: 'box' }; return; }
@@ -18633,6 +18634,7 @@ const utOk = () => hasMap() && isManager();
 /* ---- Filer udefra: dobbeltklik på DWG/DXF/DGN (Windows-programmet eller den installerede app) eller træk filen ind ---- */
 const UT_EXT = /\.(dwg|dxf|dgn)$/i;
 function utExternal(file) {
+    if (file && UTM_EXT.test(file.name || '') && UT.cur) return utmImport([file]);
     if (!file || !UT_EXT.test(file.name || '')) return toast('UniTegn kan åbne DWG-, DXF- og DGN-filer.');
     UT.inbox = file;
     if (!S.started) return;            // tages op, når man er logget ind (utAppBoot)
@@ -18764,6 +18766,7 @@ function utEdit(row) {
     cv.addEventListener('pointercancel', ev => { delete UT.ptr[ev.pointerId]; UT.pinch = null; UT.drag = null; });
     cv.addEventListener('contextmenu', ev => ev.preventDefault());
     cv.addEventListener('wheel', ev => { ev.preventDefault(); UT.userView = true; const rc = cv.getBoundingClientRect(), [wx, wy] = utS2W(ev.clientX - rc.left, ev.clientY - rc.top); UT.v.s = Math.max(0.02, Math.min(4000, UT.v.s * (ev.deltaY < 0 ? 1.18 : 1 / 1.18))); const [ux, uy] = utS2W(ev.clientX - rc.left, ev.clientY - rc.top); UT.v.x += wx - ux; UT.v.y += wy - uy; utRedraw(); }, { passive: false });
+    utmLoad();
     if (window.ResizeObserver) { UT.ro = new ResizeObserver(() => { utSize(); if (UT.needFit || !UT.userView || !(UT.v.s > 0) || !isFinite(UT.v.x) || !isFinite(UT.v.y)) utFit(); utRedraw(); }); UT.ro.observe($('ut-wrap')); }
 }
 function utSize() { const w = $('ut-wrap'), cv = $('ut-cv'); if (!w || !cv) return; UT.dpr = Math.min(2, window.devicePixelRatio || 1); UT.cw = w.clientWidth; UT.ch = w.clientHeight; cv.width = Math.round(UT.cw * UT.dpr); cv.height = Math.round(UT.ch * UT.dpr); }
@@ -18776,7 +18779,7 @@ function utToolbar() {
 function utPanelRefresh() {
     const p = $('ut-panel'); if (!p || !UT.doc) return;
     const tab = (k, l) => `<button type="button" data-act="ut-ptab" data-k="${k}" class="flex-1 py-2.5 text-xs font-black ${UT.panel === k ? 'text-sky-300 border-b-2 border-sky-400' : 'text-gray-400'}">${l}</button>`;
-    p.innerHTML = `<div class="flex border-b border-gray-800 sticky top-0 bg-gray-900">${tab('egn', 'Egenskaber')}${tab('lag', 'Lag')}${tab('mng', 'Mængder')}${tab('best', 'Bestil')}${tab('smart', 'Smart')}<button type="button" data-act="ut-side" class="w-11 shrink-0 text-gray-300" title="Luk menuen"><i class="fa-solid fa-xmark"></i></button></div><div class="p-3 text-sm">${UT.panel === 'lag' ? utPanelLag() : UT.panel === 'mng' ? utPanelMng() : UT.panel === 'best' ? utPanelBest() : UT.panel === 'smart' ? utPanelSmart() : utPanelEgn()}</div>`;
+    p.innerHTML = `<div class="flex border-b border-gray-800 sticky top-0 bg-gray-900">${tab('egn', 'Egenskaber')}${tab('lag', 'Lag')}${tab('mng', 'Mængder')}${tab('best', 'Bestil')}${tab('maal', 'Målinger')}${tab('smart', 'Smart')}<button type="button" data-act="ut-side" class="w-11 shrink-0 text-gray-300" title="Luk menuen"><i class="fa-solid fa-xmark"></i></button></div><div class="p-3 text-sm">${UT.panel === 'lag' ? utPanelLag() : UT.panel === 'mng' ? utPanelMng() : UT.panel === 'best' ? utPanelBest() : UT.panel === 'smart' ? utPanelSmart() : UT.panel === 'maal' ? utPanelMaal() : utPanelEgn()}</div>`;
 }
 function utFld(l, k, v, type, extra) { return `<label class="block mb-2"><span class="text-[11px] text-gray-400">${l}</span><input data-ut-f="1" data-k="${k}" type="${type || 'text'}" ${type === 'number' ? 'step="any"' : ''} value="${esc(v == null ? '' : String(v).replace('.', type === 'number' ? '.' : '.'))}" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-2.5 py-2 text-white" ${extra || ''}></label>`; }
 function utPanelEgn() {
@@ -19057,7 +19060,7 @@ function utCmd(str) {
     toast('Kender ikke "' + s + '". Prøv: linje, cirkel, tekst, brønd 85609, rør 200, find 85609, zoom.');
 }
 function utClose() {
-    if (UT.dirty) utSave(); clearTimeout(UT.tm); utLiveStop(); if (UT.ro) { UT.ro.disconnect(); UT.ro = null; }
+    if (UT.dirty) utSave(); clearTimeout(UT.tm); utLiveStop(); utmLiveStop(); if (UT.ro) { UT.ro.disconnect(); UT.ro = null; }
     const el = $('ut-ov'); if (el) el.remove(); UT.on = false; UT.cur = null; UT.doc = null; UT.under = null;
 }
 async function utDelete(id) {
@@ -19085,12 +19088,244 @@ document.addEventListener('keyup', ev => { if (ev.key === 'Shift') UT.shift = fa
 document.addEventListener('change', ev => {
     const t = ev.target; if (!UT.on || !t) return;
     if (t.dataset && t.dataset.utFile && t.files && t.files[0]) { const f = t.files[0]; t.value = ''; utImport(f); }
+    else if (t.dataset && t.dataset.utmFile && t.files && t.files.length) { const fs = [...t.files]; t.value = ''; utmImport(fs); }
+    else if (t.dataset && t.dataset.utmCode != null && t.dataset.utmCode !== '') utmSetCode(t.dataset.utmCode, t.value);
     else if (t.dataset && t.dataset.utSag) { changeProject(t.value); utOpen(); }
     else if (t.dataset && t.dataset.utF) utSetField(t.dataset.k, t.value);
     else if (t.dataset && t.dataset.utLc != null && t.dataset.utLc !== '') { utPush(); UT.doc.layers[+t.dataset.utLc].c = t.value; utChanged(); }
     else if (t.dataset && t.dataset.utName) { const n = t.value.trim().slice(0, 80); if (n && UT.cur) { UT.cur.name = n; sb.from('tegninger').update({ name: n }).eq('id', UT.cur.id).then(() => {}); } }
 });
+/* ===================== UniTegn – indmålinger fra landmåler (Trimble CSV/TXT) =====================
+   Filerne trækkes ind (flere ad gangen). Hver måling sorteres i lag ud fra koden i punktnavnet (fx "br1000bt.042" → Brønde).
+   Koder, UniTegn ikke kender, vælger man lag til én gang – så huskes det for hele firmaet (tabellen maal_koder).
+   Punkterne ligger komprimeret i storage (unitegn/<firma>/<sag>/maal-<id>.json.gz) og vises på alle sagens tegninger. */
+const UTM_LY = [['Afvanding', '#B45309'], ['Dræn', '#65A30D'], ['Brønde', '#0369A1'], ['Gravekasse', '#DC2626'], ['Koter', '#7C3AED'], ['Eksisterende ledninger', '#6B7280'], ['Pumpesump', '#0891B2'], ['Kontrol', '#DB2777'], ['Råjord', '#92400E'], ['Bundsand', '#CA8A04'], ['Stabilgrus', '#57534E'], ['Asfalt', '#111827'], ['Andet', '#9CA3AF']];
+const UTM_UNK = 'Ukendt kode';
+const UTM = { pid: null, files: [], raw: {}, codes: {}, pts: [], lines: [], busy: '', pick: null, ch: null, crsFor: undefined };
+const utmCol = ly => { const x = UTM_LY.find(l => l[0] === ly); return x ? x[1] : '#F97316'; };
+function utmCode(n) {      // "bt1000.007" → "bt1000", "gravekasse001" → "gravekasse", "br425pl-001" → "br425pl"
+    let s = String(n || '').replace(/^\uFEFF/, '').trim().toLowerCase();
+    if (/^linept\d+$/.test(s)) return 'linept';
+    const m = /^(.*?[a-zæøå0-9])[.\-_ ]\d.*$/.exec(s);
+    if (m) s = m[1]; else s = s.replace(/0\d{2,}$/, '');
+    return s.replace(/[.\-_ ]+$/, '').slice(0, 60) || '?';
+}
+function utmGuess(c) {     // UniTegns eget gæt på laget; firmaets egne valg (maal_koder) vinder altid
+    const s = String(c || '').replace(/[^a-zæøå0-9]/g, '');
+    if (/grave?ka/.test(s)) return 'Gravekasse';
+    if (/^(kontrol|tjek|test)/.test(s)) return 'Kontrol';
+    if (/pumpe|sump/.test(s)) return 'Pumpesump';
+    if (/eks/.test(s)) return 'Eksisterende ledninger';
+    if (/^(bk|dk|tk|rk|ul|il|nedk|tkote|udbund|vandspejl|ubtop|ub\d*maelttop|kote|bund)/.test(s)) return 'Koter';
+    if (/r[åa]+jord|^rj\d*$/.test(s)) return 'Råjord';
+    if (/bundsand|^bs\d*$/.test(s)) return 'Bundsand';
+    if (/stabil|^sg\d*$/.test(s)) return 'Stabilgrus';
+    if (/asf|^as\d*$/.test(s)) return 'Asfalt';
+    if (s === 'linept') return 'Andet';
+    if (/^br|^\d+br$|br[øo]e?nd/.test(s)) return 'Brønde';
+    if (/^(d|dr|dræn|draen)\d+|^\d+d$|^\d+dr$/.test(s)) return 'Dræn';
+    if (/\d/.test(s) && /(pl|pvc|pe|bt|kl|ubr?|r[øo]r)/.test(s)) return 'Afvanding';
+    if (/^(kl|ubr|ub|r[øo]r|udl|samling|bygv)/.test(s)) return 'Afvanding';
+    return '';
+}
+const utmLayerOf = c => UTM.codes[c] || utmGuess(c) || UTM_UNK;
+const utmHidden = ly => !!(UT.doc && UT.doc.mh && UT.doc.mh[ly]);
+const utmNum = v => { const t = String(v || '').trim().replace(/\s/g, ''); if (!/^[+-]?\d+([.,]\d+)?$/.test(t)) return NaN; return parseFloat(t.replace(',', '.')); };
+function utmParse(text) {      // navn, nord, øst, kote, [linje/kode]  – komma, semikolon, tab eller mellemrum
+    const rows = [];
+    for (const raw of String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/)) {
+        const line = raw.trim(); if (!line || /^[#/]/.test(line)) continue;
+        const sep = line.includes(';') ? ';' : line.includes(',') ? ',' : line.includes('\t') ? '\t' : /\s+/;
+        const a = line.split(sep).map(s => s.trim());
+        let i = 0, name = '';
+        if (isNaN(utmNum(a[0]))) { name = a[0]; i = 1; } else if (a.length >= 5 && !isNaN(utmNum(a[1])) && !isNaN(utmNum(a[2])) && !isNaN(utmNum(a[3]))) { name = a[0]; i = 1; }
+        const A = utmNum(a[i]), B = utmNum(a[i + 1]), Z = utmNum(a[i + 2]);
+        if (!isFinite(A) || !isFinite(B)) continue;
+        rows.push([name.slice(0, 60), A, B, isFinite(Z) ? Z : null, a.slice(i + 3).filter(Boolean).join(' ').slice(0, 40)]);
+    }
+    return rows;
+}
+function utmOrient(rows) {      // finder koordinatsystem og rækkefølge (Trimble: Nord før Øst). Returnerer punkter som [navn, x=øst, y=nord, kote, linje]
+    const med = k => { const v = rows.map(r => r[k]).sort((p, q) => p - q); return v[v.length >> 1]; };
+    const a = med(1), b = med(2);
+    let crs = GEO.detect(b, a), swap = true;
+    if (!crs) { const c2 = GEO.detect(a, b); if (c2) { crs = c2; swap = false; } }
+    if (!crs) swap = a > b;      // ukendt (lokalt) system: den største værdi er som regel nord
+    const r3 = v => Math.round(v * 1000) / 1000;
+    return { crs: crs || null, rows: rows.map(r => [r[0], r3(swap ? r[2] : r[1]), r3(swap ? r[1] : r[2]), r[3] == null ? null : r3(r[3]), r[4]]) };
+}
+async function utmText(file) {      // Trimble skriver ofte i Windows-tegnsæt (æøå) – prøv UTF-8 først
+    const buf = await file.arrayBuffer();
+    try { return { buf, text: new TextDecoder('utf-8', { fatal: true }).decode(buf) }; } catch (e) { return { buf, text: new TextDecoder('windows-1252').decode(buf) }; }
+}
+async function utmHash(buf) { const h = await crypto.subtle.digest('SHA-256', buf); return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join(''); }
+function utmXf(crs) {      // flytter punkter til tegningens koordinatsystem, hvis de to er forskellige
+    const dst = UT.cur && UT.cur.crs;
+    if (!crs || !dst || crs === dst || !GEO.NAMES[crs] || !GEO.NAMES[dst]) return null;
+    const zs = GEO.zoneOf(crs), zd = GEO.zoneOf(dst);
+    return (x, y) => { const ll = GEO.fromUtm(x, y, zs), p = GEO.toUtm(ll.lat, ll.lng, zd); return [p.e, p.n]; };
+}
+function utmBuild() {      // samler alle sagens filer til ét sæt punkter (dubletter på tværs af filer tælles kun én gang)
+    const pts = [], seen = new Set(), lines = {}; let dup = 0;
+    for (const f of UTM.files) {
+        const d = UTM.raw[f.id]; if (!d) continue; const xf = utmXf(d.crs);
+        for (const r of d.rows) {
+            const k = r[0] + '|' + r[1] + '|' + r[2]; if (seen.has(k)) { dup++; continue; } seen.add(k);
+            const [x, y] = xf ? xf(r[1], r[2]) : [r[1], r[2]], c = utmCode(r[0]);
+            const p = { n: r[0], c, x, y, z: r[3], l: r[4] || '', f: f.id, ly: utmLayerOf(c) }; pts.push(p);
+            if (p.l && /^line\s*\d+$/i.test(p.l)) (lines[f.id + '|' + p.l] = lines[f.id + '|' + p.l] || []).push(p);
+        }
+    }
+    UTM.pts = pts; UTM.dup = dup; UTM.lines = Object.values(lines).filter(a => a.length > 1); UTM.crsFor = UT.cur && UT.cur.crs;
+    if (UTM.pick && !pts.some(p => p.n === UTM.pick.n && p.f === UTM.pick.f)) UTM.pick = null;
+}
+async function utmLoadFile(f) {
+    if (UTM.raw[f.id]) return;
+    const dl = await sb.storage.from('unitegn').download(f.path); if (dl.error) throw dl.error;
+    UTM.raw[f.id] = JSON.parse(await utGunzip(dl.data));
+}
+async function utmLoad(force) {      // kaldes, når en tegning åbnes: henter sagens målinger og firmaets koder
+    const pid = mapProjectId(); if (!pid || !UT.cur) return;
+    if (!force && UTM.pid === pid && UTM.files.length >= 0 && UTM.loaded) { if (UTM.crsFor !== UT.cur.crs) utmBuild(); utRedraw(); return; }
+    if (UTM.pid !== pid) { UTM.raw = {}; UTM.pick = null; }
+    UTM.pid = pid; UTM.loaded = false; UTM.busy = 'Henter målinger…'; if (UT.panel === 'maal') utPanelRefresh();
+    try {
+        const [fr, cr] = await Promise.all([sb.from('maalinger').select('id,name,n,crs,path,created_at').eq('project_id', pid).order('created_at'), sb.from('maal_koder').select('code,layer')]);
+        if (fr.error) throw fr.error; UTM.files = fr.data || []; UTM.codes = {}; (cr.data || []).forEach(r => { UTM.codes[r.code] = r.layer; });
+        for (const f of UTM.files) { if (UTM.pid !== pid) return; try { await utmLoadFile(f); } catch (e) { console.error(e); } }
+        if (UTM.pid !== pid) return; utmBuild(); UTM.loaded = true;
+    } catch (e) { console.error(e); toast('Målingerne kunne ikke hentes.'); }
+    UTM.busy = ''; utmLive(pid); if (UT.doc) { utPanelRefresh(); utRedraw(); }
+}
+function utmLive(pid) {
+    if (UTM.ch && UTM.chPid === pid) return; utmLiveStop();
+    try {
+        UTM.chPid = pid;
+        UTM.ch = sb.channel('utm-' + pid)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'maalinger', filter: 'project_id=eq.' + pid }, () => { if (!UTM.busy && UT.cur) utmLoad(true); })
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'maal_koder' }, () => { if (!UTM.busy && UT.cur) utmLoad(true); })
+            .subscribe(() => {});
+    } catch (e) { /* ingen live – hentes igen næste gang tegningen åbnes */ }
+}
+function utmLiveStop() { if (UTM.ch) { try { sb.removeChannel(UTM.ch); } catch (e) { /* ignorer */ } UTM.ch = null; UTM.chPid = null; } }
+const UTM_EXT = /\.(csv|txt)$/i;
+async function utmImport(files) {
+    files = [...(files || [])].filter(f => UTM_EXT.test(f.name || ''));
+    if (!files.length) return toast('Vælg CSV- eller TXT-filer fra landmåleren.');
+    if (!UT.cur || !mapProjectId()) return toast('Åbn en tegning på sagen først.');
+    if (!isManager() && !MP.sa) return toast('Kun ledere kan indlæse målinger.');
+    if (UTM.busy) return toast('Vent til den forrige indlæsning er færdig.');
+    const pid = mapProjectId(), cid = mapCompanyId(); let ok = 0, n = 0, same = 0, bad = [];
+    UT.panel = 'maal'; UT.side = true; { const pn = $('ut-panel'); if (pn) pn.classList.remove('hidden'); }
+    try { await utmLoad(); } catch (e) { /* fortsætter */ }
+    const known = new Set(UTM.files.map(f => f.hash).filter(Boolean));
+    try {
+        for (let i = 0; i < files.length; i++) {
+            const file = files[i]; UTM.busy = 'Indlæser ' + (i + 1) + ' af ' + files.length + ': ' + file.name; utPanelRefresh();
+            try {
+                const { buf, text } = await utmText(file), hash = await utmHash(buf);
+                if (known.has(hash)) { same++; continue; }
+                const parsed = utmParse(text); if (!parsed.length) { bad.push(file.name); continue; }
+                const o = utmOrient(parsed), id = crypto.randomUUID ? crypto.randomUUID() : null, path = cid + '/' + pid + '/maal-' + (id || Date.now().toString(36)) + '.json.gz';
+                const gz = await utGz(JSON.stringify({ v: 1, crs: o.crs, rows: o.rows }));
+                const up = await sb.storage.from('unitegn').upload(path, gz, { contentType: 'application/gzip' }); if (up.error) throw up.error;
+                const r = await sb.from('maalinger').insert({ ...(id ? { id } : {}), company_id: cid, project_id: pid, name: file.name.slice(0, 120), hash, n: o.rows.length, crs: o.crs, path }).select('id,name,n,crs,path,created_at').single();
+                if (r.error) { await sb.storage.from('unitegn').remove([path]); if (/duplicate|23505/.test(String(r.error.code || r.error.message))) { same++; continue; } throw r.error; }
+                UTM.raw[r.data.id] = { v: 1, crs: o.crs, rows: o.rows }; UTM.files.push({ ...r.data, hash }); known.add(hash); ok++; n += o.rows.length;
+            } catch (e) { console.error(e); bad.push(file.name); }
+        }
+    } finally { UTM.busy = ''; }
+    const hadPts = UTM.pts.length; utmBuild();
+    const unk = new Set(UTM.pts.filter(p => p.ly === UTM_UNK).map(p => p.c)).size;
+    toast([ok ? ok + (ok === 1 ? ' fil' : ' filer') + ' indlæst (' + n.toLocaleString('da-DK') + ' målinger)' : '', same ? same + ' var allerede indlæst' : '', bad.length ? bad.length + ' kunne ikke læses' : '', unk ? unk + ' koder mangler et lag' : ''].filter(Boolean).join(' · ') || 'Intet nyt at indlæse.');
+    if (!hadPts && UTM.pts.length && !UT.doc.ents.length) { utmFit(); }
+    utPanelRefresh(); utRedraw();
+}
+function utmFit() {
+    const v = UTM.pts.filter(p => !utmHidden(p.ly)); if (!v.length) return toast('Ingen synlige målinger.');
+    let x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300; for (const p of v) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; }
+    const w = Math.max(5, x1 - x0), h = Math.max(5, y1 - y0); UT.userView = true;
+    UT.v = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, s: Math.min(UT.cw / w, UT.ch / h) * 0.9 }; utRedraw();
+}
+function utmPaint(g, X, Y, s, w0, w1) {
+    if (!UTM.pts.length || UTM.pid !== mapProjectId()) return;
+    const inV = p => p.x >= w0[0] && p.x <= w1[0] && p.y >= w0[1] && p.y <= w1[1];
+    g.lineWidth = 1.5; g.setLineDash([5, 3]);
+    for (const a of UTM.lines) { if (utmHidden(a[0].ly)) continue; g.strokeStyle = utmCol(a[0].ly); g.beginPath(); a.forEach((p, i) => i ? g.lineTo(X(p.x), Y(p.y)) : g.moveTo(X(p.x), Y(p.y))); g.stroke(); }
+    g.setLineDash([]);
+    const vis = []; for (const p of UTM.pts) if (!utmHidden(p.ly) && inV(p)) vis.push(p);
+    const big = vis.length < 5000, r = big ? 3.2 : 1.6;
+    for (const p of vis) { const x = X(p.x), y = Y(p.y); g.fillStyle = utmCol(p.ly); if (big) { g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); if (p.ly === 'Gravekasse' || p.ly === UTM_UNK) { g.strokeStyle = '#fff'; g.lineWidth = 1; g.stroke(); } } else g.fillRect(x - r, y - r, r * 2, r * 2); }
+    if (vis.length <= 350) {      // navne og koter, når man er zoomet ind
+        g.font = '10px sans-serif'; g.textAlign = 'left'; g.lineJoin = 'round';
+        const used = new Set();      // tekster må ikke ligge oven i hinanden
+        for (const p of vis) { const x = X(p.x) + 5, y = Y(p.y) - 4, ck = Math.round(x / 70) + ':' + Math.round(y / 13); if (used.has(ck)) continue; used.add(ck); const t = p.n + (p.z != null ? '  ' + utFmt(p.z, 2) : ''); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 3; g.strokeText(t, x, y); g.fillStyle = utmCol(p.ly); g.fillText(t, x, y); }
+    }
+    const k = UTM.pick; if (k && !utmHidden(k.ly)) { const x = X(k.x), y = Y(k.y); g.strokeStyle = '#0EA5E9'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 9, 0, 6.2832); g.stroke(); utLabel(g, x + 12, y - 10, k.n + (k.z != null ? ' · kote ' + utFmt(k.z, 3) : '') + ' · ' + k.ly); }
+}
+function utmHit(x, y) {
+    if (!UTM.pts.length || UTM.pid !== mapProjectId()) return null;
+    const tol = 8 / UT.v.s; let best = null, bd = tol;
+    for (const p of UTM.pts) { if (utmHidden(p.ly)) continue; const d = Math.hypot(p.x - x, p.y - y); if (d <= bd) { bd = d; best = p; } }
+    return best;
+}
+function utmCounts() { const c = {}; for (const p of UTM.pts) c[p.ly] = (c[p.ly] || 0) + 1; return c; }
+function utPanelMaal() {
+    const busy = UTM.busy ? `<p class="mb-3 rounded-lg bg-sky-950 border border-sky-800 px-3 py-2 text-xs text-sky-200"><i class="fa-solid fa-spinner fa-spin mr-1.5"></i>${esc(UTM.busy)}</p>` : '';
+    const imp = (isManager() || MP.sa) ? `<label class="block rounded-xl bg-sky-500 font-black py-3 text-center cursor-pointer active:scale-95 mb-1"><i class="fa-solid fa-file-import mr-2"></i>Indlæs målinger<input type="file" accept=".csv,.txt" multiple class="hidden" data-utm-file="1"></label><p class="text-[11px] text-gray-400 mb-3">CSV/TXT fra landmåleren (fx Trimble). Vælg mange filer på én gang, eller træk dem ind på tegningen. Samme fil indlæses kun én gang.</p>` : '';
+    if (!UTM.pts.length) return busy + imp + (UTM.busy ? '' : '<p class="text-xs text-gray-400">Der er ingen målinger på sagen endnu.</p>');
+    const k = UTM.pick, f = k && UTM.files.find(x => x.id === k.f);
+    const pick = k ? `<div class="mb-3 rounded-xl border border-sky-700 bg-sky-950/60 p-3 text-xs"><p class="font-black text-sm mb-1">${esc(k.n)}</p><p>Lag: <b>${esc(k.ly)}</b> · kode <span class="font-mono">${esc(k.c)}</span></p><p>Kote: <b>${k.z != null ? utFmt(k.z, 3) : '–'}</b></p><p class="font-mono text-gray-300">Ø ${k.x.toFixed(3)} · N ${k.y.toFixed(3)}</p>${f ? `<p class="text-gray-400 mt-1 break-all">Fil: ${esc(f.name)}</p>` : ''}</div>` : '';
+    const cnt = utmCounts(), lys = UTM_LY.map(l => l[0]).concat([UTM_UNK]).filter(n => cnt[n]);
+    const rows = lys.map(n => `<div class="flex items-center gap-2 mb-1.5"><span class="w-3.5 h-3.5 rounded-full shrink-0" style="background:${utmCol(n)}"></span><span class="flex-1 truncate ${n === UTM_UNK ? 'text-orange-300 font-bold' : ''}">${esc(n)}</span><span class="text-xs text-gray-400">${cnt[n].toLocaleString('da-DK')}</span><button type="button" data-act="ut-m-ly" data-n="${esc(n)}" class="w-9 h-9 rounded-lg ${utmHidden(n) ? 'bg-gray-800 text-gray-500' : 'bg-sky-600'}" title="Vis / skjul"><i class="fa-solid ${utmHidden(n) ? 'fa-eye-slash' : 'fa-eye'}"></i></button></div>`).join('');
+    const byCode = {}; UTM.pts.forEach(p => { byCode[p.c] = (byCode[p.c] || 0) + 1; });
+    const codes = Object.keys(byCode).sort((a, b) => byCode[b] - byCode[a]);
+    const opts = cur => UTM_LY.map(l => `<option ${l[0] === cur ? 'selected' : ''}>${esc(l[0])}</option>`).join('');
+    const canSet = isManager() || MP.sa;
+    const codeRow = c => { const ly = utmLayerOf(c), unk = ly === UTM_UNK; return `<div class="flex items-center gap-2 mb-1"><span class="flex-1 min-w-0 truncate font-mono text-xs ${unk ? 'text-orange-300' : ''}">${esc(c)} <span class="text-gray-500">(${byCode[c]})</span></span>${canSet ? `<select data-utm-code="${esc(c)}" class="w-40 bg-gray-800 border ${unk ? 'border-orange-500' : 'border-gray-700'} rounded-lg px-1.5 py-1 text-xs">${unk ? '<option value="" selected>Vælg lag…</option>' : ''}${opts(ly)}</select>` : `<span class="text-xs text-gray-400">${esc(ly)}</span>`}</div>`; };
+    const unkCodes = codes.filter(c => utmLayerOf(c) === UTM_UNK), okCodes = codes.filter(c => utmLayerOf(c) !== UTM_UNK);
+    const files = UTM.files.map(x => `<div class="flex items-center gap-2 mb-1.5 text-xs"><i class="fa-solid fa-file-csv text-gray-400"></i><span class="flex-1 min-w-0"><span class="block truncate">${esc(x.name)}</span><span class="text-gray-500">${(x.n || 0).toLocaleString('da-DK')} målinger · ${new Date(x.created_at).toLocaleDateString('da-DK')}${x.crs && GEO.NAMES[x.crs] ? ' · ' + esc(GEO.NAMES[x.crs].replace('ETRS89 / ', '')) : ''}</span></span>${canSet ? `<button type="button" data-act="ut-m-del" data-id="${x.id}" class="w-8 h-8 rounded-lg bg-gray-800 text-red-300" title="Fjern filen"><i class="fa-solid fa-trash"></i></button>` : ''}</div>`).join('');
+    return busy + pick + imp +
+        `<div class="flex gap-2 mb-3"><button type="button" data-act="ut-m-fit" class="flex-1 rounded-lg bg-gray-800 py-2 text-xs font-bold"><i class="fa-solid fa-expand mr-1"></i>Vis målinger</button><button type="button" data-act="ut-m-all" data-on="1" class="flex-1 rounded-lg bg-gray-800 py-2 text-xs font-bold">Vis alle</button><button type="button" data-act="ut-m-all" data-on="0" class="flex-1 rounded-lg bg-gray-800 py-2 text-xs font-bold">Skjul alle</button></div>` +
+        `<p class="text-[11px] text-gray-400 mb-1.5">Lag (${UTM.pts.length.toLocaleString('da-DK')} målinger${UTM.dup ? ', ' + UTM.dup.toLocaleString('da-DK') + ' dubletter sprunget over' : ''})</p>${rows}` +
+        (unkCodes.length ? `<div class="mt-3 rounded-xl border border-orange-600 bg-orange-950/40 p-3"><p class="font-black text-xs text-orange-200 mb-1">${unkCodes.length} ${unkCodes.length === 1 ? 'kode' : 'koder'} mangler et lag</p><p class="text-[11px] text-orange-200/80 mb-2">Vælg lag én gang – så huskes det for alle sager i firmaet.</p>${unkCodes.map(codeRow).join('')}</div>` : '') +
+        `<details class="mt-3"><summary class="text-xs font-bold text-gray-300 cursor-pointer">Alle koder (${okCodes.length})</summary><div class="mt-2">${okCodes.slice(0, 300).map(codeRow).join('')}</div></details>` +
+        `<p class="text-[11px] text-gray-400 mt-4 mb-1.5">Filer (${UTM.files.length})</p>${files}`;
+}
+async function utmSetCode(code, layer) {
+    if (!code) return; if (!layer) return;
+    const prev = UTM.codes[code]; UTM.codes[code] = layer; utmBuild(); utPanelRefresh(); utRedraw();
+    const r = await sb.from('maal_koder').upsert({ company_id: mapCompanyId(), code, layer, updated_at: new Date().toISOString() }, { onConflict: 'company_id,code' });
+    if (r.error) { console.error(r.error); if (prev) UTM.codes[code] = prev; else delete UTM.codes[code]; utmBuild(); utPanelRefresh(); utRedraw(); toast('Laget kunne ikke gemmes.'); }
+}
+async function utmDelFile(id) {
+    const f = UTM.files.find(x => x.id === id); if (!f) return;
+    if (!confirm('Fjern "' + f.name + '" og dens ' + (f.n || 0) + ' målinger fra sagen?')) return;
+    try {
+        const r = await sb.from('maalinger').delete().eq('id', id); if (r.error) throw r.error;
+        await sb.storage.from('unitegn').remove([f.path]);
+        UTM.files = UTM.files.filter(x => x.id !== id); delete UTM.raw[id]; utmBuild(); utPanelRefresh(); utRedraw(); toast('Filen er fjernet.');
+    } catch (e) { console.error(e); toast('Filen kunne ikke fjernes.'); }
+}
+function utmAct(a, d) {
+    switch (a) {
+        case 'ut-m-ly': { UT.doc.mh = UT.doc.mh || {}; if (UT.doc.mh[d.n]) delete UT.doc.mh[d.n]; else UT.doc.mh[d.n] = true; utChanged(); return true; }
+        case 'ut-m-all': { UT.doc.mh = {}; if (d.on === '0') UTM_LY.map(l => l[0]).concat([UTM_UNK]).forEach(n => { UT.doc.mh[n] = true; }); utChanged(); return true; }
+        case 'ut-m-fit': utmFit(); return true;
+        case 'ut-m-del': utmDelFile(d.id); return true;
+    }
+    return false;
+}
+document.addEventListener('dragover', ev => { if ($('ut-ov') && UT.cur && ev.dataTransfer && [...(ev.dataTransfer.types || [])].includes('Files')) ev.preventDefault(); });
+document.addEventListener('drop', ev => {
+    if (!$('ut-ov') || !UT.cur) return; const fs = ev.dataTransfer && ev.dataTransfer.files; if (!fs || !fs.length) return;
+    ev.preventDefault(); const list = [...fs];
+    if (list.some(f => UTM_EXT.test(f.name || ''))) return utmImport(list);
+    if (list.some(f => UT_EXT.test(f.name || ''))) return utExternal(list.find(f => UT_EXT.test(f.name || '')));
+    toast('Træk CSV/TXT-filer med målinger ind på tegningen.');
+});
 function utAct(a, d) {
+    if (a.startsWith('ut-m-') && utmAct(a, d)) return;
     switch (a) {
         case 'ut-open-mod': return utOpen();
         case 'ut-ord-mat': return utOrdOpen();
