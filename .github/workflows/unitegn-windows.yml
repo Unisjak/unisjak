@@ -1,0 +1,37 @@
+# Bygger UniTegn-installeren til Windows på GitHubs egne maskiner.
+# Kører når noget i desktop/ ændres, eller manuelt: Actions → "UniTegn til Windows" → Run workflow.
+# Installeren hentes bagefter under den færdige kørsel → Artifacts → UniTegn-Windows.
+name: UniTegn til Windows
+
+on:
+  push:
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/unitegn-windows.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: 'desktop/src-tauri -> target'
+
+      - name: Byg installer
+        working-directory: desktop
+        run: npx --yes @tauri-apps/cli@^2 build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: UniTegn-Windows
+          path: desktop/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error

@@ -10,8 +10,54 @@
   "background_color": "#F7F5F1",
   "theme_color": "#F7F5F1",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "UniTegn",
+      "short_name": "UniTegn",
+      "description": "Åbn tegnemodulet",
+      "url": "/?app=unitegn",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "file_handlers": [
+    {
+      "action": "/?app=unitegn",
+      "accept": {
+        "application/acad": [
+          ".dwg"
+        ],
+        "image/vnd.dxf": [
+          ".dxf"
+        ],
+        "application/x-dgn": [
+          ".dgn"
+        ]
+      }
+    }
   ]
 }

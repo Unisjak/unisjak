@@ -1,0 +1,21 @@
+[package]
+name = "unitegn"
+version = "0.1.0"
+description = "UniTegn – tegneprogrammet i UniSjak"
+authors = ["UniSjak"]
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

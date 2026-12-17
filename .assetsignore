@@ -12,3 +12,5 @@ tests
 migrations
 scripts
 docs
+desktop
+.github

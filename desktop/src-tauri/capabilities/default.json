@@ -1,0 +1,7 @@
+{
+  "identifier": "default",
+  "description": "Kun unisjak.dk må hente de filer, brugeren selv har åbnet med dobbeltklik.",
+  "windows": ["main"],
+  "remote": { "urls": ["https://unisjak.dk/*", "https://www.unisjak.dk/*"] },
+  "permissions": ["core:event:default", "allow-pending-files", "allow-read-pending"]
+}

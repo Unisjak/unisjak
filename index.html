@@ -1405,6 +1405,8 @@ const S = {
     gps: null, editShift: null, editPhotoId: null, editTimerId: null, pcView: 'overview', mobTab: 'home', chCompany: null
 };
 try { S.currentProject = localStorage.getItem('unisjak_project') || ''; } catch (e) {}
+/* UniTegn som eget program: Windows-programmet (Tauri), genvejen i den installerede app eller linket /?app=unitegn */
+const UT_APP = (() => { try { const q = new URLSearchParams(location.search); if (q.get('app') === 'unitegn') { sessionStorage.setItem('unisjak_app', 'unitegn'); q.delete('app'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); } return !!window.__TAURI__ || sessionStorage.getItem('unisjak_app') === 'unitegn'; } catch (e) { return !!window.__TAURI__; } })();
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1801,6 +1803,7 @@ function invClear() { INV.ok = false; INV.bad = false; show('su-invite-box', fal
 function showLanding() {
     if (INV.ok) { showScreen('auth'); switchAuthTab('signup'); invApply(); return; }
     if (INV.bad) { INV.bad = false; showScreen('auth'); switchAuthTab('login'); authMsg('Linket til invitationen virker ikke længere (brugt eller udløbet). Har du allerede oprettet dig, så log ind her. Ellers kan din administrator sende en ny invitation.'); return; }
+    if (UT_APP) { showScreen('auth'); switchAuthTab('login'); return; }
     showScreen('landing');
 }
 function invBoot() {
@@ -2532,6 +2535,7 @@ async function startApp() {
     try { mapDeepParse(); } catch (e) { /* ignore */ }
     accReturn().catch(() => {});
     try { const q = new URLSearchParams(location.search), o = q.get('open'), tt = q.get('t'); if (o || tt) history.replaceState(null, '', location.pathname); if (o) setTimeout(() => pushOpen(o), 300); if (tt && /^[0-9a-f-]{36}$/i.test(tt)) setTimeout(() => cvDeep(tt), 600); } catch (e) { /* ignore */ }
+    try { utAppBoot(); } catch (e) { console.error(e); }
 }
 
 let refreshTimer;
@@ -18626,6 +18630,46 @@ function utMoveSel(dx, dy) {
 
 /* ---- brugerflade ---- */
 const utOk = () => hasMap() && isManager();
+/* ---- Filer udefra: dobbeltklik på DWG/DXF/DGN (Windows-programmet eller den installerede app) eller træk filen ind ---- */
+const UT_EXT = /\.(dwg|dxf|dgn)$/i;
+function utExternal(file) {
+    if (!file || !UT_EXT.test(file.name || '')) return toast('UniTegn kan åbne DWG-, DXF- og DGN-filer.');
+    UT.inbox = file;
+    if (!S.started) return;            // tages op, når man er logget ind (utAppBoot)
+    if (!utOk()) return toast('UniTegn er ikke slået til for dig.');
+    if (UT.cur) { if (UT.dirty) utSave(); utLiveStop(); UT.cur = null; UT.doc = null; if (UT.ro) { UT.ro.disconnect(); UT.ro = null; } }
+    utOpen();
+}
+function utAppBoot() {
+    if (!UT_APP && !UT.inbox) return;
+    if (!utOk()) { if (UT_APP || UT.inbox) toast('UniTegn er ikke slået til for din bruger. Spørg din administrator.'); return; }
+    setTimeout(() => { if (!$('ut-ov')) utOpen(); }, 300);
+}
+function utSagSelect() {
+    if (MP.sa) return '';
+    const list = activeProjects().slice(), cur = S.currentProject; if (cur && proj(cur) && !list.some(p => p.id === cur)) list.unshift(proj(cur));
+    if (list.length < 2) return '';
+    return `<select data-ut-sag="1" title="Sag" class="h-11 max-w-[55%] rounded-xl bg-gray-800 px-3 text-sm font-bold outline-none">${list.map(p => `<option value="${esc(p.id)}" ${p.id === cur ? 'selected' : ''}>${esc(projLabel(p))}</option>`).join('')}</select>`;
+}
+function utInboxBox() {
+    const f = UT.inbox; if (!f) return '';
+    const p = proj(mapProjectId());
+    return `<div class="rounded-2xl bg-sky-950 border border-sky-700 p-4"><p class="font-black break-all"><i class="fa-solid fa-file-import mr-2 text-sky-300"></i>Klar til at åbne: ${esc(f.name)}</p>
+      <p class="text-xs text-sky-200 mt-1">${p ? 'Tegningen lægges på sagen ' + esc(projLabel(p)) + '. Vælg en anden sag øverst, hvis den hører til et andet sted.' : 'Der er ingen sag at lægge tegningen på. Opret en sag først.'}</p>
+      <div class="flex gap-2 mt-3">${p ? '<button type="button" data-act="ut-inbox" class="flex-1 rounded-xl bg-sky-500 font-black py-3 active:scale-95">Åbn i UniTegn</button>' : ''}<button type="button" data-act="ut-inbox-x" class="px-4 py-3 rounded-xl bg-gray-800 font-bold">Annullér</button></div></div>`;
+}
+document.addEventListener('dragover', ev => { if ($('ut-ov') && !UT.cur && ev.dataTransfer && [...(ev.dataTransfer.types || [])].includes('Files')) ev.preventDefault(); });
+document.addEventListener('drop', ev => {
+    if (!$('ut-ov') || UT.cur) return; const f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+    if (f) { ev.preventDefault(); utExternal(f); }
+});
+try { if ('launchQueue' in window) window.launchQueue.setConsumer(async q => { const h = q && q.files && q.files[0]; if (h) { try { utExternal(await h.getFile()); } catch (e) { console.error(e); } } }); } catch (e) { /* ignore */ }
+async function utTauriPull() {      // Windows-programmet: filer, der er åbnet med dobbeltklik, ligger klar hos programmet
+    const T = window.__TAURI__; if (!T || !T.core) return;
+    try { const list = await T.core.invoke('pending_files'); for (const f of list || []) { const buf = await T.core.invoke('read_pending', { id: f.id }); utExternal(new File([buf], f.name)); } }
+    catch (e) { console.error(e); toast('Filen kunne ikke åbnes: ' + ((e && e.message) || e)); }
+}
+if (window.__TAURI__) { utTauriPull(); try { window.__TAURI__.event.listen('unitegn-files', () => utTauriPull()); } catch (e) { console.error(e); } }
 async function utOpen() {
     if (!utOk()) return toast('UniTegn er ikke slået til for dig.');
     UT.on = true; UT.cur = null; UT.doc = null; UT.under = null;
@@ -18639,8 +18683,9 @@ async function utOpen() {
 }
 function utListRender() {
     const el = $('ut-ov'); if (!el) return;
-    el.innerHTML = `<div class="flex items-center gap-3 p-3 border-b border-gray-800"><button type="button" data-act="ut-close" class="w-11 h-11 rounded-xl bg-gray-800"><i class="fa-solid fa-arrow-left"></i></button><h2 class="font-black text-lg flex-1">UniTegn</h2></div>
+    el.innerHTML = `<div class="flex items-center gap-3 p-3 border-b border-gray-800"><button type="button" data-act="ut-close" class="w-11 h-11 rounded-xl bg-gray-800"><i class="fa-solid fa-arrow-left"></i></button><h2 class="font-black text-lg flex-1">UniTegn</h2>${utSagSelect()}</div>
     <div class="flex-1 overflow-auto p-4"><div class="max-w-2xl mx-auto grid gap-3">
+      ${utInboxBox()}
       <div class="grid sm:grid-cols-2 gap-3">
         <button type="button" data-act="ut-new" class="rounded-2xl bg-sky-500 font-black py-5 active:scale-95"><i class="fa-solid fa-plus mr-2"></i>Ny tegning</button>
         <label class="rounded-2xl bg-gray-800 font-black py-5 text-center cursor-pointer active:scale-95"><i class="fa-solid fa-file-import mr-2"></i>Ny fra DWG / DXF / DGN<input type="file" accept=".dwg,.dxf,.dgn" class="hidden" data-ut-file="1"></label></div>
@@ -19023,6 +19068,7 @@ document.addEventListener('keyup', ev => { if (ev.key === 'Shift') UT.shift = fa
 document.addEventListener('change', ev => {
     const t = ev.target; if (!UT.on || !t) return;
     if (t.dataset && t.dataset.utFile && t.files && t.files[0]) { const f = t.files[0]; t.value = ''; utImport(f); }
+    else if (t.dataset && t.dataset.utSag) { changeProject(t.value); utOpen(); }
     else if (t.dataset && t.dataset.utF) utSetField(t.dataset.k, t.value);
     else if (t.dataset && t.dataset.utLc != null && t.dataset.utLc !== '') { utPush(); UT.doc.layers[+t.dataset.utLc].c = t.value; utChanged(); }
     else if (t.dataset && t.dataset.utName) { const n = t.value.trim().slice(0, 80); if (n && UT.cur) { UT.cur.name = n; sb.from('tegninger').update({ name: n }).eq('id', UT.cur.id).then(() => {}); } }
@@ -19032,6 +19078,8 @@ function utAct(a, d) {
         case 'ut-open-mod': return utOpen();
         case 'ut-ord-mat': return utOrdOpen();
         case 'ut-close': return utClose();
+        case 'ut-inbox': { const f = UT.inbox; UT.inbox = null; if (f && mapProjectId()) return utImport(f); return utListRender(); }
+        case 'ut-inbox-x': UT.inbox = null; return utListRender();
         case 'ut-back': if (UT.dirty) utSave(); utLiveStop(); UT.cur = null; UT.doc = null; if (UT.ro) { UT.ro.disconnect(); UT.ro = null; } return utOpen();
         case 'ut-new': return utNew();
         case 'ut-open': return utOpenId(d.id);
