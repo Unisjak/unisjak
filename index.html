@@ -18604,10 +18604,10 @@ function u3Open() {
     if (!UT.cur) return;
     const ov = document.createElement('div'); ov.id = 'u3-ov'; ov.className = 'fixed inset-0 z-[80] flex flex-col bg-gray-950 text-white';
     ov.innerHTML = `<div class="flex items-center gap-2 px-3 py-2 bg-gray-900 border-b border-gray-800">
-        <button type="button" data-act="u3-close" class="h-10 px-3 rounded-xl bg-gray-800 font-bold"><i class="fa-solid fa-arrow-left mr-1"></i>Tegning</button>
+        <button type="button" data-act="ut-3d-close" class="h-10 px-3 rounded-xl bg-gray-800 font-bold"><i class="fa-solid fa-arrow-left mr-1"></i>Tegning</button>
         <p class="flex-1 font-black truncate">3D · ${esc(UT.cur.name || '')}</p>
-        <button type="button" data-act="u3-home" class="w-10 h-10 rounded-xl bg-gray-800" title="Vis alt"><i class="fa-solid fa-expand"></i></button>
-        <button type="button" data-act="u3-side" class="w-10 h-10 rounded-xl bg-gray-800" title="Lag"><i class="fa-solid fa-layer-group"></i></button></div>
+        <button type="button" data-act="ut-3d-home" class="w-10 h-10 rounded-xl bg-gray-800" title="Vis alt"><i class="fa-solid fa-expand"></i></button>
+        <button type="button" data-act="ut-3d-side" class="w-10 h-10 rounded-xl bg-gray-800" title="Lag"><i class="fa-solid fa-layer-group"></i></button></div>
       <div class="flex flex-1 min-h-0"><div id="u3-wrap" class="relative flex-1 min-w-0"><canvas id="u3-cv" class="absolute inset-0 w-full h-full touch-none"></canvas>
         <p id="u3-msg" class="absolute inset-0 flex items-center justify-center text-sm text-gray-300"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Bygger 3D…</p>
         <div id="u3-info" class="hidden absolute left-3 top-3 max-w-xs rounded-xl bg-gray-900/90 border border-gray-700 px-3 py-2 text-xs"></div>
@@ -18746,9 +18746,9 @@ function u3Pick(e) {
 function u3Act(a) {
     switch (a) {
         case 'ut-3d': u3Open(); return true;
-        case 'u3-close': u3Close(); return true;
-        case 'u3-home': u3Home(); return true;
-        case 'u3-side': { const s = $('u3-side'); if (s) s.classList.toggle('hidden'); return true; }
+        case 'ut-3d-close': u3Close(); return true;
+        case 'ut-3d-home': u3Home(); return true;
+        case 'ut-3d-side': { const s = $('u3-side'); if (s) s.classList.toggle('hidden'); return true; }
     }
     return false;
 }
@@ -19259,42 +19259,72 @@ function utFindWells(silent) {
         if (UT.doc.ents.some(e => e.t === 'w' && Math.hypot(e.x - x, e.y - y) < 0.3)) continue;
         UT.doc.ents.push({ id: utId(), t: 'w', x, y, no: utNearNo(x, y) || '', dia: Math.round(q.r * 2 * 10) * 100, kt: null, bk: null, ly: 'Brønde' }); n++;
     }
+    n += utFindGullies(u);
     utIndex(); if (silent) return n; if (!n) { UT.undo.pop(); return toast('Fandt ingen brønde (cirkler mellem 0,5 og 4 m i diameter).'); }
     utChanged(); toast(n + ' brønde fundet og oprettet. Tjek numrene.');
 }
+function utFreePipe(w, pts, ly, tg, haveF) {      // ledning med kun én brønd (fx dræn der starter frit): kun hvis der står en ledningstekst (D100, PL160 …) langs den
+    if (!w || pts.length < 2) return false; const pp = pts.map(a => [a[0], a[1]]); pp[0] = [w.x, w.y]; const L0 = utLen(pp); if (L0 < 3 || L0 > 150) return false;
+    const end = pp[pp.length - 1]; if (Object.values(UT.wm).some(o => o.id !== w.id && Math.hypot(o.x - end[0], o.y - end[1]) < 1.2)) return false;
+    const k = w.id + '|' + Math.round(end[0]) + '|' + Math.round(end[1]); if (haveF.has(k)) return false;
+    if (UT.doc.ents.some(e => e.t === 'r' && (e.a === w.id || e.b === w.id) && !(e.a && e.b) && (e.pb || e.pa) && Math.hypot((e.pb || e.pa)[0] - end[0], (e.pb || e.pa)[1] - end[1]) < 1.5)) return false;
+    const at = utAttr(tg, pp, ''); if (!at.dn) return false;
+    let close = false; for (const f of [0.25, 0.5, 0.75]) { let acc = 0; for (let i = 1; i < pp.length && !close; i++) { const sl = Math.hypot(pp[i][0] - pp[i - 1][0], pp[i][1] - pp[i - 1][1]); if (acc + sl >= L0 * f) { const t = (L0 * f - acc) / (sl || 1), x = pp[i - 1][0] + (pp[i][0] - pp[i - 1][0]) * t, y = pp[i - 1][1] + (pp[i][1] - pp[i - 1][1]) * t; close = tg.at(x, y, 2.5).length > 0; break; } acc += sl; } if (close) break; }
+    if (!close) return false;
+    haveF.add(k); UT.doc.ents.push({ id: utId(), t: 'r', a: w.id, b: null, pb: [end[0], end[1]], via: pp.slice(1, -1), dn: at.dn, mat: at.mat || '', sys: at.sys || '', ly: 'Rør', fe: 1 }); return true;
+}
+function utFindGullies(u) {      // vejbrønde og indløb: små cirkler (r 0,15–0,25 m) hvor en ledning ender – ellers havner deres koter og dræn hos nabobrønden
+    const ends = new Map(), cell = 2, key = (x, y) => Math.floor(x / cell) + '_' + Math.floor(y / cell);
+    for (const q of u.prims) { if (q.k !== 'l' || q.z || q.p.length < 2 || UT.doc.hu[q.ly || '0']) continue; let L0 = 0; for (let i = 1; i < q.p.length; i++) L0 += Math.hypot(q.p[i][0] - q.p[i - 1][0], q.p[i][1] - q.p[i - 1][1]); if (L0 < 1) continue; for (const a of [q.p[0], q.p[q.p.length - 1]]) { const k = key(a[0], a[1]); (ends.get(k) || ends.set(k, []).get(k)).push(a); } }
+    const endNear = (x, y, r) => { const c0 = Math.floor(x / cell), d0 = Math.floor(y / cell); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const a of ends.get((c0 + i) + '_' + (d0 + j)) || []) if (Math.hypot(a[0] - x, a[1] - y) <= r) return true; return false; };
+    let n = 0;
+    for (const q of u.prims) {
+        if (q.k !== 'l' || !q.z || !q.r || q.r < 0.15 || q.r >= 0.25 || UT.doc.hu[q.ly || '0']) continue;
+        const b = q.b || [Math.min(...q.p.map(a => a[0])), Math.min(...q.p.map(a => a[1])), Math.max(...q.p.map(a => a[0])), Math.max(...q.p.map(a => a[1]))], x = (b[0] + b[2]) / 2, y = (b[1] + b[3]) / 2;
+        if (!endNear(x, y, 0.6)) continue;
+        if (UT.doc.ents.some(e => e.t === 'w' && Math.hypot(e.x - x, e.y - y) < Math.max(0.35, (e.dia || 0) / 2000))) continue;
+        UT.doc.ents.push({ id: utId(), t: 'w', x, y, no: utNearNo(x, y) || '', dia: Math.round(q.r * 2 * 1000 / 25) * 25, kt: null, bk: null, ly: 'Brønde', vb: 1 }); n++;
+    }
+    return n;
+}
 function utTextGrid() {
     const G = {}, cell = 5, u = UT.under; if (!u) return { at: () => [] };
-    for (const q of u.prims) if (q.k === 't' && /(\bDN\b|Ø|ø|PVC|\bPP\b|\bPE\b|\bBT\b|beton|støbejern|dræn|kombi|\bKL\b|\bRV\b|\bSV\b|\d{2,3}\s*(mm|pvc|pp|pe|bt))/i.test(q.tx || '')) { const k = Math.floor(q.x / cell) + '_' + Math.floor(q.y / cell); (G[k] = G[k] || []).push(q); }
+    for (const q of u.prims) if (q.k === 't' && /(\bDN\b|Ø|ø|PVC|\bPP\b|\bPE\b|\bBT\b|beton|støbejern|dræn|kombi|\bKL\b|\bRV\b|\bSV\b|\d{2,3}\s*(mm|pvc|pp|pe|bt)|^\s*(PL|PVC|PP|PE|BT|KL|DR?)\s*\d{2,4}\s*$)/i.test(q.tx || '')) { const k = Math.floor(q.x / cell) + '_' + Math.floor(q.y / cell); (G[k] = G[k] || []).push(q); }
     return { at: (x, y, r) => { const o = [], c0 = Math.floor((x - r) / cell), c1 = Math.floor((x + r) / cell), d0 = Math.floor((y - r) / cell), d1 = Math.floor((y + r) / cell); for (let i = c0; i <= c1; i++) for (let j = d0; j <= d1; j++) for (const q of G[i + '_' + j] || []) { const d = Math.hypot(q.x - x, q.y - y); if (d <= r) o.push([d, q]); } return o.sort((a, b) => a[0] - b[0]).map(z => z[1]); } };
 }
-function utSysOf(t) { t = String(t || ''); if (/kombi|\bKL\b/i.test(t)) return 'KL'; if (/dræn|draen/i.test(t)) return 'Dræn'; if (/regnvand|\bRV\b/i.test(t)) return 'RV'; if (/spildevand|\bSV\b/i.test(t)) return 'SV'; if (/overflade|\bOV\b/i.test(t)) return 'OV'; return ''; }
+function utSysOf(t) { t = String(t || ''); if (/dræn|draen|^\s*DR?\s*\d{2,3}\s*$/i.test(t)) return 'Dræn'; if (/kombi|\bKL\b/i.test(t)) return 'KL'; if (/regnvand|\bRV\b/i.test(t)) return 'RV'; if (/spildevand|\bSV\b/i.test(t)) return 'SV'; if (/overflade|\bOV\b/i.test(t)) return 'OV'; return ''; }
 function utAttr(tg, pts, layer) {      // dimension og materiale ud fra tekst tæt på røret og lagnavn
-    let dn = 0, mat = ''; const L = utLen(pts), samp = [0.25, 0.5, 0.75].map(f => { let acc = 0; for (let i = 1; i < pts.length; i++) { const sl = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (acc + sl >= L * f) { const t = (L * f - acc) / (sl || 1); return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t]; } acc += sl; } return pts[0]; });
+    let dn = 0, mat = '', dnT = ''; const L = utLen(pts), samp = [0.25, 0.5, 0.75].map(f => { let acc = 0; for (let i = 1; i < pts.length; i++) { const sl = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (acc + sl >= L * f) { const t = (L * f - acc) / (sl || 1); return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t]; } acc += sl; } return pts[0]; });
     const mm = t => { const x = /(pvc|\bpp\b|\bpe\b|\bbt\b|beton|støbejern)/i.exec(t); if (!x) return ''; const v = x[1].toLowerCase(); return v === 'pvc' ? 'PVC' : v === 'pp' ? 'PP' : v === 'pe' ? 'PE' : (v === 'beton' || v === 'bt') ? 'Beton' : 'Støbejern'; };
-    const texts = [layer || ''].concat(...samp.map(q => tg.at(q[0], q[1], 3).map(t => t.tx)));
-    for (const t of texts) { const x = /(?:DN|Ø|ø)\s*(\d{2,4})|(\d{2,4})\s*(?:mm|pvc|pp|pe|beton)/i.exec(t || ''); if (x && !dn) { const v = +(x[1] || x[2]); if (v >= 50 && v <= 1500) dn = v; } if (!mat) mat = mm(t || ''); }
-    let sys = ''; for (const t of texts) { sys = utSysOf(t); if (sys) break; }
+    const seen = new Set(), cand = [];      // tekster langs røret – den der står tættest på selve røret vinder (en nabolednings tekst må ikke smitte)
+    samp.forEach(q => tg.at(q[0], q[1], 3).forEach(o => { if (seen.has(o)) return; seen.add(o); let d = 1e9; for (let i = 1; i < pts.length; i++) { const sd = utSegD(o.x, o.y, pts[i - 1], pts[i]).d; if (sd < d) d = sd; } cand.push([d, o.tx]); }));
+    cand.sort((a, b) => a[0] - b[0]);
+    const texts = [layer || ''].concat(cand.map(c => c[1]));
+    for (const t of texts) { const x = /(?:DN|Ø|ø)\s*(\d{2,4})|(\d{2,4})\s*(?:mm|pvc|pp|pe|beton)|^\s*(?:PL|PVC|PP|PE|BT|KL|DR?)\s*(\d{2,4})\s*$/i.exec(t || ''); if (x && !dn) { const v = +(x[1] || x[2] || x[3]); if (v >= 50 && v <= 1500) { dn = v; dnT = t; } } if (!mat) mat = mm(t || '') || (/^\s*PL\s*\d/i.test(t || '') ? 'Plast' : ''); }
+    let sys = utSysOf(dnT) || utSysOf(layer); if (!sys && !dnT) for (const t of texts) { sys = utSysOf(t); if (sys) break; }      // system fra samme tekst som dimensionen
     return { dn, mat, sys };
 }
 function utFindPipes(silent) {
     const u = UT.under, W = Object.values(UT.wm); if (!u) { if (!silent) toast('Der er intet underlæg at søge i.'); return 0; } if (!W.length) { if (!silent) toast('Find brønde først.'); return 0; }
     const cell = 3, G = {}, key = (i, j) => i + '_' + j; W.forEach(w => { const k = key(Math.floor(w.x / cell), Math.floor(w.y / cell)); (G[k] = G[k] || []).push(w); });
     const near = (x, y) => { let b = null, bd = 1.2; const ci = Math.floor(x / cell), cj = Math.floor(y / cell); for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) for (const w of G[key(i, j)] || []) { const d = Math.hypot(w.x - x, w.y - y); if (d < bd) { bd = d; b = w; } } return b; };
-    const have = new Set(UT.doc.ents.filter(e => e.t === 'r').map(e => e.a + '|' + e.b)); let n = 0, nd = 0, nz = 0; if (!silent) utPush(); const tg = utTextGrid(); UT.nzLast = 0;
+    const have = new Set(UT.doc.ents.filter(e => e.t === 'r').map(e => e.a + '|' + e.b)), haveF = new Set(); let n = 0, nd = 0, nz = 0, nf = 0; if (!silent) utPush(); const tg = utTextGrid(); UT.nzLast = 0;
     for (const q of u.prims) {
         if (q.k !== 'l' || q.z || q.p.length < 2 || UT.doc.hu[q.ly || '0']) continue;
-        let last = null, via = [], len = 0, li = 0; const dnm = /(\d{2,3})/.exec(q.ly || ''); const dn = dnm && +dnm[1] >= 50 && +dnm[1] <= 1200 ? +dnm[1] : 160;
+        let last = null, via = [], len = 0, li = 0, head = -1; const dnm = /(\d{2,3})/.exec(q.ly || ''); const dn = dnm && +dnm[1] >= 50 && +dnm[1] <= 1200 ? +dnm[1] : 160;
         for (let i = 0; i < q.p.length; i++) {
             const pt = q.p[i], w = near(pt[0], pt[1]);
             if (i > 0 && last) len += Math.hypot(pt[0] - q.p[i - 1][0], pt[1] - q.p[i - 1][1]);
             if (i > 0 && !last) { /* start uden brønd */ }
+            if (w && !last && head < 0 && i > 0) { head = i; if (utFreePipe(w, q.p.slice(0, i + 1).reverse(), q.ly, tg, haveF)) { n++; nf++; } }
             if (w) { if (last && last.id !== w.id && len > 0.5) { const k = last.id + '|' + w.id, k2 = w.id + '|' + last.id; if (!have.has(k) && !have.has(k2)) { have.add(k); const pp = [[last.x, last.y]].concat(via, [[w.x, w.y]]), at = utAttr(tg, pp, q.ly); if (at.dn) nd++; const za = q.p[li][2], zb = pt[2], zok = typeof za === 'number' && typeof zb === 'number' && za !== 0 && zb !== 0 && Math.abs(za) < 2000 && Math.abs(zb) < 2000 && Math.abs(za - zb) <= 0.5 * utLen(pp); if (zok) nz++; UT.doc.ents.push({ ...(zok ? { ia: Math.round(za * 1000) / 1000, ib: Math.round(zb * 1000) / 1000, ua: 1 } : {}), id: utId(), t: 'r', a: last.id, b: w.id, via: via.slice(), dn: at.dn || dn, mat: at.mat || '', sys: at.sys || '', ly: 'Rør', dg: at.dn || (dnm && +dnm[1] >= 50 && +dnm[1] <= 1200) ? 0 : 1 }); n++; } } last = w; li = i; via = []; len = 0; }
             else if (last) { via.push([pt[0], pt[1]]); }
         }
+        if (last && li < q.p.length - 1 && utFreePipe(last, q.p.slice(li), q.ly, tg, haveF)) { n++; nf++; }
     }
     UT.nzLast = nz; for (const e of UT.doc.ents) if (e.t === 'r' && typeof e.ia === 'number') { for (const [id, v] of [[e.a, e.ia], [e.b, e.ib]]) { const w = UT.wm[id]; if (w && (w.bk == null || v < w.bk)) { w.bk = v; w.ua = 1; } } }
     utIndex(); if (silent) return n; if (!n) { UT.undo.pop(); return toast('Fandt ingen rør, der ender i to brønde.'); }
-    utChanged(); toast(n + ' rør oprettet. Dimension fundet for ' + nd + ' – tjek resten.' + (nz ? ' Højder (fald) læst direkte fra ' + nz + ' rør i tegningen.' : ''));
+    utChanged(); toast(n + ' rør oprettet' + (nf ? ' (heraf ' + nf + ' med fri ende, fx dræn)' : '') + '. Dimension fundet for ' + nd + ' – tjek resten.' + (nz ? ' Højder (fald) læst direkte fra ' + nz + ' rør i tegningen.' : ''));
 }
 const utIsKote = t => /^\s*[+-]?\d{1,3}[.,]\d{2}\s*$/.test(String(t || ''));
 function utWellNear() {      // finder nærmeste brønd til et punkt (bruges til at koble kotetal til brønde)
