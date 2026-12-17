@@ -19518,6 +19518,42 @@ function utReadKoter(silent) {      // læser terræn- og bundkoter fra tal i un
     utIndex(); if (silent) return n; if (!n) { UT.undo.pop(); return toast('Fandt ingen koter ved brøndene.'); }
     utChanged(); toast(n + ' brønde har fået koter fra tegningen. Tjek dem.');
 }
+function utRead3D() {      // højder direkte fra den 3D-model, rådgiveren har tegnet (fx COWI): brøndens lodrette linje giver dæksel og bund, rørets bundløbslinje giver bundkoterne. Skrevne tekster bruges ikke, når 3D-data findes
+    const u = UT.under; if (!u) return { w: 0, r: 0 };
+    const zok = v => typeof v === 'number' && isFinite(v) && v !== 0 && Math.abs(v) < 2000;
+    const vert = [], L3 = [], cell = 4, G = {}, key = (x, y) => Math.floor(x / cell) + '_' + Math.floor(y / cell);
+    for (const q of u.prims) {
+        if (q.k !== 'l' || q.p.length !== 2 || q.z) continue; const [a, b] = q.p; if (!zok(a[2]) || !zok(b[2])) continue;
+        const h = Math.hypot(b[0] - a[0], b[1] - a[1]), dz = Math.abs(b[2] - a[2]);
+        if (h < 0.02 && dz > 0.3) vert.push({ x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, top: Math.max(a[2], b[2]), bot: Math.min(a[2], b[2]) });
+        else if (h > 0.3 && dz < h * 0.5) { const o = { a, b, ly: q.ly || '0' }; L3.push(o); for (const e of [a, b]) { const k = key(e[0], e[1]); (G[k] = G[k] || []).push(o); } }
+    }
+    let nw = 0, nr = 0;
+    for (const w of Object.values(UT.wm)) {      // brønd: lodret linje i midten (ellers de lodrette vægge)
+        const c = vert.filter(v => Math.hypot(v.x - w.x, v.y - w.y) < Math.max(0.12, (w.dia || 400) / 2000 + 0.05)); if (!c.length) continue;
+        const mid = c.filter(v => Math.hypot(v.x - w.x, v.y - w.y) < 0.06), use = mid.length ? mid : c;
+        w.kt = Math.round(Math.max(...use.map(v => v.top)) * 100) / 100; w.bk = Math.round(Math.min(...use.map(v => v.bot)) * 100) / 100; w.ua = 1; w.z3 = 1; nw++;
+    }
+    const near = (pt, x, y, r) => Math.hypot(pt[0] - x, pt[1] - y) <= r;
+    const candOf = e => {      // 3D-linjer der går fra brønd a's midte til brønd b's midte (eller den frie ende)
+        const a = UT.wm[e.a], b = UT.wm[e.b], pa = a ? [a.x, a.y] : e.pa, pb = b ? [b.x, b.y] : e.pb; if (!pa || !pb) return [];
+        const out = [], seen = new Set(); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of G[(Math.floor(pa[0] / cell) + i) + '_' + (Math.floor(pa[1] / cell) + j)] || []) {
+            if (seen.has(o)) continue; seen.add(o);
+            if (near(o.a, pa[0], pa[1], 0.06) && near(o.b, pb[0], pb[1], 0.06)) out.push({ ly: o.ly, za: o.a[2], zb: o.b[2] });
+            else if (near(o.b, pa[0], pa[1], 0.06) && near(o.a, pb[0], pb[1], 0.06)) out.push({ ly: o.ly, za: o.b[2], zb: o.a[2] });
+        }
+        return out;
+    };
+    const R = UT.doc.ents.filter(e => e.t === 'r' && !e.via?.length), C = new Map(), single = {};
+    for (const e of R) { const c = candOf(e); if (!c.length) continue; C.set(e, c); const by = {}; c.forEach(x => { by[x.ly] = (by[x.ly] || 0) + 1; }); for (const ly in by) if (by[ly] === 1) single[ly] = (single[ly] || 0) + 1; }
+    const flow = Object.entries(single).sort((a, b) => b[1] - a[1])[0], flowLy = flow && flow[1] >= C.size * 0.3 ? flow[0] : null;      // bundløbslinjen: det lag, der har én linje pr. rør
+    for (const [e, c] of C) {
+        const f = flowLy ? c.find(x => x.ly === flowLy) : null, x = f || c.reduce((m, y) => (y.za + y.zb < m.za + m.zb ? y : m), c[0]);      // ellers den laveste linje
+        e.ia = Math.round(x.za * 1000) / 1000; e.ib = Math.round(x.zb * 1000) / 1000; e.ua = 1; e.z3 = 1; e.zs = 0; nr++;
+    }
+    for (const w of Object.values(UT.wm)) if (w.ua && !w.z3) { let m = null; for (const e of UT.doc.ents) if (e.t === 'r') { if (e.a === w.id && typeof e.ia === 'number') m = m == null ? e.ia : Math.min(m, e.ia); if (e.b === w.id && typeof e.ib === 'number') m = m == null ? e.ib : Math.min(m, e.ib); } if (m != null) w.bk = m; }
+    return { w: nw, r: nr };
+}
 function utFixNos() {      // hvert nummer i tegningen hører til én brønd: står to brønde om samme nummer, får den nærmeste det, og den anden prøver næste nummer
     const u = UT.under; if (!u) return; const W = UT.doc.ents.filter(e => e.t === 'w'); if (!W.length) return;
     const T = u.prims.filter(q => q.k === 't' && /^\d{3,7}$/.test(String(q.tx || '').trim())), cell = 5, G = {}; T.forEach(q => { const k = Math.floor(q.x / cell) + '_' + Math.floor(q.y / cell); (G[k] = G[k] || []).push(q); });
@@ -19529,9 +19565,10 @@ function utFixNos() {      // hvert nummer i tegningen hører til én brønd: st
 }
 function utAuto(manual) {      // genkender brønde, rør og koter i underlægget i ét hug
     if (!UT.under) return; if (!manual) UT.doc.auto = 1; utPush();
-    const a = utFindWells(true); utFixNos(); const b = utFindPipes(true), d0 = utReadPipeInverts(true), c = utReadKoter(true);
+    const a = utFindWells(true); utFixNos(); const b = utFindPipes(true), z3 = utRead3D(), use3 = z3.w + z3.r > 0;
+    const d0 = use3 ? 0 : utReadPipeInverts(true), c = use3 ? 0 : utReadKoter(true);      // findes 3D-data, bruges de skrevne koter ikke
     if (!a && !b && !c && !d0) { UT.undo.pop(); if (manual) toast('Fandt ikke noget at genkende.'); return; }
-    utChanged(); toast(a + ' brønde, ' + b + ' rør og ' + (c + d0) + ' koter genkendt – tjek dem.');
+    utChanged(); toast(use3 ? a + ' brønde og ' + b + ' rør genkendt. Højder læst fra 3D-modellen: ' + z3.w + ' brønde og ' + z3.r + ' rør.' : a + ' brønde, ' + b + ' rør og ' + (c + d0) + ' koter genkendt – tjek dem.');
 }
 function utDxf(withUnder) {
     const o = []; const w = (c, v) => { o.push(String(c)); o.push(String(v)); };
