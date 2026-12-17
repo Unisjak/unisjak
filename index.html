@@ -18147,7 +18147,8 @@ function utFlowFwd(e, f) { return !(f != null && f < 0); }
 const utId = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
 const utFmt = (n, d) => (Math.round(n * Math.pow(10, d == null ? 1 : d)) / Math.pow(10, d == null ? 1 : d)).toString().replace('.', ',');
 const utW2S = (x, y) => [(x - UT.v.x) * UT.v.s + UT.cw / 2, UT.ch / 2 - (y - UT.v.y) * UT.v.s];
-const utS2W = (sx, sy) => { const k = UT.v.s > 0 ? UT.v.s : 1; return [(sx - UT.cw / 2) / k + UT.v.x, (UT.ch / 2 - sy) / k + UT.v.y]; };
+const utUnrot = (dx, dy) => { const r = UT.rot || 0; if (!r) return [dx, dy]; const c = Math.cos(r), n = Math.sin(r); return [dx * c + dy * n, -dx * n + dy * c]; };      // skærmvektor tilbage til tegningens (udrejede) retning
+const utS2W = (sx, sy) => { const k = UT.v.s > 0 ? UT.v.s : 1, [dx, dy] = utUnrot(sx - UT.cw / 2, sy - UT.ch / 2); return [dx / k + UT.v.x, -dy / k + UT.v.y]; };
 function utSegD(px, py, a, b) {
     const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
     let t = l2 ? ((px - a[0]) * dx + (py - a[1]) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t));
@@ -18328,7 +18329,8 @@ function utPaint() {
     const cv = $('ut-cv'); if (!cv || !UT.doc) return; if (!(UT.v.s > 0) || !isFinite(UT.v.x) || !isFinite(UT.v.y) || cv.width < 50) { utSize(); utFit(); } const g = cv.getContext('2d'), s = UT.v.s > 0 ? UT.v.s : 1, D = UT.dpr;
     g.setTransform(D, 0, 0, D, 0, 0); g.fillStyle = '#fff'; g.fillRect(0, 0, UT.cw, UT.ch);
     const X = x => (x - UT.v.x) * s + UT.cw / 2, Y = y => UT.ch / 2 - (y - UT.v.y) * s;
-    const w0 = utS2W(0, UT.ch), w1 = utS2W(UT.cw, 0);
+    if (UT.rot) { g.translate(UT.cw / 2, UT.ch / 2); g.rotate(UT.rot); g.translate(-UT.cw / 2, -UT.ch / 2); }
+    const wc = [utS2W(0, 0), utS2W(UT.cw, 0), utS2W(0, UT.ch), utS2W(UT.cw, UT.ch)], w0 = [Math.min(...wc.map(a => a[0])), Math.min(...wc.map(a => a[1]))], w1 = [Math.max(...wc.map(a => a[0])), Math.max(...wc.map(a => a[1]))];
     g.lineJoin = 'round'; g.lineCap = 'round';
     const u = UT.under; UT.tp = { cell: 60, g: {} }; if (u) utSupp();
     if (u && u.prims) {
@@ -18392,6 +18394,7 @@ function utPaint() {
         g.setLineDash([]);
     }
     if (UT.snapPt && UT.snapOn) { const q = UT.snapPt, x = X(q.x), y = Y(q.y); g.strokeStyle = '#16A34A'; g.lineWidth = 2; g.strokeRect(x - 6, y - 6, 12, 12); utLabel(g, x + 10, y + 18, q.k); }
+    g.setTransform(D, 0, 0, D, 0, 0); utCompass();
     // målestok
     const nice = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000]; let sc = nice[0]; for (const n of nice) if (n * s <= 160) sc = n;
     g.fillStyle = '#111'; g.fillRect(14, UT.ch - 20, sc * s, 3); g.font = '11px sans-serif'; g.fillText(sc >= 1 ? sc + ' m' : (sc * 100) + ' cm', 14, UT.ch - 26);
@@ -18485,6 +18488,61 @@ function utFit() {
     UT.v = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, s: isFinite(sc) && sc > 0 ? sc : 5 };
 }
 
+/* ---- visning: lys/mørk tegning, drejning med kompas og genveje som i CAD ---- */
+const utLs = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } return v; };
+const utDark = () => utLs('ut-theme') === 'dark';
+const utAcad = () => utLs('ut-acad') === '1';
+(function utViewCss() { try { const st = document.createElement('style'); st.textContent = '#ut-wrap.ut-dark{background:#000!important}#ut-wrap.ut-dark #ut-cv{filter:invert(1) hue-rotate(180deg)}#ut-wrap.ut-dark #ut-hint,#ut-wrap.ut-dark #ut-xy,#ut-wrap.ut-dark #ut-comp-d{background:rgba(17,24,39,.88);color:#E5E7EB}#ut-wrap.ut-dark #ut-comp,#ut-wrap.ut-dark [data-act="ut-rot"]{background:rgba(17,24,39,.9);border-color:#374151;color:#E5E7EB}'; document.head.appendChild(st); } catch (e) { /* ignorer */ } })();
+function utTheme() { utLs('ut-theme', utDark() ? 'light' : 'dark'); const w = $('ut-wrap'); if (w) w.classList.toggle('ut-dark', utDark()); const b = document.querySelector('[data-act="ut-theme"] i'); if (b) b.className = 'fa-solid ' + (utDark() ? 'fa-sun' : 'fa-moon'); utRedraw(); }
+const utRotNorm = r => { r = r % (2 * Math.PI); if (r > Math.PI) r -= 2 * Math.PI; if (r <= -Math.PI) r += 2 * Math.PI; return Math.abs(r) < 1e-9 ? 0 : r; };
+function utRotBy(deg, sx, sy) {      // drejer visningen omkring et punkt på skærmen (standard: midten)
+    if (sx == null) { sx = UT.cw / 2; sy = UT.ch / 2; }
+    const a = utS2W(sx, sy); UT.rot = utRotNorm((UT.rot || 0) + deg * Math.PI / 180); const b = utS2W(sx, sy); UT.v.x += a[0] - b[0]; UT.v.y += a[1] - b[1]; UT.userView = true; utRedraw();
+}
+function utRotTo(deg) { utRotBy(deg - (UT.rot || 0) * 180 / Math.PI); }
+function utRotSel() {      // drej så den valgte linje eller det valgte rør ligger vandret
+    const e = UT.sel.length && UT.em[UT.sel[0]]; const p = e ? (e.t === 'r' ? utPipePts(e) : e.t === 'l' ? e.p : e.t === 'd' ? [e.a, e.b] : null) : null;
+    if (!p || p.length < 2) return toast('Vælg en linje eller et rør først – så drejes tegningen, så den ligger vandret.');
+    const a = p[0], b = p[p.length - 1]; let deg = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI; if (deg > 90) deg -= 180; if (deg < -90) deg += 180; utRotTo(deg);
+}
+function utCompass() {
+    const r = UT.rot || 0, n = $('ut-comp-n'), d = $('ut-comp-d'); if (n) n.style.transform = 'rotate(' + r + 'rad)';
+    if (d) { let g = Math.round(r * 180 / Math.PI); if (g < 0) g += 360; d.textContent = g ? g + '°' : 'Nord op'; }
+}
+const UT_KEYS = [['L / LINE', 'Linje'], ['C / CIRCLE', 'Cirkel'], ['T / DT / MT', 'Tekst'], ['B / BRØND', 'Brønd (fx: brønd 85609)'], ['R / RØR', 'Rør (fx: rør 200 pp)'], ['DI / DIST / M', 'Mål afstand og areal'], ['DIM / DLI', 'Målsætning'], ['E / ERASE / Delete', 'Slet det valgte'], ['U / Ctrl+Z', 'Fortryd'], ['Ctrl+Y', 'Gentag'], ['Z / ZE / F', 'Vis alt'], ['LA', 'Lag'], ['F3 / S', 'Snap til/fra'], ['F8 / O', 'Lige linjer (ortho)'], ['DREJ 30 / DREJ 0', 'Drej tegningen (grader)'], ['DREJ (med valgt linje)', 'Drej så linjen ligger vandret'], ['N / NORD', 'Nord op'], ['Alt + scrollhjul', 'Drej tegningen'], ['To fingre', 'Zoom, flyt og drej'], ['MØRK / LYS', 'Mørk eller lys tegning'], ['Esc', 'Afbryd'], ['Enter (tom)', 'Gentag sidste kommando'], ['Mellemrum + træk', 'Flyt visningen']];
+function utPanelKeys() {
+    return `<p class="font-black mb-1">Genveje</p><p class="text-[11px] text-gray-400 mb-3">Skriv kommandoen i feltet nederst og tryk Enter – samme forkortelser som i AutoCAD.</p>
+      <button type="button" data-act="ut-acad" class="w-full mb-3 rounded-xl p-3 text-left ${utAcad() ? 'bg-sky-600' : 'bg-gray-800'}"><p class="font-black text-sm"><i class="fa-solid ${utAcad() ? 'fa-square-check' : 'fa-square'} mr-2"></i>Tast som i AutoCAD</p><p class="text-[11px] ${utAcad() ? 'text-sky-100' : 'text-gray-400'} mt-0.5">Bogstaver går direkte ned i kommandofeltet, og Enter eller mellemrum udfører. Slået fra: ét tryk på L, C, T, B, R, M vælger værktøjet med det samme.</p></button>
+      <div class="grid gap-1">${UT_KEYS.map(k => `<div class="flex gap-2 text-xs"><span class="w-36 shrink-0 font-mono text-sky-300">${esc(k[0])}</span><span class="text-gray-300">${esc(k[1])}</span></div>`).join('')}</div>`;
+}
+function utViewAct(a, d) {
+    switch (a) {
+        case 'ut-north': utRotTo(0); return true;
+        case 'ut-rot': utRotBy(+d.d || 0); return true;
+        case 'ut-theme': utTheme(); return true;
+        case 'ut-keys': UT.panel = 'keys'; UT.side = true; { const pn = $('ut-panel'); if (pn) pn.classList.remove('hidden'); } utSize(); utPanelRefresh(); utRedraw(); return true;
+        case 'ut-acad': utLs('ut-acad', utAcad() ? '0' : '1'); utPanelRefresh(); toast(utAcad() ? 'Genveje som i AutoCAD: skriv og tryk Enter.' : 'Ét tryk vælger værktøjet.'); return true;
+    }
+    return false;
+}
+function utCmdAlias(s) {      // AutoCAD-forkortelser og visning. Returnerer true, hvis kommandoen blev udført
+    const w = s.toLowerCase().split(/\s+/), c = w[0];
+    const tool = { line: 'l', pl: 'l', pline: 'l', circle: 'c', dt: 't', mt: 't', text: 't', mtext: 't', di: 'm', dist: 'm', me: 'm', measure: 'm', aa: 'm', area: 'm', dim: 'd', dli: 'd', dal: 'd', b: 'b', r: 'r' }[c];
+    if (tool && w.length === 1) { utTool(tool); return true; }
+    if (['e', 'erase', 'del', 'slet'].includes(c)) { if (!UT.sel.length) toast('Vælg noget først.'); else utDelSel(); return true; }
+    if (['u', 'undo'].includes(c)) { utUndo(); return true; }
+    if (c === 'redo') { utRedo(); return true; }
+    if (['z', 'ze', 'f'].includes(c) || (c === 'zoom' && (!w[1] || w[1] === 'e'))) { UT.userView = false; utFit(); utRedraw(); return true; }
+    if (c === 'la' || c === 'layer' || c === 'lag') { UT.panel = 'lag'; UT.side = true; { const pn = $('ut-panel'); if (pn) pn.classList.remove('hidden'); } utPanelRefresh(); return true; }
+    if (c === 'os' || c === 'osnap' || c === 's' || c === 'snap') { UT.snapOn = !UT.snapOn; utToolbar(); toast('Snap ' + (UT.snapOn ? 'til' : 'fra')); return true; }
+    if (c === 'o' || c === 'ortho') { UT.ortho = !UT.ortho; utToolbar(); toast('Lige linjer ' + (UT.ortho ? 'til' : 'fra')); return true; }
+    if (c === 'n' || c === 'nord') { utRotTo(0); return true; }
+    if (c === 'drej' || c === 'dv' || c === 'twist') { if (w[1] != null && isFinite(parseFloat(w[1].replace(',', '.')))) utRotTo(parseFloat(w[1].replace(',', '.'))); else utRotSel(); return true; }
+    if (c === 'mørk' || c === 'moerk' || c === 'dark') { if (!utDark()) utTheme(); return true; }
+    if (c === 'lys' || c === 'light') { if (utDark()) utTheme(); return true; }
+    if (c === '?' || c === 'hjælp' || c === 'genveje' || c === 'help') { utViewAct('ut-keys', {}); return true; }
+    return false;
+}
 /* ---- værktøjer ---- */
 const UT_TOOLS = [['v', 'Vælg', 'fa-arrow-pointer'], ['l', 'Linje', 'fa-minus'], ['c', 'Cirkel', 'fa-circle-notch'], ['t', 'Tekst', 'fa-font'], ['b', 'Brønd', 'fa-circle-dot'], ['r', 'Rør', 'fa-grip-lines'], ['d', 'Mål', 'fa-arrows-left-right'], ['s', 'Symbol', 'fa-icons'], ['m', 'Måle', 'fa-ruler'], ['q', 'Strækning', 'fa-route'], ['k', 'Område', 'fa-vector-square']];
 function utTool(t) { UT.tool = t; UT.tmp = null; UT.qa = null; UT.box = null; if (t === 'q' || t === 'k') { UT.panel = 'best'; utPanelRefresh(); } utHint(); utToolbar(); utRedraw(); }
@@ -18580,14 +18638,15 @@ function utPtr(ev, type) {
     const ids = Object.keys(UT.ptr);
     if (ids.length >= 2) {   // klem = zoom + panorér
         const a = UT.ptr[ids[0]], b = UT.ptr[ids[1]]; if (type === 'move') { UT.ptr[ev.pointerId] = { x: ev.clientX, y: ev.clientY, t: UT.ptr[ev.pointerId] ? UT.ptr[ev.pointerId].t : 0 }; }
-        const A = UT.ptr[ids[0]], B = UT.ptr[ids[1]], d = Math.hypot(A.x - B.x, A.y - B.y), cx = (A.x + B.x) / 2, cy = (A.y + B.y) / 2;
-        if (!UT.pinch) UT.pinch = { d, cx, cy }; else if (type === 'move') { UT.userView = true;
+        const A = UT.ptr[ids[0]], B = UT.ptr[ids[1]], d = Math.hypot(A.x - B.x, A.y - B.y), cx = (A.x + B.x) / 2, cy = (A.y + B.y) / 2, an = Math.atan2(B.y - A.y, B.x - A.x);
+        if (!UT.pinch) UT.pinch = { d, cx, cy, an }; else if (type === 'move') { UT.userView = true;
             const rc = cv.getBoundingClientRect(), k = d / UT.pinch.d; const [wx, wy] = utS2W(UT.pinch.cx - rc.left, UT.pinch.cy - rc.top);
-            UT.v.s = Math.max(0.02, Math.min(4000, UT.v.s * k)); const [ux, uy] = utS2W(cx - rc.left, cy - rc.top); UT.v.x += wx - ux; UT.v.y += wy - uy; UT.pinch = { d, cx, cy }; utRedraw();
+            let da = an - UT.pinch.an; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; UT.twist = (UT.twist || 0) + da; if (UT.rotOn || Math.abs(UT.twist) > 0.14) { UT.rotOn = true; UT.rot = utRotNorm((UT.rot || 0) + da); }
+            UT.v.s = Math.max(0.02, Math.min(4000, UT.v.s * k)); const [ux, uy] = utS2W(cx - rc.left, cy - rc.top); UT.v.x += wx - ux; UT.v.y += wy - uy; UT.pinch = { d, cx, cy, an }; utRedraw();
         }
         UT.drag = null; return;
     }
-    UT.pinch = null;
+    UT.pinch = null; UT.twist = 0; UT.rotOn = false;
     const [x, y, sx, sy] = utPoint(ev); UT.mouse = [x, y];
     const co = $('ut-xy'); if (co) co.textContent = 'X ' + x.toFixed(2) + '  Y ' + y.toFixed(2);
     if (type === 'down') {
@@ -18603,7 +18662,7 @@ function utPtr(ev, type) {
         UT.drag = { k: 'click', sx: ev.clientX, sy: ev.clientY, x, y, t: Date.now() };
     } else if (type === 'move') {
         const d = UT.drag; if (d && d.k === 'box' && UT.box) { UT.box[2] = x; UT.box[3] = y; return utRedraw(); }
-        if (d && d.k === 'pan') { d.moved = true; UT.userView = true; UT.v.x = d.v.x - (ev.clientX - d.sx) / UT.v.s; UT.v.y = d.v.y + (ev.clientY - d.sy) / UT.v.s; }
+        if (d && d.k === 'pan') { d.moved = true; UT.userView = true; const [ux, uy] = utUnrot(ev.clientX - d.sx, ev.clientY - d.sy); UT.v.x = d.v.x - ux / UT.v.s; UT.v.y = d.v.y + uy / UT.v.s; }
         else if (d && d.k === 'move') {
             if (!d.moved) { if (Math.hypot(sx - d.vx, sy - d.vy) < 4) return; d.moved = true; utPush(); }
             const dx = x - d.x, dy = y - d.y; d.x = x; d.y = y; utMoveSel(dx, dy); UT.dirty = true;
@@ -18743,7 +18802,7 @@ async function utOpenId(id) {
 function utEdit(row) {
     UT.cur = { id: row.id, name: row.name, version: row.version, crs: row.crs };
     UT.doc = row.doc && row.doc.ents ? row.doc : utNewDoc(); UT.doc.hu = UT.doc.hu || {}; UT_LY.forEach(l => { if (!UT.doc.layers.some(x => x.n === l.n)) UT.doc.layers.push({ n: l.n, c: l.c, on: true, lk: false }); }); UT.under = utPrepUnder(row.under); utIndex();
-    UT.userView = false; UT.needFit = false; utBaseSet(); utLive(row.id);
+    UT.userView = false; UT.needFit = false; UT.rot = 0; utBaseSet(); utLive(row.id);
     UT.sel = []; UT.undo = []; UT.redo = []; UT.tmp = null; UT.tool = 'v'; UT.dirty = false; UT.panel = 'egn'; UT.stat = 'Gemt ✓';
     const ws = UT.doc.ents.filter(e => e.t === 'w' && /^\d+$/.test(e.no || '')); UT.nextNo = ws.length ? String(Math.max(...ws.map(w => +w.no)) + 1) : '';
     const el = $('ut-ov');
@@ -18752,20 +18811,23 @@ function utEdit(row) {
       <div class="min-w-0 flex-1"><input data-ut-name="1" value="${esc(UT.cur.name)}" class="w-full bg-transparent font-black text-sm outline-none truncate"><p id="ut-stat" class="text-[11px] text-gray-400">${esc(UT.stat)}</p></div>
       <button type="button" data-act="ut-undo" class="w-10 h-10 rounded-xl bg-gray-800" title="Fortryd (Ctrl+Z)"><i class="fa-solid fa-rotate-left"></i></button>
       <button type="button" data-act="ut-redo" class="w-10 h-10 rounded-xl bg-gray-800" title="Gentag (Ctrl+Y)"><i class="fa-solid fa-rotate-right"></i></button>
+      <button type="button" data-act="ut-theme" class="w-10 h-10 rounded-xl bg-gray-800" title="Lys / mørk tegning"><i class="fa-solid ${utDark() ? 'fa-sun' : 'fa-moon'}"></i></button>
+      <button type="button" data-act="ut-keys" class="w-10 h-10 rounded-xl bg-gray-800" title="Genveje (?)"><i class="fa-solid fa-keyboard"></i></button>
       <button type="button" data-act="ut-fit" class="w-10 h-10 rounded-xl bg-gray-800" title="Vis alt"><i class="fa-solid fa-expand"></i></button>
       <button type="button" data-act="ut-side" class="h-10 px-3 rounded-xl bg-gray-800 text-sm font-bold shrink-0" title="Vis / skjul menuen"><i class="fa-solid fa-table-columns mr-1.5"></i>Menu</button></div>
       <div id="ut-tb" class="flex flex-wrap gap-1.5 p-2 border-b border-gray-800"></div>
-      <div class="flex-1 min-h-0 flex"><div id="ut-wrap" class="relative flex-1 min-w-0 bg-white"><canvas id="ut-cv" class="absolute inset-0 w-full h-full touch-none"></canvas>
+      <div class="flex-1 min-h-0 flex"><div id="ut-wrap" class="relative flex-1 min-w-0 bg-white ${utDark() ? 'ut-dark' : ''}"><canvas id="ut-cv" class="absolute inset-0 w-full h-full touch-none"></canvas>
         <div class="absolute left-2 right-2 bottom-2 flex gap-2 items-center"><div class="flex-1 min-w-0 bg-gray-900/95 border border-gray-700 rounded-xl px-3 py-2 flex items-center gap-2"><i class="fa-solid fa-terminal text-sky-300 text-xs"></i><input id="ut-cmd" autocomplete="off" placeholder="Kommando: fx  brønd 85609 · rør 200 · find 85609 · skriv en længde" class="flex-1 min-w-0 bg-transparent text-sm outline-none text-white placeholder-gray-500"></div></div>
         <div id="ut-fab" class="hidden absolute right-2 bottom-16 flex flex-wrap justify-end gap-2"></div>
         <p id="ut-hint" class="absolute left-2 top-2 right-2 text-[11px] font-bold text-gray-700 bg-white/85 rounded-lg px-2 py-1 pointer-events-none"></p>
+        <div class="absolute right-2 top-16 flex flex-col items-center gap-1 z-[1]"><button type="button" id="ut-comp" data-act="ut-north" title="Kompas – tryk for nord op (Alt + scrollhjul drejer)" class="w-14 h-14 rounded-full bg-white/90 border border-gray-300 shadow flex items-center justify-center"><svg id="ut-comp-n" viewBox="-20 -20 40 40" width="44" height="44"><circle r="18" fill="none" stroke="#9CA3AF" stroke-width="1.2"/><path d="M0 -15 L5 0 L-5 0 Z" fill="#DC2626"/><path d="M0 15 L5 0 L-5 0 Z" fill="#6B7280"/><text y="-7" text-anchor="middle" font-size="7" font-weight="700" fill="#fff" dy="0">N</text></svg></button><div class="flex gap-1"><button type="button" data-act="ut-rot" data-d="-15" title="Drej 15° mod uret" class="w-7 h-7 rounded-lg bg-white/90 border border-gray-300 text-gray-700 text-xs"><i class="fa-solid fa-rotate-left"></i></button><button type="button" data-act="ut-rot" data-d="15" title="Drej 15° med uret" class="w-7 h-7 rounded-lg bg-white/90 border border-gray-300 text-gray-700 text-xs"><i class="fa-solid fa-rotate-right"></i></button></div><span id="ut-comp-d" class="text-[10px] font-mono text-gray-600 bg-white/80 rounded px-1"></span></div>
         <p id="ut-xy" class="absolute right-2 top-10 text-[10px] font-mono text-gray-600 bg-white/80 rounded px-1.5 py-0.5 pointer-events-none"></p></div>
         <div id="ut-panel" class="${utSideOpen() ? '' : 'hidden'} w-full md:w-80 max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:max-h-[60%] z-10 overflow-auto bg-gray-900 border-l border-gray-800"></div></div>`;
     utToolbar(); utHint(); utSize(); utFit(); utPanelRefresh(); utRedraw(); if (UT.under && !UT.doc.auto && !UT.doc.ents.some(e => e.t === 'w' || e.t === 'r')) setTimeout(() => { if (UT.doc && UT.under && !UT.doc.auto) { try { utAuto(false); } catch (er) { console.error(er); } } }, 400); [0, 60, 250, 800].forEach(ms => setTimeout(() => { if (UT.doc && !UT.userView) { utSize(); utFit(); utRedraw(); } }, ms));
     const cv = $('ut-cv'); ['down', 'move', 'up'].forEach(t => cv.addEventListener('pointer' + t, ev => utPtr(ev, t)));
     cv.addEventListener('pointercancel', ev => { delete UT.ptr[ev.pointerId]; UT.pinch = null; UT.drag = null; });
     cv.addEventListener('contextmenu', ev => ev.preventDefault());
-    cv.addEventListener('wheel', ev => { ev.preventDefault(); UT.userView = true; const rc = cv.getBoundingClientRect(), [wx, wy] = utS2W(ev.clientX - rc.left, ev.clientY - rc.top); UT.v.s = Math.max(0.02, Math.min(4000, UT.v.s * (ev.deltaY < 0 ? 1.18 : 1 / 1.18))); const [ux, uy] = utS2W(ev.clientX - rc.left, ev.clientY - rc.top); UT.v.x += wx - ux; UT.v.y += wy - uy; utRedraw(); }, { passive: false });
+    cv.addEventListener('wheel', ev => { ev.preventDefault(); UT.userView = true; if (ev.altKey) { const rc0 = cv.getBoundingClientRect(); return utRotBy((ev.deltaY < 0 ? -5 : 5), ev.clientX - rc0.left, ev.clientY - rc0.top); } const rc = cv.getBoundingClientRect(), [wx, wy] = utS2W(ev.clientX - rc.left, ev.clientY - rc.top); UT.v.s = Math.max(0.02, Math.min(4000, UT.v.s * (ev.deltaY < 0 ? 1.18 : 1 / 1.18))); const [ux, uy] = utS2W(ev.clientX - rc.left, ev.clientY - rc.top); UT.v.x += wx - ux; UT.v.y += wy - uy; utRedraw(); }, { passive: false });
     utmLoad();
     if (window.ResizeObserver) { UT.ro = new ResizeObserver(() => { utSize(); if (UT.needFit || !UT.userView || !(UT.v.s > 0) || !isFinite(UT.v.x) || !isFinite(UT.v.y)) utFit(); utRedraw(); }); UT.ro.observe($('ut-wrap')); }
 }
@@ -18779,7 +18841,7 @@ function utToolbar() {
 function utPanelRefresh() {
     const p = $('ut-panel'); if (!p || !UT.doc) return;
     const tab = (k, l) => `<button type="button" data-act="ut-ptab" data-k="${k}" class="flex-1 py-2.5 text-xs font-black ${UT.panel === k ? 'text-sky-300 border-b-2 border-sky-400' : 'text-gray-400'}">${l}</button>`;
-    p.innerHTML = `<div class="flex border-b border-gray-800 sticky top-0 bg-gray-900">${tab('egn', 'Egenskaber')}${tab('lag', 'Lag')}${tab('mng', 'Mængder')}${tab('best', 'Bestil')}${tab('maal', 'Målinger')}${tab('smart', 'Smart')}<button type="button" data-act="ut-side" class="w-11 shrink-0 text-gray-300" title="Luk menuen"><i class="fa-solid fa-xmark"></i></button></div><div class="p-3 text-sm">${UT.panel === 'lag' ? utPanelLag() : UT.panel === 'mng' ? utPanelMng() : UT.panel === 'best' ? utPanelBest() : UT.panel === 'smart' ? utPanelSmart() : UT.panel === 'maal' ? utPanelMaal() : utPanelEgn()}</div>`;
+    p.innerHTML = `<div class="flex border-b border-gray-800 sticky top-0 bg-gray-900">${tab('egn', 'Egenskaber')}${tab('lag', 'Lag')}${tab('mng', 'Mængder')}${tab('best', 'Bestil')}${tab('maal', 'Målinger')}${tab('smart', 'Smart')}<button type="button" data-act="ut-side" class="w-11 shrink-0 text-gray-300" title="Luk menuen"><i class="fa-solid fa-xmark"></i></button></div><div class="p-3 text-sm">${UT.panel === 'lag' ? utPanelLag() : UT.panel === 'mng' ? utPanelMng() : UT.panel === 'best' ? utPanelBest() : UT.panel === 'smart' ? utPanelSmart() : UT.panel === 'maal' ? utPanelMaal() : UT.panel === 'keys' ? utPanelKeys() : utPanelEgn()}</div>`;
 }
 function utFld(l, k, v, type, extra) { return `<label class="block mb-2"><span class="text-[11px] text-gray-400">${l}</span><input data-ut-f="1" data-k="${k}" type="${type || 'text'}" ${type === 'number' ? 'step="any"' : ''} value="${esc(v == null ? '' : String(v).replace('.', type === 'number' ? '.' : '.'))}" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-2.5 py-2 text-white" ${extra || ''}></label>`; }
 function utPanelEgn() {
@@ -19040,7 +19102,8 @@ function utDxf(withUnder) {
     a.href = URL.createObjectURL(blob); a.download = (UT.cur.name || 'tegning').replace(/[^\wæøåÆØÅ .-]/g, '_') + '.dxf'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 function utCmd(str) {
-    const s = String(str || '').trim(); if (!s) return; const lc = s.toLowerCase(), w = lc.split(/\s+/), num = parseFloat(lc.replace(',', '.'));
+    let s = String(str || '').trim(); if (!s) { if (!UT.lastCmd) return; s = UT.lastCmd; } else UT.lastCmd = s;
+    if (!/^[\d.,]+$/.test(s) && utCmdAlias(s)) return; const lc = s.toLowerCase(), w = lc.split(/\s+/), num = parseFloat(lc.replace(',', '.'));
     if (/^[\d.,]+$/.test(lc) && isFinite(num) && UT.tmp) {   // præcis længde / radius i retning af musen
         const t = UT.tmp, m = UT.mouse;
         if (t.k === 'c') { utPush(); utAddEnt({ t: 'c', x: t.x, y: t.y, r: num, ly: UT.doc.layers[0].n }); UT.tmp = null; return utChanged(); }
@@ -19057,7 +19120,7 @@ function utCmd(str) {
     if (/^str[æe]kning/.test(w[0])) { const a = Object.values(UT.wm).find(x => String(x.no) === w[1]), c = Object.values(UT.wm).find(x => String(x.no) === w[2]); if (!a || !c) return toast('Skriv fx: strækning 86531 86540 (to brøndnumre).'); return utSelPath(a.id, c.id); }
     if (w[0] === 'zoom' || w[0] === 'alt') { utFit(); return utRedraw(); }
     if (w[0] === 'fortryd') return utUndo();
-    toast('Kender ikke "' + s + '". Prøv: linje, cirkel, tekst, brønd 85609, rør 200, find 85609, zoom.');
+    toast('Kender ikke "' + s + '". Skriv ? for genveje.');
 }
 function utClose() {
     if (UT.dirty) utSave(); clearTimeout(UT.tm); utLiveStop(); utmLiveStop(); if (UT.ro) { UT.ro.disconnect(); UT.ro = null; }
@@ -19073,12 +19136,16 @@ async function utDelete(id) {
 document.addEventListener('keydown', ev => {
     if (!UT.on || !UT.doc) return; const tg = ev.target, inp = tg && /INPUT|TEXTAREA|SELECT/.test(tg.tagName);
     if (ev.key === 'Shift') UT.shift = true;
-    if (inp) { if (tg.id === 'ut-cmd' && ev.key === 'Enter') { ev.preventDefault(); utCmd(tg.value); tg.value = ''; } else if (tg.id === 'ut-cmd' && ev.key === 'Escape') tg.blur(); return; }
+    if (inp) { if (tg.id === 'ut-cmd' && (ev.key === 'Enter' || (ev.key === ' ' && utAcad() && /^[a-zæøå?]+$/i.test(tg.value.trim())))) { ev.preventDefault(); utCmd(tg.value); tg.value = ''; if (utAcad()) tg.blur(); } else if (tg.id === 'ut-cmd' && ev.key === 'Escape') { tg.value = ''; tg.blur(); } return; }
+    if (ev.key === 'F3') { ev.preventDefault(); UT.snapOn = !UT.snapOn; return utToolbar(); }
+    if (ev.key === 'F8') { ev.preventDefault(); UT.ortho = !UT.ortho; return utToolbar(); }
+    if (ev.key === '?') { ev.preventDefault(); return utViewAct('ut-keys', {}); }
+    if (utAcad() && ev.key.length === 1 && /[a-zæøå0-9.,]/i.test(ev.key) && !ev.ctrlKey && !ev.metaKey && !ev.altKey) { const c = $('ut-cmd'); if (c) { ev.preventDefault(); c.focus(); c.value += ev.key; } return; }
     if (ev.key === ' ') { UT.space = true; ev.preventDefault(); return; }
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z') { ev.preventDefault(); return ev.shiftKey ? utRedo() : utUndo(); }
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'y') { ev.preventDefault(); return utRedo(); }
     if (ev.key === 'Escape') { UT.tmp = null; UT.sel = []; utTool('v'); utPanelRefresh(); return; }
-    if (ev.key === 'Enter') { if (UT.tmp && UT.tmp.p) utFinishLine(false); else if (UT.tmp && UT.tmp.k === 'r') { UT.tmp = null; utRedraw(); } return; }
+    if (ev.key === 'Enter') { if (UT.tmp && UT.tmp.p) utFinishLine(false); else if (UT.tmp && UT.tmp.k === 'r') { UT.tmp = null; utRedraw(); } else if (utAcad() && !UT.tmp) utCmd(''); return; }
     if (ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); return utDelSel(); }
     const k = ev.key.toLowerCase(), map = { v: 'v', l: 'l', c: 'c', t: 't', b: 'b', r: 'r', m: 'm' };
     if (map[k] && !ev.ctrlKey && !ev.metaKey) return utTool(map[k]);
@@ -19326,6 +19393,7 @@ document.addEventListener('drop', ev => {
 });
 function utAct(a, d) {
     if (a.startsWith('ut-m-') && utmAct(a, d)) return;
+    if (utViewAct(a, d)) return;
     switch (a) {
         case 'ut-open-mod': return utOpen();
         case 'ut-ord-mat': return utOrdOpen();
