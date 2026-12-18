@@ -47,6 +47,10 @@ export default async (req) => {
     }
     if (!email) return json({ error: 'upstream' }, 502);
     const m = await magic(email); if (!m) return json({ error: 'upstream', step: 'link' }, 502);
+    // Kundens admin skal kunne se i aktivitetsloggen, at UniSjak support har været inde på kontoen
+    await fetch(`${a.base}/rest/v1/activity_log`, { method: 'POST', headers: { ...SV, Prefer: 'return=minimal' },
+      body: JSON.stringify({ company_id: cid, action: 'support', entity: 'support', label: 'UniSjak support loggede ind på kontoen for at hjælpe' }) })
+      .then(r => { if (!r.ok) console.error('sa-enter activity_log', r.status); }).catch(() => {});
     return json({ ok: true, link: m.link, login: email, name: adm.full_name || '', created });
   } catch (e) { console.error('sa-enter-company', e?.name || e); return json({ error: 'upstream' }, 502); }
 };

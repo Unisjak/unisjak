@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sikkerhed og databeskyttelse – UniSjak</title>
+<meta name="description" content="Sådan beskytter UniSjak jeres data: EU-hosting, kryptering, adskilte virksomheder, roller og aktivitetslog.">
+<link rel="canonical" href="https://unisjak.dk/sikkerhed">
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<meta name="theme-color" content="#F7F5F1">
+<link rel="stylesheet" href="legal.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="/"><img src="logo.png" alt=""><b>UniSjak</b></a>
+    <nav class="legal" aria-label="Juridiske sider"><a href="/privatliv">Privatliv</a><a href="/databehandleraftale">Databehandleraftale</a><a href="/sikkerhed" aria-current="page">Sikkerhed</a></nav>
+  </header>
+
+  <h1>Sikkerhed og databeskyttelse</h1>
+  <p class="meta">Opdateret 18. december 2026</p>
+  <p>KS-dokumentation, timer og tegninger er forretningskritiske data. Her er en kort oversigt over, hvordan UniSjak beskytter dem. Den er skrevet til IT-ansvarlige, indkøbere og bygherrer, der skal godkende UniSjak som leverandør.</p>
+
+  <div class="grid">
+    <div class="card"><b>Data i EU</b><span>Database og filer ligger i Frankfurt, Tyskland.</span></div>
+    <div class="card"><b>Krypteret</b><span>TLS under overførsel, AES-256 når data er gemt.</span></div>
+    <div class="card"><b>Adskilte virksomheder</b><span>Regler på rækkeniveau i databasen. Ingen kan se en anden virksomheds data.</span></div>
+    <div class="card"><b>Aktivitetslog</b><span>Admin kan se og eksportere, hvem der har oprettet, rettet og slettet hvad.</span></div>
+  </div>
+
+  <h2>Hosting og infrastruktur</h2>
+  <ul>
+    <li>Database, login og filer driftes hos Supabase i EU-regionen Frankfurt.</li>
+    <li>Selve unisjak.dk og serverfunktionerne kører på Cloudflares netværk. Der gemmes ingen kundedata her.</li>
+    <li>Alle forbindelser kører over HTTPS med HSTS, og siden sender sikkerheds-headere, der blandt andet forhindrer indlejring på fremmede sider.</li>
+  </ul>
+
+  <h2>Adgang og roller</h2>
+  <ul>
+    <li>Hver virksomhed er adskilt fra de andre direkte i databasen (Row Level Security). Reglerne gælder uanset hvilken skærm eller funktion, der spørger.</li>
+    <li>Virksomheden styrer selv roller: admin, projektleder, medarbejder, gæst samt bygherre og tilsyn. Medarbejdere ser kun egne timer og de sager, de er tilknyttet.</li>
+    <li>Ved samarbejde på tværs af virksomheder (hovedentreprenør, underentreprenør, bygherre) deles kun det, der er valgt til deling. Timer og løn bliver altid hos den virksomhed, de tilhører.</li>
+    <li>Adgangskoder gemmes aldrig i klartekst, kun som sikre hashværdier.</li>
+    <li>Billeder, tegninger og dokumenter ligger i private mapper og kan kun åbnes via links, der udløber efter kort tid.</li>
+  </ul>
+
+  <h2>Sporbarhed</h2>
+  <ul>
+    <li>Aktivitetsloggen registrerer oprettelser, ændringer og sletninger af timer, KS-punkter, sager, brugere og andre vigtige data, med hvem og hvornår.</li>
+    <li>Loggen kan kun ses af virksomhedens admin og kan eksporteres som CSV, fx til en revision eller en bygherre.</li>
+    <li>Når UniSjak yder support med adgang til en kundes konto, registreres det.</li>
+  </ul>
+
+  <h2>På byggepladsen</h2>
+  <ul>
+    <li>Appen virker uden net. Registreringer gemmes på telefonen og sendes automatisk, så snart der er forbindelse igen.</li>
+    <li>GPS bruges kun, når brugeren selv registrerer noget, fx et KS-foto. UniSjak sporer ikke medarbejdere.</li>
+    <li>Tale omskrives til tekst, og lydklippet gemmes ikke.</li>
+  </ul>
+
+  <h2>Leverandører</h2>
+  <p>Den fulde liste over underdatabehandlere står i <a href="/databehandleraftale">databehandleraftalen</a>. Vi bruger ingen sporings- eller reklamekoder, og kundedata bruges aldrig til at træne AI-modeller.</p>
+
+  <h2>Certificering</h2>
+  <p>UniSjak er endnu ikke ISO 27001-certificeret. Vi besvarer gerne jeres leverandør- og sikkerhedsspørgeskemaer og stiller en underskrevet databehandleraftale til rådighed.</p>
+
+  <h2>Fandt du et sikkerhedshul?</h2>
+  <p>Skriv til <a href="mailto:hej@unisjak.dk?subject=Sikkerhed">hej@unisjak.dk</a> med emnet "Sikkerhed". Vi svarer hurtigst muligt og retter fejlen. Ved et brud på persondatasikkerheden underretter vi berørte kunder senest 48 timer efter, at vi er blevet opmærksomme på det.</p>
+
+  <footer>UniSjak · Nedre Vej 82, Albæk, 8930 Randers NØ · <a href="mailto:hej@unisjak.dk">hej@unisjak.dk</a> · <a href="/">unisjak.dk</a></footer>
+</div>
+</body>
+</html>

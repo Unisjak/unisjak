@@ -104,10 +104,39 @@ async function runFn(name, req, url) {
   }
 }
 
+// Sikkerheds-headere på alle svar (krav fra store kunder og offentlige bygherrer).
+// Kamera, mikrofon og GPS er tilladt for UniSjak selv (KS-foto, tale, sag via GPS), men ikke for indlejrede fremmede sider.
+const SECURITY_HEADERS = {
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'X-Frame-Options': 'SAMEORIGIN',
+  'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(self), payment=(), usb=(), interest-cohort=()',
+  'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+};
+function secure(res) {
+  if (!res || res.status === 101) return res;
+  const out = new Response(res.body, res);
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
+  return out;
+}
+
 const DOWNLOADS = { '/download/UniTegn-Setup.exe': 'UniTegn-Setup.exe?download=UniTegn-Setup.exe', '/download/version.json': 'unitegn-version.json' };
 
 export default {
   async fetch(req, env, ctx) {
+    return secure(await route(req, env, ctx));
+  },
+  async scheduled(event, env, ctx) {
+    loadEnv(env);
+    if (env.CRON_ENABLED !== '1') return;
+    const name = CRONS[event.cron];
+    if (!name) { console.warn('ukendt cron', event.cron); return; }
+    ctx.waitUntil(Promise.resolve(FN[name].default()).catch(e => console.error(name, e && e.message)));
+  },
+};
+
+async function route(req, env, ctx) {
     loadEnv(env);
     const url = new URL(req.url);
     const p = url.pathname;
@@ -120,12 +149,4 @@ export default {
       return new Response(r.body, { status: r.status, headers: r.headers });
     }
     return env.ASSETS.fetch(req);
-  },
-  async scheduled(event, env, ctx) {
-    loadEnv(env);
-    if (env.CRON_ENABLED !== '1') return;
-    const name = CRONS[event.cron];
-    if (!name) { console.warn('ukendt cron', event.cron); return; }
-    ctx.waitUntil(Promise.resolve(FN[name].default()).catch(e => console.error(name, e && e.message)));
-  },
-};
+}

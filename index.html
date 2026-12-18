@@ -427,7 +427,7 @@
         </section>
 
         <footer class="border-t border-[#E7E3DA]"><div class="max-w-6xl mx-auto px-4 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div class="space-y-1.5"><a href="#" onclick="lpTop(event)" aria-label="UniSjak – til toppen" class="flex items-center space-x-2.5"><img src="logo.png" alt="UniSjak" class="w-8 h-8 object-contain "><span class="font-black text-[#12233F]">UniSjak</span></a><p class="text-xs text-[#566070] leading-relaxed">Nedre Vej 82, Albæk, 8930 Randers NØ<br>Morten Kampmann Jacobsen · <a href="tel:+4553381649" class="underline">53 38 16 49</a> · <a href="mailto:morten@unisjak.dk" class="underline">morten@unisjak.dk</a><br>unisjak.dk · <a href="#lp-contact" onclick="lpContactOpen(event)" class="underline font-bold">Kontakt</a></p></div>
+            <div class="space-y-1.5"><a href="#" onclick="lpTop(event)" aria-label="UniSjak – til toppen" class="flex items-center space-x-2.5"><img src="logo.png" alt="UniSjak" class="w-8 h-8 object-contain "><span class="font-black text-[#12233F]">UniSjak</span></a><p class="text-xs text-[#566070] leading-relaxed">Nedre Vej 82, Albæk, 8930 Randers NØ<br>Morten Kampmann Jacobsen · <a href="tel:+4553381649" class="underline">53 38 16 49</a> · <a href="mailto:morten@unisjak.dk" class="underline">morten@unisjak.dk</a><br>unisjak.dk · <a href="#lp-contact" onclick="lpContactOpen(event)" class="underline font-bold">Kontakt</a><br><a href="/sikkerhed" class="underline">Sikkerhed</a> · <a href="/databehandleraftale" class="underline">Databehandleraftale</a> · <a href="/privatliv" class="underline">Privatlivspolitik</a></p></div>
             <div class="flex gap-2"><button onclick="lpGo('login')" class="px-4 py-2.5 rounded-xl border-2 border-[#12233F] text-[#12233F] text-sm font-black hover:bg-[#12233F] hover:text-white transition">Log ind</button><button onclick="lpGo('signup')" class="px-4 py-2.5 rounded-xl bg-[#12233F] text-white text-sm font-black">Start gratis prøveperiode</button></div>
         </div></footer>
     </div>
@@ -3416,6 +3416,10 @@ function teamHtml(part) {
             `<p class="text-xs text-gray-400">Materialer og deres krav (mindste % PR). Kravet følger automatisk med, når man vælger materiale.</p><div class="flex flex-wrap gap-1.5">${cpMatDefs().map(d => `<span class="chip chip-on">${esc(d.name)}${d.min != null ? ' · ' + cpFmt(d.min) + ' %' : ''}</span>`).join('')}</div>` +
             `<button type="button" onclick="cpMatsOpen()" class="w-full bg-gray-800 border border-gray-700 text-white py-3 rounded-xl font-black text-sm">Ret materialer og krav</button></div>`;
         h += empBoxHtml(box);
+        if (admin) h += `<div class="${box}"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-shield-halved text-orange-500 mr-2"></i>Sikkerhed og aktivitetslog</h3>` +
+            `<p class="text-xs text-gray-400">Se hvem der har oprettet, rettet og slettet timer, KS-punkter, sager og brugere. Kan hentes som fil til revision eller bygherre.</p>` +
+            `<button type="button" onclick="alOpen()" class="w-full bg-gray-800 border border-gray-700 text-white py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-list-check mr-1.5"></i>Åbn aktivitetslog</button>` +
+            `<p class="text-[11px] text-gray-500">Læs om <a href="/sikkerhed" target="_blank" rel="noopener" class="underline">sikkerhed</a>, <a href="/databehandleraftale" target="_blank" rel="noopener" class="underline">databehandleraftale</a> og <a href="/privatliv" target="_blank" rel="noopener" class="underline">privatlivspolitik</a>.</p></div>`;
 
     }
     h += `<div class="${box}"><h3 class="font-black text-white flex items-center"><i class="fa-solid fa-user-shield text-orange-500 mr-2"></i>Din profil</h3>` +
@@ -3520,8 +3524,76 @@ function uiModal(title, html) {
 function uiClose() { const m = document.getElementById('ui-modal'); if (m) m.classList.add('hidden'); }
 async function uiCopy(id) { const el = $(id); if (!el) return; try { await navigator.clipboard.writeText(el.value); toast('Kopieret.', 'ok'); } catch (e) { el.select(); toast('Markér og kopiér linket.', 'info'); } }
 
+/* ---- AKTIVITETSLOG (kun admin): hvem har oprettet, rettet og slettet hvad ---- */
+const AL_ENT = {
+    time_entries: 'Timer', absences: 'Fravær', photo_entries: 'KS-punkt', ks_updates: 'KS-opdatering', projects: 'Sag', profiles: 'Bruger',
+    invitations: 'Invitation', project_companies: 'Deling af sag', project_participants: 'Deltager på delt sag', tasks: 'Opgave', work_cards: 'Arbejdskort',
+    customers: 'Kunde', quotes: 'Tilbud', invoices: 'Faktura', payroll_exports: 'Løneksport', payroll_corrections: 'Lønrettelse', week_approvals: 'Godkendt uge',
+    tilsyn_rounds: 'Tilsynsrunde', tegninger: 'Tegning', site_maps: 'Kort', material_usage: 'Materiale', meetings: 'Møde', support: 'Support'
+};
+const AL_GROUPS = [['', 'Alt'], ['time_entries', 'Timer'], ['photo_entries', 'KS-punkter'], ['absences', 'Fravær'], ['projects', 'Sager'], ['profiles', 'Brugere'],
+    ['project_companies', 'Deling'], ['payroll_exports', 'Løneksport'], ['invoices', 'Fakturaer'], ['support', 'Support']];
+const AL_FIELD = { hours: 'timer', start_time: 'start', end_time: 'slut', break_minutes: 'pause', work_date: 'dato', notes: 'note', note: 'note', project_id: 'sag', role: 'rolle',
+    active: 'aktiv', full_name: 'navn', name: 'navn', title: 'titel', text: 'tekst', status: 'status', done: 'udført', kind: 'type', category: 'kategori', allowances: 'diæt/kørsel',
+    features: 'funktioner', phone: 'telefon', assignees: 'ansvarlige', due_date: 'frist', safety_closed_at: 'sikkerhed lukket', dev_closed_at: 'fejl lukket', exported_at: 'eksporteret' };
+const AL_ACT = { opret: ['Oprettet', 'text-emerald-400'], ret: ['Rettet', 'text-sky-300'], slet: ['Slettet', 'text-red-400'], support: ['Support', 'text-violet-300'] };
+const alIso = d => { const x = new Date(d); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+const alWhen = t => { const d = new Date(t); return d.toLocaleDateString('da-DK', { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' }); };
+const alVal = v => v == null || v === '' ? '–' : (typeof v === 'object' ? (Array.isArray(v) ? v.length + ' valgt' : 'ændret') : (v === true ? 'ja' : v === false ? 'nej' : String(v)));
+function alChanges(c) {
+    if (!c || typeof c !== 'object') return '';
+    return Object.keys(c).filter(k => !/_id$|^id$|_paths?$|^image|^lat$|^lng$|^gps|_by$|^assigned_to$/.test(k)).slice(0, 6)
+        .map(k => `${AL_FIELD[k] || k.replace(/_/g, ' ')}: ${alVal(c[k][0])} → ${alVal(c[k][1])}`).join(' · ');
+}
+async function alOpen() {
+    if (!isAdmin()) return;
+    S.al = { rows: [], from: alIso(Date.now() - 30 * 864e5), to: alIso(Date.now()), entity: '', done: false };
+    uiModal('Aktivitetslog',
+        `<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Fra</label><input type="date" id="al-from" class="inp" value="${S.al.from}" onchange="alLoad(true)"></div>` +
+        `<div><label class="lbl">Til</label><input type="date" id="al-to" class="inp" value="${S.al.to}" onchange="alLoad(true)"></div></div>` +
+        `<select id="al-ent" class="inp" onchange="alLoad(true)">${AL_GROUPS.map(g => `<option value="${g[0]}">${g[1]}</option>`).join('')}</select>` +
+        `<div id="al-list" class="space-y-1.5"><p class="text-sm text-gray-400 text-center py-4">Henter…</p></div>` +
+        `<div class="grid grid-cols-2 gap-2"><button type="button" id="al-more" onclick="alLoad(false)" class="bg-gray-800 border border-gray-700 text-gray-100 py-3 rounded-xl font-bold text-sm hidden">Vis flere</button>` +
+        `<button type="button" onclick="alCsv()" class="col-span-1 brand-orange text-white py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-file-csv mr-1.5"></i>Hent som fil</button></div>` +
+        `<p class="text-[11px] text-gray-500">Kun admin kan se loggen, og ingen kan rette i den. Ændringer foretaget før 18. december 2026 er ikke med.</p>`);
+    const m = document.querySelector('#ui-modal > div'); if (m) m.classList.replace('max-w-lg', 'max-w-3xl');
+    alLoad(true);
+}
+async function alFetch(offset, limit) {
+    const f = $('al-from'), t = $('al-to'), e = $('al-ent');
+    const r = await sb.rpc('activity_log_list', { p_from: (f && f.value) || null, p_to: (t && t.value) || null, p_entity: (e && e.value) || null, p_limit: limit, p_offset: offset });
+    if (r.error) throw r.error; return r.data || [];
+}
+async function alLoad(reset) {
+    const el = $('al-list'); if (!el || !S.al) return;
+    if (reset) { S.al.rows = []; el.innerHTML = '<p class="text-sm text-gray-400 text-center py-4">Henter…</p>'; }
+    let rows; try { rows = await alFetch(S.al.rows.length, 100); } catch (e) { el.innerHTML = `<p class="text-sm text-red-400 text-center py-4">Kunne ikke hente loggen: ${esc(e.message || '')}</p>`; return; }
+    S.al.rows = S.al.rows.concat(rows);
+    const more = $('al-more'); if (more) more.classList.toggle('hidden', rows.length < 100);
+    el.innerHTML = S.al.rows.length ? S.al.rows.map(x => {
+        const a = AL_ACT[x.action] || [x.action, 'text-gray-300'], ch = x.action === 'ret' ? alChanges(x.changes) : '';
+        const who = x.subject_name && x.subject_name !== x.actor_name ? ` · for ${esc(x.subject_name)}` : '';
+        return `<div class="bg-gray-900 border border-gray-800 rounded-xl px-3 py-2.5 text-sm"><div class="flex justify-between gap-2"><span><b class="${a[1]}">${a[0]}</b> <span class="text-white font-bold">${esc(AL_ENT[x.entity] || x.entity)}</span>${x.label ? ' <span class="text-gray-300">' + esc(x.label) + '</span>' : ''}</span><span class="text-[11px] text-gray-500 whitespace-nowrap">${esc(alWhen(x.at))}</span></div>` +
+            `<div class="text-[12px] text-gray-400">${esc(x.actor_name || '')}${who}${x.project_name ? ' · ' + esc(x.project_name) : ''}</div>${ch ? `<div class="text-[11px] text-gray-500 mt-0.5">${esc(ch)}</div>` : ''}</div>`;
+    }).join('') : '<p class="text-sm text-gray-400 text-center py-4">Ingen aktivitet i perioden.</p>';
+}
+async function alCsv() {
+    let rows; try { rows = await alFetch(0, 5000); } catch (e) { return toast('Kunne ikke hente loggen: ' + (e.message || ''), 'err'); }
+    if (!rows.length) return toast('Ingen aktivitet i perioden.', 'info');
+    const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const head = ['Tidspunkt', 'Handling', 'Type', 'Beskrivelse', 'Udført af', 'Vedrører', 'Sag', 'Ændringer'];
+    const lines = rows.map(x => [new Date(x.at).toLocaleString('da-DK'), (AL_ACT[x.action] || [x.action])[0], AL_ENT[x.entity] || x.entity, x.label, x.actor_name, x.subject_name, x.project_name, x.action === 'ret' ? alChanges(x.changes) : ''].map(q).join(';'));
+    const blob = new Blob(['\ufeff' + head.map(q).join(';') + '\r\n' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = 'UniSjak aktivitetslog ' + (($('al-from') || {}).value || '') + ' til ' + (($('al-to') || {}).value || '') + '.csv';
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    if (rows.length >= 5000) toast('Filen indeholder de nyeste 5.000 linjer. Vælg en kortere periode for at få resten.', 'info');
+}
+
 /* ---- HJÆLP: søg i vejledninger ---- */
 const HELP = [
+    { t: 'Aktivitetslog: hvem har rettet hvad', k: 'aktivitetslog log revision sporbarhed rettet slettet oprettet hvem historik sikkerhed bygherre dokumentation', b: '<p>Under <b>Indstillinger › Sikkerhed og aktivitetslog</b> kan admin se, hvem der har oprettet, rettet og slettet timer, KS-punkter, sager, brugere og meget mere. Vælg periode og type, og tryk <b>Hent som fil</b> for at få loggen som CSV, fx til en revision eller en bygherre. Ingen kan rette i loggen.</p>' },
+    { t: 'Sikkerhed, GDPR og databehandleraftale', k: 'sikkerhed gdpr databehandleraftale dpa persondata privatliv privatlivspolitik databeskyttelse it-sikkerhed leverandørgodkendelse iso', b: '<p>Data ligger i EU og er krypteret, og hver virksomhed er adskilt fra de andre. Læs mere på <a href="/sikkerhed" target="_blank" rel="noopener" class="underline">unisjak.dk/sikkerhed</a>. Databehandleraftalen står på <a href="/databehandleraftale" target="_blank" rel="noopener" class="underline">unisjak.dk/databehandleraftale</a>. Skal I bruge en underskrevet udgave, så skriv til hej@unisjak.dk.</p>' },
     { t: 'Forbind til regnskabsprogram', k: 'regnskab regnskabsprogram regnskabssystem e-conomic economic dinero navision business central visma billy integration forbindelse eksport fil csv faktura fakturering', b: '<p><b>e-conomic:</b> Under <b>Indstillinger › Regnskabsprogram</b> trykker du <b>Forbind til e-conomic</b> og giver tilladelse. Bagefter har fakturaen en knap, <b>Send til e-conomic</b>, som lægger den som kladde i e-conomic. Din bogholder godkender den dér. Kunden findes via kundenummer (på kunden i UniSjak) eller CVR-nummer.</p><p><b>Andre regnskabsprogrammer:</b> Her henter du en <b>fil</b>, som programmet kan læse. Regnskabsprogrammet laver selve fakturaen.</p><ol><li>Åbn <b>Fakturering</b> og vælg <b>Ny fakturakladde</b> på den sag, der skal faktureres.</li><li>Vælg kunde og periode. Timer og materialer fra sagen kommer automatisk ind som linjer.</li><li>Ret linjerne, hvis noget skal ændres, og tryk <b>Fil til regnskab</b>.</li><li>Importér filen i regnskabsprogrammet. Spørg din bogholder, hvilket format det skal have.</li></ol><p>Mangler dit program en direkte forbindelse, så skriv til os.</p>' },
     { t: 'Se fakturaen, før du sender den', k: 'faktura vis faktura pdf forhåndsvis udskriv', b: '<p>Under Fakturering kan du trykke <b>Vis faktura</b>. Så åbner UniSjak fakturaen som en pdf, med dit logo og dine firmaoplysninger. Derfra kan du hente den eller printe den.</p>' },
     { t: 'Hent kunder ind fra dit regnskabsprogram', k: 'kunder import importér kundeliste excel csv regnskab e-conomic kartotek', b: '<ol><li>Hent kundelisten ud af dit regnskabsprogram som Excel eller CSV.</li><li>Åbn <b>Kunder</b> og vælg <b>Importér</b>.</li><li>Vælg filen, eller kopiér fra Excel og indsæt i feltet.</li><li>Tjek, at kolonnerne passer, og gennemfør importen.</li></ol>' },
