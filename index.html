@@ -11393,15 +11393,16 @@ async function whLoad() {
     try {
         const today = parseDate(whToday()), base = mondayOf(today), dn = parseDate(whDayNow());
         const lo = fmtDate(new Date(Math.min(addDays(base, Math.min(0, WH.wk * 7) - 21), addDays(dn, -7)))), to = fmtDate(new Date(Math.max(addDays(base, Math.max(120, WH.wk * 7 + 30)), addDays(dn, 30))));
-        const [b, r, c, sh, a, st] = await Promise.all([
+        const [b, r, c, sh, a, st, tk] = await Promise.all([
             sb.from('wh_bookings').select('*').gte('d_to', lo).lte('d_from', to).limit(10000),
             sb.from('plan_resources').select('*').order('name', { ascending: true }),
             sb.from('customers').select('id,name').order('name', { ascending: true }).limit(2000),
             sb.from('resource_shares').select('resource_id,with_company_id'),
             sb.rpc('wh_actual', { p_from: lo, p_to: fmtDate(addDays(today, 1)) }),
-            sb.from('wh_stops').select('*').gte('work_date', lo).lte('work_date', to).limit(10000)]);
+            sb.from('wh_stops').select('*').gte('work_date', lo).lte('work_date', to).limit(10000),
+            sb.from('wh_tickets').select('id,resource_id,project_id,work_date,tons,ticket_no,material,site,photo_path,created_at').gte('work_date', lo).lte('work_date', to).limit(20000)]);
         if (b.error) throw b.error;
-        WH.st = st.error ? [] : (st.data || []); WH.stOk = !st.error;
+        WH.st = st.error ? [] : (st.data || []); WH.stOk = !st.error; WH.tk = tk && !tk.error ? (tk.data || []) : [];
         WH.bk = b.data || []; WH.res = (r.data || []).filter(x => x.active !== false); WH.cust = (c.data || []).slice().sort((x, y) => String(x.name).localeCompare(String(y.name), 'da')); WH.act = a.error ? [] : (a.data || []); WH.shares = sh.error ? [] : (sh.data || []).filter(x => (WH.res || []).some(m => m.id === x.resource_id && m.company_id === S.profile.company_id));
         WH.range = { from: lo, to }; WH.loaded = true; WH.err = '';
         whSubscribe();
@@ -11417,6 +11418,10 @@ function whSubscribe() {
             if (p.eventType === 'DELETE') { if (old) dropRow(WH.bk, old); } else if (row) mergeRow(WH.bk, row);
             if (!WH.busy) whRender();
         } catch (e) { console.error(e); }
+    }).on('postgres_changes', { event: '*', schema: 'public', table: 'wh_tickets' }, p => {
+        try { const row = p.new && Object.keys(p.new).length ? p.new : null, old = p.old && Object.keys(p.old).length ? p.old : null; WH.tk = WH.tk || [];
+            if (p.eventType === 'DELETE') { if (old) dropRow(WH.tk, old); } else if (row && row.company_id === S.profile.company_id) mergeRow(WH.tk, row);
+            if (!WH.busy) whRender(); } catch (e) { console.error(e); }
     }).on('postgres_changes', { event: '*', schema: 'public', table: 'wh_stops' }, p => {
         try {
             const row = p.new && Object.keys(p.new).length ? p.new : null, old = p.old && Object.keys(p.old).length ? p.old : null, x = row || old;
@@ -11469,7 +11474,7 @@ function whChip(k, id, ds, warns, stp) {
         if (stp && stp.src && stp.src[0] === 'r') sub = sub.replace(' · rute', '') + ' · ' + whSubName('r', stp.src[1]);
         if (stp) mark = '<i class="fa-solid fa-route text-orange-300 text-xs" title="Dagsrute"></i>' + mark;
     } else { const r = whRes(id); sub = r && r.driver_id ? 'Fører: ' + userName(r.driver_id) : (whIsTruck(r) ? 'Ingen fører' : '');
-        if (stp) { sub = stp.seq + '/' + stp.n + (stp.t_from ? ' · ' + stp.t_from : '') + (stp.loads_plan || stp.loads_done ? ' · ' + (stp.loads_done || 0) + (stp.loads_plan ? '/' + stp.loads_plan : '') + ' læs' : '') + (sub ? ' · ' + sub : ''); mark = '<i class="fa-solid fa-route text-orange-300 text-xs" title="Dagens ture"></i>'; } }
+        if (stp) { sub = stp.seq + '/' + stp.n + (stp.t_from ? ' · ' + stp.t_from : '') + (stp.loads_plan || stp.loads_done ? ' · ' + (stp.loads_done || 0) + (stp.loads_plan ? '/' + stp.loads_plan : '') + ' læs' : '') + (() => { const w = whTons(id, stp.project_id, ds); return w.t ? ' · ' + whTfmt(w.t) : ''; })() + (sub ? ' · ' + sub : ''); mark = '<i class="fa-solid fa-route text-orange-300 text-xs" title="Dagens ture"></i>'; } }
     const w = (warns && warns.get(k + ':' + id)) || [];
     return `<button type="button" data-act="${stp ? 'wh-route' : 'wh-sheet'}" data-wh-drag="${k}:${esc(id)}" data-k="${k}" data-id="${esc(id)}" data-ds="${ds}" class="flex items-center gap-2.5 bg-gray-800 border ${stp ? 'border-dashed' : ''} ${w.length ? 'border-amber-600/70' : 'border-gray-700'} rounded-xl px-3 py-2 text-left min-h-[48px] max-w-full"><i class="fa-solid ${whKIcon(k, id)} text-gray-400 w-4 text-center"></i><span class="min-w-0"><span class="block text-sm font-black text-white truncate">${esc(whSubName(k, id))}</span>${sub ? `<span class="block text-[11px] text-gray-400 truncate">${esc(sub)}</span>` : ''}</span>${mark}${w.length ? '<i class="fa-solid fa-triangle-exclamation text-amber-400 text-xs"></i>' : ''}</button>`;
 }
@@ -12025,6 +12030,8 @@ function whDay(k, id, ds) {   // dagens sager for en person/lastbil/maskine i r�
     else { const r = whRes(id); if (r && r.driver_id) { const st = whStopsOf(r.driver_id, ds); if (st.length) return st.map(s => whStopObj(s, st.length, ['u', r.driver_id])); } }
     const b = whAtBase(k, id, ds); return b ? [{ project_id: b.project_id, t_from: '', t_to: '', note: '', seq: 1, n: 1, stop: false }] : [];
 }
+const whTons = (rid, pid, ds) => { const a = (WH.tk || []).filter(t => t.resource_id === rid && t.project_id === pid && t.work_date === ds); return { n: a.length, t: a.reduce((x, t) => x + (+t.tons || 0), 0) }; };
+const whTfmt = t => (Math.round(t * 10) / 10).toLocaleString('da-DK') + ' t';
 const whHasRoute = (k, id, ds) => { const d = whDay(k, id, ds); return !!(d.length && d[0].stop); };
 function whKm(a, b) {   // vejafstand ca. (luftlinje × 1,3) mellem to sager/punkter, eller null uden placering
     if (!a || !b || a.lat == null || b.lat == null) return null;
@@ -12084,7 +12091,7 @@ function whTourHtml(s, i) {   // lastbilens tur: læssested, materiale, læs og 
         `<input class="inp !py-1.5 text-sm" list="wh-mats" maxlength="60" placeholder="Materiale" value="${esc(s.material || '')}" onchange="${set('material')}">` +
         `<input class="inp !py-1.5 text-sm" type="number" inputmode="numeric" min="0" max="999" placeholder="Antal læs" value="${esc(s.loads_plan === '' || s.loads_plan == null ? '' : s.loads_plan)}" onchange="${set('loads_plan')};whRouteRe()"></div>` +
         `<div class="flex items-center gap-1.5"><span class="text-[11px] text-gray-400 mr-1">Afregnes pr.</span>${[['time', 'Time'], ['laes', 'Læs'], ['ton', 'Ton']].map(([v, l]) => `<button type="button" data-act="wh-rt-unit" data-i="${i}" data-v="${v}" class="h-8 px-3 rounded-lg text-xs font-black ${s.unit === v ? 'bg-sky-700 text-white' : 'bg-gray-900 border border-gray-700 text-gray-300'}">${l}</button>`).join('')}${s.unit === 'ton' ? `<input class="inp !py-1 !w-20 text-sm" inputmode="decimal" placeholder="ton" value="${esc(s.tons === '' || s.tons == null ? '' : String(s.tons).replace('.', ','))}" onchange="${set('tons')}">` : ''}</div>` +
-        (+s.loads_done ? `<p class="text-[11px] text-emerald-300"><i class="fa-solid fa-check mr-1"></i>${+s.loads_done} læs kørt</p>` : '');
+        (+s.loads_done ? `<p class="text-[11px] text-emerald-300"><i class="fa-solid fa-check mr-1"></i>${+s.loads_done} læs kørt${(() => { const w = whTons(WH.rt.uid, s.project_id, WH.rt.ds); return w.n ? ' · ' + w.n + ' vejesedler · ' + whTfmt(w.t) : ''; })()}</p>` : '');
 }
 function whRouteHtml() {
     const R = WH.rt; if (!R) return '';
@@ -12147,7 +12154,7 @@ function whAskStop() {   // træk på en anden sag: flyt hele placeringen, eller
 }
 /* ---- MIN DAG: medarbejderens egen rute i dag (vises øverst i Arbejdskort) ---- */
 const mdOn = () => !!S.profile && !isGuest() && !skovCo() && !!(S.company && S.company.modules && typeof S.company.modules === 'object' && S.company.modules.hvh === true);
-const MD = { st: [], bk: [], loaded: false };
+const MD = { st: [], bk: [], tk: [], loaded: false };
 async function mdLoad() {
     if (!mdOn()) return;
     try {
@@ -12156,6 +12163,7 @@ async function mdLoad() {
             sb.from('wh_bookings').select('project_id,d_from,d_to').eq('user_id', myId()).lte('d_from', t1).gte('d_to', t0).limit(20)]);
         if (s.error) s = await sb.from('wh_stops').select('*').eq('user_id', myId()).gte('work_date', t0).lte('work_date', t1).order('seq', { ascending: true });
         MD.st = s.error ? [] : (s.data || []); MD.bk = b.error ? [] : (b.data || []); MD.loaded = true;
+        if (MD.st.some(x => x.resource_id)) { const tk = await sb.from('wh_tickets').select('id,resource_id,project_id,work_date,tons,ticket_no,created_by,created_at').gte('work_date', t0).lte('work_date', t1).limit(500); MD.tk = tk.error ? [] : (tk.data || []); }
     } catch (e) { MD.loaded = true; }
 }
 function mdDay(ds) {
@@ -12163,10 +12171,66 @@ function mdDay(ds) {
     if (st.length) return st.map(s => Object.assign({}, s, { t_from: whT5(s.t_from), t_to: whT5(s.t_to), note: s.note || '' }));
     const b = MD.bk.find(x => x.d_from <= ds && x.d_to >= ds); return b ? [{ project_id: b.project_id, t_from: '', t_to: '', note: '' }] : [];
 }
-function mdLoadsHtml(s) {   // læs-tæller til chaufføren: ét stort tryk pr. læs
+function mdLoadsHtml(s) {   // læs-tæller til chaufføren: ét stort tryk pr. læs – eller scan vejesedlen (læs + ton + foto på én gang)
     const done = +s.loads_done || 0, plan = +s.loads_plan || 0, full = plan && done >= plan;
-    return `<div class="flex items-center gap-2"><div class="flex-1 rounded-xl px-3 py-2 border ${full ? 'border-emerald-500 bg-emerald-500/10' : 'border-gray-700 bg-gray-900'}"><p class="text-[11px] font-black text-gray-400">Læs kørt</p><p class="text-2xl font-black ${full ? 'text-emerald-300' : 'text-white'} leading-none">${done}${plan ? `<span class="text-base text-gray-400"> af ${plan}</span>` : ''}</p></div>` +
+    const tk = (MD.tk || []).filter(t => t.resource_id === s.resource_id && t.project_id === s.project_id && t.work_date === s.work_date).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+    const tons = tk.reduce((a, t) => a + (+t.tons || 0), 0), recent = Date.now() - 18 * 3600000;
+    return `<button type="button" data-act="md-scan" data-id="${esc(s.id)}" class="w-full h-14 rounded-xl bg-sky-700 text-white font-black text-base"><i class="fa-solid fa-camera mr-2"></i>Scan vejeseddel</button>` +
+        (tk.length ? `<div class="rounded-xl bg-gray-900 border border-gray-700 px-3 py-2 space-y-1"><p class="text-[11px] font-black text-gray-400">Vejesedler i dag: ${tk.length} · ${whTfmt(tons)}</p>${tk.slice(0, 4).map(t => `<div class="flex items-center justify-between text-sm text-gray-200"><span>${t.tons != null ? whTfmt(+t.tons) : 'uden vægt'}${t.ticket_no ? ' · nr. ' + esc(t.ticket_no) : ''}</span>${t.created_by === myId() && new Date(t.created_at).getTime() > recent ? `<button type="button" data-act="md-tk-del" data-id="${esc(t.id)}" class="text-xs text-red-300 font-black px-2 py-1">Fortryd</button>` : ''}</div>`).join('')}</div>` : '') +
+        `<div class="flex items-center gap-2"><div class="flex-1 rounded-xl px-3 py-2 border ${full ? 'border-emerald-500 bg-emerald-500/10' : 'border-gray-700 bg-gray-900'}"><p class="text-[11px] font-black text-gray-400">Læs kørt</p><p class="text-2xl font-black ${full ? 'text-emerald-300' : 'text-white'} leading-none">${done}${plan ? `<span class="text-base text-gray-400"> af ${plan}</span>` : ''}</p></div>` +
         `<button type="button" data-act="md-load" data-id="${esc(s.id)}" data-n="-1" class="w-12 h-14 rounded-xl bg-gray-900 border border-gray-700 text-gray-300 font-black text-xl" ${done ? '' : 'disabled'}>−</button><button type="button" data-act="md-load" data-id="${esc(s.id)}" data-n="1" class="h-14 px-5 rounded-xl brand-orange text-white font-black text-lg">+1 læs</button></div>`;
+}
+async function mdScan(id) {   // åbn kameraet til vejesedlen
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment');
+    inp.onchange = () => { const f = inp.files && inp.files[0]; if (f) mdScanFile(id, f); }; inp.click();
+}
+async function mdScanFile(id, file) {
+    const st = MD.st.find(x => x.id === id); if (!st) return;
+    MD.scan = { id, busy: true, tons: '', ticket_no: '', material: st.material || '', site: st.load_from || '', note: '', path: null, url: null };
+    shareBody(mdScanHtml());
+    try {
+        const blob = await compressImage(file, 1800, 0.8); MD.scan.url = URL.createObjectURL(blob); shareBody(mdScanHtml());
+        const path = S.profile.company_id + '/' + st.resource_id + '/' + st.work_date + '/' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)) + '.jpg';
+        const dataUrl = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob); });
+        const ses = await sb.auth.getSession(), tok = ses && ses.data && ses.data.session && ses.data.session.access_token;
+        const [up, rd] = await Promise.all([sb.storage.from('weigh-tickets').upload(path, blob, { contentType: 'image/jpeg', upsert: false }),
+            fetch('/.netlify/functions/weigh-read', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ image: dataUrl }) }).then(async r => ({ status: r.status, j: await r.json().catch(() => ({})) })).catch(() => ({ status: 0, j: {} }))]);
+        if (!MD.scan || MD.scan.id !== id) return;
+        if (!up.error) MD.scan.path = path;
+        const j = rd.j || {};
+        if (rd.status === 200 && j.ok) { if (j.net_tons != null) MD.scan.tons = String(j.net_tons).replace('.', ','); MD.scan.ticket_no = j.ticket_no || ''; if (j.material) MD.scan.material = j.material; if (j.site) MD.scan.site = j.site; MD.scan.note = j.net_tons == null ? 'Vægten kunne ikke læses sikkert – skriv den selv.' + (j.notes ? ' ' + j.notes : '') : (j.notes || ''); }
+        else MD.scan.note = rd.status === 503 ? 'Aflæsning er ikke sat op endnu – skriv vægten selv.' : 'Kunne ikke læse vejesedlen – skriv vægten selv.';
+        if (up.error) MD.scan.note = (MD.scan.note ? MD.scan.note + ' ' : '') + 'Fotoet kunne ikke gemmes (tjek forbindelsen) – læsset gemmes uden foto.';
+    } catch (e) { if (MD.scan) MD.scan.note = 'Billedet kunne ikke behandles – skriv vægten selv.'; }
+    if (MD.scan && MD.scan.id === id) { MD.scan.busy = false; shareBody(mdScanHtml()); }
+}
+function mdScanHtml() {
+    const c = MD.scan; if (!c) return ''; const st = MD.st.find(x => x.id === c.id) || {}, p = proj(st.project_id);
+    const f = (k, l, ph, im) => `<div><label class="lbl">${l}</label><input class="inp" ${im ? 'inputmode="' + im + '"' : ''} placeholder="${ph}" value="${esc(c[k] || '')}" oninput="MD.scan.${k}=this.value"></div>`;
+    return `<h3 class="font-black text-white text-lg"><i class="fa-solid fa-scale-balanced text-sky-400 mr-2"></i>Vejeseddel</h3><p class="text-xs text-gray-400">${esc(p ? projLabel(p) : '')}${st.res_name ? ' · ' + esc(st.res_name) : ''}</p>` +
+        (c.url ? `<img src="${c.url}" class="w-full max-h-56 object-contain rounded-xl bg-black">` : '') +
+        (c.busy ? '<p class="text-sm text-sky-300 py-2"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Læser vejesedlen…</p>' :
+        `<div><label class="lbl">Nettovægt (ton)</label><input class="inp !text-2xl !font-black" inputmode="decimal" placeholder="fx 18,4" value="${esc(c.tons)}" oninput="MD.scan.tons=this.value"></div>` +
+        `<div class="grid grid-cols-2 gap-2">${f('ticket_no', 'Vejeseddel nr.', '', '')}${f('material', 'Materiale', '', '')}</div>${f('site', 'Vejet hos', '', '')}` +
+        (c.note ? `<p class="text-xs text-amber-300">${esc(c.note)}</p>` : '') +
+        `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="md-scan-x" class="bg-gray-800 border border-gray-700 text-gray-100 py-4 rounded-xl font-black text-sm">Annuller</button><button type="button" data-act="md-scan-ok" class="brand-orange text-white py-4 rounded-xl font-black text-sm">Gem læs</button></div>`);
+}
+async function mdScanSave() {
+    const c = MD.scan; if (!c || c.busy) return;
+    const t = c.tons ? parseFloat(String(c.tons).replace(/\s/g, '').replace(',', '.')) : null;
+    if (c.tons && !(t >= 0 && t < 100)) return toast('Skriv vægten i ton, fx 18,4', 'info');
+    c.busy = true;
+    const r = await sb.rpc('wh_ticket_add', { p_stop: c.id, p_tons: t, p_ticket_no: c.ticket_no || null, p_material: c.material || null, p_site: c.site || null, p_photo: c.path });
+    if (r.error) { c.busy = false; shareBody(mdScanHtml()); return fail(r.error); }
+    const st = MD.st.find(x => x.id === c.id); if (st && r.data) st.loads_done = r.data.loads_done;
+    (MD.tk = MD.tk || []).unshift({ id: r.data && r.data.id, resource_id: st.resource_id, project_id: st.project_id, work_date: st.work_date, tons: t, ticket_no: c.ticket_no, created_by: myId(), created_at: new Date().toISOString() });
+    if (c.url) URL.revokeObjectURL(c.url); MD.scan = null; show('modal-share', false); try { wcRender(); } catch (e) { /* ignore */ }
+    if (navigator.vibrate) navigator.vibrate(30); toast('Læs gemt' + (t != null ? ' – ' + whTfmt(t) : ''), 'ok');
+}
+async function mdTicketDel(id) {
+    if (!confirm('Fortryd denne vejeseddel? Læsset trækkes fra.')) return;
+    const r = await sb.rpc('wh_ticket_del', { p_id: id }); if (r.error) return fail(r.error);
+    MD.tk = (MD.tk || []).filter(x => x.id !== id); await mdLoad(); try { wcRender(); } catch (e) { /* ignore */ }
 }
 async function mdLoadCount(id, n) {
     const row = MD.st.find(x => x.id === id); if (!row) return;
@@ -12289,7 +12353,7 @@ function invListHtml() {
 }
 function invNewDraft() {
     const d = new Date(), first = new Date(d.getFullYear(), d.getMonth() - 1, 1), last = new Date(d.getFullYear(), d.getMonth(), 0);
-    return { id: null, status: 'kladde', project_id: S.currentProject || '', customer_id: '', invoice_date: fmtDate(d), due_date: '', reference: '', note: '', period_from: fmtDate(first), period_to: fmtDate(last), lines: [], opt: { timer: true, mat: true, byUser: true, mask: false, mh: false }, built: false };
+    return { id: null, status: 'kladde', project_id: S.currentProject || '', customer_id: '', invoice_date: fmtDate(d), due_date: '', reference: '', note: '', period_from: fmtDate(first), period_to: fmtDate(last), lines: [], opt: { timer: true, mat: true, byUser: true, mask: false, mh: false, kor: hvhOn() && (WH.res || []).some(whIsTruck) }, built: false };
 }
 function invSetProject(pid) { const D = FK.cur, p = proj(pid); D.project_id = pid; if (p && p.customer_id) D.customer_id = p.customer_id; if (p && !D.reference) D.reference = [p.case_number, p.name].filter(Boolean).join(' – '); invDue(); fkRender(); }
 function invDue() { const D = FK.cur, c = KU.rows.find(x => x.id === D.customer_id), n = c && c.payment_days != null ? c.payment_days : 30; if (D.invoice_date) D.due_date = fmtDate(addDays(parseDate(D.invoice_date), n)); }
@@ -12324,6 +12388,20 @@ async function invBuild() {
             const nm = new Map(); if (grp.size) { const q = await sb.from('plan_resources').select('id,name').in('id', [...grp.keys()]); (q.data || []).forEach(x => nm.set(x.id, x.name)); }
             [...grp.entries()].forEach(([id, g]) => { if (g.h > 0) lines.push({ kind: 'fri', text: 'Maskine: ' + (nm.get(id) || (WH.res.find(x => x.id === id) || {}).name || 'Maskine') + ', timer', qty: invNum(g.h), unit: 't', item_no: '', unit_price: null, line_date: null, detail: { rows: g.rows } }); });
         }
+        if (D.opt.kor && hvhOn()) {   // vognmand: kørte læs (afregnes pr. læs) og vejede ton (afregnes pr. ton) fra egne lastbilers ture
+            const [sr, tr] = await Promise.all([sb.from('wh_stops').select('resource_id,work_date,material,load_from,loads_done,unit').eq('project_id', D.project_id).not('resource_id', 'is', null).gte('work_date', D.period_from).lte('work_date', D.period_to).limit(5000),
+                sb.from('wh_tickets').select('resource_id,work_date,tons,ticket_no,material').eq('project_id', D.project_id).gte('work_date', D.period_from).lte('work_date', D.period_to).limit(20000)]);
+            if (sr.error) throw sr.error;
+            const own = id => { const m = WH.res.find(x => x.id === id); return m && !whMachExt(m); }, tks = tr.error ? [] : (tr.data || []), grp = new Map();
+            (sr.data || []).filter(x => own(x.resource_id) && (x.unit === 'laes' || x.unit === 'ton')).forEach(x => {
+                const k = [x.unit, x.resource_id, (x.material || '').toLowerCase(), (x.load_from || '').toLowerCase()].join('|'), g = grp.get(k) || { unit: x.unit, rid: x.resource_id, mat: x.material || '', from: x.load_from || '', q: 0, rows: [] };
+                if (x.unit === 'laes') { if (+x.loads_done > 0) { g.q += +x.loads_done; g.rows.push({ d: x.work_date, q: +x.loads_done }); } }
+                else { const dk = x.resource_id + '|' + x.work_date; if (grp.has('used|' + dk)) return; grp.set('used|' + dk, null);   // vejesedlerne tælles én gang pr. lastbil og dag på sagen
+                    const t = tks.filter(y => y.resource_id === x.resource_id && y.work_date === x.work_date), sum = t.reduce((a, y) => a + (+y.tons || 0), 0); if (sum > 0) { g.q += sum; g.rows.push({ d: x.work_date, q: invNum(sum), n: t.map(y => y.ticket_no).filter(Boolean).join(', ') }); } }
+                grp.set(k, g);
+            });
+            [...grp.values()].filter(g => g && g.q > 0).forEach(g => { g.rows.sort((a, b) => a.d.localeCompare(b.d)); lines.push({ kind: 'fri', text: 'Kørsel' + (g.mat ? ': ' + g.mat : '') + (g.from ? ' fra ' + g.from : '') + ' – ' + ((WH.res.find(x => x.id === g.rid) || {}).name || 'Lastbil'), qty: invNum(g.q), unit: g.unit === 'laes' ? 'læs' : 'ton', item_no: '', unit_price: null, line_date: null, detail: { rows: g.rows } }); });
+        }
         // allerede eksporteret for samme sag og periode?
         const ov = await sb.from('invoices').select('id,period_from,period_to,status').eq('project_id', D.project_id).eq('status', 'eksporteret').lte('period_from', D.period_to).gte('period_to', D.period_from).limit(5);
         D.overlap = ov && !ov.error ? (ov.data || []).filter(x => x.id !== D.id).length : 0;
@@ -12342,7 +12420,7 @@ function invEditHtml() {
         `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><div><label class="lbl">${esc(placeCap())}</label><select class="inp" onchange="invSetProject(this.value)"><option value="">Vælg …</option>${projs.map(p => `<option value="${esc(p.id)}" ${p.id === D.project_id ? 'selected' : ''}>${esc(projLabel(p))}</option>`).join('')}</select></div>` +
         `<div><label class="lbl">Kunde</label><select class="inp" onchange="FK.cur.customer_id=this.value;invDue();fkRender()"><option value="">Vælg …</option>${custs.map(c => `<option value="${esc(c.id)}" ${c.id === D.customer_id ? 'selected' : ''}>${esc(c.name)}${c.ext_no ? ' (' + esc(c.ext_no) + ')' : ''}</option>`).join('')}</select>${cu && !cu.ext_no ? `<p class="text-[11px] text-amber-300 mt-1">Kunden mangler kundenr. fra regnskabssystemet. Tilføj det på kundekortet, så filen passer.</p>` : ''}</div>` +
         `<div class="grid grid-cols-2 gap-2">${f('invoice_date', 'Fakturadato', 'date')}${f('due_date', 'Forfaldsdato', 'date')}</div>${f('reference', 'Reference / sag')}</div>` +
-        `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><p class="lbl !mb-0 text-orange-300">Hent fra ${esc(placeW())}en</p><div class="grid grid-cols-2 gap-2">${f('period_from', 'Fra', 'date')}${f('period_to', 'Til', 'date')}</div>${chk('timer', 'Timer')}${D.opt.timer ? chk('byUser', 'Én linje pr. medarbejder') : ''}${chk('mat', 'Materialer')}${hvhOn() ? chk('mask', 'Maskindage (fra Hvem er hvor)') + chk('mh', 'Maskintimer (følger førerens timer)') : ''}` +
+        `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><p class="lbl !mb-0 text-orange-300">Hent fra ${esc(placeW())}en</p><div class="grid grid-cols-2 gap-2">${f('period_from', 'Fra', 'date')}${f('period_to', 'Til', 'date')}</div>${chk('timer', 'Timer')}${D.opt.timer ? chk('byUser', 'Én linje pr. medarbejder') : ''}${chk('mat', 'Materialer')}${hvhOn() ? chk('mask', 'Maskindage (fra Hvem er hvor)') + chk('mh', 'Maskintimer (følger førerens timer)') : ''}${hvhOn() && (WH.res || []).some(whIsTruck) ? chk('kor', 'Kørsel: læs og ton fra lastbilernes ture') : ''}` +
         `<button type="button" data-act="inv-build" ${FK.busy ? 'disabled' : ''} class="w-full bg-gray-800 border border-gray-600 text-gray-100 py-3 rounded-xl text-sm font-black disabled:opacity-50">${FK.busy ? 'Henter …' : D.built ? 'Hent igen (erstatter linjerne)' : 'Hent timer og materialer'}</button>` +
         (D.overlap ? `<p class="text-xs text-amber-300 font-bold">Obs: der findes allerede en eksporteret kladde for denne ${esc(placeW())} i perioden. Tjek, at I ikke fakturerer det samme to gange.</p>` : '') + `</div>` +
         (FK.msg ? `<p class="text-xs text-red-300">${esc(FK.msg)}</p>` : '') +
@@ -15676,6 +15754,10 @@ async function handleAct(act, el) {
     if (act.startsWith('md-')) switch (act) {
         case 'md-onway': return mdOnWay(d.p);
         case 'md-load': return mdLoadCount(d.id, +d.n || 1);
+        case 'md-scan': return mdScan(d.id);
+        case 'md-scan-ok': return mdScanSave();
+        case 'md-scan-x': if (MD.scan && MD.scan.url) URL.revokeObjectURL(MD.scan.url); MD.scan = null; return show('modal-share', false);
+        case 'md-tk-del': return mdTicketDel(d.id);
         case 'md-timer': if (!proj(d.p)) return toast('Sagen er ikke tilgængelig endnu.', 'info'); changeProject(d.p); S.timerSkipAuto = true; return openTimerModalForDate(new Date());
     }
     if (act.startsWith('pq-')) return pqAct(act, d);

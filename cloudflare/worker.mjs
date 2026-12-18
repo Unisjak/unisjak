@@ -17,6 +17,7 @@ import * as f12 from '../netlify/functions/crm-rules-run.mjs';
 import * as f13 from '../netlify/functions/cvr-customer.mjs';
 import * as f14 from '../netlify/functions/cvr-lookup.mjs';
 import * as f15 from '../netlify/functions/delivery-read.mjs';
+import * as fW1 from '../netlify/functions/weigh-read.mjs';
 import * as f16 from '../netlify/functions/economic.mjs';
 import * as f17 from '../netlify/functions/gauge-read.mjs';
 import * as f18 from '../netlify/functions/invite-signup.mjs';
@@ -52,6 +53,7 @@ const FN = {
   'cvr-customer': f13,
   'cvr-lookup': f14,
   'delivery-read': f15,
+  'weigh-read': fW1,
   'economic': f16,
   'gauge-read': f17,
   'invite-signup': f18,

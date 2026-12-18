@@ -41,6 +41,23 @@ const FAKE = smoke.match(/const FAKE_SUPABASE = `([\s\S]*?)`;\n\n\(async/)[1];
     MD.st = WH.st.map(x => Object.assign({ res_name: 'Scania 8x4' }, x)); MD.bk = []; MD.loaded = true;
     const md = mdHtml(); r.myday = /Scania 8x4/.test(md) && /Stabilgrus/.test(md) && /hent i Grusgrav Ølsted/.test(md) && /\+1 læs/.test(md) && /af 8/.test(md);
     calls.length = 0; await mdLoadCount('t1', 1); r.load = calls[0][0] === 'wh_stop_load' && MD.st.find(x => x.id === 't1').loads_done === 4;
+    // vejesedler: ton ved lastbilen, scanning i Min dag, fakturalinje
+    WH.tk = [{ id: 'k1', resource_id: 'L1', project_id: 'A', work_date: T, tons: 18.42, ticket_no: 'V1' }, { id: 'k2', resource_id: 'L1', project_id: 'A', work_date: T, tons: 19.1, ticket_no: 'V2' }];
+    window.myId = () => 'u1'; S.profile.id = 'u1';
+    r.chipTons = /37,5 t/.test(whTodayHtml());
+    window.myId = () => 'u2'; S.profile.id = 'u2';
+    S.session = { user: { id: 'u2' } }; MD.tk = [{ id: 'k1', resource_id: 'L1', project_id: 'A', work_date: T, tons: 18.42, ticket_no: 'V1', created_by: 'u2', created_at: new Date().toISOString() }];
+    const md2 = mdHtml(); r.scanBtn = /Scan vejeseddel/.test(md2) && /Vejesedler i dag: 1/.test(md2) && /Fortryd/.test(md2);
+    MD.scan = { id: 't1', busy: false, tons: '19,6', ticket_no: 'V3', material: 'Stabilgrus', site: 'Ølsted', path: 'c1/L1/x.jpg' };
+    calls.length = 0; sb.rpc = async (n, a) => { calls.push([n, a]); return { data: { id: 'k3', loads_done: 5 }, error: null }; };
+    await mdScanSave(); r.scanSave = calls[0][0] === 'wh_ticket_add' && calls[0][1].p_tons === 19.6 && calls[0][1].p_photo === 'c1/L1/x.jpg' && MD.st.find(x => x.id === 't1').loads_done === 5 && MD.tk.length === 2;
+    // faktura: læs og ton
+    S.profile.id = 'u1'; window.myId = () => 'u1'; window.hvhOn = () => true;
+    const q = rows => { const o = { select: () => o, eq: () => o, not: () => o, gte: () => o, lte: () => o, order: () => o, limit: () => Promise.resolve({ data: rows, error: null }), then: (f) => Promise.resolve({ data: rows, error: null }).then(f) }; return o; };
+    sb.from = t => t === 'wh_stops' ? q([{ resource_id: 'L1', work_date: T, material: 'Stabilgrus', load_from: 'Ølsted', loads_done: 5, unit: 'laes' }, { resource_id: 'L1', work_date: T, material: 'Jord', load_from: '', loads_done: 2, unit: 'ton' }]) : t === 'wh_tickets' ? q(WH.tk) : q([]);
+    FK.cur = invNewDraft(); FK.cur.project_id = 'A'; FK.cur.opt = { timer: false, mat: false, kor: true }; FK.cur.period_from = T; FK.cur.period_to = T; window.fkRender = () => {};
+    await invBuild(); const L = FK.cur.lines;
+    r.invoice = L.some(l => l.unit === 'læs' && l.qty === 5 && /Stabilgrus fra Ølsted/.test(l.text)) && L.some(l => l.unit === 'ton' && Math.abs(l.qty - 37.52) < 0.01);
     return r;
   });
   const bad = Object.entries(o).filter(([, v]) => v !== true).map(([k]) => k);
