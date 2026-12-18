@@ -39,9 +39,9 @@ begin
   if p_res is not null then
     select company_id, driver_id into rco, drv from public.plan_resources where id = p_res;
     if rco is null or rco <> cid then raise exception 'Lastbilen hører ikke til virksomheden'; end if;
-    if drv is distinct from auth.uid() and not (select private.wh_mgr()) then raise exception 'Kun føreren eller en leder'; end if;
+    if drv is distinct from auth.uid() and not coalesce((select private.wh_mgr()), false) then raise exception 'Kun føreren eller en leder'; end if;
   end if;
-  if p_project is not null and not private.haul_on_project(p_project, cid) then raise exception 'Sagen er ikke jeres'; end if;
+  if p_project is not null and not coalesce(private.haul_on_project(p_project, cid), false) then raise exception 'Sagen er ikke jeres'; end if;
   if p_photo is not null and split_part(p_photo, '/', 1) <> cid::text then raise exception 'Ugyldigt foto'; end if;
   insert into public.wh_docs (company_id, resource_id, project_id, work_date, kind, ref, data, photo_path)
   values (cid, p_res, p_project, p_date, p_kind, nullif(left(trim(coalesce(p_ref, '')), 60), ''), coalesce(p_data, '{}'::jsonb), nullif(p_photo, ''))
@@ -55,7 +55,7 @@ create or replace function public.wh_doc_del(p_id uuid)
 returns void language plpgsql security definer set search_path = '' as $$
 begin
   delete from public.wh_docs where id = p_id and company_id = (select private.my_company_id())
-    and ((select private.wh_mgr()) or (created_by = auth.uid() and created_at > now() - interval '18 hours'));
+    and (coalesce((select private.wh_mgr()), false) or (created_by = auth.uid() and created_at > now() - interval '18 hours'));
 end $$;
 revoke all on function public.wh_doc_del(uuid) from public, anon;
 grant execute on function public.wh_doc_del(uuid) to authenticated;
