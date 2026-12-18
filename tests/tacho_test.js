@@ -46,6 +46,13 @@ function ddd() {   // [FID][type][len][data] … med identifikation og cyklisk a
     sb.from = t => q([]); await tcApply();
     const rows = ins[0] || []; r.apply = rows.length === 2 && rows[0].start_time === '05:50' && rows[0].end_time === '10:15' && rows[0].resource_id === 'L1' && rows[0].break_minutes === 45 && rows[1].break_minutes === 0 && Math.abs(rows.reduce((a, x) => a + x.hours, 0) - (560 - 45) / 60) < 0.02;
     r.applyDbg = JSON.stringify(rows.map(x => [x.start_time, x.end_time, x.break_minutes, x.hours]));
+    // alle klare dage med ét tryk
+    TC.days = [Object.assign({ id: 'td1', card_no: 'DK123456789012', user_id: 'u2' }, d1), Object.assign({ id: 'td2', card_no: 'DK123456789012', user_id: 'u2' }, d2)];
+    TC.cards = [{ card_no: 'DK123456789012', user_id: 'u2' }]; r.allBtn = /Lav timer for 2 dage/.test(tcHtml());
+    ins.length = 0; const upd = []; const q2 = () => { const o = { select: () => o, eq: () => o, gte: () => o, lte: () => o, order: () => o, in: (k, v) => { upd.push(v); return Promise.resolve({ error: null }); }, limit: () => Promise.resolve({ data: [], error: null }), update: () => o, insert: (x) => { ins.push(x); return { select: () => Promise.resolve({ data: x, error: null }) }; } }; return o; };
+    sb.from = () => q2(); window.tcLoad = async () => {}; await tcApplyAll('DK123456789012');
+    r.all = (ins[0] || []).length === 2 && upd[0] && upd[0].length === 1 && /1 dag fik timer/.test(TC.msg) && /1 mangler sag/.test(TC.msg);
+    r.allDbg = TC.msg;
     // ventetid
     const st = { id: 'w1', resource_id: 'L1', project_id: 'A', work_date: '2026-12-15', wait_min: 10, wait_from: new Date(Date.now() - 5 * 60000).toISOString() };
     r.wait = whWaitNow(st) === 15 && /Venter · 15 min/.test(mdWaitHtml(st)) && /Ventetid \(10 min i alt\)/.test(mdWaitHtml({ id: 'x', wait_min: 10 }));

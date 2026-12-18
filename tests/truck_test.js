@@ -58,6 +58,17 @@ const FAKE = smoke.match(/const FAKE_SUPABASE = `([\s\S]*?)`;\n\n\(async/)[1];
     FK.cur = invNewDraft(); FK.cur.project_id = 'A'; FK.cur.opt = { timer: false, mat: false, kor: true }; FK.cur.period_from = T; FK.cur.period_to = T; window.fkRender = () => {};
     await invBuild(); const L = FK.cur.lines;
     r.invoice = L.some(l => l.unit === 'læs' && l.qty === 5 && /Stabilgrus fra Ølsted/.test(l.text)) && L.some(l => l.unit === 'ton' && Math.abs(l.qty - 37.52) < 0.01);
+    // enklere: nu-tur, auto-næste, scan finder selv turen, gentag/samme som sidst, husk grusgrav
+    window.myId = () => 'u2'; S.session = { user: { id: 'u2' } };
+    MD.st = [{ id: 'm1', resource_id: 'L1', project_id: 'A', work_date: T, seq: 1, material: 'Stabilgrus', load_from: 'Ølsted', loads_plan: 2, loads_done: 2, unit: 'laes' }, { id: 'm2', resource_id: 'L1', project_id: 'B', work_date: T, seq: 2, material: 'Jord', load_from: 'Vejle', loads_plan: 3, loads_done: 0, unit: 'laes' }];
+    MD.exp = null; const dd = mdDay(T); r.nowNext = mdNow(dd) === 1;
+    const mh = mdHtml(); r.oneCard = (mh.match(/data-act="md-onway"/g) || []).length === 1 && /data-act="md-exp"/.test(mh) && (mh.match(/Scan vejeseddel/g) || []).length === 1;
+    r.match = mdScanMatch({ material: 'Stabilgrus 0-32', site: 'Ølsted Grusgrav' }) === 'm1' && mdScanMatch({ material: 'Muld' }) === null && mdScanPick() === 'm2';
+    const nd = whNextWork('2026-12-18'); r.nextWork = nd === '2026-12-21';
+    WH.st = [{ id: 'h1', company_id: 'c1', project_id: 'B', resource_id: 'L1', work_date: fmtDate(addDays(new Date(T + 'T12:00:00'), -2)), seq: 1, load_from: 'Grusgrav Vejle', material: 'Bundsand', unit: 'ton', loads_plan: 6 }];
+    whRouteOpen('L1', T, null, 'r'); r.prev = /Samme som/.test($('share-body').innerHTML); whAct('wh-rt-prev', {}); r.prevLoaded = WH.rt.stops.length === 1 && WH.rt.stops[0].material === 'Bundsand' && WH.rt.stops[0].loads_done === 0;
+    WH.rt.stops = []; whAct('wh-rt-add', { p: 'B' }); r.prefill = WH.rt.stops[0].load_from === 'Grusgrav Vejle' && WH.rt.stops[0].unit === 'ton';
+    WH.rt.had = true; whRouteRe(); r.nextBtn = /Samme ture/.test($('share-body').innerHTML);
     return r;
   });
   const bad = Object.entries(o).filter(([, v]) => v !== true).map(([k]) => k);
