@@ -6024,7 +6024,7 @@ function areaDist(lat, lng, area) {   // meter fra position til områdets linje/
 function areaHit(pos, p) { if (!p || !p.area || !pos) return null; const d = areaDist(pos.lat, pos.lng, p.area); const tol = Math.min(Number(pos.accuracy) || 0, 100); return d - tol <= (Number(p.area.w) || 150) ? d : null; }
 let SAGAUTO = { busy: false, warned: 0 };
 async function sagAuto() {
-    if (SAGAUTO.busy || S.timerRef || isGuest()) return; const cands = activeProjects().filter(p => p.area && p.area.pts && p.area.pts.length); if (!cands.length) return;
+    if (SAGAUTO.busy || S.timerRef || isGuest()) return; const cands = activeProjects().filter(p => p.area && p.area.pts && p.area.pts.length); if (!cands.length) { mdPick(); return; }
     SAGAUTO.busy = true;
     try {
         let g = S.gps && Date.now() - S.gps.ts < 120000 ? S.gps : await Promise.race([acquireGps(), new Promise(r => setTimeout(() => r(null), 9000))]);
@@ -6035,6 +6035,7 @@ async function sagAuto() {
             if (best.id !== S.currentProject) { changeProject(best.id); const l = $('timer-project-label'); if (l && !$('modal-timer').classList.contains('hidden')) l.textContent = placeCap() + ': ' + projLabel(best); toast(placeCap() + ' valgt automatisk ud fra din position: ' + projLabel(best), 'ok'); }
             return;
         }
+        if (mdPick()) return;   // ikke i noget område: brug dagsruten, hvis der er en
         const cur = curProj(); if (!cur || !cur.area || Date.now() - SAGAUTO.warned < 60000) return;
         SAGAUTO.warned = Date.now();
         uiModal('Du er uden for ' + placeW() + 'ens område', `<p class="text-sm text-gray-200">Din position ligger uden for området for <b>${esc(projLabel(cur))}</b>, og ingen anden ${esc(placeW())} passer. <b>Vælg ${esc(placeW())} manuelt</b>, så registreringen kommer det rigtige sted hen.</p><select class="inp" onchange="if(this.value){changeProject(this.value);uiClose();}"><option value="">Vælg ${esc(placeW())} …</option>${activeProjects().map(p => `<option value="${esc(p.id)}">${esc(projLabel(p))}</option>`).join('')}</select><button type="button" onclick="uiClose()" class="w-full bg-gray-800 border border-gray-600 text-white py-3 rounded-xl font-black text-sm">Behold ${esc(projLabel(cur))}</button>`);
@@ -6102,6 +6103,7 @@ async function areaSave() {
 let WC = { rows: [], loaded: false, shown: false };
 async function wcLoad() {
     try { const r = await sb.from('work_cards').select('*').order('d_from', { ascending: false }).limit(200); if (r.error) throw r.error; WC.rows = r.data || []; WC.loaded = true; } catch (e) { WC.rows = []; WC.loaded = true; }
+    try { await mdLoad(); } catch (e) { /* ignore */ }
     const n = wcMine().filter(c => !c.ack_at).length; document.querySelectorAll('[data-wc-badge]').forEach(b => { b.textContent = n ? n : ''; b.classList.toggle('hidden', !n); });
     try { wcRender(); } catch (e) { /* ignore */ }
     wcLoadMissing();
@@ -6280,6 +6282,7 @@ function wcRender() {
     const roots = ['wc-root-pc', 'wc-root-m'].map(id => $(id)).filter(Boolean); if (!roots.length) return;
     const mgr = isManager(), mine = wcMine().slice().sort((a, b) => (a.ack_at ? 1 : 0) - (b.ack_at ? 1 : 0) || a.d_from.localeCompare(b.d_from));
     let h = `<div class="flex items-center justify-between gap-3"><h3 class="font-black text-white text-xl"><i class="fa-solid fa-clipboard-list text-orange-400 mr-2"></i>Arbejdskort</h3>${mgr ? '<button type="button" data-act="wc-new" class="brand-orange text-white px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid fa-plus mr-1.5"></i>Nyt arbejdskort</button>' : ''}</div>`;
+    h += mdHtml();
     if (mine.length || !mgr) h += `<div class="space-y-3"><p class="text-xs font-black text-gray-400">${mgr ? 'Til dig' : 'Dine arbejdskort'}</p>${mine.length ? mine.map(wcCardHtml).join('') : '<div class="bg-card border border-card rounded-2xl p-5 text-center"><i class="fa-solid fa-clipboard-check text-3xl text-gray-600"></i><p class="text-sm text-gray-400 mt-2">Du har ingen arbejdskort lige nu. Her kommer besked, når din leder sætter dig på en ny sag.</p></div>'}</div>`;
     if (mgr) h += wcSentOverview();
     roots.forEach(r => { r.innerHTML = h; });
@@ -6292,7 +6295,7 @@ function openTimerModalForDate(dateObj, ref) {
     S.timerRef = ref || null; S.timerOther = null;
     if (!S.currentProject) return toast(isManager() ? 'Opret først en ' + placeW() + '.' : 'Du er ikke tildelt nogen ' + placeW(true) + ' endnu.');
     $('timer-project-label').textContent = placeCap() + ': ' + projLabel(curProj());
-    if (!ref) sagAuto();
+    if (!ref && !S.timerSkipAuto) sagAuto(); S.timerSkipAuto = false;
     $('timer-date-input').value = fmtDate(dateObj);
     $('timer-extra').checked = !!S.timerRef;
     S.absMode = false; S.absKind = 'syg';
@@ -11352,9 +11355,9 @@ async function kiGo() {
 
 /* ---- HVEM ER HVOR (tilvalg): folk og maskiner på sager, på tværs af kunder. Kun admin, projektchef og projektleder ---- */
 const hvhOn = () => !!S.profile && !isGuest() && isManager() && !skovCo() && !!(S.company && S.company.modules && typeof S.company.modules === 'object' && S.company.modules.hvh === true);
-const WH = { loaded: false, busy: false, loading: false, bk: [], res: [], cust: [], act: [], range: null, view: 'today', day: '', wk: 0, filter: '', ch: null, map: null, sheet: null, err: '' };
+const WH = { loaded: false, busy: false, loading: false, bk: [], st: [], res: [], cust: [], act: [], range: null, view: 'today', day: '', wk: 0, filter: '', ch: null, map: null, sheet: null, err: '' };
 const WH_COLS = ['#f97316', '#38bdf8', '#a78bfa', '#34d399', '#f472b6', '#facc15', '#fb7185', '#2dd4bf'];
-function resetWh() { if (WH.ch) { try { sb.removeChannel(WH.ch); } catch (e) { /* ignore */ } } if (WH.map) { try { WH.map.remove(); } catch (e) { /* ignore */ } } Object.assign(WH, { loaded: false, busy: false, loading: false, bk: [], res: [], cust: [], act: [], range: null, view: 'today', day: '', wk: 0, filter: '', ch: null, map: null, sheet: null, err: '' }); }
+function resetWh() { if (WH.ch) { try { sb.removeChannel(WH.ch); } catch (e) { /* ignore */ } } if (WH.map) { try { WH.map.remove(); } catch (e) { /* ignore */ } } Object.assign(WH, { loaded: false, busy: false, loading: false, bk: [], st: [], rt: null, res: [], cust: [], act: [], range: null, view: 'today', day: '', wk: 0, filter: '', ch: null, map: null, sheet: null, err: '' }); }
 const whToday = () => fmtDate(new Date());
 const whDayNow = () => WH.day || whToday();
 const whRoots = () => ['hvh-root-m', 'hvh-root-pc'].map(id => $(id)).filter(Boolean);
@@ -11379,7 +11382,8 @@ const whProjects = () => (S.projects || []).filter(p => (p.company_id === S.prof
 const whCustOf = p => WH.cust.find(c => c.id === (p && p.customer_id));
 const whCol = p => { const i = WH.cust.findIndex(c => c.id === (p && p.customer_id)); return i < 0 ? '#78716c' : WH_COLS[i % WH_COLS.length]; };
 const whSubName = (k, id) => k === 'u' ? userName(id) : ((whRes(id) || {}).name || 'Maskine');
-const whAt = (k, id, ds) => WH.bk.find(b => (k === 'u' ? b.user_id === id : b.resource_id === id) && b.d_from <= ds && b.d_to >= ds);
+const whAtBase = (k, id, ds) => WH.bk.find(b => (k === 'u' ? b.user_id === id : b.resource_id === id) && b.d_from <= ds && b.d_to >= ds);
+const whAt = (k, id, ds) => { const b = whAtBase(k, id, ds); if (k !== 'u') return b; const st = whStopsOf(id, ds); return st.length ? Object.assign({}, b || { d_from: ds, d_to: ds, user_id: id }, { project_id: st[0].project_id, _route: st.length }) : b; };   // har personen en dagsrute, er første besøg "hvor han er"
 const whActOf = (uid, ds) => WH.act.filter(a => a.user_id === uid && a.work_date === ds).map(a => a.project_id);
 const whPName = p => p ? (p.case_number ? p.case_number + ' – ' : '') + p.name : '';
 
@@ -11389,13 +11393,15 @@ async function whLoad() {
     try {
         const today = parseDate(whToday()), base = mondayOf(today), dn = parseDate(whDayNow());
         const lo = fmtDate(new Date(Math.min(addDays(base, Math.min(0, WH.wk * 7) - 21), addDays(dn, -7)))), to = fmtDate(new Date(Math.max(addDays(base, Math.max(120, WH.wk * 7 + 30)), addDays(dn, 30))));
-        const [b, r, c, sh, a] = await Promise.all([
+        const [b, r, c, sh, a, st] = await Promise.all([
             sb.from('wh_bookings').select('*').gte('d_to', lo).lte('d_from', to).limit(10000),
             sb.from('plan_resources').select('*').order('name', { ascending: true }),
             sb.from('customers').select('id,name').order('name', { ascending: true }).limit(2000),
             sb.from('resource_shares').select('resource_id,with_company_id'),
-            sb.rpc('wh_actual', { p_from: lo, p_to: fmtDate(addDays(today, 1)) })]);
+            sb.rpc('wh_actual', { p_from: lo, p_to: fmtDate(addDays(today, 1)) }),
+            sb.from('wh_stops').select('*').gte('work_date', lo).lte('work_date', to).limit(10000)]);
         if (b.error) throw b.error;
+        WH.st = st.error ? [] : (st.data || []); WH.stOk = !st.error;
         WH.bk = b.data || []; WH.res = (r.data || []).filter(x => x.active !== false); WH.cust = (c.data || []).slice().sort((x, y) => String(x.name).localeCompare(String(y.name), 'da')); WH.act = a.error ? [] : (a.data || []); WH.shares = sh.error ? [] : (sh.data || []).filter(x => (WH.res || []).some(m => m.id === x.resource_id && m.company_id === S.profile.company_id));
         WH.range = { from: lo, to }; WH.loaded = true; WH.err = '';
         whSubscribe();
@@ -11409,6 +11415,13 @@ function whSubscribe() {
             const row = p.new && Object.keys(p.new).length ? p.new : null, old = p.old && Object.keys(p.old).length ? p.old : null;
             if (row && row.company_id !== S.profile.company_id) return;
             if (p.eventType === 'DELETE') { if (old) dropRow(WH.bk, old); } else if (row) mergeRow(WH.bk, row);
+            if (!WH.busy) whRender();
+        } catch (e) { console.error(e); }
+    }).on('postgres_changes', { event: '*', schema: 'public', table: 'wh_stops' }, p => {
+        try {
+            const row = p.new && Object.keys(p.new).length ? p.new : null, old = p.old && Object.keys(p.old).length ? p.old : null, x = row || old;
+            if (x && x.company_id !== S.profile.company_id && !whPeople().some(q => q.id === x.user_id && !q._ext)) return;
+            if (p.eventType === 'DELETE') { if (old) dropRow(WH.st, old); } else if (row) mergeRow(WH.st, row);
             if (!WH.busy) whRender();
         } catch (e) { console.error(e); }
     }).subscribe(() => {});
@@ -11426,33 +11439,41 @@ function whWarns(ds) {
     WH.bk.filter(b => b.d_from <= ds && b.d_to >= ds).forEach(b => {
         if (b.resource_id) {
             const r = whRes(b.resource_id); if (!r || !r.driver_id) return;
-            const db = whAt('u', r.driver_id, ds);
-            if (!db) add('r:' + r.id, userName(r.driver_id) + ' (fører) er ikke planlagt den dag');
-            else if (db.project_id !== b.project_id) add('r:' + r.id, userName(r.driver_id) + ' (fører) er på ' + ((proj(db.project_id) || {}).name || 'en anden sag'));
-        } else if (b.user_id && ds <= today) {
+            const dd = whDay('u', r.driver_id, ds);
+            if (!dd.length) add('r:' + r.id, userName(r.driver_id) + ' (fører) er ikke planlagt den dag');
+            else if (!dd.some(x => x.project_id === b.project_id)) add('r:' + r.id, userName(r.driver_id) + ' (fører) er på ' + dd.map(x => (proj(x.project_id) || {}).name || 'en anden sag').join(' → '));
+        } else if (b.user_id && ds <= today && !whStopsOf(b.user_id, ds).length) {
             const a = whActOf(b.user_id, ds);
             if (a.length && !a.includes(b.project_id)) add('u:' + b.user_id, 'Har registreret på ' + a.map(x => (proj(x) || {}).name || 'en anden sag').join(', '));
         }
     });
+    [...new Set((WH.st || []).filter(x => x.work_date === ds).map(x => x.user_id))].forEach(uid => {   // dagsruter
+        const day = whDay('u', uid, ds); whRouteWarn(day).forEach(t => add('u:' + uid, t));
+        if (ds <= today) { const a = whActOf(uid, ds).filter(x => !day.some(y => y.project_id === x)); if (a.length) add('u:' + uid, 'Har registreret på ' + a.map(x => (proj(x) || {}).name || 'en anden sag').join(', ')); }
+    });
     return out;
 }
-function whChip(k, id, ds, warns) {
+function whChip(k, id, ds, warns, stp) {
     let sub = '', mark = '';
     if (k === 'u') {
         const pr = (S.profiles || []).find(x => x.id === id); sub = pr && pr.title ? pr.title : '';
         const b = whAt('u', id, ds);
-        if (b && ds <= whToday()) { const a = whActOf(id, ds); mark = a.includes(b.project_id) ? '<i class="fa-solid fa-circle-check text-emerald-400" title="Har registreret her"></i>' : (ds === whToday() ? '<i class="fa-regular fa-circle text-gray-500" title="Intet registreret endnu"></i>' : ''); }
+        if (stp) sub = stp.seq + '/' + stp.n + (stp.t_from ? ' · ' + stp.t_from + (stp.t_to ? '–' + stp.t_to : '') : ' · rute') + (sub ? ' · ' + sub : '');
+        const pb = stp ? { project_id: stp.project_id } : b;
+        if (pb && ds <= whToday()) { const a = whActOf(id, ds); mark = a.includes(pb.project_id) ? '<i class="fa-solid fa-circle-check text-emerald-400" title="Har registreret her"></i>' : (ds === whToday() ? '<i class="fa-regular fa-circle text-gray-500" title="Intet registreret endnu"></i>' : ''); }
+        if (stp) mark = '<i class="fa-solid fa-route text-orange-300 text-xs" title="Dagsrute"></i>' + mark;
     } else { const r = whRes(id); sub = r && r.driver_id ? 'Fører: ' + userName(r.driver_id) : ''; }
     const w = (warns && warns.get(k + ':' + id)) || [];
-    return `<button type="button" data-act="wh-sheet" data-wh-drag="${k}:${esc(id)}" data-k="${k}" data-id="${esc(id)}" data-ds="${ds}" class="flex items-center gap-2.5 bg-gray-800 border ${w.length ? 'border-amber-600/70' : 'border-gray-700'} rounded-xl px-3 py-2 text-left min-h-[48px] max-w-full"><i class="fa-solid ${k === 'u' ? 'fa-user' : 'fa-tractor'} text-gray-400 w-4 text-center"></i><span class="min-w-0"><span class="block text-sm font-black text-white truncate">${esc(whSubName(k, id))}</span>${sub ? `<span class="block text-[11px] text-gray-400 truncate">${esc(sub)}</span>` : ''}</span>${mark}${w.length ? '<i class="fa-solid fa-triangle-exclamation text-amber-400 text-xs"></i>' : ''}</button>`;
+    return `<button type="button" data-act="${stp ? 'wh-route' : 'wh-sheet'}" data-wh-drag="${k}:${esc(id)}" data-k="${k}" data-id="${esc(id)}" data-ds="${ds}" class="flex items-center gap-2.5 bg-gray-800 border ${stp ? 'border-dashed' : ''} ${w.length ? 'border-amber-600/70' : 'border-gray-700'} rounded-xl px-3 py-2 text-left min-h-[48px] max-w-full"><i class="fa-solid ${k === 'u' ? 'fa-user' : 'fa-tractor'} text-gray-400 w-4 text-center"></i><span class="min-w-0"><span class="block text-sm font-black text-white truncate">${esc(whSubName(k, id))}</span>${sub ? `<span class="block text-[11px] text-gray-400 truncate">${esc(sub)}</span>` : ''}</span>${mark}${w.length ? '<i class="fa-solid fa-triangle-exclamation text-amber-400 text-xs"></i>' : ''}</button>`;
 }
 function whDayNav(label) {
     return `<div class="flex items-center gap-2"><button type="button" data-act="wh-day" data-n="-1" class="w-12 h-12 rounded-xl bg-gray-800 border border-gray-700 text-white"><i class="fa-solid fa-chevron-left"></i></button><button type="button" data-act="wh-day" data-n="0" class="flex-1 h-12 rounded-xl bg-gray-800 border border-gray-700 text-white font-black text-sm truncate px-2">${esc(label)}</button><button type="button" data-act="wh-day" data-n="1" class="w-12 h-12 rounded-xl bg-gray-800 border border-gray-700 text-white"><i class="fa-solid fa-chevron-right"></i></button></div>`;
 }
 function whTodayHtml() {
     const ds = whDayNow(), people = whPeople(), machs = whMachines(), projs = whProjects(), warns = whWarns(ds);
-    const bks = WH.bk.filter(b => b.d_from <= ds && b.d_to >= ds), by = new Map();
+    const rtU = new Set((WH.st || []).filter(x => x.work_date === ds).map(x => x.user_id)), bks = WH.bk.filter(b => b.d_from <= ds && b.d_to >= ds && !(b.user_id && rtU.has(b.user_id))), by = new Map(), stp = new Map();
     bks.forEach(b => { const g = by.get(b.project_id) || { u: [], r: [] }; (b.user_id ? g.u : g.r).push(b.user_id || b.resource_id); by.set(b.project_id, g); });
+    rtU.forEach(uid => whDay('u', uid, ds).forEach(x => { const g = by.get(x.project_id) || { u: [], r: [] }; if (!g.u.includes(uid)) g.u.push(uid); by.set(x.project_id, g); stp.set(x.project_id + '|' + uid, x); }));
     const outU = people.filter(p => whAt('u', p.id, ds)).length, outR = machs.filter(m => whAt('r', m.id, ds)).length;
     const lbl = (ds === whToday() ? 'I dag · ' : '') + whDName(ds);
     let h = whDayNav(lbl) + whSummaryHtml('day');
@@ -11467,7 +11488,7 @@ function whTodayHtml() {
             const g = by.get(p.id), ws = [];
             [...g.u.map(i => 'u:' + i), ...g.r.map(i => 'r:' + i)].forEach(k => (warns.get(k) || []).forEach(t => ws.push(whSubName(k[0], k.slice(2)) + ': ' + t)));
             h += `<div data-wh-drop="p:${esc(p.id)}" class="bg-card border border-card rounded-2xl p-3 space-y-2" style="border-left:4px solid ${whCol(p)}"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="font-black text-white text-sm truncate">${esc(whPName(p))}</p>${p.address ? `<p class="text-[11px] text-gray-400 truncate">${esc(p.address)}</p>` : ''}</div><button type="button" data-act="wh-add" data-p="${esc(p.id)}" data-ds="${ds}" class="shrink-0 bg-gray-800 border border-gray-700 text-sky-300 px-3 h-10 rounded-xl text-xs font-black">+ Tilføj</button></div>` +
-                `<div class="flex flex-wrap gap-2">${g.u.map(i => whChip('u', i, ds, warns)).join('')}${g.r.map(i => whChip('r', i, ds, warns)).join('')}</div>` +
+                `<div class="flex flex-wrap gap-2">${g.u.map(i => whChip('u', i, ds, warns, stp.get(p.id + '|' + i))).join('')}${g.r.map(i => whChip('r', i, ds, warns)).join('')}</div>` +
                 (ws.length ? `<div class="space-y-0.5">${ws.map(t => `<p class="text-[11px] text-amber-300"><i class="fa-solid fa-triangle-exclamation mr-1"></i>${esc(t)}</p>`).join('')}</div>` : '') + `</div>`;
         });
         h += `</div>`;
@@ -11607,8 +11628,9 @@ function whWeekHtml() {
         let tds = '', i = 0; const ACT = isManager() ? 'wh-sel' : 'wh-sheet', sel = WH.sel && WH.sel.k === k && WH.sel.id === id, dNow = days.includes(whDayNow()) ? whDayNow() : days[0];
         while (i < 7) {
             const d = days[i], b = whAt(k, id, d), wk = i >= 5;
+            if (b && b._route) { const dd = whDay('u', id, d); tds += `<td data-act="${isManager() ? 'wh-route' : 'wh-sheet'}" data-k="u" data-id="${esc(id)}" data-ds="${d}" class="h-12 p-0.5 border-l border-gray-800 cursor-pointer"><div class="h-full rounded-lg px-1.5 flex flex-col justify-center overflow-hidden border border-dashed border-orange-400/70" style="background:linear-gradient(90deg,${dd.map((x, xi) => whCol(proj(x.project_id)) + '40 ' + (xi * 100 / dd.length) + '%,' + whCol(proj(x.project_id)) + '40 ' + ((xi + 1) * 100 / dd.length) + '%').join(',')})"><span class="text-[11px] font-black text-white truncate"><i class="fa-solid fa-route text-[9px] mr-0.5"></i>${dd.length} sager</span><span class="text-[9px] text-gray-200 truncate">${esc(dd.map(x => (proj(x.project_id) || {}).name || 'Sag').join(' → '))}</span></div></td>`; i++; continue; }
             if (!b) { tds += `<td data-act="${ACT}" data-k="${k}" data-id="${esc(id)}" data-ds="${d}" ondragover="event.preventDefault()" ondrop="whDrop(event)" class="h-12 border-l border-gray-800 ${wk ? 'bg-gray-900/60' : ''} cursor-pointer"></td>`; i++; continue; }
-            let j = i; while (j + 1 < 7) { const nb = whAt(k, id, days[j + 1]); if (nb && nb.project_id === b.project_id) j++; else break; }
+            let j = i; while (j + 1 < 7) { const nb = whAt(k, id, days[j + 1]); if (nb && !nb._route && nb.project_id === b.project_id) j++; else break; }
             const p = proj(b.project_id), n = j - i + 1, c = whCol(p), cu = whCustOf(p), lastB = whAt(k, id, days[j]), isOpen = !!(lastB && lastB.d_to >= '9999');
             tds += `<td colspan="${n}" data-wh-drag="${k}:${esc(id)}" data-act="${ACT}" data-k="${k}" data-id="${esc(id)}" data-ds="${d}" data-from="${d}" data-to="${days[j]}" ${isOpen ? 'data-open="1"' : ''} data-p="${esc(b.project_id)}" draggable="true" ondragstart="whDrag(event)" ondragover="event.preventDefault()" ondrop="whDrop(event)" class="h-12 p-0.5 border-l border-gray-800 cursor-pointer"><div class="h-full rounded-lg px-2 flex flex-col justify-center overflow-hidden" style="background:${c}2e;border:1px solid ${c}"><span class="text-[11px] font-black text-white truncate">${esc(p ? p.name : 'Sag')}${isOpen ? ' →' : ''}</span>${cu ? `<span class="text-[9px] text-gray-300 truncate">${esc(cu.name)}</span>` : ''}</div></td>`;
             i = j + 1;
@@ -11655,12 +11677,17 @@ function whMapInit() {
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
     const bounds = [];
     pts.forEach(p => {
-        const g = WH.bk.filter(b => b.project_id === p.id && b.d_from <= ds && b.d_to >= ds), n = g.length, c = whCol(p);
-        const names = g.map(b => (b.user_id ? '👷 ' : '🚜 ') + whSubName(b.user_id ? 'u' : 'r', b.user_id || b.resource_id));
+        const rtU = new Set((WH.st || []).filter(x => x.work_date === ds).map(x => x.user_id));
+        const g = WH.bk.filter(b => b.project_id === p.id && b.d_from <= ds && b.d_to >= ds && !(b.user_id && rtU.has(b.user_id))), c = whCol(p);
+        const names = [...g.map(b => (b.user_id ? '👷 ' : '🚜 ') + whSubName(b.user_id ? 'u' : 'r', b.user_id || b.resource_id)), ...[...rtU].map(u => [u, whDay('u', u, ds).find(x => x.project_id === p.id)]).filter(x => x[1]).map(([u, x]) => '👷 ' + userName(u) + ' (' + x.seq + '/' + x.n + (x.t_from ? ' kl. ' + x.t_from : '') + ')')], n = names.length;
         const icon = L.divIcon({ className: '', iconSize: [38, 38], iconAnchor: [19, 19], html: `<div style="width:38px;height:38px;border-radius:50%;background:${n ? c : '#44403c'};border:3px solid #fff;color:#fff;font-weight:900;font-size:15px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.5)">${n}</div>` });
         const cu = whCustOf(p);
         L.marker([p.lat, p.lng], { icon }).addTo(m).bindPopup(`<b>${esc(p.name)}</b>${cu ? '<br>' + esc(cu.name) : ''}<br>${names.length ? names.map(esc).join('<br>') : 'Ingen i dag'}`);
         bounds.push([p.lat, p.lng]);
+    });
+    [...new Set((WH.st || []).filter(x => x.work_date === ds).map(x => x.user_id))].forEach((uid, ui) => {   // dagsruter som stiplede linjer
+        const ll = whDay('u', uid, ds).map(x => proj(x.project_id)).filter(q => q && q.lat != null).map(q => [q.lat, q.lng]); if (ll.length < 2) return;
+        L.polyline(ll, { color: WH_COLS[(ui + 3) % WH_COLS.length], weight: 4, opacity: .85, dashArray: '8 8' }).addTo(m).bindTooltip('👷 ' + userName(uid) + ' · ' + ll.length + ' besøg', { sticky: true });
     });
     if (bounds.length) m.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 }); else m.setView([55.9, 9.9], 7);
     setTimeout(() => { try { m.invalidateSize(); } catch (e) { /* ignore */ } }, 120);
@@ -11701,15 +11728,17 @@ function whRange(f, t) { return t >= '9999' ? whShort(f) + ' og frem, indtil fly
 function whSheetHtml() {
     const s = WH.sheet; if (!s) return '';
     const [f, t] = whPeriod(s), projs = whProjects();
-    const per = [...(s.run ? [['run', 'Hele perioden']] : []), ['open', 'Indtil videre'], ['day', 'Kun ' + whShort(s.ds)], ['week', 'Resten af ugen'], ['next', 'Næste uge'], ['custom', 'Vælg datoer']];
+    const per = [...(s.mode === 'add' ? [['stop', 'Ekstra besøg ' + whShort(s.ds)]] : []), ...(s.run ? [['run', 'Hele perioden']] : []), ['open', 'Indtil videre'], ['day', 'Kun ' + whShort(s.ds)], ['week', 'Resten af ugen'], ['next', 'Næste uge'], ['custom', 'Vælg datoer']];
     let h = '';
     const perHtml = `<div class="space-y-1.5"><p class="lbl !mb-0">Hvornår?</p><div class="grid grid-cols-2 gap-2">${per.map(([v, tx]) => `<button type="button" data-act="wh-per" data-per="${v}" class="h-11 rounded-xl text-xs font-black border ${s.per === v ? 'bg-sky-700 text-white border-sky-500' : 'bg-gray-800 border-gray-700 text-gray-200'}">${tx}</button>`).join('')}</div>` +
-        (s.per === 'custom' ? `<div class="grid grid-cols-2 gap-2"><input type="date" class="inp" value="${esc(s.from || s.ds)}" onchange="WH.sheet.from=this.value"><input type="date" class="inp" value="${esc(s.to || s.from || s.ds)}" onchange="WH.sheet.to=this.value"></div>` : '') + `<p class="text-[11px] text-gray-400">${esc(whRange(f, t))}</p></div>`;
+        (s.per === 'custom' ? `<div class="grid grid-cols-2 gap-2"><input type="date" class="inp" value="${esc(s.from || s.ds)}" onchange="WH.sheet.from=this.value"><input type="date" class="inp" value="${esc(s.to || s.from || s.ds)}" onchange="WH.sheet.to=this.value"></div>` : '') + `<p class="text-[11px] text-gray-400">${s.per === 'stop' ? 'Lægges oveni det, de ellers laver ' + esc(whShort(s.ds)) + ' – deres faste sag bliver stående. Bedst egnede står øverst.' : esc(whRange(f, t))}</p></div>`;
     const noteIn = `<input id="wh-note" class="inp" maxlength="120" placeholder="Note (valgfri)" value="${esc(s.note || '')}" oninput="WH.sheet.note=this.value">`;
     if (s.mode === 'add') {
-        const p = proj(s.proj), people = whPeople(), machs = whMachines();
-        const li = (k, id) => { const b = whAt(k, id, s.ds), on = s.pick.has(k + ':' + id), at = b ? (b.project_id === s.proj ? 'Allerede her' : 'På ' + ((proj(b.project_id) || {}).name || 'anden sag')) : 'Ledig';
-            return `<button type="button" data-act="wh-tog" data-k="${k}" data-id="${esc(id)}" class="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 border text-left ${on ? 'bg-sky-900/50 border-sky-500' : 'bg-gray-800 border-gray-700'}"><i class="fa-solid ${on ? 'fa-square-check text-sky-300' : 'fa-square text-gray-500'} text-lg"></i><span class="flex-1 min-w-0"><span class="block text-sm font-black text-white truncate">${esc(whSubName(k, id))}</span></span><span class="text-[11px] ${b ? 'text-amber-300' : 'text-emerald-300'}">${esc(at)}</span></button>`; };
+        const p = proj(s.proj), stopM = s.per === 'stop', machs = stopM ? [] : whMachines(); let people = whPeople();
+        const fit = new Map(people.map(x => [x.id, whFit(x.id, s.proj, s.ds)])); if (stopM) people = people.slice().sort((a, b) => fit.get(a.id).score - fit.get(b.id).score);
+        const best = stopM && people.length && fit.get(people[0].id).score < 1e6 ? people[0].id : null;
+        const li = (k, id) => { const b = whAt(k, id, s.ds), on = s.pick.has(k + ':' + id), f = k === 'u' ? fit.get(id) : null, at = stopM && f ? f.txt : b ? (b.project_id === s.proj ? 'Allerede her' : (b._route ? b._route + ' besøg' : 'På ' + ((proj(b.project_id) || {}).name || 'anden sag'))) : 'Ledig';
+            return `<button type="button" data-act="wh-tog" data-k="${k}" data-id="${esc(id)}" class="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 border text-left ${on ? 'bg-sky-900/50 border-sky-500' : 'bg-gray-800 border-gray-700'}"><i class="fa-solid ${on ? 'fa-square-check text-sky-300' : 'fa-square text-gray-500'} text-lg"></i><span class="flex-1 min-w-0"><span class="block text-sm font-black text-white truncate">${esc(whSubName(k, id))}${id === best ? ' <span class="text-[10px] font-black text-orange-300"><i class="fa-solid fa-star"></i> Bedst</span>' : ''}</span></span><span class="text-[11px] shrink-0 ${stopM && f ? f.cls : b ? 'text-amber-300' : 'text-emerald-300'}">${esc(at)}</span></button>`; };
         h = `<h3 class="font-black text-white text-lg">Tilføj til ${esc(p ? p.name : 'sagen')}</h3>${perHtml}<div class="space-y-1.5 max-h-[38vh] overflow-y-auto"><p class="lbl !mb-0">Folk</p>${people.map(x => li('u', x.id)).join('')}${machs.length ? '<p class="lbl !mb-0 mt-2">Maskiner</p>' + machs.map(x => li('r', x.id)).join('') : ''}</div>${noteIn}` +
             `<button type="button" data-act="wh-save" class="w-full brand-orange text-white py-4 rounded-xl font-black">Gem${s.pick.size ? ' (' + s.pick.size + ')' : ''}</button>`;
         return h;
@@ -11720,6 +11749,7 @@ function whSheetHtml() {
     const list = keys.map(key => `<div class="space-y-1.5" data-whg><p class="text-[11px] font-black text-gray-400 mt-1">${esc((WH.cust.find(c => c.id === key) || {}).name || 'Uden kunde')}</p>${byC.get(key).map(p => `<button type="button" data-act="wh-pick" data-p="${esc(p.id)}" data-q="${esc((p.name + ' ' + (p.address || '')).toLowerCase())}" class="w-full flex items-center gap-2.5 rounded-xl px-3 py-2.5 border text-left ${s.proj === p.id ? 'bg-sky-900/50 border-sky-500' : 'bg-gray-800 border-gray-700'}"><span class="w-3 h-3 rounded-full shrink-0" style="background:${whCol(p)}"></span><span class="flex-1 min-w-0"><span class="block text-sm font-black text-white truncate">${esc(whPName(p))}</span>${p.address ? `<span class="block text-[11px] text-gray-400 truncate">${esc(p.address)}</span>` : ''}</span>${s.proj === p.id ? '<i class="fa-solid fa-check text-sky-300"></i>' : ''}</button>`).join('')}</div>`).join('');
     h = `<div><h3 class="font-black text-white text-lg">${esc(whSubName(s.k, s.id))}</h3><p class="text-xs text-gray-400">${cp ? 'Nu: ' + esc(whPName(cp)) + (whCustOf(cp) ? ' · ' + esc(whCustOf(cp).name) : '') : 'Ledig ' + esc(whShort(s.ds))}</p></div>${perHtml}` +
         `<div class="space-y-1.5"><p class="lbl !mb-0">Sæt på sag</p>${projs.length > 8 ? `<input class="inp" placeholder="Søg sag" oninput="whFilterList(this.value)">` : ''}<div id="wh-list" class="space-y-1.5 max-h-[34vh] overflow-y-auto">${list || '<p class="text-sm text-gray-400">Der er ingen sager endnu.</p>'}</div></div>` +
+        (s.k === 'u' && isManager() ? `<button type="button" data-act="wh-route" data-id="${esc(s.id)}" data-ds="${s.ds}" class="w-full bg-gray-800 border border-orange-500/50 text-orange-200 py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-route mr-1.5"></i>Flere sager ${esc(whShort(s.ds))} (dagsrute)</button>` : '') +
         (r && r.driver_id ? `<label class="flex items-center gap-2 text-sm text-gray-200"><input type="checkbox" ${s.withDriver !== false ? 'checked' : ''} onchange="WH.sheet.withDriver=this.checked" class="w-5 h-5 accent-orange-500">Flyt føreren (${esc(userName(r.driver_id))}) med</label>` : '') + noteIn +
         `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="wh-free" class="bg-gray-800 border border-gray-700 text-gray-100 py-4 rounded-xl font-black text-sm">Gør ledig</button><button type="button" data-act="wh-save" class="brand-orange text-white py-4 rounded-xl font-black text-sm">Gem</button></div>`;
     return h;
@@ -11733,6 +11763,13 @@ async function whSave() {
     const [f, t] = whPeriod(s); let subs, pr;
     if (s.mode === 'add') { subs = [...s.pick].map(x => [x[0], x.slice(2)]); pr = s.proj; if (!subs.length) return toast('Vælg mindst én person eller maskine.', 'info'); }
     else { subs = [[s.k, s.id]]; pr = s.proj; if (pr === undefined) return toast('Vælg en sag, eller tryk "Gør ledig".', 'info'); }
+    if (s.mode === 'add' && s.per === 'stop') {
+        const uids = subs.filter(x => x[0] === 'u').map(x => x[1]); if (!uids.length) return toast('Vælg mindst én person.', 'info');
+        WH.busy = true;
+        try { await whAddStops(uids, pr, s.ds); show('modal-share', false); WH.sheet = null; WH.busy = false; await whReload(); toast(uids.length === 1 ? 'Lagt på ' + userName(uids[0]) + 's dagsrute' : 'Lagt på ' + uids.length + ' dagsruter', 'ok'); }
+        catch (e) { WH.busy = false; fail(e); }
+        return;
+    }
     if (s.mode === 'move' && s.k === 'r' && pr) { const r = whRes(s.id); if (r && r.driver_id && s.withDriver !== false && !subs.some(x => x[1] === r.driver_id)) subs.push(['u', r.driver_id]); }
     WH.busy = true;
     try {
@@ -11797,12 +11834,14 @@ function whPtrEnd() {
 }
 function whDragDrop() {
     const P = WHP; if (!P || !P.tgtEl) return; const [k, id] = P.el.dataset.whDrag.split(':'), ds = P.el.dataset.ds || whDayNow(), tgt = P.tgtEl.dataset.whDrop;
-    const dys = P.el.dataset.days; setTimeout(() => dys ? whMoveDays(k, id, dys.split(','), tgt) : whMoveTo(k, id, ds, tgt), 0);
+    const dys = P.el.dataset.days; setTimeout(() => { if (dys) return whMoveDays(k, id, dys.split(','), tgt); WH.dragAsk = true; Promise.resolve(whMoveTo(k, id, ds, tgt)).finally(() => { WH.dragAsk = false; }); }, 0);
 }
 async function whMoveTo(k, id, ds, tgt) {
     if (WH.busy) return;
     const cur = whAt(k, id, ds), to = cur ? cur.d_to : whFriday(ds), pid = tgt === 'free' || tgt === 'new' ? null : tgt.slice(2);
     if (tgt === 'free' && !cur) return toast('Er allerede ikke placeret.', 'info');
+    if (k === 'u' && cur && cur._route) { if (tgt === 'new') { /* som normalt */ } else return whRouteOpen(id, ds, pid); }   // har dagsrute: åbn ruten (med sagen lagt til)
+    if (k === 'u' && pid && cur && cur.project_id !== pid && isManager() && WH.dragAsk && !WH.noAsk) { WH.mv = { k, id, from: ds, to, proj: pid, partner: null, name: '', cust: '' }; return whAskStop(); }
     if (pid && cur && cur.project_id === pid) return toast('Er allerede på den sag.', 'info');
     const M = { k, id, from: ds, to, proj: pid, partner: null, name: '', cust: '' };
     if (k === 'r') { const r = whRes(id); if (r && r.driver_id) M.partner = ['u', r.driver_id]; } else { const m = whMachines().find(x => x.driver_id === id); if (m) M.partner = ['r', m.id]; }
@@ -11942,8 +11981,188 @@ function whAct(act, d) {
         case 'wh-mach-more': WH.mlim = (WH.mlim || 30) + 60; return whMachFilter(WH.mq || '', true);
         case 'wh-mach-off': return whMachOff(d.id);
         case 'wh-mach-share': return whMachShare(d.id, d.co, !!d.on);
+        case 'wh-route': return whRouteOpen(d.id, d.ds || whDayNow());
+        case 'wh-rt-add': WH.rt.stops.push({ project_id: d.p, t_from: '', t_to: '', note: '' }); WH.rt.q = ''; return whRouteRe();
+        case 'wh-rt-rm': WH.rt.stops.splice(+d.i, 1); return whRouteRe();
+        case 'wh-rt-mv': { const a = WH.rt.stops, i = +d.i, j = i + +d.n; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; return whRouteRe(); }
+        case 'wh-rt-opt': { const before = whLegs(WH.rt.stops).km; WH.rt.stops = whOptimize(WH.rt.stops); const saved = before - whLegs(WH.rt.stops).km; toast(saved > 0.5 ? 'Ny rækkefølge – sparer ca. ' + Math.round(saved) + ' km' : 'Rækkefølgen er allerede den korteste', 'ok'); return whRouteRe(); }
+        case 'wh-rt-times': WH.rt.stops = whSuggestTimes(WH.rt.stops); return whRouteRe();
+        case 'wh-rt-save': return whRouteSave(false);
+        case 'wh-rt-clear': return whRouteSave(true);
+        case 'wh-stop-add': { const M = WH.mv; if (!M || WH.busy) return; WH.busy = true; return whAddStops([M.id], M.proj, M.from).then(async () => { show('modal-share', false); WH.mv = null; WH.busy = false; await whReload(); toast('Lagt på dagsruten', 'ok'); }).catch(e => { WH.busy = false; fail(e); }); }
+        case 'wh-stop-move': { const M = WH.mv; if (!M) return; WH.noAsk = true; show('modal-share', false); return Promise.resolve(whMoveTo(M.k, M.id, M.from, 'p:' + M.proj)).finally(() => { WH.noAsk = false; }); }
     }
 }
+
+/* ---- DAGSRUTE: en person kan være på flere sager samme dag (tømrer, murer, service). Grundplaceringen røres ikke;
+   besøgene i wh_stops er dagens plan i den rækkefølge. Tidspunkter er frivillige. Alt foreslås – intet blokeres. ---- */
+const whStopsOf = (uid, ds) => (WH.st || []).filter(s => s.user_id === uid && s.work_date === ds).sort((a, b) => a.seq - b.seq);
+const whT5 = t => t ? String(t).slice(0, 5) : '';
+function whDay(k, id, ds) {   // dagens sager for en person/maskine i rækkefølge
+    if (k === 'u') { const st = whStopsOf(id, ds); if (st.length) return st.map(s => ({ project_id: s.project_id, t_from: whT5(s.t_from), t_to: whT5(s.t_to), note: s.note || '', seq: s.seq, n: st.length, stop: true })); }
+    const b = whAtBase(k, id, ds); return b ? [{ project_id: b.project_id, t_from: '', t_to: '', note: '', seq: 1, n: 1, stop: false }] : [];
+}
+function whKm(a, b) {   // vejafstand ca. (luftlinje × 1,3) mellem to sager/punkter, eller null uden placering
+    if (!a || !b || a.lat == null || b.lat == null) return null;
+    const R = 6371, r = x => x * Math.PI / 180, dLa = r(b.lat - a.lat), dLo = r(b.lng - a.lng);
+    const h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo / 2) ** 2;
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(h))) * 1.3;
+}
+const whMin = km => km == null ? null : Math.round(km / 55 * 60 + (km > 0.5 ? 5 : 0));   // kørsel + parkering
+function whLegs(stops) {   // kørsel mellem besøgene
+    const legs = []; let km = 0, min = 0, miss = 0;
+    for (let i = 1; i < stops.length; i++) { const d = whKm(proj(stops[i - 1].project_id), proj(stops[i].project_id)); legs.push(d); if (d == null) miss++; else { km += d; min += whMin(d); } }
+    return { legs, km, min, miss };
+}
+const whM2t = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+const whT2m = t => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
+function whRouteWarn(stops) {   // rolige advarsler for én dag
+    const w = [], L = whLegs(stops);
+    for (let i = 1; i < stops.length; i++) { const a = whT2m(stops[i - 1].t_to), b = whT2m(stops[i].t_from); if (a != null && b != null) { const need = L.legs[i - 1] == null ? 0 : whMin(L.legs[i - 1]); if (b < a) w.push('Besøg ' + i + ' og ' + (i + 1) + ' overlapper i tid'); else if (b - a < need) w.push('Kun ' + (b - a) + ' min. til at nå fra besøg ' + i + ' til ' + (i + 1) + ' (kørsel ca. ' + need + ' min.)'); } }
+    if (L.min > 90) w.push('Meget kørsel: ca. ' + Math.round(L.min) + ' min. på dagen');
+    const dup = stops.map(s => s.project_id).filter((p, i, a) => a.indexOf(p) !== i); if (dup.length) w.push('Samme sag står to gange');
+    return w;
+}
+function whOptimize(stops) {   // første besøg bliver stående; resten lægges i korteste rækkefølge (nærmeste nabo + 2-opt)
+    if (stops.length < 3) return stops.slice();
+    const first = stops[0], geo = stops.slice(1).filter(s => { const p = proj(s.project_id); return p && p.lat != null; }), rest = stops.slice(1).filter(s => !geo.includes(s));
+    if (geo.length < 2) return stops.slice();
+    const d = (a, b) => { const x = whKm(proj(a.project_id), proj(b.project_id)); return x == null ? 0 : x; };
+    const route = [first], left = geo.slice();
+    while (left.length) { const cur = route[route.length - 1]; let bi = 0; left.forEach((s, i) => { if (d(cur, s) < d(cur, left[bi])) bi = i; }); route.push(left.splice(bi, 1)[0]); }
+    let better = true, guard = 0;
+    while (better && guard++ < 50) { better = false; for (let i = 1; i < route.length - 1; i++) for (let j = i + 1; j < route.length; j++) { const a = route[i - 1], b = route[i], c = route[j], e = route[j + 1]; const before = d(a, b) + (e ? d(c, e) : 0), after = d(a, c) + (e ? d(b, e) : 0); if (after + 0.05 < before) { route.splice(i, j - i + 1, ...route.slice(i, j + 1).reverse()); better = true; } } }
+    return [...route, ...rest];
+}
+function whSuggestTimes(stops) {   // fordel arbejdsdagen (firmaets normale dag) på besøgene, minus kørsel og pause
+    const o = Object.assign({}, OT_DEF, (S.company && S.company.overtime_rules) || {}), st = whT2m(o.start) || 420, en = whT2m(o.end) || 960, pause = Math.round((+o.pause || 0) * 60);
+    const L = whLegs(stops), drive = L.legs.reduce((a, x) => a + (x == null ? 15 : whMin(x)), 0), work = Math.max(stops.length * 30, en - st - pause - drive);
+    let t = st, paused = false; const each = Math.floor(work / stops.length / 15) * 15 || 30;
+    return stops.map((s, i) => { const from = t; let to = i === stops.length - 1 ? Math.max(from + 30, en - (paused ? 0 : pause)) : from + each;
+        if (!paused && pause && from < 720 && to >= 690) { to += pause; paused = true; }
+        if (i === stops.length - 1 && !paused) to = Math.max(from + 30, en);
+        t = to + (i < L.legs.length ? (L.legs[i] == null ? 15 : whMin(L.legs[i])) : 0); t = Math.ceil(t / 15) * 15;
+        return Object.assign({}, s, { t_from: whM2t(from), t_to: whM2t(Math.min(to, 23 * 60 + 45)) }); });
+}
+function whRouteOpen(uid, ds, add) {
+    const stops = whDay('u', uid, ds).map(s => ({ project_id: s.project_id, t_from: s.t_from, t_to: s.t_to, note: s.note }));
+    if (add && !stops.some(s => s.project_id === add)) stops.push({ project_id: add, t_from: '', t_to: '', note: '' });
+    WH.rt = { uid, ds, stops, had: whStopsOf(uid, ds).length > 0, q: '' };
+    shareBody(whRouteHtml());
+}
+function whRouteHtml() {
+    const R = WH.rt; if (!R) return '';
+    const st = R.stops, L = whLegs(st), w = whRouteWarn(st), last = st.length ? proj(st[st.length - 1].project_id) : null;
+    const row = (s, i) => { const p = proj(s.project_id), cu = whCustOf(p);
+        return `<div class="bg-gray-800 border border-gray-700 rounded-xl p-2.5 space-y-2"><div class="flex items-start gap-2.5"><span class="shrink-0 w-8 h-8 rounded-full flex items-center justify-center font-black text-white text-sm" style="background:${whCol(p)}">${i + 1}</span><div class="flex-1 min-w-0"><p class="text-sm font-black text-white truncate">${esc(p ? whPName(p) : 'Sag')}</p><p class="text-[11px] text-gray-400 truncate">${esc([cu && cu.name, p && p.address].filter(Boolean).join(' · ') || 'Ingen adresse')}</p></div>` +
+            `<div class="shrink-0 flex gap-1"><button type="button" data-act="wh-rt-mv" data-i="${i}" data-n="-1" class="w-9 h-9 rounded-lg bg-gray-900 border border-gray-700 text-gray-200 ${i ? '' : 'opacity-30'}" ${i ? '' : 'disabled'}><i class="fa-solid fa-arrow-up"></i></button><button type="button" data-act="wh-rt-mv" data-i="${i}" data-n="1" class="w-9 h-9 rounded-lg bg-gray-900 border border-gray-700 text-gray-200 ${i < st.length - 1 ? '' : 'opacity-30'}" ${i < st.length - 1 ? '' : 'disabled'}><i class="fa-solid fa-arrow-down"></i></button><button type="button" data-act="wh-rt-rm" data-i="${i}" class="w-9 h-9 rounded-lg bg-gray-900 border border-gray-700 text-red-300"><i class="fa-solid fa-xmark"></i></button></div></div>` +
+            `<div class="flex items-center gap-2"><i class="fa-regular fa-clock text-gray-500 text-xs"></i><input type="time" class="inp !py-1.5 !w-auto text-sm" value="${esc(s.t_from)}" onchange="WH.rt.stops[${i}].t_from=this.value;whRouteRe()"><span class="text-gray-500">–</span><input type="time" class="inp !py-1.5 !w-auto text-sm" value="${esc(s.t_to)}" onchange="WH.rt.stops[${i}].t_to=this.value;whRouteRe()"><span class="text-[10px] text-gray-500">valgfrit</span></div></div>`; };
+    const leg = i => { const d = L.legs[i]; return `<p class="text-[11px] text-gray-400 pl-4 border-l-2 border-dashed border-gray-700 ml-4 py-0.5"><i class="fa-solid fa-car-side mr-1.5"></i>${d == null ? 'Kørsel ukendt (mangler adresse)' : 'ca. ' + (d < 10 ? d.toFixed(1).replace('.', ',') : Math.round(d)) + ' km · ' + whMin(d) + ' min.'}</p>`; };
+    const list = st.map((s, i) => (i ? leg(i - 1) : '') + row(s, i)).join('');
+    const q = (R.q || '').trim().toLowerCase(), used = new Set(st.map(s => s.project_id));
+    const cand = whProjects().filter(p => !used.has(p.id) && (!q || (p.name + ' ' + (p.case_number || '') + ' ' + (p.address || '') + ' ' + ((whCustOf(p) || {}).name || '')).toLowerCase().includes(q)))
+        .map(p => ({ p, km: whKm(last, p) })).sort((a, b) => (a.km == null ? 1e9 : a.km) - (b.km == null ? 1e9 : b.km) || String(a.p.name).localeCompare(String(b.p.name), 'da')).slice(0, 30);
+    const addList = cand.map(({ p, km }) => `<button type="button" data-act="wh-rt-add" data-p="${esc(p.id)}" class="w-full flex items-center gap-2.5 rounded-xl px-3 py-2.5 border bg-gray-800 border-gray-700 text-left"><span class="w-3 h-3 rounded-full shrink-0" style="background:${whCol(p)}"></span><span class="flex-1 min-w-0"><span class="block text-sm font-black text-white truncate">${esc(whPName(p))}</span><span class="block text-[11px] text-gray-400 truncate">${esc((whCustOf(p) || {}).name || 'Uden kunde')}</span></span>${km != null && last ? `<span class="text-[11px] text-sky-300 shrink-0">${km < 10 ? km.toFixed(1).replace('.', ',') : Math.round(km)} km</span>` : ''}<i class="fa-solid fa-plus text-orange-300"></i></button>`).join('');
+    const opt = st.length >= 3 && whLegs(whOptimize(st)).km + 0.5 < L.km;
+    return `<div><h3 class="font-black text-white text-lg"><i class="fa-solid fa-route text-orange-400 mr-2"></i>${esc(userName(R.uid))}</h3><p class="text-xs text-gray-400">Dagsrute · ${esc(whDName(R.ds))}. Rækkefølgen er det vigtige – tider kan udfyldes, hvis kunden har fået et tidspunkt.</p></div>` +
+        (st.length ? `<div class="space-y-1">${list}</div>` : '<p class="text-sm text-gray-400">Ingen besøg endnu. Vælg sager herunder i den rækkefølge, han skal køre.</p>') +
+        (st.length > 1 ? `<div class="rounded-xl p-2.5 bg-gray-900 border border-gray-700 text-xs text-gray-200"><b class="text-white">${st.length} besøg</b>${L.km ? ' · ca. ' + Math.round(L.km) + ' km · ' + Math.round(L.min) + ' min. kørsel' : ''}${L.miss ? ` · <span class="text-gray-500">${L.miss} uden adresse</span>` : ''}</div>` : '') +
+        (w.length ? `<div class="space-y-0.5">${w.map(t => `<p class="text-[11px] text-amber-300"><i class="fa-solid fa-triangle-exclamation mr-1"></i>${esc(t)}</p>`).join('')}</div>` : '') +
+        (st.length > 1 ? `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="wh-rt-opt" class="h-11 rounded-xl text-xs font-black border ${opt ? 'bg-sky-800 border-sky-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-300'}"><i class="fa-solid fa-wand-magic-sparkles mr-1.5"></i>Kortest rækkefølge${opt ? ' (sparer ' + Math.round(L.km - whLegs(whOptimize(st)).km) + ' km)' : ''}</button><button type="button" data-act="wh-rt-times" class="h-11 rounded-xl text-xs font-black border bg-gray-800 border-gray-700 text-gray-200"><i class="fa-regular fa-clock mr-1.5"></i>Foreslå tider</button></div>` : '') +
+        `<div class="space-y-1.5"><p class="lbl !mb-0">Tilføj besøg${last ? ' <span class="normal-case font-normal text-gray-500">· nærmeste først</span>' : ''}</p><input class="inp" placeholder="Søg sag, kunde eller adresse" value="${esc(R.q || '')}" oninput="WH.rt.q=this.value;clearTimeout(window._whrq);window._whrq=setTimeout(()=>{whRouteRe();const e=document.querySelector('#share-body input[placeholder^=Søg]');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}},250)"><div class="space-y-1.5 max-h-[28vh] overflow-y-auto">${addList || '<p class="text-xs text-gray-500">Ingen flere sager.</p>'}</div></div>` +
+        `<div class="grid ${R.had ? 'grid-cols-2' : 'grid-cols-1'} gap-2">${R.had ? '<button type="button" data-act="wh-rt-clear" class="bg-gray-800 border border-gray-700 text-gray-100 py-4 rounded-xl font-black text-sm">Fjern ruten</button>' : ''}<button type="button" data-act="wh-rt-save" class="brand-orange text-white py-4 rounded-xl font-black text-sm">Gem rute</button></div>` +
+        (R.had ? '<p class="text-[11px] text-gray-500">"Fjern ruten" sender ham tilbage til sin faste placering den dag.</p>' : '');
+}
+function whRouteRe() { if (WH.rt) shareBody(whRouteHtml()); }
+async function whRouteSave(clear) {
+    const R = WH.rt; if (!R || WH.busy) return;
+    const stops = clear ? [] : R.stops.map(s => ({ project_id: s.project_id, t_from: s.t_from || null, t_to: s.t_to || null, note: s.note || null }));
+    if (!clear && !stops.length) return toast('Tilføj mindst ét besøg, eller tryk "Fjern ruten".', 'info');
+    WH.busy = true;
+    try {
+        const r = await sb.rpc('wh_day_set', { p_user: R.uid, p_date: R.ds, p_stops: stops }); if (r.error) throw r.error;
+        show('modal-share', false); WH.rt = null; WH.busy = false; await whReload();
+        toast(clear ? 'Ruten er fjernet' : stops.length === 1 ? 'Gemt' : 'Ruten er gemt – ' + stops.length + ' besøg', 'ok');
+    } catch (e) { WH.busy = false; fail(/wh_day_set|wh_stops/.test(String(e && e.message)) ? new Error('Dagsrute kræver den nye database-opdatering. Kør den og prøv igen.') : e); }
+}
+async function whAddStops(uids, pid, ds) {   // "ekstra besøg i dag": læg sagen sidst i hver persons dag
+    for (const uid of uids) {
+        const cur = whDay('u', uid, ds).map(s => ({ project_id: s.project_id, t_from: s.t_from || null, t_to: s.t_to || null, note: s.note || null }));
+        if (cur.some(s => s.project_id === pid)) continue;
+        cur.push({ project_id: pid, t_from: null, t_to: null, note: null });
+        const r = await sb.rpc('wh_day_set', { p_user: uid, p_date: ds, p_stops: cur }); if (r.error) throw r.error;
+    }
+}
+function whFit(uid, pid, ds) {   // hvor godt passer personen til et ekstra besøg på sagen? (lavere = bedre)
+    const day = whDay('u', uid, ds), p = proj(pid);
+    if (!day.length) return { score: 0, txt: 'Ledig', cls: 'text-emerald-300' };
+    if (day.some(s => s.project_id === pid)) return { score: 1e6, txt: 'Allerede her', cls: 'text-gray-400' };
+    const ds2 = day.map(s => whKm(proj(s.project_id), p)).filter(x => x != null), near = ds2.length ? Math.min(...ds2) : null;
+    const name = (proj(day[day.length - 1].project_id) || {}).name || 'anden sag';
+    return { score: 10 + (near == null ? 500 : near) + day.length * 8, txt: (day.length > 1 ? day.length + ' besøg' : 'På ' + name) + (near != null ? ' · ' + (near < 10 ? near.toFixed(1).replace('.', ',') : Math.round(near)) + ' km herfra' : ''), cls: near != null && near < 15 ? 'text-sky-300' : 'text-amber-300' };
+}
+function whAskStop() {   // træk på en anden sag: flyt hele placeringen, eller kun et ekstra besøg i dag
+    const M = WH.mv, me = whSubName('u', M.id), dest = (proj(M.proj) || {}).name || 'sagen', cur = whDay('u', M.id, M.from), now = cur.map(s => (proj(s.project_id) || {}).name).filter(Boolean).join(' → ');
+    shareBody(`<h3 class="font-black text-white text-lg">${esc(me)} til ${esc(dest)}</h3><p class="text-sm text-gray-300">${esc(me)} er på ${esc(now || 'en anden sag')} ${esc(whShort(M.from))}.</p>` +
+        `<button type="button" data-act="wh-stop-add" class="w-full brand-orange text-white py-4 rounded-xl font-black text-left px-4"><i class="fa-solid fa-route mr-2"></i>Ekstra besøg i dag<span class="block text-[11px] font-bold opacity-90">${esc(now || 'Nuværende sag')} → ${esc(dest)}</span></button>` +
+        `<button type="button" data-act="wh-stop-move" class="w-full bg-gray-800 border border-gray-700 text-gray-100 py-4 rounded-xl font-black text-sm text-left px-4"><i class="fa-solid fa-right-left mr-2"></i>Flyt ham helt over<span class="block text-[11px] font-bold text-gray-400">Fra ${esc(whShort(M.from))} og frem, som før</span></button>`);
+}
+/* ---- MIN DAG: medarbejderens egen rute i dag (vises øverst i Arbejdskort) ---- */
+const mdOn = () => !!S.profile && !isGuest() && !skovCo() && !!(S.company && S.company.modules && typeof S.company.modules === 'object' && S.company.modules.hvh === true);
+const MD = { st: [], bk: [], loaded: false };
+async function mdLoad() {
+    if (!mdOn()) return;
+    try {
+        const t0 = fmtDate(new Date()), t1 = fmtDate(addDays(new Date(), 1));
+        const [s, b] = await Promise.all([sb.from('wh_stops').select('*').eq('user_id', myId()).gte('work_date', t0).lte('work_date', t1).order('seq', { ascending: true }),
+            sb.from('wh_bookings').select('project_id,d_from,d_to').eq('user_id', myId()).lte('d_from', t1).gte('d_to', t0).limit(20)]);
+        MD.st = s.error ? [] : (s.data || []); MD.bk = b.error ? [] : (b.data || []); MD.loaded = true;
+    } catch (e) { MD.loaded = true; }
+}
+function mdDay(ds) {
+    const st = MD.st.filter(s => s.work_date === ds).sort((a, b) => a.seq - b.seq);
+    if (st.length) return st.map(s => ({ project_id: s.project_id, t_from: whT5(s.t_from), t_to: whT5(s.t_to), note: s.note || '' }));
+    const b = MD.bk.find(x => x.d_from <= ds && x.d_to >= ds); return b ? [{ project_id: b.project_id, t_from: '', t_to: '', note: '' }] : [];
+}
+function mdNow(day) {   // hvilket besøg er "nu" ud fra klokken (kun når der er tider)
+    const n = new Date(), m = n.getHours() * 60 + n.getMinutes();
+    let i = day.findIndex(s => { const a = whT2m(s.t_from), b = whT2m(s.t_to); return a != null && b != null && m >= a && m < b; });
+    if (i < 0) i = day.findIndex(s => { const a = whT2m(s.t_from); return a != null && a > m; });
+    return i;
+}
+function mdHtml() {
+    if (!mdOn() || !MD.loaded) return '';
+    const t0 = fmtDate(new Date()), day = mdDay(t0), tom = mdDay(fmtDate(addDays(new Date(), 1)));
+    if (!day.length && !tom.length) return '';
+    const cur = mdNow(day);
+    const stop = (s, i) => { const p = proj(s.project_id), dest = p ? (p.lat != null ? p.lat + ',' + p.lng : (p.address || '')) : '', on = i === cur;
+        return `<div class="rounded-xl p-3 space-y-2 border ${on ? 'border-orange-500 bg-orange-500/10' : 'border-gray-700 bg-gray-800'}"><div class="flex items-start gap-3"><span class="shrink-0 w-9 h-9 rounded-full flex items-center justify-center font-black text-white" style="background:${p ? whCol(p) : '#78716c'}">${i + 1}</span><div class="flex-1 min-w-0"><p class="font-black text-white leading-tight">${esc(p ? projLabel(p) : 'Sag')}</p>${s.t_from ? `<p class="text-sm font-bold text-orange-300">kl. ${esc(s.t_from)}${s.t_to ? '–' + esc(s.t_to) : ''}${on ? ' · nu' : ''}</p>` : on ? '<p class="text-sm font-bold text-orange-300">Nu</p>' : ''}${p && p.address ? `<p class="text-xs text-gray-400">${esc(p.address)}</p>` : ''}${s.note ? `<p class="text-xs text-gray-300">${esc(s.note)}</p>` : ''}</div></div>` +
+            `<div class="grid grid-cols-3 gap-2">${dest ? `<a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}" target="_blank" rel="noopener" class="text-center bg-gray-900 border border-gray-700 text-white py-3 rounded-xl font-black text-xs"><i class="fa-solid fa-location-arrow block mb-1"></i>Kør</a>` : '<span></span>'}<button type="button" data-act="md-onway" data-p="${esc(s.project_id)}" class="bg-gray-900 border border-gray-700 text-white py-3 rounded-xl font-black text-xs"><i class="fa-solid fa-comment-sms block mb-1"></i>På vej</button>${p ? `<button type="button" data-act="md-timer" data-p="${esc(s.project_id)}" class="bg-gray-900 border border-gray-700 text-white py-3 rounded-xl font-black text-xs"><i class="fa-solid fa-clock block mb-1"></i>Timer</button>` : '<span></span>'}</div></div>`; };
+    let h = `<div class="bg-card border border-card rounded-2xl p-4 space-y-3"><div class="flex items-center justify-between"><h3 class="font-black text-white text-lg"><i class="fa-solid fa-route text-orange-400 mr-2"></i>Min dag</h3><span class="text-xs text-gray-400">${esc(whDName(t0))}</span></div>`;
+    h += day.length ? `<div class="space-y-2">${day.map(stop).join('')}</div>` : '<p class="text-sm text-gray-400">Intet planlagt i dag.</p>';
+    if (tom.length) h += `<p class="text-xs text-gray-400"><b class="text-gray-200">I morgen:</b> ${tom.map(s => esc((proj(s.project_id) || {}).name || 'Sag')).join(' → ')}</p>`;
+    return h + '</div>';
+}
+async function mdOnWay(pid) {   // åbner egen SMS-app med "vi er på vej" og forventet ankomst ud fra position
+    const p = proj(pid); let eta = '';
+    try {
+        const g = S.gps && Date.now() - S.gps.ts < 300000 ? S.gps : await Promise.race([acquireGps(), new Promise(r => setTimeout(() => r(null), 6000))]);
+        const km = g && p ? whKm({ lat: g.lat, lng: g.lng }, p) : null;
+        if (km != null) { const t = new Date(Date.now() + whMin(km) * 60000); t.setMinutes(Math.ceil(t.getMinutes() / 5) * 5); eta = ' og er hos jer ca. kl. ' + String(t.getHours()).padStart(2, '0') + '.' + String(t.getMinutes() % 60).padStart(2, '0'); }
+    } catch (e) { /* uden position */ }
+    const cu = p && typeof KU !== 'undefined' && KU.rows ? KU.rows.find(c => c.id === p.customer_id) : null, tel = cu ? String(cu.contact_phone || cu.phone || '').replace(/[^\d+]/g, '') : '';
+    const body = 'Hej. Vi er på vej' + eta + '. Venlig hilsen ' + ((S.profile && S.profile.full_name) || '') + (S.company && S.company.name ? ', ' + S.company.name : '');
+    location.href = 'sms:' + tel + (/iPhone|iPad|Mac/.test(navigator.userAgent) ? '&' : '?') + 'body=' + encodeURIComponent(body);
+}
+function mdPick() {   // vælg sag til timer ud fra dagens rute og klokken (bruges når GPS-området ikke afgør det)
+    if (!mdOn() || !MD.loaded) return false;
+    const day = mdDay(fmtDate(new Date())); if (day.length < 2) return false;
+    const i = mdNow(day); if (i < 0) return false; const pid = day[i].project_id;
+    if (!proj(pid) || pid === S.currentProject) return false;
+    changeProject(pid); const l = $('timer-project-label'); if (l && !$('modal-timer').classList.contains('hidden')) l.textContent = placeCap() + ': ' + projLabel(proj(pid));
+    toast(placeCap() + ' valgt ud fra din dagsrute: ' + projLabel(proj(pid)), 'ok'); return true;
+}
+
 
 /* ---- FAKTURAKLADDE (tilvalg): timer og materialer fra en sag → kladde → fil til regnskabssystemet ---- */
 const invOn = () => kuOn() && !!(S.company && S.company.modules && typeof S.company.modules === 'object' && S.company.modules.invoice === true);
@@ -15402,6 +15621,10 @@ async function handleAct(act, el) {
     if (act.startsWith('sa-')) return saAct(act, el);
     if (act.startsWith('cal-')) return calAct(act, el);
     if (act.startsWith('wh-')) return whAct(act, d);
+    if (act.startsWith('md-')) switch (act) {
+        case 'md-onway': return mdOnWay(d.p);
+        case 'md-timer': if (!proj(d.p)) return toast('Sagen er ikke tilgængelig endnu.', 'info'); changeProject(d.p); S.timerSkipAuto = true; return openTimerModalForDate(new Date());
+    }
     if (act.startsWith('pq-')) return pqAct(act, d);
     if (act.startsWith('cv-')) return cvAct(act, el);
     if (['open-photo', 'extra-time', 'extra-mat', 'place-task'].includes(act) && el.closest('#modal-task')) { closeModal('modal-task'); S.editTask = null; }
