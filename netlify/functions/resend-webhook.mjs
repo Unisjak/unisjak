@@ -10,10 +10,40 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { draftReply } from './_lib/ai-draft.mjs';
 import { stripReply, isAutoReply, authOk, processQueue } from './_lib/conv.mjs';
 import { randomUUID } from 'node:crypto';
+import { tachoParse, tachoDays } from './_lib/tacho.mjs';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 const STATUS = { 'email.sent': 'sent', 'email.delivered': 'delivered', 'email.opened': 'opened', 'email.bounced': 'bounced', 'email.complained': 'complained' };
 const STOP = /^\s*(afmeld|afmelding|stop|unsubscribe|frameld)\b/i;
+
+// Fartskriverfiler på mail: fart-<firmaets token>@svar.unisjak.dk → .DDD-vedhæftninger læses og bliver til dage (tacho_days)
+export async function ingestTacho(env, { token, m, d, get, base, S, f = fetch }) {
+  const co = (await get(`companies?tacho_token=eq.${encodeURIComponent(token)}&select=id`))[0];
+  if (!co) return { status: 'ignored', reason: 'ukendt fartskriver-adresse' };
+  const cards = await get(`tacho_cards?company_id=eq.${co.id}&select=card_no,user_id`);
+  const list = (Array.isArray(m.attachments) ? m.attachments : (Array.isArray(d.attachments) ? d.attachments : [])).slice(0, 30);
+  let days = 0, files = 0; const bad = [];
+  for (const a of list) {
+    const nm = String(a.filename || '');
+    if (!/\.(ddd|c1b|esm|tgd)$/i.test(nm) || Number(a.size || 0) > 4 * 1024 * 1024) continue;
+    try {
+      const ai = await f(`https://api.resend.com/emails/receiving/${encodeURIComponent(d.email_id)}/attachments/${encodeURIComponent(a.id)}`, { headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY } });
+      const info = ai.ok ? await ai.json() : null; const url = info && (info.download_url || info.url);
+      if (!url || !/^https:\/\//i.test(url)) { bad.push(nm); continue; }
+      const fr = await f(url); if (!fr.ok) { bad.push(nm); continue; }
+      const buf = await fr.arrayBuffer(); if (buf.byteLength > 4 * 1024 * 1024) { bad.push(nm); continue; }
+      const p = tachoParse(buf); if (!p.card_no) { bad.push(nm); continue; }
+      const uid = (cards.find(c => c.card_no === p.card_no) || {}).user_id || null;
+      const rows = tachoDays(p).map(x => Object.assign({ company_id: co.id, card_no: p.card_no, user_id: uid, imported_by: null }, x));
+      for (let i = 0; i < rows.length; i += 200) {
+        const r = await f(`${base}/rest/v1/tacho_days?on_conflict=company_id,card_no,work_date`, { method: 'POST', headers: { ...S, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(rows.slice(i, i + 200)) });
+        if (!r.ok) throw new Error('gem ' + r.status);
+      }
+      days += rows.length; files++;
+    } catch (e) { bad.push(nm); }
+  }
+  return { status: files ? 'ok' : 'ignored', files, days, bad };
+}
 
 export function verifySvix(secret, headers, body, now = Date.now()) {
   const id = headers.get('svix-id'), ts = headers.get('svix-timestamp'), sig = headers.get('svix-signature');
@@ -112,7 +142,12 @@ export default async (req) => {
       const text = String(m.text || stripHtml(m.html) || '').slice(0, 100000);
       const atts = (Array.isArray(m.attachments) ? m.attachments : (Array.isArray(d.attachments) ? d.attachments : []))
         .slice(0, 20).map(a => ({ id: a.id, filename: String(a.filename || '').slice(0, 200), content_type: a.content_type, size: a.size || null }));
-      if (conv) {
+      let fart = null;
+      for (const a of [...tos, ...(Array.isArray(d.received_for) ? d.received_for.map(bare) : [])]) { const t = a.match(/^fart-([0-9a-f]{32})@/); if (t) { fart = toUuid(t[1]); break; } }
+      if (fart) {
+        const rr = await ingestTacho(env, { token: fart, m, d, get, base, S });
+        console.log('tacho-mail', rr && rr.status, rr && (rr.days || rr.reason || ''));
+      } else if (conv) {
         const rr = await ingestConv(env, { conv, m, d, from, rpc, get, base, S });
         console.log('conv-mail', rr && rr.status, rr && rr.reason || '');
       } else {
