@@ -1,5 +1,6 @@
 // Fartskriver: læser førerkortets .DDD-fil (EU-format) – samme kode som i appen, bruges når filer kommer på mail.
 export const TACHO_ACT = ['R', 'A', 'W', 'D'];   // 00 pause/hvil, 01 rådighed, 10 andet arbejde, 11 kørsel
+export const TACHO_NATION = [null, 'AT', 'AL', 'AD', 'AM', 'AZ', 'BE', 'BG', 'BA', 'BY', 'CH', 'CY', 'CZ', 'DE', 'DK', 'ES', 'EE', 'FR', 'FI', 'LI', 'FO', 'GB', 'GE', 'GR', 'HU', 'HR', 'IT', 'IE', 'IS', 'KZ', 'LU', 'LT', 'LV', 'MT', 'MC', 'MD', 'MK', 'NO', 'NL', 'PT', 'PL', 'RO', 'SM', 'RU', 'SE', 'SK', 'SI', 'TM', 'TR', 'UA', 'VA', 'RS', 'ME', 'RS', 'UZ', 'TJ'];   // NationNumeric (førerkortets landekoder) → ISO
 export function tachoParse(buf) {
     const u8 = new Uint8Array(buf), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), blocks = new Map();
     let o = 0;
@@ -15,6 +16,10 @@ export function tachoParse(buf) {
     if (!act || act.length < 8) throw new Error('Filen ligner ikke en download fra et førerkort');
     const out = { card_no: '', name: '', records: [] };
     if (id && id.length >= 137) { out.card_no = txt(id, 1, 14).replace(/\s/g, ''); out.name = [txt(id, 65 + 36 + 1, 35), txt(id, 65 + 1, 35)].filter(Boolean).join(' '); }
+    const pl = get(0x0506); out.places = [];   // steder: land ved start og slut på hver arbejdsdag (bruges til udlandsdøgn)
+    if (pl && pl.length > 10) { const g2 = (pl.length - 1) % 10 !== 0 && (pl.length - 2) % 21 === 0, hd = g2 ? 2 : 1, sz = g2 ? 21 : 10;
+        for (let i = hd; i + sz <= pl.length; i += sz) { const t = ((pl[i] << 24) >>> 0) + (pl[i + 1] << 16) + (pl[i + 2] << 8) + pl[i + 3], cc = TACHO_NATION[pl[i + 5]]; if (t > 946684800 && t < 4102444800 && cc) out.places.push({ t, ty: pl[i + 4], cc }); }
+        out.places.sort((a, b) => a.t - b.t); }
     const av = new DataView(act.buffer, act.byteOffset, act.byteLength), oldest = av.getUint16(0), newest = av.getUint16(2), B = act.subarray(4), L = B.length;
     if (!L || newest >= L || oldest >= L) return out;
     const b = i => B[((i % L) + L) % L], u16 = i => (b(i) << 8) | b(i + 1), u32 = i => ((b(i) << 24) >>> 0) + (b(i + 1) << 16) + (b(i + 2) << 8) + b(i + 3);
@@ -47,7 +52,8 @@ export function tachoDays(parsed) {   // UTC-registreringer → danske arbejdsda
         const first = act[0].s, last = act[act.length - 1].e, m = { D: 0, W: 0, A: 0, R: 0 }, merged = [];
         d.segs.filter(x => x.e > first && x.s < last).forEach(x => { const s = Math.max(x.s, first), e = Math.min(x.e, last); m[x.a] += (e - s) / 60000; const pv = merged[merged.length - 1]; if (pv && pv.a === x.a && pv.e === s) pv.e = e; else merged.push({ s, e, a: x.a }); });
         if (m.D + m.W + m.A < 5) return;
-        res.push({ work_date: d.work_date, first_at: new Date(first).toISOString(), last_at: new Date(last).toISOString(), drive_min: Math.round(m.D), work_min: Math.round(m.W), avail_min: Math.round(m.A), break_min: Math.round(m.R), km: d.km > 0 && d.km < 3000 ? d.km : null,
+        const pls = parsed.places || [], inDay = pls.filter(p => tachoLocal(p.t * 1000).ds === d.work_date), before = pls.filter(p => p.t * 1000 <= first).pop(), cs = [...new Set((before ? [before] : []).concat(inDay).map(p => p.cc))];
+        res.push({ work_date: d.work_date, first_at: new Date(first).toISOString(), last_at: new Date(last).toISOString(), drive_min: Math.round(m.D), work_min: Math.round(m.W), avail_min: Math.round(m.A), break_min: Math.round(m.R), km: d.km > 0 && d.km < 3000 ? d.km : null, countries: cs.length ? cs.slice(0, 20) : null,
             segments: merged.slice(0, 300).map(x => ({ f: tachoLocal(x.s).hm, t: tachoLocal(x.e).hm, a: x.a })) });
     });
     return res.sort((a, b) => a.work_date.localeCompare(b.work_date));

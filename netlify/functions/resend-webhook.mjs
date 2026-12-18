@@ -36,7 +36,9 @@ export async function ingestTacho(env, { token, m, d, get, base, S, f = fetch })
       const uid = (cards.find(c => c.card_no === p.card_no) || {}).user_id || null;
       const rows = tachoDays(p).map(x => Object.assign({ company_id: co.id, card_no: p.card_no, user_id: uid, imported_by: null }, x));
       for (let i = 0; i < rows.length; i += 200) {
-        const r = await f(`${base}/rest/v1/tacho_days?on_conflict=company_id,card_no,work_date`, { method: 'POST', headers: { ...S, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(rows.slice(i, i + 200)) });
+        const put = part => f(`${base}/rest/v1/tacho_days?on_conflict=company_id,card_no,work_date`, { method: 'POST', headers: { ...S, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(part) });
+        let part = rows.slice(i, i + 200), r = await put(part);
+        if (!r.ok && r.status === 400) { part = part.map(x => { const y = { ...x }; delete y.countries; return y; }); r = await put(part); }   // før databasen har kolonnen "countries"
         if (!r.ok) throw new Error('gem ' + r.status);
       }
       days += rows.length; files++;
