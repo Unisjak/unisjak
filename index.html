@@ -580,6 +580,7 @@
                 <nav class="space-y-1.5 flex-1 min-h-0 overflow-y-auto pr-1" id="pc-nav-container">
                     <button onclick="switchPcView('overview')" id="pc-nav-overview" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent sidebar-active transition"><i class="fa-solid fa-gauge-high w-4 text-center"></i><span>Kontor Overblik</span></button>
                     <button onclick="switchPcView('hvh')" id="pc-nav-hvh" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-location-dot w-4 text-center"></i><span>Hvem er hvor</span></button>
+                    <button onclick="switchPcView('vm')" id="pc-nav-vm" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-truck-moving w-4 text-center"></i><span>Vognmand</span></button>
                     <button onclick="switchPcView('sager')" id="pc-nav-sager" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-folder-open w-4 text-center"></i><span>Sager</span></button>
                     <button onclick="switchPcView('wc')" id="pc-nav-wc" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition" style="display:none"><i class="fa-solid fa-clipboard-list w-4 text-center"></i><span>Arbejdskort</span><span data-wc-badge class="hidden bg-orange-600 text-white text-[10px] rounded-full px-1.5 py-0.5"></span></button>
                     <button onclick="switchPcView('plan')" id="pc-nav-plan" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent text-gray-400 hover:bg-gray-800/60 hover:text-white transition"><i class="fa-solid fa-chart-gantt w-4 text-center"></i><span id="pc-nav-plan-label">Planlægning</span></button>
@@ -769,6 +770,7 @@
                 <div id="pc-view-sager" class="hidden max-w-4xl" style="display:none"><div id="pc-sager-root" data-teamroot="1" class="grid grid-cols-2 gap-6 items-start"></div></div>
                 <div id="pc-view-wc" class="hidden max-w-3xl" style="display:none"><div id="wc-root-pc"></div></div>
                 <div id="pc-view-hvh" class="hidden max-w-5xl" style="display:none"><div id="hvh-root-pc"></div></div>
+                <div id="pc-view-vm" class="hidden max-w-5xl" style="display:none"><div id="vm-root-pc" class="bg-card border border-card rounded-2xl p-4 md:p-6 space-y-3"></div></div>
                 <div id="pc-view-web" class="hidden" style="display:none"><div id="web-root"></div></div>
                 <div id="pc-view-admin" class="hidden"><div id="pc-admin-root" data-teamroot="1" class="grid grid-cols-2 gap-6 items-start"></div></div>
             </div>
@@ -935,6 +937,7 @@
             <div id="tab-sager" class="hidden" style="display:none"><div id="mobile-sager-root" data-teamroot="1" class="space-y-4"></div></div>
             <div id="tab-wc" class="hidden" style="display:none"><div id="wc-root-m" class="space-y-3"></div></div>
             <div id="tab-hvh" class="hidden" style="display:none"><div id="hvh-root-m"></div></div>
+            <div id="tab-vm" class="hidden" style="display:none"><div id="vm-root-m" class="space-y-3"></div></div>
             <div id="tab-web" class="hidden"><div id="web-root-m"></div></div>
             <input id="skov-imp" type="file" accept=".geojson,.json,.zip,application/json,application/zip" class="hidden" onchange="skImport(this)">
             <input id="skov-file" type="file" accept=".geojson,.json,.zip,application/json,application/zip" class="hidden" onchange="skUpload(this)">
@@ -952,6 +955,7 @@
             <button onclick="switchTab('sager')" id="nav-sager" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-folder-open text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Sager</span></button>
             <button onclick="switchTab('wc')" id="nav-wc" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-clipboard-list text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Arbejdskort <b data-wc-badge class="hidden bg-orange-600 text-white rounded-full px-1.5">0</b></span></button>
             <button onclick="switchTab('hvh')" id="nav-hvh" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-location-dot text-xl"></i><span class="text-[11px] font-bold mt-1 truncate">Hvem er hvor</span></button>
+            <button onclick="switchTab('vm')" id="nav-vm" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-truck-moving text-xl"></i><span class="text-[11px] font-bold mt-1 truncate">Vognmand</span></button>
             <button onclick="switchTab('overview')" id="nav-overview" style="display:none" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-chart-column text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Overblik</span></button>
             <button onclick="switchTab('ks')" id="nav-ks" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center"><i class="fa-solid fa-camera text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">KS</span></button>
             <button onclick="switchTab('skover')" id="nav-skover" class="flex flex-col items-center inactive-tab flex-1 min-w-0 py-2 justify-center" style="display:none"><i class="fa-solid fa-gauge text-xl"></i><span class="text-[11px] font-bold mt-1 truncate max-w-full">Overblik</span></button>
@@ -1516,6 +1520,9 @@ function applyIndustry() {
     ['nav-hvh', 'pc-nav-hvh'].forEach(id => { if (mergedOn()) set($(id), false); });   // Planlægning og Hvem er hvor er ét modul: kun én menuknap
     if (!hvhOn() && S.mobTab === 'hvh') switchTab('home');
     if (!hvhOn() && S.pcView === 'hvh') switchPcView('overview');
+    ['nav-vm', 'tab-vm', 'pc-nav-vm', 'pc-view-vm'].forEach(id => set($(id), vmOn()));
+    if (!vmOn() && S.mobTab === 'vm') switchTab('home');
+    if (!vmOn() && S.pcView === 'vm') switchPcView('overview');
     ['nav-web', 'tab-web', 'pc-nav-web', 'pc-view-web'].forEach(id => set($(id), webOn()));
     if (!webOn() && S.mobTab === 'web') switchTab('home');
     if (!webOn() && S.pcView === 'web') switchPcView('overview');
@@ -9417,7 +9424,7 @@ async function skPdf(btn) {
 
 /* ------------------------------ NAVIGATION ------------------------------ */
 /* Bundmenu: maks. 4 store faste knapper + "Mere" (ingen sidelæns rulning, så tryk aldrig tolkes som swipe) */
-const NAV_ORDER = ['home', 'contacts', 'wc', 'hvh', 'ks', 'skover', 'skov', 'skmap', 'skkon', 'skpkt', 'web', 'map', 'timer', 'cal', 'kunder', 'fak', 'tasks', 'plan', 'materials', 'overview', 'conv', 'sager', 'comp'];
+const NAV_ORDER = ['home', 'contacts', 'wc', 'hvh', 'vm', 'ks', 'skover', 'skov', 'skmap', 'skkon', 'skpkt', 'web', 'map', 'timer', 'cal', 'kunder', 'fak', 'tasks', 'plan', 'materials', 'overview', 'conv', 'sager', 'comp'];
 const NAV_MERE = ['sager', 'comp'];   // ligger altid under "Mere", Kontakt ligger altid i selve bundmenuen
 const NAV_META = { sager: ['fa-folder-open', 'Sager'], wc: ['fa-clipboard-list', 'Arbejdskort'], web: ['fa-globe', 'Hjemmeside'], contacts: ['fa-address-book', 'Kontakt'], kunder: ['fa-address-card', 'Kunder'], fak: ['fa-file-invoice-dollar', 'Fakturering'], hvh: ['fa-location-dot', 'Hvem er hvor'], cal: ['fa-calendar-days', 'Kalender'], conv: ['fa-comments', 'Beskeder'], home: ['fa-house', 'Hjem'], overview: ['fa-chart-column', 'Overblik'], ks: ['fa-camera', 'KS'], comp: ['fa-gauge-high', 'Komprimering'], skover: ['fa-gauge', 'Overblik'], skov: ['fa-tree', 'Afdeling'], skmap: ['fa-map-location-dot', 'Kort'], skkon: ['fa-clipboard-check', 'Kontrol'], skpkt: ['fa-camera', 'Punkter'], map: ['fa-map', 'Kort'], timer: ['fa-clock', 'Timer'], plan: ['fa-chart-gantt', 'Planlægning'], materials: ['fa-boxes-stacked', 'Materiale'], tasks: ['fa-list-check', 'Opgaver'] };
 function navEnabled() { return NAV_ORDER.filter(t => { const e = $('nav-' + t); return e && e.style.display !== 'none'; }); }
@@ -9621,7 +9628,7 @@ function switchTab(tab) {
     if (skovCo() && tab !== 'skov' && tab !== 'admin' && tab !== 'conv' && tab !== 'kunder' && tab !== 'fak') tab = 'skov';
     skXLeave(SK_ALIAS[tab] ? 'skov' : tab);
     S.mobTab = tab;
-    ['home', 'overview', 'ks', 'skov', 'comp', 'web', 'map', 'timer', 'plan', 'materials', 'tasks', 'conv', 'cal', 'contacts', 'kunder', 'fak', 'hvh', 'wc', 'sager', 'admin'].forEach(t => {
+    ['home', 'overview', 'ks', 'skov', 'comp', 'web', 'map', 'timer', 'plan', 'materials', 'tasks', 'conv', 'cal', 'contacts', 'kunder', 'fak', 'hvh', 'vm', 'wc', 'sager', 'admin'].forEach(t => {
         const el = $('tab-' + t); if (el) el.classList.toggle('hidden', t !== tab);
         const nav = $('nav-' + t); if (nav) { nav.className = 'flex flex-col items-center flex-1 min-w-0 py-2 justify-center ' + ((t === tab || (t === 'plan' && tab === 'hvh' && mergedOn())) ? 'active-tab' : 'inactive-tab'); }
     });
@@ -9638,6 +9645,7 @@ function switchTab(tab) {
     if (tab === 'kunder') kuEnter();
     if (tab === 'fak') fkEnter();
     if (tab === 'hvh') whEnter();
+    if (tab === 'vm') vmEnter();
     if (tab === 'wc') wcEnter();
     if (tab === 'sager') renderTeam();
     if (tab === 'skov') { skXPick(); SK.sig = ''; renderSkov(); skovEnsure(); } else skMapStop();
@@ -9654,7 +9662,7 @@ function switchPcView(view) {
     }
     skXLeave(view);
     S.pcView = view;
-    const titles = { sager: 'Sager', wc: 'Arbejdskort', overview: 'Kontor Overblik', plan: 'Planlægning', timers: 'Timer & Løngodkendelse', ks: 'Kvalitetssikring', skov: 'Skov', comp: 'Komprimering', web: 'Hjemmeside', kunder: 'Kunder', fak: 'Fakturering', hvh: 'Hvem er hvor', map: 'Byggepladskort', materials: 'Materialemodtagelse', tasks: 'Opgaver & Pakkeliste', conv: 'Beskeder', cal: 'Kalender', contacts: 'Kontakt', admin: 'Indstillinger' };
+    const titles = { vm: 'Vognmand', sager: 'Sager', wc: 'Arbejdskort', overview: 'Kontor Overblik', plan: 'Planlægning', timers: 'Timer & Løngodkendelse', ks: 'Kvalitetssikring', skov: 'Skov', comp: 'Komprimering', web: 'Hjemmeside', kunder: 'Kunder', fak: 'Fakturering', hvh: 'Hvem er hvor', map: 'Byggepladskort', materials: 'Materialemodtagelse', tasks: 'Opgaver & Pakkeliste', conv: 'Beskeder', cal: 'Kalender', contacts: 'Kontakt', admin: 'Indstillinger' };
     Object.keys(titles).forEach(v => {
         const el = $('pc-view-' + v); if (el) el.classList.toggle('hidden', v !== view);
         const nav = $('pc-nav-' + v);
@@ -9673,6 +9681,7 @@ function switchPcView(view) {
     if (view === 'kunder') kuEnter();
     if (view === 'fak') fkEnter();
     if (view === 'hvh') whEnter();
+    if (view === 'vm') vmEnter();
     if (view === 'wc') wcEnter();
     if (view === 'sager') renderTeam();
     if (view === 'skov') { skXPick(); SK.sig = ''; renderSkov(); skovEnsure(); } else skMapStop();
@@ -11711,7 +11720,7 @@ function whHtml() {
     if (!WH.loaded) return '<p class="text-sm text-gray-400 py-6 text-center">Henter…</p>';
     const tabs = [['today', 'I dag', 'fa-list-check'], ['week', 'Uge', 'fa-table-cells'], ['map', 'Kort', 'fa-map-location-dot']];
     const mg = mergedOn();
-    return `<div class="space-y-3"><div class="flex items-center justify-between gap-2">${mg ? '<span></span>' : '<h3 class="font-black text-xl text-white">Hvem er hvor</h3>'}<div class="flex gap-2 flex-wrap justify-end">${isAdmin() ? `<button type="button" data-act="wh-mach" class="bg-gray-800 border border-gray-700 text-gray-100 px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid ${WH.res.some(whIsTruck) ? 'fa-truck' : 'fa-tractor'} mr-1.5"></i>${WH.res.some(whIsTruck) ? 'Lastbiler' : 'Maskiner'}</button>` : ''}${vmOn() ? `<button type="button" data-act="vm-open" class="brand-orange text-white px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid fa-truck-moving mr-1.5"></i>Vognmand</button>` : tcOn() && isManager() ? `<button type="button" data-act="tc-open" class="bg-gray-800 border border-gray-700 text-gray-100 px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid fa-gauge-high mr-1.5"></i>Fartskriver</button>` : ''}</div></div>` +
+    return `<div class="space-y-3"><div class="flex items-center justify-between gap-2">${mg ? '<span></span>' : '<h3 class="font-black text-xl text-white">Hvem er hvor</h3>'}<div class="flex gap-2 flex-wrap justify-end">${isAdmin() ? `<button type="button" data-act="wh-mach" class="bg-gray-800 border border-gray-700 text-gray-100 px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid ${WH.res.some(whIsTruck) ? 'fa-truck' : 'fa-tractor'} mr-1.5"></i>${WH.res.some(whIsTruck) ? 'Lastbiler' : 'Maskiner'}</button>` : ''}${vmOn() ? '' : tcOn() && isManager() ? `<button type="button" data-act="tc-open" class="bg-gray-800 border border-gray-700 text-gray-100 px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid fa-gauge-high mr-1.5"></i>Fartskriver</button>` : ''}</div></div>` +
         (mg ? '' : `<div class="grid grid-cols-3 gap-2">${tabs.map(([v, t, ic]) => `<button type="button" data-act="wh-view" data-v="${v}" class="h-12 rounded-xl text-sm font-black border ${WH.view === v ? 'brand-orange text-white border-transparent' : 'bg-gray-800 border-gray-700 text-gray-200'}"><i class="fa-solid ${ic} mr-1.5"></i>${t}</button>`).join('')}</div>`) +
         (WH.err ? `<p class="text-xs text-red-300">${esc(WH.err)}</p>` : '') + whOpenNote() + (WH.view === 'week' ? whWeekHtml() : WH.view === 'map' ? whMapHtml() : whTodayHtml()) + `</div>`;
 }
@@ -11720,6 +11729,7 @@ function whOpenNote() {   // påmindelse: placeringer uden slutdag (egne folk og
     return n ? `<p class="text-[11px] text-gray-400"><i class="fa-solid fa-infinity mr-1"></i>${n} ${n === 1 ? 'placering har' : 'placeringer har'} ingen slutdag og gælder, til de flyttes.</p>` : '';
 }
 function whRender() {
+    try { if (VM.tab === 'idag' && vmRoot()) vmPaint(); } catch (e) { /* ignore */ }
     const roots = whRoots(); if (!roots.length) return;
     if (WH.map) { try { WH.map.remove(); } catch (e) { /* ignore */ } WH.map = null; }
     if (!hvhOn()) { roots.forEach(r => { r.innerHTML = ''; }); return; }
@@ -12405,7 +12415,7 @@ async function tcLoad() {
 }
 const tcUser = card => (TC.cards.find(x => x.card_no === card) || {}).user_id || null;
 const tcHm = iso => iso ? tachoLocal(new Date(iso).getTime()).hm : '';
-async function tcOpen() { TC.open = null; shareBody('<p class="text-sm text-gray-400 py-6 text-center">Henter…</p>'); await tcLoad(); shareBody(tcHtml()); }
+async function tcOpen() { TC.open = null; vmShow('<p class="text-sm text-gray-400 py-6 text-center">Henter…</p>'); await tcLoad(); vmShow(tcHtml()); }
 function tcHtml() {
     const ppl = whPeople().filter(p => !p._ext), byCard = new Map(); TC.days.forEach(d => { const a = byCard.get(d.card_no) || []; a.push(d); byCard.set(d.card_no, a); });
     const day = d => { const tot = d.drive_min + d.work_min + d.avail_min;
@@ -12419,7 +12429,7 @@ function tcHtml() {
         (groups || '<p class="text-sm text-gray-400 py-3">Ingen dage endnu.</p>');
 }
 async function tcImport(files) {
-    if (!files || !files.length) return; TC.msg = 'Læser…'; shareBody(tcHtml()); let nDays = 0, bad = [];
+    if (!files || !files.length) return; TC.msg = 'Læser…'; vmShow(tcHtml()); let nDays = 0, bad = [];
     for (const f of files) {
         try {
             if (f.size > 4 * 1024 * 1024) throw new Error('for stor');
@@ -12433,14 +12443,14 @@ async function tcImport(files) {
     }
     await tcLoad(); TC.days.forEach(d => { if (!TC.cards.some(x => x.card_no === d.card_no) && TC.names && TC.names[d.card_no]) TC.cards.push({ card_no: d.card_no, driver_name: TC.names[d.card_no], user_id: null }); });
     TC.msg = (nDays ? nDays + ' dage læst.' : 'Ingen nye dage.') + (bad.length ? ' Kunne ikke læse: ' + bad.join(', ') : '');
-    shareBody(tcHtml());
+    vmShow(tcHtml());
 }
 async function tcMap(card, uid, name, quiet) {
     if (!uid) return;
     const nm = name || (TC.cards.find(x => x.card_no === card) || {}).driver_name || (TC.names || {})[card] || null;
     const r = await sb.from('tacho_cards').upsert({ company_id: S.profile.company_id, card_no: card, user_id: uid, driver_name: nm }, { onConflict: 'company_id,card_no' }); if (r.error) return fail(r.error);
     await sb.from('tacho_days').update({ user_id: uid }).eq('card_no', card).is('user_id', null);
-    if (!quiet) { await tcLoad(); shareBody(tcHtml()); toast('Førerkortet hører nu til ' + userName(uid), 'ok'); }
+    if (!quiet) { await tcLoad(); vmShow(tcHtml()); toast('Førerkortet hører nu til ' + userName(uid), 'ok'); }
     else TC.cards.push({ card_no: card, user_id: uid, driver_name: nm });
 }
 function tcSplit(d, uid) {   // fordel dagen på sagerne: dagens ture → vejesedlernes tidspunkter → lige deling
@@ -12475,7 +12485,7 @@ async function tcInsert(rows) {
 async function tcApplyAll(card) {   // lav timer for alle klare dage på ét førerkort med ét tryk
     const uid = tcUser(card); if (!uid || TC.busy) return;
     const days = TC.days.filter(d => d.card_no === card && !d.applied_at); if (!days.length) return;
-    TC.busy = true; TC.msg = 'Laver timer…'; shareBody(tcHtml());
+    TC.busy = true; TC.msg = 'Laver timer…'; vmShow(tcHtml());
     try {
         const ex = await sb.from('time_entries').select('work_date').eq('user_id', uid).gte('work_date', days[days.length - 1].work_date).lte('work_date', days[0].work_date).limit(1000);
         const has = new Set((ex.data || []).map(x => x.work_date)); let made = 0; const skip = { timer: 0, sag: 0 }, rows = [], done = [];
@@ -12484,14 +12494,14 @@ async function tcApplyAll(card) {   // lav timer for alle klare dage på ét fø
         if (done.length) await sb.from('tacho_days').update({ applied_at: new Date().toISOString(), user_id: uid }).in('id', done);
         await tcLoad(); TC.busy = false;
         TC.msg = made + (made === 1 ? ' dag' : ' dage') + ' fik timer for ' + userName(uid) + '.' + (skip.timer ? ' ' + skip.timer + ' havde allerede timer.' : '') + (skip.sag ? ' ' + skip.sag + ' mangler sag – åbn dem og vælg sag.' : '');
-        shareBody(tcHtml()); try { renderAll(); } catch (e) { /* ignore */ }
-    } catch (e) { TC.busy = false; TC.msg = ''; shareBody(tcHtml()); fail(e); }
+        vmShow(tcHtml()); try { renderAll(); } catch (e) { /* ignore */ }
+    } catch (e) { TC.busy = false; TC.msg = ''; vmShow(tcHtml()); fail(e); }
 }
 function tcBreakIn(d, from, to) { return (d.segments || []).filter(x => x.a === 'R').reduce((a, x) => { const s = Math.max(whT2m(x.f), from), e = Math.min(whT2m(x.t) || 1440, to); return a + Math.max(0, e - s); }, 0); }
 function tcDayOpen(id) {
     const d = TC.days.find(x => x.id === id); if (!d) return; const uid = d.user_id || tcUser(d.card_no);
     TC.open = { id, uid, rows: uid ? tcSplit(d, uid).map(r => ({ project_id: r.project_id, from: whM2t(r.from), to: whM2t(r.to) })) : [] };
-    shareBody(tcDayHtml());
+    vmShow(tcDayHtml());
 }
 function tcDayHtml() {
     const O = TC.open, d = TC.days.find(x => x.id === O.id); if (!d) return '';
@@ -12499,7 +12509,7 @@ function tcDayHtml() {
     const bar = `<div class="flex h-5 rounded-lg overflow-hidden">${(d.segments || []).map(x => { const w = Math.max(0, ((whT2m(x.t) || 1440) - whT2m(x.f)) / span * 100); return `<span style="width:${w}%;background:${col[x.a]}" title="${x.f}–${x.t}"></span>`; }).join('')}</div><div class="flex justify-between text-[10px] text-gray-500"><span>${esc(tcHm(d.first_at))}</span><span><span style="color:${col.D}">■</span> kørsel <span style="color:${col.W}">■</span> arbejde <span style="color:${col.A}">■</span> rådighed <span style="color:#6b7280">■</span> pause</span><span>${esc(tcHm(d.last_at))}</span></div>`;
     const projs = whProjects();
     const rows = O.rows.map((r, i) => { const br = tcBreakIn(d, whT2m(r.from), whT2m(r.to)), h = Math.max(0, (whT2m(r.to) - whT2m(r.from) - br) / 60);
-        return `<div class="bg-gray-800 border border-gray-700 rounded-xl p-2.5 space-y-2"><select class="inp" onchange="TC.open.rows[${i}].project_id=this.value"><option value="">Vælg sag</option>${projs.map(p => `<option value="${esc(p.id)}" ${p.id === r.project_id ? 'selected' : ''}>${esc(whPName(p))}</option>`).join('')}</select><div class="flex items-center gap-2"><input type="time" class="inp !w-auto !py-1.5 text-sm" value="${esc(r.from)}" onchange="TC.open.rows[${i}].from=this.value;shareBody(tcDayHtml())"><span class="text-gray-500">–</span><input type="time" class="inp !w-auto !py-1.5 text-sm" value="${esc(r.to)}" onchange="TC.open.rows[${i}].to=this.value;shareBody(tcDayHtml())"><span class="flex-1 text-right text-sm font-black text-white">${(Math.round(h * 100) / 100).toLocaleString('da-DK')} t</span></div>${br ? `<p class="text-[11px] text-gray-400">Heraf pause ${whMinFmt(br)} trukket fra</p>` : ''}</div>`; }).join('');
+        return `<div class="bg-gray-800 border border-gray-700 rounded-xl p-2.5 space-y-2"><select class="inp" onchange="TC.open.rows[${i}].project_id=this.value"><option value="">Vælg sag</option>${projs.map(p => `<option value="${esc(p.id)}" ${p.id === r.project_id ? 'selected' : ''}>${esc(whPName(p))}</option>`).join('')}</select><div class="flex items-center gap-2"><input type="time" class="inp !w-auto !py-1.5 text-sm" value="${esc(r.from)}" onchange="TC.open.rows[${i}].from=this.value;vmShow(tcDayHtml())"><span class="text-gray-500">–</span><input type="time" class="inp !w-auto !py-1.5 text-sm" value="${esc(r.to)}" onchange="TC.open.rows[${i}].to=this.value;vmShow(tcDayHtml())"><span class="flex-1 text-right text-sm font-black text-white">${(Math.round(h * 100) / 100).toLocaleString('da-DK')} t</span></div>${br ? `<p class="text-[11px] text-gray-400">Heraf pause ${whMinFmt(br)} trukket fra</p>` : ''}</div>`; }).join('');
     const total = O.rows.reduce((a, r) => a + Math.max(0, whT2m(r.to) - whT2m(r.from) - tcBreakIn(d, whT2m(r.from), whT2m(r.to))), 0);
     return `<button type="button" data-act="tc-back" class="text-sky-300 text-sm font-bold"><i class="fa-solid fa-chevron-left mr-1"></i>Fartskriver</button><h3 class="font-black text-white text-lg">${esc(O.uid ? userName(O.uid) : d.card_no)} · ${esc(whDName(d.work_date))}</h3>` + bar +
         `<p class="text-xs text-gray-300">Kørsel ${whMinFmt(d.drive_min)} · andet arbejde ${whMinFmt(d.work_min)} · rådighed ${whMinFmt(d.avail_min)} · pause ${whMinFmt(d.break_min)}${d.km ? ' · ' + d.km + ' km' : ''}</p>` +
@@ -12517,7 +12527,7 @@ async function tcApply() {
         const rows = tcEntries(d, O.uid, O.rows);
         await tcInsert(rows);
         const u = await sb.from('tacho_days').update({ applied_at: new Date().toISOString(), user_id: O.uid }).eq('id', d.id).select().single(); if (!u.error) mergeRow(TC.days, u.data);
-        TC.busy = false; toast(rows.length + (rows.length === 1 ? ' timelinje lavet' : ' timelinjer lavet') + ' for ' + userName(O.uid), 'ok'); shareBody(tcDayHtml()); try { renderAll(); } catch (e) { /* ignore */ }
+        TC.busy = false; toast(rows.length + (rows.length === 1 ? ' timelinje lavet' : ' timelinjer lavet') + ' for ' + userName(O.uid), 'ok'); vmShow(tcDayHtml()); try { renderAll(); } catch (e) { /* ignore */ }
     } catch (e) { TC.busy = false; fail(e); }
 }
 /* ---- VOGNMAND-MODUL: ét sted for lastbiler, ture, vejesedler, fartskriver, priser, brændstoftillæg og vejafgift/maut.
@@ -12535,13 +12545,27 @@ const vmC = () => VM_COUNTRIES[vmCfg().country] || VM_COUNTRIES.DK;
 const vmMoney = v => v == null || v === '' ? '' : (Math.round(+v * 100) / 100).toLocaleString('da-DK', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + vmC().unit;
 const vmNum = v => { if (v == null || v === '') return null; const n = parseFloat(String(v).replace(/\s/g, '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
 const VM = { tab: 'idag', month: null, stats: null, busy: false };
-function vmOpen(tab) { VM.tab = tab || VM.tab || 'idag'; shareBody(vmHtml()); if (VM.tab === 'maaned' && !VM.stats) vmLoadMonth(); }
-function vmHtml() {
+const vmRoot = () => { const m = $('vm-root-m'), p = $('vm-root-pc'); return (m && m.offsetParent) ? m : (p && p.offsetParent ? p : null); };
+function vmShow(h) {   // på Vognmand-siden altid med fanerne øverst – ellers som ark
+    const r = vmRoot(); if (!r) return shareBody(h);
+    h = h.replace(/<button type="button" data-act="vm-open"[^>]*>[\s\S]*?<\/button>/, '');
+    r.innerHTML = (h.includes('data-act="vm-tab"') ? '' : vmHead()) + h;
+}
+const vmPaint = () => vmShow(vmHtml());
+async function vmEnter() {
+    if (!vmOn()) return;
+    const r = vmRoot(); if (r && !WH.loaded) r.innerHTML = '<p class="text-sm text-gray-400 py-6 text-center"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Henter…</p>';
+    try { if (!WH.loaded) await whLoad(); } catch (e) { /* vises nedenfor */ }
+    if (VM.tab === 'ordrer') return koOpen('hauler'); if (VM.tab === 'fart') return tcOpen();
+    vmPaint(); if (VM.tab === 'maaned' && !VM.stats) vmLoadMonth();
+}
+function vmOpen(tab) { VM.tab = tab || VM.tab || 'idag'; vmPaint(); if (VM.tab === 'maaned' && !VM.stats) vmLoadMonth(); }
+function vmHead() {
     const tabs = [['idag', 'I dag', 'fa-sun'], ['ordrer', 'Ordrer', 'fa-clipboard-list'], ['maaned', 'Måned', 'fa-chart-column'], ['biler', 'Lastbiler', 'fa-truck'], ['fart', 'Fartskriver', 'fa-gauge-high'], ['ops', 'Opsætning', 'fa-sliders']];
     const nav = `<div class="flex gap-1 overflow-x-auto -mx-1 px-1">${tabs.map(([k, l, ic]) => `<button type="button" data-act="vm-tab" data-t="${k}" class="shrink-0 px-3 py-2 rounded-xl text-xs font-black ${VM.tab === k ? 'bg-orange-600 text-white' : 'bg-gray-800 border border-gray-700 text-gray-300'}"><i class="fa-solid ${ic} mr-1"></i>${l}</button>`).join('')}</div>`;
-    const body = VM.tab === 'maaned' ? vmMonthHtml() : VM.tab === 'biler' ? vmTrucksHtml() : VM.tab === 'ops' ? vmOpsHtml() : vmTodayHtml();
-    return `<div class="flex items-center justify-between"><h3 class="font-black text-white text-lg"><i class="fa-solid fa-truck-moving text-orange-400 mr-2"></i>Vognmand</h3><span class="text-[11px] text-gray-400">${esc(vmC().name)} · ${esc(vmC().cur)}</span></div>${nav}${body}`;
+    return `<div class="flex items-center justify-between"><h3 class="font-black text-white text-lg"><i class="fa-solid fa-truck-moving text-orange-400 mr-2"></i>Vognmand</h3><span class="text-[11px] text-gray-400">${esc(vmC().name)} · ${esc(vmC().cur)}</span></div>${nav}`;
 }
+function vmHtml() { return vmHead() + (VM.tab === 'maaned' ? vmMonthHtml() : VM.tab === 'biler' ? vmTrucksHtml() : VM.tab === 'ops' ? vmOpsHtml() : vmTodayHtml()); }
 function vmTodayHtml() {   // alle lastbiler i dag: fører, turen nu, læs/ton, venter
     const ds = whToday(), trucks = WH.res.filter(r => whIsTruck(r) && r.active !== false && !whMachExt(r));
     if (!trucks.length) return '<p class="text-sm text-gray-400 py-4">Ingen lastbiler endnu. Opret dem under "Lastbiler".</p>';
@@ -12574,7 +12598,7 @@ async function vmLoadMonth() {   // måned: læs, ton, km, ventetid og anslået 
             a.toll = r.toll_rate ? a.km * (r.toll_pct == null ? 100 : r.toll_pct) / 100 * +r.toll_rate : 0; });
         VM.stats = { from, to, byT, byC, kmKnown: td.length > 0 };
     } catch (e) { VM.stats = { err: true }; }
-    VM.busy = false; if (VM.tab === 'maaned') shareBody(vmHtml());
+    VM.busy = false; if (VM.tab === 'maaned') vmPaint();
 }
 function vmMonthHtml() {
     const S2 = VM.stats, m = VM.month || whToday().slice(0, 7);
@@ -12615,7 +12639,7 @@ async function vmTruckSet(id, k, v) {
 async function vmAddTruck() {
     const n = ($('vm-newtruck') || {}).value; if (!n || !n.trim()) return toast('Skriv lastbilens navn.', 'info');
     const r = await sb.from('plan_resources').insert({ company_id: S.profile.company_id, name: n.trim().slice(0, 60), kind: 'lastbil' }).select().single(); if (r.error) return fail(r.error);
-    mergeRow(WH.res, r.data); shareBody(vmHtml()); whRender();
+    mergeRow(WH.res, r.data); vmPaint(); whRender();
 }
 function vmOpsHtml() {   // land, valuta, priser og brændstoftillæg
     const g = vmCfg(), c = vmC(), f = (k, l) => `<div><label class="lbl">${l}</label><input class="inp" inputmode="decimal" placeholder="${c.unit}" value="${g[k] == null ? '' : String(g[k]).replace('.', ',')}" onchange="vmCfgSet('${k}',this.value)"></div>`;
@@ -12626,7 +12650,7 @@ function vmOpsHtml() {   // land, valuta, priser og brændstoftillæg
 async function vmCfgSave(g) {
     const r = await sb.from('companies').update({ haul_cfg: g }).eq('id', S.profile.company_id).select('haul_cfg').single();
     if (r.error) return fail(missingCol(r.error) ? new Error('Vognmand kræver den nye database-opdatering.') : r.error);
-    S.company.haul_cfg = r.data.haul_cfg; toast('Gemt', 'ok'); shareBody(vmHtml());
+    S.company.haul_cfg = r.data.haul_cfg; toast('Gemt', 'ok'); vmPaint();
 }
 function vmCfgSet(k, v) { const g = vmCfg(); g[k] = k === 'fuel_pct' ? Math.max(0, Math.min(100, vmNum(v) || 0)) : (vmNum(v) == null ? null : Math.max(0, vmNum(v))); return vmCfgSave(g); }
 function vmFuelOn(k, on) { const g = vmCfg(); g.fuel_on = Object.assign({}, g.fuel_on, { [k]: !!on }); return vmCfgSave(g); }
@@ -12681,11 +12705,11 @@ function koListHtml(mode) {   // mode 'hauler' (Vognmand-fanen) eller 'orderer' 
         (open.length ? `<div class="space-y-2">${open.map(koCard).join('')}</div>` : `<p class="text-sm text-gray-400">${mode === 'hauler' ? 'Ingen åbne ordrer.' : 'Ingen bestillinger endnu.'}</p>`) +
         (old.length ? `<p class="lbl !mb-0">Afsluttede</p><div class="space-y-2 opacity-70">${old.slice(0, 15).map(koCard).join('')}</div>` : '');
 }
-async function koOpen(mode) { KO.mode = mode; shareBody('<p class="text-sm text-gray-400 py-6 text-center">Henter…</p>'); await koLoad(); shareBody((mode === 'hauler' && vmOn() ? '<button type="button" data-act="vm-open" class="text-sky-300 text-sm font-bold"><i class="fa-solid fa-chevron-left mr-1"></i>Vognmand</button>' : '') + `<h3 class="font-black text-white text-lg"><i class="fa-solid fa-clipboard-list text-orange-400 mr-2"></i>Kørselsordrer</h3>` + koListHtml(mode)); }
+async function koOpen(mode) { KO.mode = mode; vmShow('<p class="text-sm text-gray-400 py-6 text-center">Henter…</p>'); await koLoad(); vmShow((mode === 'hauler' && vmOn() ? '<button type="button" data-act="vm-open" class="text-sky-300 text-sm font-bold"><i class="fa-solid fa-chevron-left mr-1"></i>Vognmand</button>' : '') + `<h3 class="font-black text-white text-lg"><i class="fa-solid fa-clipboard-list text-orange-400 mr-2"></i>Kørselsordrer</h3>` + koListHtml(mode)); }
 async function koNew(mode) {
     const projs = mode === 'hauler' ? whProjects() : (S.projects || []).filter(p => p.status !== 'afsluttet');
     KO.f = { mode, project_id: '', hauler: mode === 'hauler' ? S.profile.company_id : '', partners: [], work_date: whNextWork(fmtDate(addDays(new Date(), -1))), t_from: '07:00', material: '', load_from: '', qty: '', unit: 'laes', trucks: 1, note: '', projs };
-    shareBody(koFormHtml());
+    vmShow(koFormHtml());
 }
 function koFormHtml() {
     const F = KO.f, inp = (k, l, ph, t) => `<div><label class="lbl">${l}</label><input class="inp" ${t ? 'type="' + t + '"' : ''} placeholder="${ph || ''}" value="${esc(F[k] == null ? '' : F[k])}" oninput="KO.f.${k}=this.value"></div>`;
@@ -12702,7 +12726,7 @@ async function koPickProject(pid) {
     const F = KO.f; F.project_id = pid; F.partners = [];
     if (pid && F.mode !== 'hauler') { const r = await sb.rpc('haul_partners', { p_project: pid }); F.partners = r.error ? [] : (r.data || []); if (F.partners.length === 1) F.hauler = F.partners[0].company_id; }
     const p = proj(pid); if (p && !F.load_from) { const last = (WH.st || []).filter(x => x.project_id === pid && x.load_from).sort((a, b) => b.work_date.localeCompare(a.work_date))[0]; if (last) { F.load_from = last.load_from; F.material = F.material || last.material || ''; } }
-    shareBody(koFormHtml());
+    vmShow(koFormHtml());
 }
 async function koSave() {
     const F = KO.f; if (!F.project_id) return toast('Vælg ' + placeW() + '.', 'info'); if (!F.hauler) return toast('Vælg vognmand.', 'info'); if (!F.work_date) return toast('Vælg dato.', 'info');
@@ -12721,7 +12745,7 @@ function koPlanOpen(id) {   // vælg lastbiler – ledige og nærmeste først; t
     const o = KO.rows.find(x => x.id === id); if (!o) return; const p = proj(o.project_id) || { id: o.project_id, lat: null };
     const trucks = WH.res.filter(r => whIsTruck(r) && r.active !== false && !whMachExt(r)).map(r => { const d = whDay('r', r.id, o.work_date); const near = d.map(x => whKm(proj(x.project_id), p)).filter(x => x != null); return { r, n: d.filter(x => x.stop).length, has: d.some(x => x.order_id === o.id), near: near.length ? Math.min(...near) : null }; }).sort((a, b) => (a.has - b.has) || (a.n - b.n) || ((a.near == null ? 999 : a.near) - (b.near == null ? 999 : b.near)));
     KO.plan = { id, pick: new Set(trucks.filter(t => !t.has).slice(0, Math.max(0, (+o.trucks || 1) - (+o.trucks_planned || 0))).map(t => t.r.id)) };
-    shareBody(`<button type="button" data-act="ko-back" class="text-sky-300 text-sm font-bold"><i class="fa-solid fa-chevron-left mr-1"></i>Kørselsordrer</button><h3 class="font-black text-white text-lg">Planlæg #${o.order_no}</h3><p class="text-sm text-gray-300">${esc(whDName(o.work_date))}${o.t_from ? ' kl. ' + esc(whT5(o.t_from)) : ''} · ${o.qty ? String(o.qty).replace('.', ',') + ' ' + KO_UNIT[o.unit] + ' ' : ''}${esc(o.material || '')} → ${esc(o.project_name)}</p>` +
+    vmShow(`<button type="button" data-act="ko-back" class="text-sky-300 text-sm font-bold"><i class="fa-solid fa-chevron-left mr-1"></i>Kørselsordrer</button><h3 class="font-black text-white text-lg">Planlæg #${o.order_no}</h3><p class="text-sm text-gray-300">${esc(whDName(o.work_date))}${o.t_from ? ' kl. ' + esc(whT5(o.t_from)) : ''} · ${o.qty ? String(o.qty).replace('.', ',') + ' ' + KO_UNIT[o.unit] + ' ' : ''}${esc(o.material || '')} → ${esc(o.project_name)}</p>` +
         `<div class="space-y-1.5">${trucks.map(t => `<button type="button" data-act="ko-tog" data-r="${esc(t.r.id)}" ${t.has ? 'disabled' : ''} class="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 border text-left ${KO.plan.pick.has(t.r.id) ? 'bg-sky-900/50 border-sky-500' : 'bg-gray-800 border-gray-700'} ${t.has ? 'opacity-50' : ''}"><i class="fa-solid ${KO.plan.pick.has(t.r.id) || t.has ? 'fa-square-check text-sky-300' : 'fa-square text-gray-500'} text-lg"></i><span class="flex-1 min-w-0"><span class="block text-sm font-black text-white truncate">${esc(t.r.name)}</span><span class="block text-[11px] text-gray-400">${esc(t.r.driver_id ? userName(t.r.driver_id) : 'Ingen fører')}</span></span><span class="text-[11px] ${t.has ? 'text-emerald-300' : t.n ? 'text-amber-300' : 'text-emerald-300'}">${t.has ? 'På ordren' : t.n ? t.n + ' ture' + (t.near != null ? ' · ' + Math.round(t.near) + ' km' : '') : 'Ledig'}</span></button>`).join('') || '<p class="text-sm text-gray-400">Ingen lastbiler.</p>'}</div>` +
         `<button type="button" data-act="ko-plan-ok" class="w-full brand-orange text-white py-4 rounded-xl font-black text-sm">Læg turen på de valgte biler</button>`);
 }
@@ -12773,7 +12797,7 @@ async function rcList(orderId) {   // følgesedler på en ordre
     let q = sb.from('haul_receipts').select('*').order('created_at', { ascending: false }).limit(50);
     q = o ? q.eq('project_id', o.project_id).eq('work_date', o.work_date) : q; const r = await q;
     KO.rc = r.error ? [] : (r.data || []);
-    shareBody(`<button type="button" data-act="ko-back" class="text-sky-300 text-sm font-bold"><i class="fa-solid fa-chevron-left mr-1"></i>Kørselsordrer</button><h3 class="font-black text-white text-lg">Følgesedler</h3>` +
+    vmShow(`<button type="button" data-act="ko-back" class="text-sky-300 text-sm font-bold"><i class="fa-solid fa-chevron-left mr-1"></i>Kørselsordrer</button><h3 class="font-black text-white text-lg">Følgesedler</h3>` +
         (KO.rc.length ? KO.rc.map(x => `<button type="button" data-act="rc-view" data-id="${esc(x.id)}" class="w-full text-left bg-gray-800 border border-gray-700 rounded-xl p-3"><p class="font-black text-white">Nr. ${x.receipt_no} · ${esc(whShort(x.work_date))}</p><p class="text-xs text-gray-300">${x.loads || 0} læs${x.material ? ' ' + esc(x.material) : ''}${+x.tons ? ' · ' + whTfmt(+x.tons) : ''} · modtaget af ${esc(x.receiver_name)}</p></button>`).join('') : '<p class="text-sm text-gray-400">Ingen følgesedler endnu.</p>'));
 }
 async function rcView(id) {   // printvenlig følgeseddel (gem som PDF fra udskriftsdialogen)
@@ -16271,9 +16295,9 @@ async function handleAct(act, el) {
     if (act.startsWith('cal-')) return calAct(act, el);
     if (act.startsWith('wh-')) return whAct(act, d);
     if (act.startsWith('vm-')) switch (act) {
-        case 'vm-open': return vmOpen('idag');
-        case 'vm-tab': if (d.t === 'fart') return tcOpen(); if (d.t === 'ordrer') return koOpen('hauler'); VM.tab = d.t; if (d.t === 'maaned') { VM.stats = null; shareBody(vmHtml()); return vmLoadMonth(); } return shareBody(vmHtml());
-        case 'vm-mon': { const m = VM.month || whToday().slice(0, 7), dt = new Date(+m.slice(0, 4), +m.slice(5, 7) - 1 + (+d.n), 1); VM.month = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0'); VM.stats = null; shareBody(vmHtml()); return vmLoadMonth(); }
+        case 'vm-open': VM.tab = VM.tab === 'ordrer' || VM.tab === 'fart' ? 'idag' : VM.tab; if (vmRoot()) return vmPaint(); show('modal-share', false); return mapPcMode() ? switchPcView('vm') : switchTab('vm');
+        case 'vm-tab': VM.tab = d.t; if (d.t === 'fart') return tcOpen(); if (d.t === 'ordrer') return koOpen('hauler'); if (d.t === 'maaned') { VM.stats = null; vmPaint(); return vmLoadMonth(); } return vmPaint();
+        case 'vm-mon': { const m = VM.month || whToday().slice(0, 7), dt = new Date(+m.slice(0, 4), +m.slice(5, 7) - 1 + (+d.n), 1); VM.month = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0'); VM.stats = null; vmPaint(); return vmLoadMonth(); }
         case 'vm-country': { const g = vmCfg(); g.country = d.c; return vmCfgSave(g); }
         case 'vm-addtruck': return vmAddTruck();
         case 'vm-co2': return vmCo2Report();
@@ -16282,7 +16306,7 @@ async function handleAct(act, el) {
         case 'ko-open': return koOpen(d.m || 'orderer');
         case 'ko-new': return koNew(d.m || KO.mode || 'orderer');
         case 'ko-back': return koOpen(KO.mode || 'orderer');
-        case 'ko-hauler': KO.f.hauler = d.c; return shareBody(koFormHtml());
+        case 'ko-hauler': KO.f.hauler = d.c; return vmShow(koFormHtml());
         case 'ko-save': return koSave();
         case 'ko-acc': return koStatus(d.id, 'accepteret');
         case 'ko-rej': return koStatus(d.id, 'afvist');
@@ -16299,8 +16323,8 @@ async function handleAct(act, el) {
     if (act.startsWith('tc-')) switch (act) {
         case 'tc-open': return tcOpen();
         case 'tc-day': return tcDayOpen(d.id);
-        case 'tc-back': TC.open = null; return shareBody(tcHtml());
-        case 'tc-addrow': { const r = TC.open.rows, last = r[r.length - 1]; r.push({ project_id: '', from: last ? last.to : '07:00', to: last ? last.to : '15:00' }); return shareBody(tcDayHtml()); }
+        case 'tc-back': TC.open = null; return vmShow(tcHtml());
+        case 'tc-addrow': { const r = TC.open.rows, last = r[r.length - 1]; r.push({ project_id: '', from: last ? last.to : '07:00', to: last ? last.to : '15:00' }); return vmShow(tcDayHtml()); }
         case 'tc-apply': return tcApply();
         case 'tc-all': return tcApplyAll(d.card);
     }

@@ -9,3 +9,6 @@ alter table public.plan_resources add column if not exists toll_rate numeric(7, 
 alter table public.plan_resources add column if not exists toll_pct smallint not null default 100 check (toll_pct between 0 and 100);
 alter table public.plan_resources add column if not exists co2_class smallint check (co2_class is null or co2_class between 1 and 5);
 alter table public.plan_resources add column if not exists weight_class text check (weight_class is null or char_length(weight_class) <= 30);
+
+-- companies har kolonnevise rettigheder: admin skal kunne gemme vognmandsopsætningen
+grant update (haul_cfg) on public.companies to authenticated;

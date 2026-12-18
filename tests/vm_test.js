@@ -38,6 +38,12 @@ await (async () => { const g = vmCfg(); g.country = 'DE'; await vmCfgSave(g); })
     r.toll = toll && Math.abs(toll.qty - 160) < 0.01 && toll.unit_price === 1.1 && /Vejafgift – Scania \(CX12345\)/.test(toll.text);
     r.fuel = fuel && Math.abs(fuel.unit_price - Math.round((5 * 450 + 18.5 * 95) * 10) / 100) < 0.02;
     r.dbg = JSON.stringify(L.map(l => [l.text, l.qty, l.unit, l.unit_price]));
+    // egen menu og side
+    S.company.haul_cfg.country = 'DK'; WH.loaded = true; 
+    $('tab-vm').classList.remove('hidden'); $('tab-vm').style.display = ''; document.querySelectorAll('[id^=tab-]').forEach(e => { if (e.id !== 'tab-vm') e.classList.add('hidden'); });
+    const vr = $('vm-root-m'); vr.style.display = 'block'; Object.defineProperty(vr, 'offsetParent', { get: () => document.body });
+    VM.tab = 'idag'; await vmEnter(); r.page = /data-act="vm-tab"/.test(vr.innerHTML) && /Scania/.test(vr.innerHTML) && !!$('pc-nav-vm') && !!$('nav-vm');
+    sb.rpc = async () => ({ data: [], error: null }); VM.tab = 'ordrer'; await koOpen('hauler'); r.pageOrders = /data-act="vm-tab"/.test(vr.innerHTML) && /Kørselsordrer/.test(vr.innerHTML) && !/data-act="vm-open"/.test(vr.innerHTML);
     // superadmin-modul findes
     r.sa = SA_MODULES.some(x => x[0] === 'vognmand') && /data-sa-mod="vognmand" checked/.test(saModsHtml({ vognmand: true }));
     return r;
