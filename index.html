@@ -11474,7 +11474,7 @@ function whChip(k, id, ds, warns, stp) {
         if (stp && stp.src && stp.src[0] === 'r') sub = sub.replace(' · rute', '') + ' · ' + whSubName('r', stp.src[1]);
         if (stp) mark = '<i class="fa-solid fa-route text-orange-300 text-xs" title="Dagsrute"></i>' + mark;
     } else { const r = whRes(id); sub = r && r.driver_id ? 'Fører: ' + userName(r.driver_id) : (whIsTruck(r) ? 'Ingen fører' : '');
-        if (stp) { sub = stp.seq + '/' + stp.n + (stp.t_from ? ' · ' + stp.t_from : '') + (stp.loads_plan || stp.loads_done ? ' · ' + (stp.loads_done || 0) + (stp.loads_plan ? '/' + stp.loads_plan : '') + ' læs' : '') + (() => { const w = whTons(id, stp.project_id, ds); return w.t ? ' · ' + whTfmt(w.t) : ''; })() + (sub ? ' · ' + sub : ''); mark = '<i class="fa-solid fa-route text-orange-300 text-xs" title="Dagens ture"></i>'; } }
+        if (stp) { sub = stp.seq + '/' + stp.n + (stp.t_from ? ' · ' + stp.t_from : '') + (stp.loads_plan || stp.loads_done ? ' · ' + (stp.loads_done || 0) + (stp.loads_plan ? '/' + stp.loads_plan : '') + ' læs' : '') + (() => { const w = whTons(id, stp.project_id, ds); return w.t ? ' · ' + whTfmt(w.t) : ''; })() + (() => { const o = whOwnStops('r', id, ds).find(x => x.project_id === stp.project_id) || {}, m = whWaitNow(o); return o.wait_from ? ' · venter nu' : m ? ' · ventet ' + whMinFmt(m) : ''; })() + (sub ? ' · ' + sub : ''); mark = '<i class="fa-solid fa-route text-orange-300 text-xs" title="Dagens ture"></i>'; } }
     const w = (warns && warns.get(k + ':' + id)) || [];
     return `<button type="button" data-act="${stp ? 'wh-route' : 'wh-sheet'}" data-wh-drag="${k}:${esc(id)}" data-k="${k}" data-id="${esc(id)}" data-ds="${ds}" class="flex items-center gap-2.5 bg-gray-800 border ${stp ? 'border-dashed' : ''} ${w.length ? 'border-amber-600/70' : 'border-gray-700'} rounded-xl px-3 py-2 text-left min-h-[48px] max-w-full"><i class="fa-solid ${whKIcon(k, id)} text-gray-400 w-4 text-center"></i><span class="min-w-0"><span class="block text-sm font-black text-white truncate">${esc(whSubName(k, id))}</span>${sub ? `<span class="block text-[11px] text-gray-400 truncate">${esc(sub)}</span>` : ''}</span>${mark}${w.length ? '<i class="fa-solid fa-triangle-exclamation text-amber-400 text-xs"></i>' : ''}</button>`;
 }
@@ -11710,7 +11710,7 @@ function whHtml() {
     if (!WH.loaded) return '<p class="text-sm text-gray-400 py-6 text-center">Henter…</p>';
     const tabs = [['today', 'I dag', 'fa-list-check'], ['week', 'Uge', 'fa-table-cells'], ['map', 'Kort', 'fa-map-location-dot']];
     const mg = mergedOn();
-    return `<div class="space-y-3"><div class="flex items-center justify-between gap-2">${mg ? '<span></span>' : '<h3 class="font-black text-xl text-white">Hvem er hvor</h3>'}${isAdmin() ? `<button type="button" data-act="wh-mach" class="bg-gray-800 border border-gray-700 text-gray-100 px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid ${WH.res.some(whIsTruck) ? 'fa-truck' : 'fa-tractor'} mr-1.5"></i>${WH.res.some(whIsTruck) ? 'Lastbiler og maskiner' : 'Maskiner'}</button>` : ''}</div>` +
+    return `<div class="space-y-3"><div class="flex items-center justify-between gap-2">${mg ? '<span></span>' : '<h3 class="font-black text-xl text-white">Hvem er hvor</h3>'}<div class="flex gap-2 flex-wrap justify-end">${isAdmin() ? `<button type="button" data-act="wh-mach" class="bg-gray-800 border border-gray-700 text-gray-100 px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid ${WH.res.some(whIsTruck) ? 'fa-truck' : 'fa-tractor'} mr-1.5"></i>${WH.res.some(whIsTruck) ? 'Lastbiler' : 'Maskiner'}</button>` : ''}${tcOn() && isManager() ? `<button type="button" data-act="tc-open" class="bg-gray-800 border border-gray-700 text-gray-100 px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid fa-gauge-high mr-1.5"></i>Fartskriver</button>` : ''}</div></div>` +
         (mg ? '' : `<div class="grid grid-cols-3 gap-2">${tabs.map(([v, t, ic]) => `<button type="button" data-act="wh-view" data-v="${v}" class="h-12 rounded-xl text-sm font-black border ${WH.view === v ? 'brand-orange text-white border-transparent' : 'bg-gray-800 border-gray-700 text-gray-200'}"><i class="fa-solid ${ic} mr-1.5"></i>${t}</button>`).join('')}</div>`) +
         (WH.err ? `<p class="text-xs text-red-300">${esc(WH.err)}</p>` : '') + whOpenNote() + (WH.view === 'week' ? whWeekHtml() : WH.view === 'map' ? whMapHtml() : whTodayHtml()) + `</div>`;
 }
@@ -12022,8 +12022,8 @@ const whOwnStops = (k, id, ds) => k === 'u' ? whStopsOf(id, ds) : whRStopsOf(id,
 const whT5 = t => t ? String(t).slice(0, 5) : '';
 const whIsTruck = r => !!r && r.kind === 'lastbil';
 const whKIcon = (k, id) => k === 'u' ? 'fa-user' : whIsTruck(whRes(id)) ? 'fa-truck' : 'fa-tractor';
-const WH_TOUR = ['load_from', 'material', 'loads_plan', 'loads_done', 'unit', 'tons'];
-const whStopObj = (s, n, src) => { const o = { id: s.id, project_id: s.project_id, t_from: whT5(s.t_from), t_to: whT5(s.t_to), note: s.note || '', seq: s.seq, n, stop: true, src }; WH_TOUR.forEach(f => { o[f] = s[f] == null ? (f === 'loads_done' ? 0 : '') : s[f]; }); return o; };
+const WH_TOUR = ['load_from', 'material', 'loads_plan', 'loads_done', 'unit', 'tons', 'wait_min'];
+const whStopObj = (s, n, src) => { const o = { id: s.id, project_id: s.project_id, t_from: whT5(s.t_from), t_to: whT5(s.t_to), note: s.note || '', seq: s.seq, n, stop: true, src }; WH_TOUR.forEach(f => { o[f] = s[f] == null ? (f === 'loads_done' || f === 'wait_min' ? 0 : '') : s[f]; }); return o; };
 function whDay(k, id, ds) {   // dagens sager for en person/lastbil/maskine i rækkefølge (egen rute → førerens/lastbilens rute → fast placering)
     const own = whOwnStops(k, id, ds); if (own.length) return own.map(s => whStopObj(s, own.length, [k, id]));
     if (k === 'u') { const t = WH.res.find(r => r.driver_id === id && r.active !== false && whRStopsOf(r.id, ds).length); if (t) { const st = whRStopsOf(t.id, ds); return st.map(s => whStopObj(s, st.length, ['r', t.id])); } }
@@ -12078,7 +12078,7 @@ function whSuggestTimes(stops) {   // fordel arbejdsdagen (firmaets normale dag)
 function whRouteOpen(uid, ds, add, k) {
     k = k || 'u'; let day = whDay(k, uid, ds);
     if (day.length && day[0].stop && day[0].src && (day[0].src[0] !== k || day[0].src[1] !== uid) && day[0].src[0] === 'r') { k = 'r'; uid = day[0].src[1]; day = whDay(k, uid, ds); }   // føreren kører lastbilens ture: ret lastbilens
-    const blank = pid => { const o = { project_id: pid, t_from: '', t_to: '', note: '' }; WH_TOUR.forEach(f => { o[f] = f === 'loads_done' ? 0 : ''; }); if (k === 'r' && whIsTruck(whRes(uid))) o.unit = 'time'; return o; };
+    const blank = pid => { const o = { project_id: pid, t_from: '', t_to: '', note: '' }; WH_TOUR.forEach(f => { o[f] = f === 'loads_done' || f === 'wait_min' ? 0 : ''; }); if (k === 'r' && whIsTruck(whRes(uid))) o.unit = 'time'; return o; };
     const stops = day.map(x => { const o = blank(x.project_id); ['t_from', 't_to', 'note', ...WH_TOUR].forEach(f => { if (x[f] != null && x[f] !== '') o[f] = x[f]; }); return o; });
     if (add && !stops.some(x => x.project_id === add)) stops.push(blank(add));
     WH.rt = { k, uid, ds, stops, had: whOwnStops(k, uid, ds).length > 0, q: '', blank };
@@ -12177,8 +12177,21 @@ function mdLoadsHtml(s) {   // læs-tæller til chaufføren: ét stort tryk pr. 
     const tons = tk.reduce((a, t) => a + (+t.tons || 0), 0), recent = Date.now() - 18 * 3600000;
     return `<button type="button" data-act="md-scan" data-id="${esc(s.id)}" class="w-full h-14 rounded-xl bg-sky-700 text-white font-black text-base"><i class="fa-solid fa-camera mr-2"></i>Scan vejeseddel</button>` +
         (tk.length ? `<div class="rounded-xl bg-gray-900 border border-gray-700 px-3 py-2 space-y-1"><p class="text-[11px] font-black text-gray-400">Vejesedler i dag: ${tk.length} · ${whTfmt(tons)}</p>${tk.slice(0, 4).map(t => `<div class="flex items-center justify-between text-sm text-gray-200"><span>${t.tons != null ? whTfmt(+t.tons) : 'uden vægt'}${t.ticket_no ? ' · nr. ' + esc(t.ticket_no) : ''}</span>${t.created_by === myId() && new Date(t.created_at).getTime() > recent ? `<button type="button" data-act="md-tk-del" data-id="${esc(t.id)}" class="text-xs text-red-300 font-black px-2 py-1">Fortryd</button>` : ''}</div>`).join('')}</div>` : '') +
-        `<div class="flex items-center gap-2"><div class="flex-1 rounded-xl px-3 py-2 border ${full ? 'border-emerald-500 bg-emerald-500/10' : 'border-gray-700 bg-gray-900'}"><p class="text-[11px] font-black text-gray-400">Læs kørt</p><p class="text-2xl font-black ${full ? 'text-emerald-300' : 'text-white'} leading-none">${done}${plan ? `<span class="text-base text-gray-400"> af ${plan}</span>` : ''}</p></div>` +
+        mdWaitHtml(s) + `<div class="flex items-center gap-2"><div class="flex-1 rounded-xl px-3 py-2 border ${full ? 'border-emerald-500 bg-emerald-500/10' : 'border-gray-700 bg-gray-900'}"><p class="text-[11px] font-black text-gray-400">Læs kørt</p><p class="text-2xl font-black ${full ? 'text-emerald-300' : 'text-white'} leading-none">${done}${plan ? `<span class="text-base text-gray-400"> af ${plan}</span>` : ''}</p></div>` +
         `<button type="button" data-act="md-load" data-id="${esc(s.id)}" data-n="-1" class="w-12 h-14 rounded-xl bg-gray-900 border border-gray-700 text-gray-300 font-black text-xl" ${done ? '' : 'disabled'}>−</button><button type="button" data-act="md-load" data-id="${esc(s.id)}" data-n="1" class="h-14 px-5 rounded-xl brand-orange text-white font-black text-lg">+1 læs</button></div>`;
+}
+const whWaitNow = s => (+s.wait_min || 0) + (s.wait_from ? Math.max(0, Math.round((Date.now() - new Date(s.wait_from).getTime()) / 60000)) : 0);
+const whMinFmt = m => m >= 60 ? Math.floor(m / 60) + ' t ' + (m % 60) + ' min' : m + ' min';
+function mdWaitHtml(s) {   // ventetid: ét tryk når han holder og venter, ét når der køres igen
+    const on = !!s.wait_from, tot = whWaitNow(s);
+    if (on && !MD.tick) MD.tick = setTimeout(() => { MD.tick = null; try { wcRender(); } catch (e) { /* ignore */ } }, 30000);
+    return `<button type="button" data-act="md-wait" data-id="${esc(s.id)}" data-on="${on ? '' : '1'}" class="w-full h-12 rounded-xl font-black text-sm ${on ? 'bg-red-600 text-white animate-pulse' : 'bg-gray-900 border border-gray-700 text-gray-200'}"><i class="fa-solid ${on ? 'fa-stop' : 'fa-hourglass-half'} mr-2"></i>${on ? 'Venter · ' + whMinFmt(tot) + ' – tryk når du kører' : 'Ventetid' + (tot ? ' (' + whMinFmt(tot) + ' i alt)' : '')}</button>`;
+}
+async function mdWait(id, on) {
+    const st = MD.st.find(x => x.id === id); if (!st) return;
+    const r = await sb.rpc('wh_stop_wait', { p_id: id, p_on: !!on }); if (r.error) return fail(r.error);
+    st.wait_min = r.data.wait_min; st.wait_from = r.data.wait_from; try { wcRender(); } catch (e) { /* ignore */ }
+    toast(on ? 'Ventetid startet' : 'Ventetid stoppet – ' + whMinFmt(+st.wait_min || 0) + ' i alt', 'ok');
 }
 async function mdScan(id) {   // åbn kameraet til vejesedlen
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment');
@@ -12252,7 +12265,7 @@ function mdHtml() {
     if (!day.length && !tom.length) return '';
     const cur = mdNow(day);
     const stop = (s, i) => { const p = proj(s.project_id), dest = p ? (p.lat != null ? p.lat + ',' + p.lng : (p.address || '')) : '', on = i === cur;
-        return `<div class="rounded-xl p-3 space-y-2 border ${on ? 'border-orange-500 bg-orange-500/10' : 'border-gray-700 bg-gray-800'}"><div class="flex items-start gap-3"><span class="shrink-0 w-9 h-9 rounded-full flex items-center justify-center font-black text-white" style="background:${p ? whCol(p) : '#78716c'}">${i + 1}</span><div class="flex-1 min-w-0"><p class="font-black text-white leading-tight">${esc(p ? projLabel(p) : 'Sag')}</p>${s.t_from ? `<p class="text-sm font-bold text-orange-300">kl. ${esc(s.t_from)}${s.t_to ? '–' + esc(s.t_to) : ''}${on ? ' · nu' : ''}</p>` : on ? '<p class="text-sm font-bold text-orange-300">Nu</p>' : ''}${p && p.address ? `<p class="text-xs text-gray-400">${esc(p.address)}</p>` : ''}${s.note ? `<p class="text-xs text-gray-300">${esc(s.note)}</p>` : ''}${s.res_name ? `<p class="text-xs text-sky-300"><i class="fa-solid fa-truck mr-1"></i>${esc(s.res_name)}</p>` : ''}${s.load_from || s.material ? `<p class="text-sm text-gray-200"><b>${esc(s.material || 'Læs')}</b>${s.load_from ? ' · hent i ' + esc(s.load_from) : ''}</p>` : ''}</div></div>` + (s.id && s.resource_id && (s.loads_plan || s.unit === 'laes' || s.unit === 'ton' || s.loads_done) ? mdLoadsHtml(s) : '') +
+        return `<div class="rounded-xl p-3 space-y-2 border ${on ? 'border-orange-500 bg-orange-500/10' : 'border-gray-700 bg-gray-800'}"><div class="flex items-start gap-3"><span class="shrink-0 w-9 h-9 rounded-full flex items-center justify-center font-black text-white" style="background:${p ? whCol(p) : '#78716c'}">${i + 1}</span><div class="flex-1 min-w-0"><p class="font-black text-white leading-tight">${esc(p ? projLabel(p) : 'Sag')}</p>${s.t_from ? `<p class="text-sm font-bold text-orange-300">kl. ${esc(s.t_from)}${s.t_to ? '–' + esc(s.t_to) : ''}${on ? ' · nu' : ''}</p>` : on ? '<p class="text-sm font-bold text-orange-300">Nu</p>' : ''}${p && p.address ? `<p class="text-xs text-gray-400">${esc(p.address)}</p>` : ''}${s.note ? `<p class="text-xs text-gray-300">${esc(s.note)}</p>` : ''}${s.res_name ? `<p class="text-xs text-sky-300"><i class="fa-solid fa-truck mr-1"></i>${esc(s.res_name)}</p>` : ''}${s.load_from || s.material ? `<p class="text-sm text-gray-200"><b>${esc(s.material || 'Læs')}</b>${s.load_from ? ' · hent i ' + esc(s.load_from) : ''}</p>` : ''}</div></div>` + (s.id && s.resource_id ? mdLoadsHtml(s) : '') +
             `<div class="grid grid-cols-3 gap-2">${dest ? `<a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}" target="_blank" rel="noopener" class="text-center bg-gray-900 border border-gray-700 text-white py-3 rounded-xl font-black text-xs"><i class="fa-solid fa-location-arrow block mb-1"></i>Kør</a>` : '<span></span>'}<button type="button" data-act="md-onway" data-p="${esc(s.project_id)}" class="bg-gray-900 border border-gray-700 text-white py-3 rounded-xl font-black text-xs"><i class="fa-solid fa-comment-sms block mb-1"></i>På vej</button>${p ? `<button type="button" data-act="md-timer" data-p="${esc(s.project_id)}" class="bg-gray-900 border border-gray-700 text-white py-3 rounded-xl font-black text-xs"><i class="fa-solid fa-clock block mb-1"></i>Timer</button>` : '<span></span>'}</div></div>`; };
     let h = `<div class="bg-card border border-card rounded-2xl p-4 space-y-3"><div class="flex items-center justify-between"><h3 class="font-black text-white text-lg"><i class="fa-solid fa-route text-orange-400 mr-2"></i>Min dag</h3><span class="text-xs text-gray-400">${esc(whDName(t0))}</span></div>`;
     h += day.length ? `<div class="space-y-2">${day.map(stop).join('')}</div>` : '<p class="text-sm text-gray-400">Intet planlagt i dag.</p>';
@@ -12280,6 +12293,162 @@ function mdPick() {   // vælg sag til timer ud fra dagens rute og klokken (brug
 }
 
 
+/* ---- FARTSKRIVER: førerkortets .DDD-fil (EU-standard, forordning 3821/85 bilag 1B / 2016/799 bilag 1C) læses i browseren.
+   Aktiviteterne (kørsel, andet arbejde, rådighed, pause/hvil) bliver til dage, og dagene til timer fordelt på dagens ture. ---- */
+const TACHO_ACT = ['R', 'A', 'W', 'D'];   // 00 pause/hvil, 01 rådighed, 10 andet arbejde, 11 kørsel
+function tachoParse(buf) {
+    const u8 = new Uint8Array(buf), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), blocks = new Map();
+    let o = 0;
+    while (o + 5 <= u8.length) {   // [FID 2][type 1][længde 2][data]
+        const fid = dv.getUint16(o), typ = u8[o + 2], len = dv.getUint16(o + 3); o += 5;
+        if (o + len > u8.length) break;
+        if (typ === 0 || typ === 2) { const k = fid + ':' + typ; if (!blocks.has(k)) blocks.set(k, u8.subarray(o, o + len)); }
+        o += len;
+    }
+    const get = fid => blocks.get(fid + ':0') || blocks.get(fid + ':2');
+    const txt = (a, s, n) => { let r = ''; for (let i = s; i < s + n && i < a.length; i++) { const c = a[i]; if (c >= 32 && c !== 255) r += String.fromCharCode(c); } return r.trim(); };
+    const id = get(0x0520), act = get(0x0504);
+    if (!act || act.length < 8) throw new Error('Filen ligner ikke en download fra et førerkort');
+    const out = { card_no: '', name: '', records: [] };
+    if (id && id.length >= 137) { out.card_no = txt(id, 1, 14).replace(/\s/g, ''); out.name = [txt(id, 65 + 36 + 1, 35), txt(id, 65 + 1, 35)].filter(Boolean).join(' '); }
+    const av = new DataView(act.buffer, act.byteOffset, act.byteLength), oldest = av.getUint16(0), newest = av.getUint16(2), B = act.subarray(4), L = B.length;
+    if (!L || newest >= L || oldest >= L) return out;
+    const b = i => B[((i % L) + L) % L], u16 = i => (b(i) << 8) | b(i + 1), u32 = i => ((b(i) << 24) >>> 0) + (b(i + 1) << 16) + (b(i + 2) << 8) + b(i + 3);
+    let pos = newest, guard = 0;
+    while (guard++ < 400) {
+        const prev = u16(pos), len = u16(pos + 2), date = u32(pos + 4), km = u16(pos + 10);
+        if (len >= 12 && len < 2000 && date > 946684800 && date < 4102444800) {   // 2000–2100
+            const ch = []; for (let i = 12; i + 1 < len; i += 2) { const v = u16(pos + i), p = (v >> 13) & 1, c = (v >> 14) & 1, a = (v >> 11) & 3, t = v & 0x7FF; if (t < 1440) ch.push({ t, a: p && !c ? 'R' : TACHO_ACT[a] }); }
+            out.records.push({ day: date - (date % 86400), km, ch });
+        }
+        if (pos === oldest || !prev || prev > L) break;
+        pos = ((pos - prev) % L + L) % L;
+    }
+    out.records.reverse();
+    return out;
+}
+const tachoLocal = ms => { const p = new Intl.DateTimeFormat('da-DK', { timeZone: 'Europe/Copenhagen', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms)), g = k => (p.find(x => x.type === k) || {}).value; return { ds: g('year') + '-' + g('month') + '-' + g('day'), hm: g('hour') + ':' + g('minute') }; };
+function tachoDays(parsed) {   // UTC-registreringer → danske arbejdsdage
+    const segs = [];
+    parsed.records.forEach(r => { r.ch.forEach((c, i) => { const end = i + 1 < r.ch.length ? r.ch[i + 1].t : 1440; if (end > c.t) segs.push({ s: (r.day + c.t * 60) * 1000, e: (r.day + end * 60) * 1000, a: c.a }); }); });
+    segs.sort((x, y) => x.s - y.s);
+    const days = new Map(), dayOf = ds => days.get(ds) || (days.set(ds, { work_date: ds, segs: [], km: 0 }), days.get(ds));
+    segs.forEach(sg => {   // skær ved dansk midnat
+        let s = sg.s; while (s < sg.e) { const l = tachoLocal(s), nx = Math.min(sg.e, s + 60000 * (1440 - (+l.hm.slice(0, 2) * 60 + +l.hm.slice(3)))); dayOf(l.ds).segs.push({ s, e: nx, a: sg.a }); s = nx; }
+    });
+    parsed.records.forEach(r => { if (r.km) { const d = dayOf(tachoLocal(r.day * 1000 + 12 * 3600000).ds); d.km += r.km; } });
+    const res = [];
+    days.forEach(d => {
+        const act = d.segs.filter(x => x.a !== 'R'); if (!act.length) return;
+        const first = act[0].s, last = act[act.length - 1].e, m = { D: 0, W: 0, A: 0, R: 0 }, merged = [];
+        d.segs.filter(x => x.e > first && x.s < last).forEach(x => { const s = Math.max(x.s, first), e = Math.min(x.e, last); m[x.a] += (e - s) / 60000; const pv = merged[merged.length - 1]; if (pv && pv.a === x.a && pv.e === s) pv.e = e; else merged.push({ s, e, a: x.a }); });
+        if (m.D + m.W + m.A < 5) return;
+        res.push({ work_date: d.work_date, first_at: new Date(first).toISOString(), last_at: new Date(last).toISOString(), drive_min: Math.round(m.D), work_min: Math.round(m.W), avail_min: Math.round(m.A), break_min: Math.round(m.R), km: d.km > 0 && d.km < 3000 ? d.km : null,
+            segments: merged.slice(0, 300).map(x => ({ f: tachoLocal(x.s).hm, t: tachoLocal(x.e).hm, a: x.a })) });
+    });
+    return res.sort((a, b) => a.work_date.localeCompare(b.work_date));
+}
+const TC = { days: [], cards: [], loaded: false, busy: false, file: null, open: null };
+const tcOn = () => hvhOn() && (WH.res || []).some(whIsTruck);
+async function tcLoad() {
+    const since = fmtDate(addDays(new Date(), -62));
+    const [d, c] = await Promise.all([sb.from('tacho_days').select('*').gte('work_date', since).order('work_date', { ascending: false }).limit(3000), sb.from('tacho_cards').select('*').limit(500)]);
+    TC.days = d.error ? [] : (d.data || []); TC.cards = c.error ? [] : (c.data || []); TC.loaded = true; TC.err = d.error ? 'Fartskriver kræver den nye database-opdatering.' : '';
+}
+const tcUser = card => (TC.cards.find(x => x.card_no === card) || {}).user_id || null;
+const tcHm = iso => iso ? tachoLocal(new Date(iso).getTime()).hm : '';
+async function tcOpen() { TC.open = null; shareBody('<p class="text-sm text-gray-400 py-6 text-center">Henter…</p>'); await tcLoad(); shareBody(tcHtml()); }
+function tcHtml() {
+    const ppl = whPeople().filter(p => !p._ext), byCard = new Map(); TC.days.forEach(d => { const a = byCard.get(d.card_no) || []; a.push(d); byCard.set(d.card_no, a); });
+    const day = d => { const tot = d.drive_min + d.work_min + d.avail_min;
+        return `<button type="button" data-act="tc-day" data-id="${esc(d.id)}" class="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 border text-left ${d.applied_at ? 'bg-gray-900 border-gray-800' : 'bg-gray-800 border-gray-700'}"><span class="w-20 shrink-0 text-xs font-black text-gray-300">${esc(whShort(d.work_date))}</span><span class="flex-1 min-w-0 text-sm text-white font-black">${esc(tcHm(d.first_at))}–${esc(tcHm(d.last_at))}<span class="block text-[11px] text-gray-400 font-normal">kørsel ${whMinFmt(d.drive_min)} · arbejde ${whMinFmt(d.work_min + d.avail_min)} · pause ${whMinFmt(d.break_min)}${d.km ? ' · ' + d.km + ' km' : ''}</span></span><span class="text-[11px] font-black ${d.applied_at ? 'text-emerald-300' : 'text-orange-300'}">${d.applied_at ? '✓ Timer' : whMinFmt(tot)}</span></button>`; };
+    const groups = [...byCard.entries()].map(([card, ds]) => { const uid = tcUser(card), nm = (TC.cards.find(x => x.card_no === card) || {}).driver_name || card;
+        return `<div class="space-y-1.5"><div class="flex items-center gap-2"><p class="flex-1 min-w-0 text-sm font-black text-white truncate"><i class="fa-solid fa-id-card text-sky-300 mr-1.5"></i>${esc(uid ? userName(uid) : nm)}</p><select class="inp !w-auto !py-1.5 text-xs" onchange="tcMap('${esc(card)}',this.value)"><option value="">Hvem er det?</option>${ppl.map(p => `<option value="${esc(p.id)}" ${p.id === uid ? 'selected' : ''}>${esc(p.full_name)}</option>`).join('')}</select></div>${ds.slice(0, 31).map(day).join('')}</div>`; }).join('');
+    return `<h3 class="font-black text-white text-lg"><i class="fa-solid fa-gauge-high text-sky-400 mr-2"></i>Fartskriver</h3><p class="text-xs text-gray-400">Upload de .DDD-filer, I henter fra førerkortene alligevel. UniSjak læser dagene og laver timerne – fordelt på dagens ture. Filen læses på din egen enhed og gemmes ikke.</p>` +
+        `<label class="block w-full text-center brand-orange text-white py-4 rounded-xl font-black text-sm cursor-pointer"><i class="fa-solid fa-upload mr-2"></i>Vælg .DDD-filer fra førerkort<input type="file" multiple accept=".ddd,.DDD,.c1b,.C1B,.esm,.tgd,application/octet-stream" class="hidden" onchange="tcImport(this.files)"></label>` +
+        (TC.err ? `<p class="text-xs text-red-300">${esc(TC.err)}</p>` : '') + (TC.msg ? `<p class="text-xs text-sky-300">${esc(TC.msg)}</p>` : '') +
+        (groups || '<p class="text-sm text-gray-400 py-3">Ingen dage endnu.</p>');
+}
+async function tcImport(files) {
+    if (!files || !files.length) return; TC.msg = 'Læser…'; shareBody(tcHtml()); let nDays = 0, bad = [];
+    for (const f of files) {
+        try {
+            if (f.size > 4 * 1024 * 1024) throw new Error('for stor');
+            const p = tachoParse(await f.arrayBuffer()); if (!p.card_no) throw new Error('intet førerkort');
+            const days = tachoDays(p); if (!days.length) continue;
+            if (p.name && !TC.cards.some(x => x.card_no === p.card_no)) { const g = whPeople().find(x => !x._ext && x.full_name && x.full_name.toLowerCase() === p.name.toLowerCase()); if (g) await tcMap(p.card_no, g.id, p.name, true); else TC.names = Object.assign(TC.names || {}, { [p.card_no]: p.name }); }
+            const uid = tcUser(p.card_no), rows = days.map(d => Object.assign({ company_id: S.profile.company_id, card_no: p.card_no, user_id: uid }, d));
+            for (let i = 0; i < rows.length; i += 200) { const r = await sb.from('tacho_days').upsert(rows.slice(i, i + 200), { onConflict: 'company_id,card_no,work_date', ignoreDuplicates: false }); if (r.error) throw r.error; }
+            nDays += rows.length;
+        } catch (e) { bad.push(f.name + (e && e.message ? ' (' + e.message + ')' : '')); }
+    }
+    await tcLoad(); TC.days.forEach(d => { if (!TC.cards.some(x => x.card_no === d.card_no) && TC.names && TC.names[d.card_no]) TC.cards.push({ card_no: d.card_no, driver_name: TC.names[d.card_no], user_id: null }); });
+    TC.msg = (nDays ? nDays + ' dage læst.' : 'Ingen nye dage.') + (bad.length ? ' Kunne ikke læse: ' + bad.join(', ') : '');
+    shareBody(tcHtml());
+}
+async function tcMap(card, uid, name, quiet) {
+    if (!uid) return;
+    const nm = name || (TC.cards.find(x => x.card_no === card) || {}).driver_name || (TC.names || {})[card] || null;
+    const r = await sb.from('tacho_cards').upsert({ company_id: S.profile.company_id, card_no: card, user_id: uid, driver_name: nm }, { onConflict: 'company_id,card_no' }); if (r.error) return fail(r.error);
+    await sb.from('tacho_days').update({ user_id: uid }).eq('card_no', card).is('user_id', null);
+    if (!quiet) { await tcLoad(); shareBody(tcHtml()); toast('Førerkortet hører nu til ' + userName(uid), 'ok'); }
+    else TC.cards.push({ card_no: card, user_id: uid, driver_name: nm });
+}
+function tcSplit(d, uid) {   // fordel dagen på sagerne: dagens ture → vejesedlernes tidspunkter → lige deling
+    const ds = d.work_date, truck = WH.res.find(r => r.driver_id === uid && r.active !== false && whIsTruck(r)) || WH.res.find(r => r.driver_id === uid && r.active !== false);
+    let day = whDay('u', uid, ds); if (!day.length && truck) day = whDay('r', truck.id, ds);
+    const st = whT2m(tcHm(d.first_at)), en = whT2m(tcHm(d.last_at)); if (st == null || en == null || en <= st) return [];
+    const pids = [...new Set(day.map(x => x.project_id))];
+    if (pids.length <= 1) return [{ project_id: pids[0] || '', from: st, to: en }];
+    const tk = (WH.tk || []).filter(t => truck && t.resource_id === truck.id && t.work_date === ds), tm = t => { const l = tachoLocal(new Date(t.created_at).getTime()); return whT2m(l.hm); };
+    const cuts = [];
+    for (let i = 1; i < pids.length; i++) {
+        const a = tk.filter(t => t.project_id === pids[i - 1]).map(tm).filter(x => x != null), b = tk.filter(t => t.project_id === pids[i]).map(tm).filter(x => x != null), stp = day.find(x => x.project_id === pids[i]);
+        let c = a.length && b.length ? Math.round((Math.max(...a) + Math.min(...b)) / 2) : stp && stp.t_from ? whT2m(stp.t_from) : null;
+        if (c == null) c = st + Math.round((en - st) * i / pids.length);
+        cuts.push(Math.min(en - 15, Math.max(st + 15, c)));
+    }
+    cuts.sort((x, y) => x - y);
+    return pids.map((p, i) => ({ project_id: p, from: i ? cuts[i - 1] : st, to: i < cuts.length ? cuts[i] : en }));
+}
+function tcBreakIn(d, from, to) { return (d.segments || []).filter(x => x.a === 'R').reduce((a, x) => { const s = Math.max(whT2m(x.f), from), e = Math.min(whT2m(x.t) || 1440, to); return a + Math.max(0, e - s); }, 0); }
+function tcDayOpen(id) {
+    const d = TC.days.find(x => x.id === id); if (!d) return; const uid = d.user_id || tcUser(d.card_no);
+    TC.open = { id, uid, rows: uid ? tcSplit(d, uid).map(r => ({ project_id: r.project_id, from: whM2t(r.from), to: whM2t(r.to) })) : [] };
+    shareBody(tcDayHtml());
+}
+function tcDayHtml() {
+    const O = TC.open, d = TC.days.find(x => x.id === O.id); if (!d) return '';
+    const col = { D: '#f97316', W: '#0ea5e9', A: '#a78bfa', R: '#374151' }, s0 = whT2m(tcHm(d.first_at)), span = Math.max(1, whT2m(tcHm(d.last_at)) - s0);
+    const bar = `<div class="flex h-5 rounded-lg overflow-hidden">${(d.segments || []).map(x => { const w = Math.max(0, ((whT2m(x.t) || 1440) - whT2m(x.f)) / span * 100); return `<span style="width:${w}%;background:${col[x.a]}" title="${x.f}–${x.t}"></span>`; }).join('')}</div><div class="flex justify-between text-[10px] text-gray-500"><span>${esc(tcHm(d.first_at))}</span><span><span style="color:${col.D}">■</span> kørsel <span style="color:${col.W}">■</span> arbejde <span style="color:${col.A}">■</span> rådighed <span style="color:#6b7280">■</span> pause</span><span>${esc(tcHm(d.last_at))}</span></div>`;
+    const projs = whProjects();
+    const rows = O.rows.map((r, i) => { const br = tcBreakIn(d, whT2m(r.from), whT2m(r.to)), h = Math.max(0, (whT2m(r.to) - whT2m(r.from) - br) / 60);
+        return `<div class="bg-gray-800 border border-gray-700 rounded-xl p-2.5 space-y-2"><select class="inp" onchange="TC.open.rows[${i}].project_id=this.value"><option value="">Vælg sag</option>${projs.map(p => `<option value="${esc(p.id)}" ${p.id === r.project_id ? 'selected' : ''}>${esc(whPName(p))}</option>`).join('')}</select><div class="flex items-center gap-2"><input type="time" class="inp !w-auto !py-1.5 text-sm" value="${esc(r.from)}" onchange="TC.open.rows[${i}].from=this.value;shareBody(tcDayHtml())"><span class="text-gray-500">–</span><input type="time" class="inp !w-auto !py-1.5 text-sm" value="${esc(r.to)}" onchange="TC.open.rows[${i}].to=this.value;shareBody(tcDayHtml())"><span class="flex-1 text-right text-sm font-black text-white">${(Math.round(h * 100) / 100).toLocaleString('da-DK')} t</span></div>${br ? `<p class="text-[11px] text-gray-400">Heraf pause ${whMinFmt(br)} trukket fra</p>` : ''}</div>`; }).join('');
+    const total = O.rows.reduce((a, r) => a + Math.max(0, whT2m(r.to) - whT2m(r.from) - tcBreakIn(d, whT2m(r.from), whT2m(r.to))), 0);
+    return `<button type="button" data-act="tc-back" class="text-sky-300 text-sm font-bold"><i class="fa-solid fa-chevron-left mr-1"></i>Fartskriver</button><h3 class="font-black text-white text-lg">${esc(O.uid ? userName(O.uid) : d.card_no)} · ${esc(whDName(d.work_date))}</h3>` + bar +
+        `<p class="text-xs text-gray-300">Kørsel ${whMinFmt(d.drive_min)} · andet arbejde ${whMinFmt(d.work_min)} · rådighed ${whMinFmt(d.avail_min)} · pause ${whMinFmt(d.break_min)}${d.km ? ' · ' + d.km + ' km' : ''}</p>` +
+        (!O.uid ? '<p class="text-sm text-amber-300">Vælg først, hvem førerkortet tilhører.</p>' : `<p class="lbl !mb-0">Timer fordelt på sager</p>${rows}<button type="button" data-act="tc-addrow" class="text-sky-300 text-xs font-black">+ Del på en sag mere</button>` +
+        `<div class="rounded-xl p-2.5 bg-gray-900 border border-gray-700 text-sm text-white font-black">I alt ${(Math.round(total / 60 * 100) / 100).toLocaleString('da-DK')} t</div>` +
+        (d.applied_at ? '<p class="text-xs text-emerald-300"><i class="fa-solid fa-check mr-1"></i>Timerne for dagen er allerede lavet.</p>' : `<button type="button" data-act="tc-apply" class="w-full brand-orange text-white py-4 rounded-xl font-black text-sm">Godkend og lav timerne</button>`));
+}
+async function tcApply() {
+    const O = TC.open, d = TC.days.find(x => x.id === O.id); if (!d || !O.uid || TC.busy) return;
+    if (O.rows.some(r => !r.project_id)) return toast('Vælg en sag på hver linje.', 'info');
+    TC.busy = true;
+    try {
+        const ex = await sb.from('time_entries').select('id').eq('user_id', O.uid).eq('work_date', d.work_date).limit(1);
+        if (!ex.error && (ex.data || []).length) { TC.busy = false; return toast('Der er allerede timer den dag. Ret dem i Timer i stedet.', 'info'); }
+        const truck = WH.res.find(r => r.driver_id === O.uid && r.active !== false && whIsTruck(r));
+        const rows = O.rows.map(r => { const a = whT2m(r.from), b = whT2m(r.to), br = tcBreakIn(d, a, b), h = Math.round(Math.max(0, b - a - br) / 60 * 100) / 100;
+            return Object.assign({ id: newUuid(), company_id: S.profile.company_id, project_id: r.project_id, user_id: O.uid, work_date: d.work_date, start_time: r.from, end_time: r.to, break_minutes: br, hours: h, notes: 'Fra fartskriver' }, truck ? { resource_id: truck.id } : {}); }).filter(r => r.hours > 0);
+        let res = await sb.from('time_entries').insert(rows).select();
+        if (res.error && truck && missingCol(res.error)) res = await sb.from('time_entries').insert(rows.map(r => { const c = Object.assign({}, r); delete c.resource_id; return c; })).select();
+        if (res.error) throw res.error;
+        (res.data || []).forEach(r => mergeRow(S.time, r));
+        const u = await sb.from('tacho_days').update({ applied_at: new Date().toISOString(), user_id: O.uid }).eq('id', d.id).select().single(); if (!u.error) mergeRow(TC.days, u.data);
+        TC.busy = false; toast(rows.length + (rows.length === 1 ? ' timelinje lavet' : ' timelinjer lavet') + ' for ' + userName(O.uid), 'ok'); shareBody(tcDayHtml()); try { renderAll(); } catch (e) { /* ignore */ }
+    } catch (e) { TC.busy = false; fail(e); }
+}
 /* ---- FAKTURAKLADDE (tilvalg): timer og materialer fra en sag → kladde → fil til regnskabssystemet ---- */
 const invOn = () => kuOn() && !!(S.company && S.company.modules && typeof S.company.modules === 'object' && S.company.modules.invoice === true);
 const FK = { list: [], loaded: false, cur: null, busy: false, msg: '', view: 'start', sum: null, sumBusy: false, ex: { from: '', to: '' } };
@@ -12389,7 +12558,7 @@ async function invBuild() {
             [...grp.entries()].forEach(([id, g]) => { if (g.h > 0) lines.push({ kind: 'fri', text: 'Maskine: ' + (nm.get(id) || (WH.res.find(x => x.id === id) || {}).name || 'Maskine') + ', timer', qty: invNum(g.h), unit: 't', item_no: '', unit_price: null, line_date: null, detail: { rows: g.rows } }); });
         }
         if (D.opt.kor && hvhOn()) {   // vognmand: kørte læs (afregnes pr. læs) og vejede ton (afregnes pr. ton) fra egne lastbilers ture
-            const [sr, tr] = await Promise.all([sb.from('wh_stops').select('resource_id,work_date,material,load_from,loads_done,unit').eq('project_id', D.project_id).not('resource_id', 'is', null).gte('work_date', D.period_from).lte('work_date', D.period_to).limit(5000),
+            const [sr, tr] = await Promise.all([sb.from('wh_stops').select('resource_id,work_date,material,load_from,loads_done,unit,wait_min').eq('project_id', D.project_id).not('resource_id', 'is', null).gte('work_date', D.period_from).lte('work_date', D.period_to).limit(5000),
                 sb.from('wh_tickets').select('resource_id,work_date,tons,ticket_no,material').eq('project_id', D.project_id).gte('work_date', D.period_from).lte('work_date', D.period_to).limit(20000)]);
             if (sr.error) throw sr.error;
             const own = id => { const m = WH.res.find(x => x.id === id); return m && !whMachExt(m); }, tks = tr.error ? [] : (tr.data || []), grp = new Map();
@@ -12400,6 +12569,8 @@ async function invBuild() {
                     const t = tks.filter(y => y.resource_id === x.resource_id && y.work_date === x.work_date), sum = t.reduce((a, y) => a + (+y.tons || 0), 0); if (sum > 0) { g.q += sum; g.rows.push({ d: x.work_date, q: invNum(sum), n: t.map(y => y.ticket_no).filter(Boolean).join(', ') }); } }
                 grp.set(k, g);
             });
+            const wt = new Map(); (sr.data || []).filter(x => own(x.resource_id) && +x.wait_min > 0).forEach(x => { const g = wt.get(x.resource_id) || { m: 0, rows: [] }; g.m += +x.wait_min; g.rows.push({ d: x.work_date, q: invNum(x.wait_min / 60) }); wt.set(x.resource_id, g); });
+            wt.forEach((g, rid) => lines.push({ kind: 'fri', text: 'Ventetid – ' + ((WH.res.find(x => x.id === rid) || {}).name || 'Lastbil'), qty: invNum(g.m / 60), unit: 't', item_no: '', unit_price: null, line_date: null, detail: { rows: g.rows } }));
             [...grp.values()].filter(g => g && g.q > 0).forEach(g => { g.rows.sort((a, b) => a.d.localeCompare(b.d)); lines.push({ kind: 'fri', text: 'Kørsel' + (g.mat ? ': ' + g.mat : '') + (g.from ? ' fra ' + g.from : '') + ' – ' + ((WH.res.find(x => x.id === g.rid) || {}).name || 'Lastbil'), qty: invNum(g.q), unit: g.unit === 'laes' ? 'læs' : 'ton', item_no: '', unit_price: null, line_date: null, detail: { rows: g.rows } }); });
         }
         // allerede eksporteret for samme sag og periode?
@@ -15751,10 +15922,18 @@ async function handleAct(act, el) {
     if (act.startsWith('sa-')) return saAct(act, el);
     if (act.startsWith('cal-')) return calAct(act, el);
     if (act.startsWith('wh-')) return whAct(act, d);
+    if (act.startsWith('tc-')) switch (act) {
+        case 'tc-open': return tcOpen();
+        case 'tc-day': return tcDayOpen(d.id);
+        case 'tc-back': TC.open = null; return shareBody(tcHtml());
+        case 'tc-addrow': { const r = TC.open.rows, last = r[r.length - 1]; r.push({ project_id: '', from: last ? last.to : '07:00', to: last ? last.to : '15:00' }); return shareBody(tcDayHtml()); }
+        case 'tc-apply': return tcApply();
+    }
     if (act.startsWith('md-')) switch (act) {
         case 'md-onway': return mdOnWay(d.p);
         case 'md-load': return mdLoadCount(d.id, +d.n || 1);
         case 'md-scan': return mdScan(d.id);
+        case 'md-wait': return mdWait(d.id, !!d.on);
         case 'md-scan-ok': return mdScanSave();
         case 'md-scan-x': if (MD.scan && MD.scan.url) URL.revokeObjectURL(MD.scan.url); MD.scan = null; return show('modal-share', false);
         case 'md-tk-del': return mdTicketDel(d.id);
