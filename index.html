@@ -1632,7 +1632,7 @@ async function lpContactSend(e) {
     return false;
 }
 /* ---- Push-notifikationer (opgave tildelt m.m.) ---- */
-const PUSH_PUBLIC = 'BFe7JZAp-uHs8zXxy5itMVYDmJEnWc-OKpPNWvbOnwjEGVbfht6zXfDs2SVOHRx8L1srQA5qQf0MfqMrCqpmu6g';
+const PUSH_PUBLIC = 'BC3QN4GdTVUtOjIYG4UVQ6YP2OmWc8MybpF3XzagBrtBdPKzzBC3Uhs_jxmzSAbc6bbai1QDuaGpG_DNtjKDGZ4';
 const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isStandalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
@@ -1651,6 +1651,8 @@ async function pushRefresh() {
 async function pushSubscribeNow() {
     const reg = await navigator.serviceWorker.register('/sw.js'); await navigator.serviceWorker.ready;
     let sub = await reg.pushManager.getSubscription();
+    // Nøgleskifte: abonnement lavet med en gammel offentlig nøgle fornyes af sig selv.
+    if (sub) { try { const ok = sub.options && sub.options.applicationServerKey, nk = pushB64(PUSH_PUBLIC), old = ok ? new Uint8Array(ok) : null; if (old && (old.length !== nk.length || old.some((v, i) => v !== nk[i]))) { await sub.unsubscribe(); sub = null; } } catch (e) { console.warn(e); } }
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushB64(PUSH_PUBLIC) });
     const j = sub.toJSON(), k = j.keys || {};
     const r = await sb.rpc('push_register', { p_endpoint: j.endpoint, p_p256dh: k.p256dh, p_auth: k.auth, p_ua: (navigator.userAgent || '').slice(0, 280) });

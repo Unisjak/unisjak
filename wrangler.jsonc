@@ -21,7 +21,7 @@
   "vars": {
     "SUPABASE_URL": "https://klxmtnjxmpnppdqdoxdd.supabase.co",
     "SUPABASE_ANON_KEY": "sb_publishable_mlaHFHNNWOVstDlQTx3PMg_di6XJesf",
-    "VAPID_PUBLIC_KEY": "BFe7JZAp-uHs8zXxy5itMVYDmJEnWc-OKpPNWvbOnwjEGVbfht6zXfDs2SVOHRx8L1srQA5qQf0MfqMrCqpmu6g",
+    "VAPID_PUBLIC_KEY": "BC3QN4GdTVUtOjIYG4UVQ6YP2OmWc8MybpF3XzagBrtBdPKzzBC3Uhs_jxmzSAbc6bbai1QDuaGpG_DNtjKDGZ4",
     "RESEND_FROM_EMAIL": "UniSjak <noreply@unisjak.dk>",
     "OPENAI_TRANSCRIBE_MODEL": "whisper-1",
     "CRON_ENABLED": "0"
