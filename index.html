@@ -16827,7 +16827,7 @@ function mapTeardown() {
     PR.on = false; MK.tool = null; MK.layer = null; MK.tmp = null;
     if (MP.map) { try { MP.map.remove(); } catch (e) { /* ignore */ } }
     { const pp = $('map-prog'); if (pp) pp.remove(); }
-    MP.map = null; MP.layer = null; MP.ctrlLayer = null; MP.meLayer = null; MP.vec = null; MP.tl = null;
+    MP.map = null; MP.layer = null; MP.ctrlLayer = null; MP.meLayer = null; MP.vec = null; MP.tl = null; MP.ler = null;
     if (MP.pickMap) { try { MP.pickMap.remove(); } catch (e) { /* ignore */ } MP.pickMap = null; }
     const pk = $('map-pick'); if (pk) pk.remove();
 }
@@ -16892,8 +16892,8 @@ function mapRender() {
     if (m && MP.mode !== 'new' && MP.view === 'list') { root.innerHTML = mapListHtml(mgr); return; }
     if (!m || MP.mode === 'new') {
         if (MP.focus) { MP.focus = null; toast('Der er ikke lagt en tegning op på ' + placeW() + ' endnu.', 'info'); }
-        if (!mgr) { root.innerHTML = `<div class="bg-card border border-card rounded-2xl p-5 space-y-1"><p class="font-black text-white">Der er ikke lagt noget kort op endnu</p><p class="text-xs text-gray-400">Kontoret kan lægge en tegning op på ${esc(mapProjLabel(pr))}.</p></div>`; return; }
-        root.innerHTML = mapUploadHtml(!!m); return;
+        if (!mgr) { root.innerHTML = `<div class="bg-card border border-card rounded-2xl p-5 space-y-1"><p class="font-black text-white">Der er ikke lagt noget kort op endnu</p><p class="text-xs text-gray-400">Kontoret kan lægge en tegning op på ${esc(mapProjLabel(pr))}.</p></div>` + lerKortCard(); lerKortLoad(); return; }
+        root.innerHTML = mapUploadHtml(!!m) + (m ? '' : lerKortCard()); lerKortLoad(); return;
     }
     const fit = mapFitOf(m), setup = MP.mode === 'setup' && mgr;
     const pick = x => `<button type="button" onclick="mapMenu(false);mapPick('${esc(x.id)}')" class="w-full text-left px-4 py-3.5 flex items-center gap-3 ${x.id === m.id ? 'bg-orange-500/15' : 'active:bg-gray-800'}"><i class="fa-solid ${x.id === m.id ? 'fa-circle-check text-orange-400' : 'fa-map text-gray-500'} w-5 text-center"></i><span class="min-w-0 flex-1"><span class="block text-sm font-black text-white truncate">${esc(x.name)}</span>${[x.fag, x.version].filter(Boolean).length ? `<span class="block text-[11px] text-gray-400 truncate">${esc([x.fag, x.version].filter(Boolean).join(' · '))}</span>` : ''}</span></button>`;
@@ -16905,7 +16905,7 @@ function mapRender() {
     root.innerHTML = `<div class="space-y-3"><div class="flex items-center gap-2">${MP.list.length > 1 ? '' : `<button type="button" onclick="mapView('list')" class="shrink-0 bg-gray-800 border border-gray-700 text-gray-200 px-3 py-2.5 rounded-xl text-xs font-black"><i class="fa-solid fa-folder-open mr-1"></i>Tegninger</button>`}${sel}${mgrBtns}</div>` +
         `<div id="map-wrap" class="relative" style="isolation:isolate"><div id="map-canvas" class="w-full rounded-2xl border border-gray-800 overflow-hidden bg-gray-900 z-0" style="height:${hCanvas};min-height:320px"></div><div id="map-me-txt" class="absolute left-2 bottom-2 right-2 z-[500] pointer-events-none"></div>${mapPcMode() && !MP.sa && document.documentElement.requestFullscreen ? `<button type="button" id="map-full" onclick="mapFull()" aria-label="Fuld skærm" title="Fuld skærm (Esc lukker)" style="position:absolute;top:84px;left:10px;z-index:1000;width:34px;height:34px;border-radius:4px;background:#fff;border:2px solid rgba(0,0,0,.25);color:#12233F;font-size:15px"><i class="fa-solid fa-expand"></i></button>` : ''}</div>` +
         (setup ? `<div id="map-sheet" class="space-y-3"></div>` :
-            (MP.sa ? '' : `<div class="grid grid-cols-2 gap-2"><button type="button" onclick="mapCenterMe()" class="bg-gray-800 border border-gray-700 text-gray-200 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-location-crosshairs mr-1.5"></i>Min position</button><button type="button" onclick="triggerCamera('ks')" class="brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-camera mr-1.5"></i>Ny KS her</button></div>`) +
+            (MP.sa ? '' : `<div class="grid grid-cols-2 gap-2"><button type="button" onclick="mapCenterMe()" class="bg-gray-800 border border-gray-700 text-gray-200 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-location-crosshairs mr-1.5"></i>Min position</button><button type="button" onclick="triggerCamera('ks')" class="brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-camera mr-1.5"></i>Ny KS her</button></div>` + lerKortBtn()) +
             (MP.sa ? '' : mapReadyHtml()) +             `<div class="flex items-center justify-between gap-2 text-[11px] text-gray-400"><span id="map-pin-txt"></span>${mgr ? `<button type="button" onclick="mapExportCsv()" class="shrink-0 text-sky-300 font-black underline">Eksportér koordinater</button>` : ''}</div>` +
             (fit ? '' : `<div class="bg-amber-950/40 border border-amber-700/50 text-amber-200 rounded-xl p-3 text-xs font-bold">${mgr ? 'Kortet er ikke justeret endnu. Tryk på Opsæt for at placere tegningen på kortet.' : 'Kortet er ikke justeret endnu, så KS-punkter og din position kan ikke vises. Bed kontoret opsætte det.'}</div>`)) + `</div>`;
     mapDraw(m, fit, setup);
@@ -18147,6 +18147,7 @@ async function mapDraw(m, fit, setup) {
     if (!setup && !MP.sa) { mapMarksLoad(m).then(() => { if (MP.map === map) { mapMarksInit(m, map, el, !!(T && T.feat)); } }).catch(() => {}); }
     if (!setup) mapPrintBtn(el);
     if (!setup) mapMaalInit(m, map, el).catch(e => console.error('maal', e));
+    if (!setup) mapLerInit(m, map, el).catch(e => console.error('ler', e));
     if (!setup && !MP.sa) setTimeout(() => { mapOfflinePrefetch(m).catch(() => {}); }, 2500);
     setTimeout(() => { try { map.invalidateSize(); } catch (e) { /* ignore */ } }, 200);
 }
@@ -18686,6 +18687,7 @@ function utPaint() {
         g.globalAlpha = 1;
     }
     utmPaint(g, X, Y, s, w0, w1);
+    try { lerUtPaint(g, X, Y, s, w0, w1); } catch (e) { console.error('ler', e); }
     const selSet = new Set(UT.sel);
     const trace = pts => { g.beginPath(); pts.forEach((a, i) => i ? g.lineTo(X(a[0]), Y(a[1])) : g.moveTo(X(a[0]), Y(a[1]))); };
     const col = e => (utLayer(e.ly) || { c: '#111' }).c;
@@ -18884,7 +18886,495 @@ async function mapMaalInit(m, map, el) {
     b.onclick = () => { const on = !map.hasLayer(grp); if (on) grp.addTo(map); else map.removeLayer(grp); try { localStorage.setItem('unisjak_map_maal', on ? '1' : '0'); } catch (e) { /* ignorer */ } paint(); };
     paint(); par.appendChild(b); if (L.DomEvent) L.DomEvent.disableClickPropagation(b);
 }
-const utmMapHidden = ly => ly === 'Brønddæksler (grundkort)' || ly === 'Andet';      // grundkortets dæksler fylder for meget på Kort
+const utmMapHidden = ly => ly === 'Brønddæksler (grundkort)' || ly === 'Andet';
+
+/* ============================== LER: LEDNINGSOPLYSNINGER ==============================
+   Ledningspakken fra Ledningsejerregistret (zip med consolidated.gml – eller en løs GML) lægges på sagen af en leder.
+   Ledningerne vises på Kort (oven på tegningen), i en selvstændig LER-visning (også uden tegning) og i UniTegn.
+   Koordinater gemmes i ETRS89 / UTM32 (EPSG:25832). Kortet er en hjælp: der graves altid efter de originale oplysninger. */
+const LER = { pid: null, list: [], data: {}, loaded: false, busy: '', ch: null, chPid: null, hide: new Set(), v: null, utc: null };
+try { (JSON.parse(localStorage.getItem('unisjak_ler_hide') || '[]') || []).forEach(k => LER.hide.add(k)); } catch (e) { /* ignorer */ }
+const LER_K = {
+    el: ['El', '#D7301F'], gas: ['Gas', '#E6A100'], vand: ['Vand', '#0070FF'], afl: ['Afløb', '#8C510A'], term: ['Fjernvarme / køl', '#C04FE0'],
+    tele: ['Tele / fiber', '#3F9E1A'], olie: ['Olie', '#646464'], foer: ['Føringsrør', '#E8875A'], trace: ['Ledningstracé', '#009900'],
+    anden: ['Anden ledning', '#00A892'], ukendt: ['Ukendt forsyning', '#FF5500'], omr: ['Graveområde', '#922292']
+};
+const lerNorm = s => String(s || '').toLowerCase().replace(/æ/g, 'ae').replace(/ø/g, 'oe').replace(/å/g, 'aa').replace(/é/g, 'e');
+function lerKind(type) {
+    const t = lerNorm(type);
+    if (!t || /lineardimension|textannotation|informationsressource|featurecollection|boundedby|envelope/.test(t)) return null;
+    if (/graveforesp|interesseomr|graveomr|ledningspakke/.test(t)) return 'omr';
+    if (/ukendtforsyning/.test(t)) return 'ukendt';
+    if (/^el(ledning|komponent|kabel|forsyning)?$|^el(ledning|komponent)|elektr/.test(t)) return 'el';
+    if (/gas/.test(t)) return 'gas';
+    if (/afloeb|kloak|spildevand|regnvand|draen/.test(t)) return 'afl';
+    if (/termisk|fjernvarme|fjernkoel/.test(t)) return 'term';
+    if (/tele|kommunikation|fiber/.test(t)) return 'tele';
+    if (/olie/.test(t)) return 'olie';
+    if (/foeringsroer/.test(t)) return 'foer';
+    if (/trace/.test(t)) return 'trace';
+    if (/vand/.test(t)) return 'vand';
+    return 'anden';
+}
+
+/* ---- zip uden bibliotek: indholdsfortegnelse + udpakning med browserens egen inflate ---- */
+function lerUnzip(buf) {
+    const u8 = new Uint8Array(buf), dv = new DataView(buf); let e = -1;
+    for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65558); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+    if (e < 0) throw new Error('Ikke en zip-fil');
+    const n = dv.getUint16(e + 10, true), out = [], td = new TextDecoder('utf-8'); let p = dv.getUint32(e + 16, true);
+    for (let k = 0; k < n && p + 46 <= u8.length; k++) {
+        if (dv.getUint32(p, true) !== 0x02014b50) break;
+        const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+        out.push({ name: td.decode(u8.subarray(p + 46, p + 46 + nl)), method, csize, off }); p += 46 + nl + xl + cl;
+    }
+    return out;
+}
+async function lerZipRead(buf, en) {
+    const dv = new DataView(buf), o = en.off, start = o + 30 + dv.getUint16(o + 26, true) + dv.getUint16(o + 28, true);
+    const raw = new Uint8Array(buf, start, en.csize);
+    if (en.method === 0) return raw.slice();
+    if (en.method !== 8) throw new Error('Ukendt komprimering i zip');
+    return new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+}
+
+/* ---- GML-læsning: tåler forskellige navnerum og opbygninger (featureMember, member, ...Member) ---- */
+const LER_GEO = new Set(['Point', 'LineString', 'Curve', 'LinearRing', 'Ring', 'Polygon', 'Surface', 'PolygonPatch', 'MultiPoint', 'MultiCurve', 'MultiLineString', 'MultiSurface', 'MultiPolygon', 'CompositeCurve', 'OrientableCurve', 'LineStringSegment', 'Arc', 'segments', 'patches', 'exterior', 'interior', 'curveMember', 'pointMember', 'surfaceMember', 'posList', 'pos', 'coordinates', 'Envelope', 'boundedBy']);
+const LER_SKIP = /^(id|identifier|lokalid|navnerum|versionid|gml_id|objectid|uuid|guid|geometri|geometry|lowercorner|uppercorner)$/i;
+function lerSrsOf(el) {
+    for (let x = el; x && x.getAttribute; x = x.parentNode) { const s = x.getAttribute('srsName'); if (s) return s; }
+    return '';
+}
+function lerDimOf(el, nums) {
+    for (let x = el; x && x.getAttribute; x = x.parentNode) { const d = parseInt(x.getAttribute('srsDimension'), 10); if (d === 2 || d === 3) return d; if (LER_GEO.has(x.localName) === false && x !== el) break; }
+    const n = nums.length;
+    if (n === 3) return 3; if (n === 2) return 2;
+    if (n % 3 === 0 && n % 2 !== 0) return 3; if (n % 2 === 0 && n % 3 !== 0) return 2;
+    return Math.abs(nums[2]) < 2000 ? 3 : 2;      // 3. tal er en kote (fx -99), ikke en koordinat
+}
+function lerToUtm32(srs, dimNums, dim) {      // -> { p: [E,N,...], z: [z,...] | null } i EPSG:25832
+    const s = String(srs || ''), wgs = /4326|4258|crs84|wgs/i.test(s), z33 = /25833/.test(s);
+    const p = [], z = []; let anyZ = false;
+    for (let i = 0; i + 1 < dimNums.length; i += dim) {
+        let a = dimNums[i], b = dimNums[i + 1];
+        if (wgs) { const lat = Math.abs(a) <= 90 && !/crs84/i.test(s) ? a : b, lng = lat === a ? b : a, q = GEO.toUtm(lat, lng, 32); a = q.e; b = q.n; }
+        else {
+            if (a > 3e6 && b < 2e6) { const t = a; a = b; b = t; }      // nord før øst
+            if (z33) { const ll = GEO.fromUtm(a, b, 33), q = GEO.toUtm(ll.lat, ll.lng, 32); a = q.e; b = q.n; }
+        }
+        p.push(Math.round(a * 100) / 100, Math.round(b * 100) / 100);
+        const zz = dim === 3 ? dimNums[i + 2] : null; const ok = zz != null && isFinite(zz) && zz > -90; z.push(ok ? Math.round(zz * 100) / 100 : null); if (ok) anyZ = true;
+    }
+    return { p, z: anyZ ? z : null };
+}
+function lerParts(f) {      // geometri i et objekt: linjer, punkter og flader
+    const parts = [], pend = new Map();
+    const all = f.getElementsByTagName('*');
+    for (const el of all) {
+        const ln = el.localName;
+        if (ln !== 'posList' && ln !== 'coordinates' && ln !== 'pos') continue;
+        let anc = el.parentNode, y = 'l', inEnv = false;
+        for (let x = anc; x && x !== f; x = x.parentNode) { const n = x.localName; if (n === 'Envelope' || n === 'boundedBy') inEnv = true; if (n === 'Point' || n === 'MultiPoint' || n === 'pointMember') y = y === 'a' ? 'a' : 'p'; if (n === 'Polygon' || n === 'Surface' || n === 'LinearRing' || n === 'exterior' || n === 'PolygonPatch' || n === 'MultiSurface') y = 'a'; }
+        if (inEnv) continue;
+        let txt = el.textContent.trim(); if (!txt) continue;
+        if (ln === 'coordinates') txt = txt.replace(/,/g, ' ');
+        const nums = txt.split(/\s+/).map(Number).filter(v => isFinite(v)); if (nums.length < 2) continue;
+        if (ln === 'pos' && y !== 'p') { const key = el.parentNode; if (!pend.has(key)) pend.set(key, { el, nums: [], y }); pend.get(key).nums.push(...nums); continue; }
+        if (y === 'a' && el.parentNode && el.parentNode.parentNode && el.parentNode.parentNode.localName === 'interior') continue;      // huller i flader springes over
+        const dim = lerDimOf(el, nums), c = lerToUtm32(lerSrsOf(el), nums, dim); if (c.p.length >= 2) parts.push({ y, p: c.p, z: c.z });
+    }
+    for (const v of pend.values()) { const dim = lerDimOf(v.el, v.nums.slice(0, 3)), c = lerToUtm32(lerSrsOf(v.el), v.nums, dim); if (c.p.length >= 2) parts.push({ y: v.y, p: c.p, z: c.z }); }
+    return parts;
+}
+function lerAttrs(f) {
+    const a = {};
+    const walk = el => {
+        for (const c of el.children) {
+            if (LER_GEO.has(c.localName)) continue;
+            if (c.children.length) { walk(c); continue; }
+            const k = c.localName; let v = (c.textContent || '').trim(); if (!v || LER_SKIP.test(k)) continue;
+            if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(v) || /^https?:\/\//i.test(v)) continue;
+            const uom = c.getAttribute('uom'); if (uom && !/^(urn|http)/i.test(uom)) v += ' ' + uom;
+            if (v.length > 400) v = v.slice(0, 400) + '…';
+            if (a[k] == null) a[k] = v; else if (!String(a[k]).split(', ').includes(v)) a[k] += ', ' + v;
+        }
+    };
+    walk(f); return a;
+}
+const LER_DATE = /(\d{4}-\d{2}-\d{2})/;
+function lerParseGml(text) {
+    const doc = new DOMParser().parseFromString(text, 'application/xml');
+    if (doc.getElementsByTagName('parsererror').length) throw new Error('GML-filen kunne ikke læses');
+    const root = doc.documentElement, isMem = el => /(^member$|^members$|Member$|Members$)/.test(el.localName);
+    let feats = [];
+    for (const el of root.getElementsByTagName('*')) { const pa = el.parentNode; if (pa && pa.nodeType === 1 && isMem(pa) && !isMem(el) && !LER_GEO.has(pa.localName) && !LER_GEO.has(el.localName)) feats.push(el); }
+    if (!feats.length) feats = [...root.children].filter(c => c.localName !== 'boundedBy');
+    const D = { v: 1, crs: 'EPSG:25832', F: [], omr: [], meta: {}, ejere: [], kontakter: [] }, ej = {};
+    for (const f of feats) {
+        const t = f.localName; let k = lerKind(t); const a = lerAttrs(f);
+        if (k === 'anden' && a.forsyningsart) k = lerKind(a.forsyningsart) || k;
+        const parts = k ? lerParts(f) : [];
+        if (!parts.length) {
+            if (/ejer|kontakt/i.test(t) && Object.keys(a).length) D.kontakter.push(a);
+            if (k === 'omr') lerMeta(D.meta, a);
+            continue;
+        }
+        if (k === 'omr') { lerMeta(D.meta, a); parts.forEach(g => { if (g.p.length >= 6) D.omr.push(g.p); }); continue; }
+        D.F.push({ k, t, a, g: parts });
+        const ow = Object.keys(a).find(x => /^ledningsejer/i.test(x)); if (ow) ej[a[ow]] = (ej[a[ow]] || 0) + 1;
+    }
+    if (!D.meta.fra || !D.meta.til) {      // graveperioden kan stå uden for selve områdeobjektet
+        for (const el of root.getElementsByTagName('*')) {
+            if (el.children.length) continue; const n = lerNorm(el.localName), m = (el.textContent || '').match(LER_DATE); if (!m) continue;
+            if (!D.meta.fra && /graveperiode.*(fra|start|begin)|beginposition|periodestart|gravestart/.test(n)) D.meta.fra = m[1];
+            if (!D.meta.til && /graveperiode.*(til|slut|end)|endposition|periodeslut|graveslut/.test(n)) D.meta.til = m[1];
+        }
+    }
+    D.ejere = Object.keys(ej).map(n => ({ navn: n, n: ej[n] })).sort((x, y) => y.n - x.n);
+    return D;
+}
+function lerMeta(M, a) {
+    for (const k of Object.keys(a)) {
+        const n = lerNorm(k), v = String(a[k]), d = v.match(LER_DATE);
+        if (!M.nr && /(forespoergsel|foresp|bestilling|ledningspakke)?n(r|ummer)$|^nr$/.test(n) && /\d/.test(v)) M.nr = v.split(',')[0].trim().slice(0, 60);
+        if (d && !M.fra && /(fra|start|begin)/.test(n)) M.fra = d[1];
+        if (d && !M.til && /(til|slut|end)/.test(n)) M.til = d[1];
+    }
+}
+function lerMerge(list) {
+    const D = { v: 1, crs: 'EPSG:25832', F: [], omr: [], meta: {}, ejere: [], kontakter: [] }, ej = {};
+    for (const x of list) {
+        D.F.push(...x.F); D.omr.push(...x.omr); D.kontakter.push(...x.kontakter);
+        for (const k of ['nr', 'fra', 'til']) if (!D.meta[k] && x.meta[k]) D.meta[k] = x.meta[k];
+        x.ejere.forEach(e => { ej[e.navn] = (ej[e.navn] || 0) + e.n; });
+    }
+    D.ejere = Object.keys(ej).map(n => ({ navn: n, n: ej[n] })).sort((x, y) => y.n - x.n);
+    return D;
+}
+
+/* ---- hentning, live-opdatering og upload ---- */
+async function lerLoad(force) {
+    const pid = mapProjectId();
+    if (!pid || MP.sa) { LER.pid = pid; LER.list = []; LER.loaded = true; return; }
+    if (!force && LER.pid === pid && LER.loaded) return;
+    if (LER.pid !== pid) { LER.list = []; LER.utc = null; LER.loaded = false; }
+    LER.pid = pid;
+    let r; try { r = await sb.from('ler_pakker').select('*').eq('project_id', pid).order('created_at'); } catch (e) { r = { error: e }; }
+    if (r.error) { const c = await offGet('kv', 'lerl:' + pid); if (c) r = { data: c, error: null }; }
+    else offSet('kv', r.data || [], 'lerl:' + pid);
+    if (LER.pid !== pid) return;
+    if (r.error) { if (!/ler_pakker|schema cache|relation/i.test(r.error.message || '')) console.error(r.error); LER.list = []; LER.loaded = true; return; }
+    const list = r.data || [];
+    for (const x of list) {
+        if (LER.data[x.id]) continue;
+        try { const dl = await sb.storage.from('unitegn').download(x.path); if (dl.error) throw dl.error; LER.data[x.id] = JSON.parse(await utGunzip(dl.data)); offSet('kv', LER.data[x.id], 'ler:' + x.id); }
+        catch (e) { const c = await offGet('kv', 'ler:' + x.id); if (c) LER.data[x.id] = c; else console.error(e); }
+    }
+    if (LER.pid !== pid) return;
+    LER.list = list; LER.loaded = true; LER.utc = null; lerLive(pid);
+}
+function lerLive(pid) {
+    if (LER.ch && LER.chPid === pid) return; lerLiveStop();
+    try {
+        LER.chPid = pid;
+        LER.ch = sb.channel('ler-' + pid).on('postgres_changes', { event: '*', schema: 'public', table: 'ler_pakker', filter: 'project_id=eq.' + pid }, () => { if (!LER.busy) lerLoad(true).then(lerChanged).catch(() => {}); }).subscribe(() => {});
+    } catch (e) { /* ingen live – hentes igen næste gang */ }
+}
+function lerLiveStop() { if (LER.ch) { try { sb.removeChannel(LER.ch); } catch (e) { /* ignorer */ } LER.ch = null; LER.chPid = null; } }
+function lerFeats() { const out = []; for (const x of LER.list) { const D = LER.data[x.id]; if (!D) continue; for (const f of D.F) if (!LER.hide.has(f.k)) out.push({ f, x }); } return out; }
+function lerOmr() { const out = []; for (const x of LER.list) { const D = LER.data[x.id]; if (D) D.omr.forEach(p => out.push(p)); } return out; }
+const lerToday = () => new Date().toISOString().slice(0, 10);
+const lerDk = d => d ? d.slice(8, 10) + '-' + d.slice(5, 7) + '-' + d.slice(0, 4) : '';
+function lerChanged() {
+    lerCountSync();
+    if (LER.v) { if (LER.v.pid !== mapProjectId()) lerClose(); else lerVDraw(); }
+    try { const m = mapCur(); if (MP.map && m && !MP.sa) mapLerInit(m, MP.map, $('map-canvas')).catch(() => {}); } catch (e) { /* ignorer */ }
+    try { if (typeof UT !== 'undefined' && UT.doc) { if (UT.panel === 'maal') utPanelRefresh(); utRedraw(); } } catch (e) { /* ignorer */ }
+}
+function lerCountSync() { const n = LER.pid === mapProjectId() ? LER.list.length : 0; document.querySelectorAll('[data-ler-n]').forEach(e => { e.textContent = n ? '(' + n + ')' : ''; }); }
+
+async function lerImport(files) {
+    files = [...(files || [])]; if (!files.length) return;
+    const pid = mapProjectId(), cid = mapCompanyId();
+    if (!pid) return toast('Vælg en ' + placeW() + ' først.');
+    if (MP.sa || !isManager()) return toast('Kun ledere kan lægge LER op.');
+    if (LER.busy) return toast('Vent – den forrige pakke bliver stadig læst.');
+    if (typeof DecompressionStream === 'undefined') return toast('Din browser er for gammel til at læse pakken. Brug Chrome eller opdater telefonen.');
+    try { await lerLoad(); } catch (e) { /* fortsætter */ }
+    const known = new Set(LER.list.map(x => x.hash)); let ok = 0, same = 0, n = 0; const bad = [];
+    try {
+        for (const file of files) {
+            LER.busy = 'Læser ' + file.name + '…'; lerSheetRefresh();
+            try {
+                const buf = await file.arrayBuffer(), hash = await utmHash(buf);
+                if (known.has(hash)) { same++; continue; }
+                const h = new Uint8Array(buf, 0, Math.min(4, buf.byteLength)), isZip = h[0] === 0x50 && h[1] === 0x4b;
+                const texts = []; let filer = [];
+                if (isZip) {
+                    const ents = lerUnzip(buf).filter(e => !/\/$/.test(e.name) && !/(^|\/)(__MACOSX|\.)/.test(e.name));
+                    filer = ents.filter(e => !/\.(gml|xsd|sld|qml|qgs|qlr|lyr|lyrx|json|xml|txt|css|js|html?)$/i.test(e.name)).map(e => e.name);
+                    let g = ents.filter(e => /(^|\/)consolidated\.gml$/i.test(e.name)); if (!g.length) g = ents.filter(e => /\.gml$/i.test(e.name));
+                    if (!g.length) throw new Error('ingen GML i pakken');
+                    for (const e of g) texts.push(new TextDecoder('utf-8').decode(await lerZipRead(buf, e)));
+                } else texts.push(new TextDecoder('utf-8').decode(buf));
+                LER.busy = 'Finder ledninger i ' + file.name + '…'; lerSheetRefresh(); await new Promise(r => setTimeout(r, 40));
+                const D = lerMerge(texts.map(lerParseGml)); D.filer = filer;
+                if (!D.F.length && !D.omr.length) throw new Error('ingen ledninger');
+                const id = crypto.randomUUID ? crypto.randomUUID() : null, base = cid + '/' + pid + '/ler-' + (id || Date.now().toString(36));
+                const up = await sb.storage.from('unitegn').upload(base + '.json.gz', await utGz(JSON.stringify(D)), { contentType: 'application/gzip' }); if (up.error) throw up.error;
+                let zip_path = null;
+                if (isZip && filer.length && buf.byteLength < 30e6) { const u2 = await sb.storage.from('unitegn').upload(base + '.zip', new Blob([buf], { type: 'application/octet-stream' }), { contentType: 'application/octet-stream' }); if (!u2.error) zip_path = base + '.zip'; }
+                const row = { ...(id ? { id } : {}), company_id: cid, project_id: pid, name: ((D.meta.nr ? 'LER ' + D.meta.nr : file.name.replace(/\.(zip|gml|xml)$/i, '')) || 'LER').slice(0, 120), hash, n: D.F.length, nr: D.meta.nr || null, fra: D.meta.fra || null, til: D.meta.til || null, path: base + '.json.gz', zip_path };
+                const r = await sb.from('ler_pakker').insert(row).select('*').single();
+                if (r.error) { await sb.storage.from('unitegn').remove([base + '.json.gz'].concat(zip_path ? [zip_path] : [])); if (/duplicate|23505/.test(String(r.error.code || r.error.message))) { same++; continue; } throw r.error; }
+                LER.data[r.data.id] = D; offSet('kv', D, 'ler:' + r.data.id); if (!LER.list.some(x => x.id === r.data.id)) LER.list.push(r.data); known.add(hash); ok++; n += D.F.length;
+            } catch (e) { console.error(e); bad.push(file.name); }
+        }
+    } finally { LER.busy = ''; }
+    offSet('kv', LER.list, 'lerl:' + pid); LER.utc = null;
+    toast([ok ? 'LER lagt op (' + n.toLocaleString('da-DK') + ' ledninger og komponenter)' : '', same ? same + ' var allerede lagt op' : '', bad.length ? bad.length + ' kunne ikke læses – er det en ledningspakke fra LER?' : ''].filter(Boolean).join(' · ') || 'Intet nyt.', bad.length && !ok ? 'error' : undefined);
+    lerChanged(); if (LER.v && ok) { LER.v.fitted = false; lerVDraw(); lerSheet(false); }
+}
+async function lerDelete(id) {
+    const x = LER.list.find(z => z.id === id); if (!x || !isManager()) return;
+    if (!confirm('Slet «' + x.name + '» fra ' + placeW() + 'en? Ledningerne forsvinder fra kortet for alle.')) return;
+    const r = await sb.from('ler_pakker').delete().eq('id', id); if (r.error) { console.error(r.error); return toast('Kunne ikke slette.'); }
+    sb.storage.from('unitegn').remove([x.path].concat(x.zip_path ? [x.zip_path] : [])).catch(() => {});
+    LER.list = LER.list.filter(z => z.id !== id); delete LER.data[id]; LER.utc = null; offSet('kv', LER.list, 'lerl:' + LER.pid); lerChanged(); lerSheetRefresh();
+}
+async function lerFile(id, name) {      // bilag fra pakken (fx ledningsejerens PDF) åbnes i UniSjaks egen fremviser
+    const x = LER.list.find(z => z.id === id); if (!x || !x.zip_path) return toast('Den originale pakke er ikke gemt.');
+    toast('Henter ' + name.split('/').pop() + '…', 'info');
+    try {
+        const dl = await sb.storage.from('unitegn').download(x.zip_path); if (dl.error) throw dl.error;
+        const buf = await dl.data.arrayBuffer(), en = lerUnzip(buf).find(e => e.name === name); if (!en) throw new Error('mangler');
+        const bytes = await lerZipRead(buf, en), base = name.split('/').pop();
+        if (/\.pdf$/i.test(base)) await pdfView(bytes, base); else saveBytesRaw(bytes, 'application/octet-stream', base);
+    } catch (e) { console.error(e); toast('Filen kunne ikke åbnes.'); }
+}
+
+/* ---- oplysninger om en ledning ---- */
+const LER_A = { type: 'Type', ledningsejer: 'Ledningsejer', ledningsejerNavn: 'Ledningsejer', ledningsejerCvr: 'Ledningsejer CVR', driftsstatus: 'Driftsstatus', fareklasse: 'Fareklasse', vejledendeDybde: 'Vejledende dybde', dybde: 'Dybde', udvendigDiameter: 'Diameter (udvendig)', udvendigBredde: 'Bredde', udvendigHoejde: 'Højde', materiale: 'Materiale', nominelSpaending: 'Spænding', etableringstidspunkt: 'Etableret', noejagtighedsklasse: 'Nøjagtighed', antalKabler: 'Antal kabler', forsyningsart: 'Forsyningsart', indberetningsNr: 'Indberetning nr.', bemaerkning: 'Bemærkning', bemaerkninger: 'Bemærkning' };
+const LER_TOP = ['type', 'ledningsejer', 'ledningsejerNavn', 'driftsstatus', 'fareklasse', 'vejledendeDybde', 'dybde', 'udvendigDiameter', 'materiale', 'nominelSpaending', 'etableringstidspunkt', 'bemaerkning'];
+const lerLbl = k => LER_A[k] || k.replace(/([a-zæøå0-9])([A-ZÆØÅ])/g, '$1 $2').toLowerCase().replace(/oe/g, 'ø').replace(/ae/g, 'æ').replace(/aa/g, 'å').replace(/^./, c => c.toUpperCase());
+const lerVal = v => { const s = String(v); const m = s.match(/^(\d{4})-(\d{2})-(\d{2})(T[\d:.]+Z?)?$/); return m ? m[3] + '-' + m[2] + '-' + m[1] : s; };
+function lerInfoHtml(f, x) {
+    const K = LER_K[f.k] || LER_K.anden, a = f.a || {}, keys = Object.keys(a);
+    const top = LER_TOP.filter(k => a[k] != null), rest = keys.filter(k => !top.includes(k));
+    const row = k => `<div style="display:flex;gap:8px;padding:3px 0;border-top:1px solid #eee"><span style="flex:0 0 42%;color:#556">${esc(lerLbl(k))}</span><b style="flex:1;word-break:break-word">${esc(lerVal(a[k]))}</b></div>`;
+    const fare = a.fareklasse && /h(ø|oe)j|kritisk|farlig/i.test(a.fareklasse) ? `<div style="margin:6px 0;padding:6px 8px;border-radius:8px;background:#FEE2E2;color:#991B1B;font-weight:900"><i class="fa-solid fa-triangle-exclamation"></i> Fareklasse: ${esc(a.fareklasse)}</div>` : '';
+    const zs = []; f.g.forEach(g => (g.z || []).forEach(z => { if (z != null) zs.push(z); }));
+    const kote = zs.length ? `<div style="display:flex;gap:8px;padding:3px 0;border-top:1px solid #eee"><span style="flex:0 0 42%;color:#556">Kote</span><b>${zs.length > 1 && Math.min(...zs) !== Math.max(...zs) ? utFmtLer(Math.min(...zs)) + ' – ' + utFmtLer(Math.max(...zs)) : utFmtLer(zs[0])}</b></div>` : '';
+    const t = f.t && lerNorm(f.t) !== lerNorm(K[0]) ? f.t.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/oe/g, 'ø').replace(/ae/g, 'æ') : '';
+    return `<div style="font:13px/1.4 system-ui;color:#12233F"><div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><span style="width:14px;height:14px;border-radius:50%;background:${K[1]};flex:none"></span><b style="font-size:15px">${esc(K[0])}</b>${t ? `<span style="color:#556">· ${esc(t)}</span>` : ''}</div>${fare}${top.map(row).join('')}${kote}` +
+        (rest.length ? `<details style="margin-top:4px"><summary style="cursor:pointer;font-weight:800;color:#0369A1;padding:4px 0">Flere oplysninger (${rest.length})</summary>${rest.map(row).join('')}</details>` : '') +
+        (x ? `<div style="margin-top:6px;color:#667;font-size:11px">Fra ${esc(x.name)}</div>` : '') + `</div>`;
+}
+const utFmtLer = v => (Math.round(v * 100) / 100).toLocaleString('da-DK', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/* ---- LER oven på tegningen i Kort (kræver at tegningen er justeret) ---- */
+const mapLerOn = () => { try { return localStorage.getItem('unisjak_map_ler') !== '0'; } catch (e) { return true; } };
+async function mapLerInit(m, map, el) {
+    if (MP.sa || !mapProjectId() || !el) return;
+    try { await lerLoad(); } catch (e) { return; }
+    if (MP.map !== map) return;
+    { const o = $('map-ler-btn'); if (o) o.remove(); }
+    if (MP.ler) { try { map.removeLayer(MP.ler); } catch (e) { /* ignorer */ } MP.ler = null; }
+    lerCountSync();
+    const fit = mapFitOf(m); if (!fit || !LER.list.length) return;
+    const rd = L.canvas({ padding: 0.3, tolerance: 7 }), grp = L.layerGroup(); let n = 0;
+    const toLL = (E, N) => { const ll = GEO.fromUtm(E, N, 32), q = fit.toPx(ll.lat, ll.lng); return [-q.py, q.px]; };
+    for (const p of lerOmr()) { const pts = []; for (let i = 0; i + 1 < p.length; i += 2) pts.push(toLL(p[i], p[i + 1])); if (!LER.hide.has('omr')) L.polygon(pts, { renderer: rd, color: LER_K.omr[1], weight: 2.5, dashArray: '9 6', fill: false, interactive: false }).addTo(grp); }
+    for (const { f, x } of lerFeats()) {
+        const col = (LER_K[f.k] || LER_K.anden)[1];
+        for (const g of f.g) {
+            const pts = []; for (let i = 0; i + 1 < g.p.length; i += 2) pts.push(toLL(g.p[i], g.p[i + 1])); if (!pts.length) continue;
+            const ly = g.y === 'p' || pts.length === 1 ? L.circleMarker(pts[0], { renderer: rd, radius: 4.5, weight: 1.5, color: '#fff', fillColor: col, fillOpacity: 1, bubblingMouseEvents: false })
+                : g.y === 'a' ? L.polygon(pts, { renderer: rd, color: col, weight: 2, fillOpacity: 0.12, bubblingMouseEvents: false })
+                    : L.polyline(pts, { renderer: rd, color: col, weight: 3.5, opacity: 0.92, bubblingMouseEvents: false });
+            ly.bindPopup(() => lerInfoHtml(f, x), { maxWidth: 320 }); ly.addTo(grp); n++;
+        }
+    }
+    if (!n) return;
+    MP.ler = grp; if (mapLerOn()) grp.addTo(map);
+    const par = el.parentNode; if (!par) return;
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'map-ler-btn'; b.setAttribute('aria-label', 'LER-ledninger');
+    const paint = () => { const on = map.hasLayer(grp); b.style.background = on ? '#B91C1C' : '#fff'; b.style.color = on ? '#fff' : '#12233F'; };
+    b.style.cssText = 'position:absolute;left:10px;bottom:62px;z-index:1000;height:44px;padding:0 14px;border-radius:22px;border:2px solid rgba(0,0,0,.25);display:flex;align-items:center;gap:6px;font:900 13px system-ui';
+    b.innerHTML = '<i class="fa-solid fa-bolt"></i><span>LER</span>';
+    b.onclick = () => { const on = !map.hasLayer(grp); if (on) grp.addTo(map); else map.removeLayer(grp); try { localStorage.setItem('unisjak_map_ler', on ? '1' : '0'); } catch (e) { /* ignorer */ } paint(); };
+    paint(); par.appendChild(b); if (L.DomEvent) L.DomEvent.disableClickPropagation(b);
+}
+
+/* ---- knapper på Kort-siden ---- */
+function lerKortBtn() {
+    if (MP.sa) return '';
+    const n = LER.pid === mapProjectId() ? LER.list.length : 0;
+    return `<button type="button" onclick="lerOpen()" class="w-full bg-gray-800 border border-gray-700 text-gray-200 py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-bolt mr-1.5 text-yellow-400"></i>LER-ledninger <span data-ler-n>${n ? '(' + n + ')' : ''}</span></button>`;
+}
+function lerKortCard() {
+    if (MP.sa) return '';
+    return `<div class="bg-card border border-card rounded-2xl p-5 space-y-3 mt-3"><div><p class="font-black text-white">LER-ledninger</p><p class="text-xs text-gray-400">Se ledningerne fra en LER-graveforespørgsel med din egen position – også uden tegning.</p></div>${lerKortBtn()}</div>`;
+}
+
+function lerKortLoad() { if (MP.sa) return; lerLoad().then(lerCountSync).catch(() => {}); }
+/* ---- selvstændig LER-visning (fuld skærm) ---- */
+function lerOpen() {
+    if (MP.sa) return;
+    const pid = mapProjectId(); if (!pid) return toast('Vælg en ' + placeW() + ' først.');
+    lerClose();
+    const pr = mapProj(), ov = document.createElement('div'); ov.id = 'ler-ov';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:3000;background:#0b1220;display:flex;flex-direction:column;color:#fff';
+    ov.innerHTML = `<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top))"><button type="button" onclick="lerClose()" aria-label="Luk" style="width:44px;height:44px;border-radius:12px;background:#1f2937;border:1px solid #374151;color:#fff;font-size:18px"><i class="fa-solid fa-xmark"></i></button><div style="flex:1;min-width:0"><p style="font:900 16px system-ui;margin:0">LER-ledninger</p><p style="font:600 12px system-ui;color:#9ca3af;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(pr ? mapProjLabel(pr) : '')}</p></div><button type="button" onclick="lerSheet(true)" style="height:44px;padding:0 14px;border-radius:12px;background:#1f2937;border:1px solid #374151;color:#fff;font:900 13px system-ui"><i class="fa-solid fa-folder-open mr-1"></i>Pakker <span data-ler-n></span></button></div>` +
+        `<div id="ler-warn" style="padding:0 12px 8px;display:flex;flex-direction:column;gap:6px"></div>` +
+        `<div style="flex:1;position:relative;min-height:0"><div id="ler-map" style="position:absolute;inset:0;background:#F4F2EC"></div><div id="ler-legend" style="position:absolute;top:8px;left:${isTouchDevice() ? 8 : 56}px;right:8px;z-index:1000;display:flex;gap:6px;overflow-x:auto;padding-bottom:2px"></div>` +
+        `<button type="button" id="ler-me" onclick="lerMe()" style="position:absolute;right:10px;bottom:10px;z-index:1000;height:52px;padding:0 16px;border-radius:26px;background:#fff;color:#12233F;border:2px solid rgba(0,0,0,.25);font:900 14px system-ui"><i class="fa-solid fa-location-crosshairs mr-1"></i>Min position</button>` +
+        `<div id="ler-card" style="display:none;position:absolute;left:8px;right:8px;bottom:70px;z-index:1001;background:#fff;border-radius:14px;box-shadow:0 2px 12px rgba(0,0,0,.35);padding:12px 14px;max-height:55%;overflow:auto"></div>` +
+        `<div id="ler-empty" style="display:none;position:absolute;inset:0;z-index:1002;align-items:center;justify-content:center;padding:24px"></div>` +
+        `<div id="ler-sheet" style="display:none;position:absolute;inset:0;z-index:1003;background:#0b1220;overflow:auto;padding:12px"></div></div>`;
+    document.body.appendChild(ov);
+    const key = ev => { if (ev.key === 'Escape') { if ($('ler-sheet') && $('ler-sheet').style.display !== 'none') lerSheet(false); else lerClose(); } };
+    document.addEventListener('keydown', key);
+    LER.v = { pid, ov, key, map: null, grp: null, me: null, watch: null, fitted: false, O: null };
+    lerCountSync(); lerWarn(); $('ler-empty').style.display = 'flex'; $('ler-empty').innerHTML = '<p style="font:800 14px system-ui;color:#556"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Henter ledninger…</p>';
+    lerLoad().then(() => { if (LER.v && LER.v.pid === pid) { lerCountSync(); lerVDraw(); } }).catch(e => { console.error(e); });
+}
+function lerClose() {
+    const V = LER.v; if (!V) return; LER.v = null;
+    if (V.watch != null) { try { navigator.geolocation.clearWatch(V.watch); } catch (e) { /* ignorer */ } }
+    if (V.map) { try { V.map.remove(); } catch (e) { /* ignorer */ } }
+    document.removeEventListener('keydown', V.key); V.ov.remove();
+}
+function lerVDraw() {
+    const V = LER.v; if (!V || typeof L === 'undefined') return;
+    const empty = $('ler-empty');
+    if (!LER.list.length) {
+        if (V.map) { try { V.map.remove(); } catch (e) { /* ignorer */ } V.map = null; }
+        empty.style.display = 'flex';
+        empty.innerHTML = `<div style="max-width:340px;text-align:center;font:14px/1.45 system-ui;color:#12233F"><i class="fa-solid fa-bolt" style="font-size:34px;color:#D7301F"></i><p style="font-weight:900;font-size:17px;margin:10px 0 4px">Ingen LER-pakke på ${esc(placeW())}en endnu</p>` +
+            (isManager() ? `<p style="color:#556;margin-bottom:14px">Lav graveforespørgslen på ler.dk, hent ledningspakken (zip) og læg den op her.</p><label style="display:block;background:#FF5500;color:#fff;border-radius:14px;padding:14px;font-weight:900;cursor:pointer"><i class="fa-solid fa-file-import mr-1"></i>Læg LER-pakke op<input type="file" accept=".zip,.gml,.xml" multiple style="display:none" onchange="lerImport(this.files);this.value=''"></label>${LER.busy ? `<p style="margin-top:10px;color:#0369A1;font-weight:800"><i class="fa-solid fa-spinner fa-spin mr-1"></i>${esc(LER.busy)}</p>` : ''}`
+                : `<p style="color:#556">Kontoret lægger LER-pakken op, så ledningerne kan ses her.</p>`) + `</div>`;
+        $('ler-legend').innerHTML = ''; lerWarn(); return;
+    }
+    empty.style.display = 'none';
+    // origo midt i data, så tallene i kortet er små
+    if (!V.O) { let e0 = 1e300, e1 = -1e300, n0 = 1e300, n1 = -1e300; const acc = p => { for (let i = 0; i + 1 < p.length; i += 2) { if (p[i] < e0) e0 = p[i]; if (p[i] > e1) e1 = p[i]; if (p[i + 1] < n0) n0 = p[i + 1]; if (p[i + 1] > n1) n1 = p[i + 1]; } }; lerOmr().forEach(acc); for (const x of LER.list) { const D = LER.data[x.id]; if (D) D.F.forEach(f => f.g.forEach(g => acc(g.p))); } if (e0 > e1) return; V.O = { e: (e0 + e1) / 2, n: (n0 + n1) / 2 }; }
+    const O = V.O, ll = (E, N) => [N - O.n, E - O.e];
+    if (!V.map) {
+        V.map = L.map('ler-map', { crs: L.CRS.Simple, minZoom: -7, maxZoom: 5, zoomSnap: 0.25, attributionControl: false, zoomControl: !isTouchDevice() });
+        V.map.on('click', () => { const c = $('ler-card'); if (c) c.style.display = 'none'; });
+    }
+    if (V.grp) V.map.removeLayer(V.grp);
+    const rd = L.canvas({ padding: 0.3, tolerance: 8 }), grp = V.grp = L.layerGroup().addTo(V.map), bnd = L.latLngBounds([]), omrB = L.latLngBounds([]);
+    const show = (f, x) => { const c = $('ler-card'); c.innerHTML = `<button type="button" onclick="this.parentNode.style.display='none'" aria-label="Luk" style="float:right;width:32px;height:32px;border-radius:8px;background:#eef1f5;color:#12233F"><i class="fa-solid fa-xmark"></i></button>` + lerInfoHtml(f, x); c.style.display = 'block'; };
+    if (!LER.hide.has('omr')) for (const p of lerOmr()) { const pts = []; for (let i = 0; i + 1 < p.length; i += 2) { const q = ll(p[i], p[i + 1]); pts.push(q); omrB.extend(q); } L.polygon(pts, { renderer: rd, color: LER_K.omr[1], weight: 3, dashArray: '10 7', fillColor: LER_K.omr[1], fillOpacity: 0.04, interactive: false }).addTo(grp); }
+    for (const { f, x } of lerFeats()) {
+        const col = (LER_K[f.k] || LER_K.anden)[1];
+        for (const g of f.g) {
+            const pts = []; for (let i = 0; i + 1 < g.p.length; i += 2) { const q = ll(g.p[i], g.p[i + 1]); pts.push(q); bnd.extend(q); } if (!pts.length) continue;
+            const ly = g.y === 'p' || pts.length === 1 ? L.circleMarker(pts[0], { renderer: rd, radius: 5, weight: 1.5, color: '#fff', fillColor: col, fillOpacity: 1, bubblingMouseEvents: false })
+                : g.y === 'a' ? L.polygon(pts, { renderer: rd, color: col, weight: 2, fillOpacity: 0.15, bubblingMouseEvents: false })
+                    : L.polyline(pts, { renderer: rd, color: col, weight: 4, opacity: 0.95, bubblingMouseEvents: false });
+            ly.on('click', () => show(f, x)); ly.addTo(grp);
+        }
+    }
+    // KS-punkter på sagen (de har GPS) som små orange prikker
+    try { for (const p of mapPts().list) { const u = GEO.toUtm(p.lat, p.lng, 32); L.circleMarker(ll(u.e, u.n), { renderer: rd, radius: 6, weight: 2, color: '#fff', fillColor: p.color || '#FF5500', fillOpacity: 1, interactive: false }).bindTooltip(String(p.num || ''), { permanent: false }).addTo(grp); } } catch (e) { /* ignorer */ }
+    if (!V.fitted) { const b = omrB.isValid() ? omrB : bnd; if (b.isValid()) V.map.fitBounds(b.pad(0.08)); else V.map.setView([0, 0], 0); V.fitted = true; }
+    if (V.me) lerMeDraw();
+    lerLegend(); lerWarn();
+}
+function lerLegend() {
+    const el = $('ler-legend'); if (!el) return;
+    const c = {}; for (const x of LER.list) { const D = LER.data[x.id]; if (D) { D.F.forEach(f => { c[f.k] = (c[f.k] || 0) + 1; }); if (D.omr.length) c.omr = (c.omr || 0) + D.omr.length; } }
+    el.innerHTML = Object.keys(LER_K).filter(k => c[k]).map(k => { const off = LER.hide.has(k); return `<button type="button" onclick="lerToggleKind('${k}')" style="flex:none;display:flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:18px;background:${off ? '#e5e7eb' : '#fff'};border:2px solid ${off ? '#d1d5db' : LER_K[k][1]};color:${off ? '#9ca3af' : '#12233F'};font:800 12px system-ui;white-space:nowrap"><span style="width:12px;height:12px;border-radius:50%;background:${off ? '#cbd5e1' : LER_K[k][1]}"></span>${esc(LER_K[k][0])}</button>`; }).join('');
+    if (window.L && L.DomEvent) { L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); }
+}
+function lerToggleKind(k) {
+    if (LER.hide.has(k)) LER.hide.delete(k); else LER.hide.add(k);
+    try { localStorage.setItem('unisjak_ler_hide', JSON.stringify([...LER.hide])); } catch (e) { /* ignorer */ }
+    LER.utc = null; lerVDraw();
+    try { const m = mapCur(); if (MP.map && m) mapLerInit(m, MP.map, $('map-canvas')).catch(() => {}); } catch (e) { /* ignorer */ }
+}
+function lerInPoly(e, n, p) { let ins = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) { const xi = p[i], yi = p[i + 1], xj = p[j], yj = p[j + 1]; if ((yi > n) !== (yj > n) && e < (xj - xi) * (n - yi) / (yj - yi) + xi) ins = !ins; } return ins; }
+function lerWarn() {
+    const el = $('ler-warn'), V = LER.v; if (!el || !V) return;
+    const box = (bg, bd, col, ic, t) => `<div style="background:${bg};border:1px solid ${bd};color:${col};border-radius:10px;padding:7px 10px;font:800 12px/1.35 system-ui"><i class="fa-solid ${ic} mr-1"></i>${t}</div>`;
+    const out = [], today = lerToday();
+    LER.list.filter(x => x.til && x.til < today).forEach(x => out.push(box('#450a0a', '#b91c1c', '#fecaca', 'fa-calendar-xmark', 'Graveperioden for ' + esc(x.name) + ' udløb ' + lerDk(x.til) + '. Lav en ny forespørgsel, før der graves.')));
+    if (V.me && V.me.out) out.push(box('#450a0a', '#b91c1c', '#fecaca', 'fa-location-dot', 'Du står uden for graveområdet. Ledningerne her er ikke med i forespørgslen.'));
+    if (LER.list.length) out.push(box('#422006', '#a16207', '#fde68a', 'fa-triangle-exclamation', 'Kun en hjælp. Svar på mail fra ledningsejere er ikke med. Grav efter de originale oplysninger.'));
+    el.innerHTML = out.join('');
+    setTimeout(() => { try { if (V.map) V.map.invalidateSize(); } catch (e) { /* ignorer */ } }, 50);
+}
+function lerMe() {
+    const V = LER.v; if (!V) return;
+    if (!navigator.geolocation) return toast('Telefonen kan ikke give en position.');
+    if (V.watch != null) { if (V.me && V.map) V.map.setView(V.me.ll, Math.max(V.map.getZoom(), 2)); return; }
+    $('ler-me').innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Finder dig…'; V.first = true;
+    V.watch = navigator.geolocation.watchPosition(pos => {
+        if (LER.v !== V || !V.O) return;
+        const u = GEO.toUtm(pos.coords.latitude, pos.coords.longitude, 32), omr = lerOmr();
+        V.me = { e: u.e, n: u.n, acc: pos.coords.accuracy, ll: [u.n - V.O.n, u.e - V.O.e], out: omr.length ? !omr.some(p => lerInPoly(u.e, u.n, p)) : false };
+        lerMeDraw(); lerWarn(); $('ler-me').innerHTML = '<i class="fa-solid fa-location-crosshairs mr-1"></i>Min position';
+        if (V.first && V.map) { V.first = false; V.map.setView(V.me.ll, Math.max(V.map.getZoom(), 2)); }
+    }, () => { if (LER.v === V) { $('ler-me').innerHTML = '<i class="fa-solid fa-location-crosshairs mr-1"></i>Min position'; V.watch = null; toast('Kunne ikke finde din position. Tillad placering for UniSjak.'); } }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 });
+}
+function lerMeDraw() {
+    const V = LER.v; if (!V || !V.map || !V.me) return;
+    if (V.meL) V.map.removeLayer(V.meL);
+    V.meL = L.layerGroup([L.circle(V.me.ll, { radius: Math.min(V.me.acc || 0, 200), color: '#2563EB', weight: 1, fillOpacity: 0.12, interactive: false }), L.circleMarker(V.me.ll, { radius: 8, color: '#fff', weight: 3, fillColor: '#2563EB', fillOpacity: 1, interactive: false })]).addTo(V.map);
+}
+function lerSheet(on) { const s = $('ler-sheet'); if (!s) return; s.style.display = on ? 'block' : 'none'; if (on) lerSheetRefresh(); }
+function lerSheetRefresh() {
+    if (LER.v && !LER.list.length) lerVDraw();
+    const s = $('ler-sheet'); if (!s || s.style.display === 'none') return;
+    const mgr = isManager(), today = lerToday();
+    const up = mgr ? `<label style="display:block;background:#FF5500;color:#fff;border-radius:14px;padding:14px;font:900 15px system-ui;text-align:center;cursor:pointer;margin-bottom:6px"><i class="fa-solid fa-file-import mr-1"></i>Læg LER-pakke op<input type="file" accept=".zip,.gml,.xml" multiple style="display:none" onchange="lerImport(this.files);this.value=''"></label><p style="font:12px system-ui;color:#9ca3af;margin:0 0 12px">Ledningspakken (zip) fra din graveforespørgsel på ler.dk. Alle på ${esc(placeW())}en kan se ledningerne med det samme.</p>` : '';
+    const busy = LER.busy ? `<p style="background:#082f49;border:1px solid #075985;color:#bae6fd;border-radius:10px;padding:8px 10px;font:800 12px system-ui;margin-bottom:10px"><i class="fa-solid fa-spinner fa-spin mr-1"></i>${esc(LER.busy)}</p>` : '';
+    const card = x => {
+        const D = LER.data[x.id] || { ejere: [], filer: [], kontakter: [] }, old = x.til && x.til < today;
+        const per = x.fra || x.til ? `<p style="font:700 12px system-ui;color:${old ? '#fca5a5' : '#9ca3af'};margin:2px 0">Graveperiode ${esc(lerDk(x.fra) || '?')} – ${esc(lerDk(x.til) || '?')}${old ? ' · udløbet' : ''}</p>` : '';
+        const ej = (D.ejere || []).slice(0, 12).map(e => `<li>${esc(e.navn)} <span style="color:#6b7280">(${e.n})</span></li>`).join('');
+        const fl = (D.filer || []).slice(0, 40).map(nm => `<button type="button" onclick="lerFile('${esc(x.id)}','${esc(nm).replace(/'/g, '&#39;')}')" style="display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:9px 10px;border-radius:10px;background:#111827;border:1px solid #1f2937;margin-top:5px;font:700 12px system-ui;color:#e5e7eb"><i class="fa-solid ${/\.pdf$/i.test(nm) ? 'fa-file-pdf text-red-400' : 'fa-file text-gray-400'}"></i><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(nm.split('/').pop())}</span></button>`).join('');
+        return `<div style="background:#111827;border:1px solid #1f2937;border-radius:16px;padding:14px;margin-bottom:10px"><div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0"><p style="font:900 15px system-ui;margin:0">${esc(x.name)}</p>${per}<p style="font:600 12px system-ui;color:#9ca3af;margin:2px 0">${(x.n || 0).toLocaleString('da-DK')} ledninger og komponenter · lagt op ${new Date(x.created_at).toLocaleDateString('da-DK')}</p></div>${mgr ? `<button type="button" onclick="lerDelete('${esc(x.id)}')" aria-label="Slet" style="width:40px;height:40px;border-radius:10px;background:#1f2937;color:#fca5a5"><i class="fa-solid fa-trash"></i></button>` : ''}</div>` +
+            (ej ? `<p style="font:900 12px system-ui;margin:10px 0 2px">Ledningsejere i pakken</p><ul style="font:12px/1.5 system-ui;color:#d1d5db;margin:0;padding-left:18px">${ej}</ul>` : '') +
+            (fl ? `<p style="font:900 12px system-ui;margin:10px 0 0">Bilag fra ledningsejerne</p>${fl}` : '') + `</div>`;
+    };
+    s.innerHTML = `<div style="max-width:640px;margin:0 auto"><div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><button type="button" onclick="lerSheet(false)" style="height:44px;padding:0 14px;border-radius:12px;background:#1f2937;border:1px solid #374151;color:#fff;font:900 13px system-ui"><i class="fa-solid fa-map mr-1"></i>Til kortet</button><p style="flex:1;font:900 16px system-ui;margin:0">LER-pakker</p></div>${busy}${up}` +
+        (LER.list.length ? LER.list.map(card).join('') : '<p style="font:13px system-ui;color:#9ca3af">Der er ingen LER-pakker på ' + esc(placeW()) + 'en.</p>') +
+        `<p style="font:12px/1.45 system-ui;color:#fde68a;background:#422006;border:1px solid #a16207;border-radius:10px;padding:9px 11px;margin-top:6px">Ledningsejere, der ikke er tilsluttet LER 2.0, sender oplysninger på mail. De er ikke med i pakken – tjek mailen og kvitteringen fra LER. Kortet er kun en hjælp; graveaktøren skal altid følge de originale ledningsoplysninger.</p></div>`;
+}
+
+/* ---- LER i UniTegn ---- */
+const lerUtOn = () => { try { return localStorage.getItem('unisjak_ut_ler') !== '0'; } catch (e) { return true; } };
+function lerUtToggle() { try { localStorage.setItem('unisjak_ut_ler', lerUtOn() ? '0' : '1'); } catch (e) { /* ignorer */ } try { utPanelRefresh(); utRedraw(); } catch (e) { /* ignorer */ } }
+function lerUtRow() {
+    if (MP.sa || LER.pid !== mapProjectId() || !LER.list.length) return '';
+    const n = LER.list.reduce((s, x) => s + (x.n || 0), 0);
+    return `<div class="mb-3 flex items-center gap-2 rounded-xl bg-gray-800 px-3 py-2 text-xs"><i class="fa-solid fa-bolt text-yellow-400"></i><span class="flex-1">LER-ledninger (${n.toLocaleString('da-DK')})</span><button type="button" onclick="lerUtToggle()" class="font-black text-sky-300">${lerUtOn() ? 'Skjul' : 'Vis'}</button></div>`;
+}
+function lerUtPaint(g, X, Y, s, w0, w1) {
+    if (MP.sa || !LER.list.length || LER.pid !== mapProjectId() || !lerUtOn()) return;
+    const dst = (UT.cur && UT.cur.crs) || 'EPSG:25832';
+    if (!LER.utc || LER.utc.crs !== dst) {
+        const xf = dst !== 'EPSG:25832' && GEO.NAMES[dst] && dst !== 'WGS84' ? (x, y) => { const ll = GEO.fromUtm(x, y, 32), p = GEO.toUtm(ll.lat, ll.lng, GEO.zoneOf(dst)); return [p.e, p.n]; } : null;
+        const items = [], add = (k, y, p) => { const pts = []; let x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300; for (let i = 0; i + 1 < p.length; i += 2) { const q = xf ? xf(p[i], p[i + 1]) : [p[i], p[i + 1]]; pts.push(q); if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1]; } items.push({ k, y, pts, b: [x0, y0, x1, y1] }); };
+        lerOmr().forEach(p => add('omr', 'o', p));
+        for (const x of LER.list) { const D = LER.data[x.id]; if (D) D.F.forEach(f => f.g.forEach(gg => add(f.k, gg.y, gg.p))); }
+        LER.utc = { crs: dst, items };
+    }
+    g.save(); g.globalAlpha = 0.9;
+    for (const it of LER.utc.items) {
+        if (LER.hide.has(it.k)) continue; const b = it.b; if (b[2] < w0[0] || b[0] > w1[0] || b[3] < w0[1] || b[1] > w1[1]) continue;
+        const col = (LER_K[it.k] || LER_K.anden)[1];
+        if (it.y === 'p' || it.pts.length === 1) { g.fillStyle = col; g.fillRect(X(it.pts[0][0]) - 3, Y(it.pts[0][1]) - 3, 6, 6); continue; }
+        g.strokeStyle = col; g.lineWidth = it.y === 'o' ? 2 : 2.2; g.setLineDash(it.y === 'o' ? [9, 6] : []);
+        g.beginPath(); it.pts.forEach((q, i) => i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1]))); if (it.y === 'a' || it.y === 'o') g.closePath(); g.stroke();
+    }
+    g.setLineDash([]); g.restore();
+}
+      // grundkortets dæksler fylder for meget på Kort
 
 /* ---- Til Webvand / ledningsejer: brønde og ledninger som Excel (CSV) og DANDAS-XML (knuder) ---- */
 function utWvData() {
@@ -19995,6 +20485,7 @@ async function utmLoad(force) {      // kaldes, når en tegning åbnes: henter s
         if (UTM.pid !== pid) return; utmBuild(); UTM.loaded = true;
     } catch (e) { console.error(e); toast('Målingerne kunne ikke hentes.'); }
     UTM.busy = ''; if (UT.cur) utmLive(pid); if (UT.doc) { utPanelRefresh(); utRedraw(); }
+    lerLoad().then(() => { if (UT.doc) { utPanelRefresh(); utRedraw(); } }).catch(() => {});
 }
 function utmLive(pid) {
     if (UTM.ch && UTM.chPid === pid) return; utmLiveStop();
@@ -20074,7 +20565,7 @@ function utmCounts() { const c = {}; for (const p of UTM.pts) c[p.ly] = (c[p.ly]
 function utPanelMaal() {
     const busy = UTM.busy ? `<p class="mb-3 rounded-lg bg-sky-950 border border-sky-800 px-3 py-2 text-xs text-sky-200"><i class="fa-solid fa-spinner fa-spin mr-1.5"></i>${esc(UTM.busy)}</p>` : '';
     const imp = (isManager() || MP.sa) ? `<label class="block rounded-xl bg-sky-500 font-black py-3 text-center cursor-pointer active:scale-95 mb-1"><i class="fa-solid fa-file-import mr-2"></i>Indlæs målinger<input type="file" accept=".csv,.txt,.dwg,.dxf" multiple class="hidden" data-utm-file="1"></label><p class="text-[11px] text-gray-400 mb-3">CSV/TXT fra landmåleren (fx Trimble) eller DWG/DXF med eksisterende brønde (fx fra Webvand). Vælg mange filer på én gang, eller træk dem ind på tegningen. Samme fil indlæses kun én gang.</p>` : '';
-    if (!UTM.pts.length) return busy + imp + (UTM.busy ? '' : '<p class="text-xs text-gray-400">Der er ingen målinger på sagen endnu.</p>');
+    if (!UTM.pts.length) return lerUtRow() + busy + imp + (UTM.busy ? '' : '<p class="text-xs text-gray-400">Der er ingen målinger på sagen endnu.</p>');
     const k = UTM.pick, f = k && UTM.files.find(x => x.id === k.f);
     const pick = k ? `<div class="mb-3 rounded-xl border border-sky-700 bg-sky-950/60 p-3 text-xs"><p class="font-black text-sm mb-1">${esc(k.n)}</p><p>Lag: <b>${esc(k.ly)}</b> · kode <span class="font-mono">${esc(k.c)}</span></p><p>Kote: <b>${k.z != null ? utFmt(k.z, 3) : '–'}</b></p><p class="font-mono text-gray-300">Ø ${k.x.toFixed(3)} · N ${k.y.toFixed(3)}</p>${f ? `<p class="text-gray-400 mt-1 break-all">Fil: ${esc(f.name)}</p>` : ''}</div>` : '';
     const cnt = utmCounts(), lys = UTM_LY.map(l => l[0]).concat([UTM_UNK]).filter(n => cnt[n]);
@@ -20086,7 +20577,7 @@ function utPanelMaal() {
     const codeRow = c => { const ly = utmLayerOf(c), unk = ly === UTM_UNK; return `<div class="flex items-center gap-2 mb-1"><span class="flex-1 min-w-0 truncate font-mono text-xs ${unk ? 'text-orange-300' : ''}">${esc(c)} <span class="text-gray-500">(${byCode[c]})</span></span>${canSet ? `<select data-utm-code="${esc(c)}" class="w-40 bg-gray-800 border ${unk ? 'border-orange-500' : 'border-gray-700'} rounded-lg px-1.5 py-1 text-xs">${unk ? '<option value="" selected>Vælg lag…</option>' : ''}${opts(ly)}</select>` : `<span class="text-xs text-gray-400">${esc(ly)}</span>`}</div>`; };
     const unkCodes = codes.filter(c => utmLayerOf(c) === UTM_UNK), okCodes = codes.filter(c => utmLayerOf(c) !== UTM_UNK);
     const files = UTM.files.map(x => `<div class="flex items-center gap-2 mb-1.5 text-xs"><i class="fa-solid fa-file-csv text-gray-400"></i><span class="flex-1 min-w-0"><span class="block truncate">${esc(x.name)}</span><span class="text-gray-500">${(x.n || 0).toLocaleString('da-DK')} målinger · ${new Date(x.created_at).toLocaleDateString('da-DK')}${x.crs && GEO.NAMES[x.crs] ? ' · ' + esc(GEO.NAMES[x.crs].replace('ETRS89 / ', '')) : ''}</span></span>${canSet ? `<button type="button" data-act="ut-m-del" data-id="${x.id}" class="w-8 h-8 rounded-lg bg-gray-800 text-red-300" title="Fjern filen"><i class="fa-solid fa-trash"></i></button>` : ''}</div>`).join('');
-    return busy + pick + imp +
+    return lerUtRow() + busy + pick + imp +
         `<div class="flex gap-2 mb-3"><button type="button" data-act="ut-m-fit" class="flex-1 rounded-lg bg-gray-800 py-2 text-xs font-bold"><i class="fa-solid fa-expand mr-1"></i>Vis målinger</button><button type="button" data-act="ut-m-all" data-on="1" class="flex-1 rounded-lg bg-gray-800 py-2 text-xs font-bold">Vis alle</button><button type="button" data-act="ut-m-all" data-on="0" class="flex-1 rounded-lg bg-gray-800 py-2 text-xs font-bold">Skjul alle</button></div>` +
         `<p class="text-[11px] text-gray-400 mb-1.5">Lag (${UTM.pts.length.toLocaleString('da-DK')} målinger${UTM.dup ? ', ' + UTM.dup.toLocaleString('da-DK') + ' dubletter sprunget over' : ''})</p>${rows}` +
         (unkCodes.length ? `<div class="mt-3 rounded-xl border border-orange-600 bg-orange-950/40 p-3"><p class="font-black text-xs text-orange-200 mb-1">${unkCodes.length} ${unkCodes.length === 1 ? 'kode' : 'koder'} mangler et lag</p><p class="text-[11px] text-orange-200/80 mb-2">Vælg lag én gang – så huskes det for alle sager i firmaet.</p>${unkCodes.map(codeRow).join('')}</div>` : '') +
