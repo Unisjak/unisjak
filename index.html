@@ -19193,6 +19193,7 @@ function utEdit(row) {
     UT.cur = { id: row.id, name: row.name, version: row.version, crs: row.crs };
     UT.doc = row.doc && row.doc.ents ? row.doc : utNewDoc(); UT.doc.hu = UT.doc.hu || {}; UT_LY.forEach(l => { if (!UT.doc.layers.some(x => x.n === l.n)) UT.doc.layers.push({ n: l.n, c: l.c, on: true, lk: false }); }); UT.under = utPrepUnder(row.under); utIndex();
     UT.userView = false; UT.needFit = false; UT.rot = 0; utBaseSet(); utLive(row.id);
+    if (UT.under && (UT.doc.av || 0) < UT_AV) setTimeout(() => utUpgrade(row.id), 400);   // tegning gemt med en ældre genkendelse: regn højder og fald igen fra underlægget
     UT.sel = []; UT.undo = []; UT.redo = []; UT.tmp = null; UT.tool = 'v'; UT.dirty = false; UT.panel = 'egn'; UT.stat = 'Gemt ✓';
     const ws = UT.doc.ents.filter(e => e.t === 'w' && /^\d+$/.test(e.no || '')); UT.nextNo = ws.length ? String(Math.max(...ws.map(w => +w.no)) + 1) : '';
     const el = $('ut-ov');
@@ -19565,12 +19566,17 @@ function utFixNos() {      // hvert nummer i tegningen hører til én brønd: st
     for (const [, w, no] of pairs) { if (usedW.has(w) || usedN.has(no)) continue; w.no = no; usedW.add(w); usedN.add(no); }
     W.forEach(w => { if (!usedW.has(w) && pairs.some(p => p[1] === w)) w.no = ''; });
 }
+const UT_AV = 2;   // version af genkendelsen; hæves når brønd-/rør-/højdelæsningen forbedres, så gemte tegninger regnes igen ved åbning
+function utUpgrade(id) {
+    if (!UT.cur || UT.cur.id !== id || !UT.under || (UT.doc.av || 0) >= UT_AV) return;
+    utAuto(true); UT.doc.av = UT_AV; utChanged();
+}
 function utAuto(manual) {      // genkender brønde, rør og koter i underlægget i ét hug
     if (!UT.under) return; if (!manual) UT.doc.auto = 1; utPush();
     const a = utFindWells(true); utFixNos(); const b = utFindPipes(true), z3 = utRead3D(), use3 = z3.w + z3.r > 0;
     const d0 = use3 ? 0 : utReadPipeInverts(true), c = use3 ? 0 : utReadKoter(true);      // findes 3D-data, bruges de skrevne koter ikke
     if (!a && !b && !c && !d0) { UT.undo.pop(); if (manual) toast('Fandt ikke noget at genkende.'); return; }
-    utChanged(); toast(use3 ? a + ' brønde og ' + b + ' rør genkendt. Højder læst fra 3D-modellen: ' + z3.w + ' brønde og ' + z3.r + ' rør.' : a + ' brønde, ' + b + ' rør og ' + (c + d0) + ' koter genkendt – tjek dem.');
+    UT.doc.av = UT_AV; utChanged(); toast(use3 ? a + ' brønde og ' + b + ' rør genkendt. Højder læst fra 3D-modellen: ' + z3.w + ' brønde og ' + z3.r + ' rør.' : a + ' brønde, ' + b + ' rør og ' + (c + d0) + ' koter genkendt – tjek dem.');
 }
 function utDxf(withUnder) {
     const o = []; const w = (c, v) => { o.push(String(c)); o.push(String(v)); };
