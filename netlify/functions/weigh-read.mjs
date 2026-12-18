@@ -11,14 +11,14 @@ function limited(uid, max = 120) {
   if (arr.length >= max) { hits.set(uid, arr); return true; }
   arr.push(now); hits.set(uid, arr); return false;
 }
-const SYS = `Du læser en dansk vejeseddel (vejebilag) fra en grusgrav, et asfaltværk, en betonstation, en genbrugsplads eller en anden brovægt. Aflæs:
+const SYS = `Du læser en vejeseddel fra en grusgrav, et asfaltværk, en betonstation, en genbrugsplads eller en anden brovægt. Den kan være på dansk (vejeseddel), tysk (Wiegeschein/Wägeschein: Brutto, Tara, Netto), svensk (vågsedel: brutto, tara, netto), norsk (veieseddel) eller finsk (punnituslippu: brutto, tara, netto). Aflæs:
 - net: nettovægt (det, lastbilen har læsset). Står den ikke, men brutto og tara står, så udelad net – det regnes ud bagefter.
 - gross: bruttovægt (vægt med læs).
 - tare: tara/egenvægt (tom bil).
 - unit: enheden vægtene står i: "kg" eller "t" (ton).
-- ticket_no: vejeseddelens nummer (bilagsnr., vejenr., løbenr.), ellers "".
-- date: datoen som ÅÅÅÅ-MM-DD, ellers "".
-- material: varen/materialet (fx "Stabilgrus 0-32", "Bundsand", "Asfalt GAB"), ellers "".
+- ticket_no: vejeseddelens nummer (bilagsnr., vejenr., løbenr., Wiegeschein-Nr., Lieferschein-Nr.), ellers "".
+- date: datoen som ÅÅÅÅ-MM-DD (tysk/nordisk datoformat DD.MM.ÅÅÅÅ skal omskrives), ellers "".
+- material: varen/materialet som det står (fx "Stabilgrus 0-32", "Bundsand", "Schotter 0/32", "Bergkross"), ellers "".
 - site: stedet/firmaet, der har vejet (grusgrav, værk), ellers "".
 - plate: nummerplade, ellers "".
 Svar KUN med JSON: {"net":tal|null,"gross":tal|null,"tare":tal|null,"unit":"kg"|"t","ticket_no":"…","date":"…","material":"…","site":"…","plate":"…","notes":"kort bemærkning på dansk, fx hvis billedet er utydeligt"}

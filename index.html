@@ -3817,7 +3817,7 @@ async function empCreate(sms) {
     } finally { btn.disabled = false; }
 }
 /* ---- Superadmin-Kontrolcenter: kunder (CRM), indbakke, kundeindstillinger (kun profiler med is_superadmin) ---- */
-const SA_MODULES = [['ks', 'KS / kvalitetssikring'], ['map', 'Byggepladskort'], ['safety', 'Sikkerhed (grøn/gul/rød)'], ['extra', 'Ekstraarbejde'], ['materials', 'Materialer'], ['time', 'Timer & stempling'], ['tasks', 'Opgaver'], ['plan', 'Planlægning'], ['kunder', 'Kunder (kundekartotek)'], ['conv', 'Beskeder'], ['voice', 'Indtaling (stemme)'], ['compact', 'Komprimeringskontrol (isotopmåler)'], ['website', 'Hjemmeside (tilvalg)'], ['invoice', 'Drift: Fakturering – fakturagrundlag til regnskab (tilvalg)'], ['projekter', 'Projekter og entrepriser (Bygherre, tilvalg)'], ['wc', 'Arbejdskort'], ['hvh', 'Drift: Hvem er hvor – folk og maskiner (tilvalg)'], ['planning', 'Planlægning – ekstra, når Hvem er hvor er slået til'], ['plan_sync', 'Planlægning viser sig automatisk i Hvem er hvor (kræver begge)'], ['price', 'Drift: Priser, omkostninger og tilbud (tilvalg)']];
+const SA_MODULES = [['ks', 'KS / kvalitetssikring'], ['map', 'Byggepladskort'], ['safety', 'Sikkerhed (grøn/gul/rød)'], ['extra', 'Ekstraarbejde'], ['materials', 'Materialer'], ['time', 'Timer & stempling'], ['tasks', 'Opgaver'], ['plan', 'Planlægning'], ['kunder', 'Kunder (kundekartotek)'], ['conv', 'Beskeder'], ['voice', 'Indtaling (stemme)'], ['compact', 'Komprimeringskontrol (isotopmåler)'], ['website', 'Hjemmeside (tilvalg)'], ['invoice', 'Drift: Fakturering – fakturagrundlag til regnskab (tilvalg)'], ['projekter', 'Projekter og entrepriser (Bygherre, tilvalg)'], ['wc', 'Arbejdskort'], ['hvh', 'Drift: Hvem er hvor – folk og maskiner (tilvalg)'], ['planning', 'Planlægning – ekstra, når Hvem er hvor er slået til'], ['plan_sync', 'Planlægning viser sig automatisk i Hvem er hvor (kræver begge)'], ['price', 'Drift: Priser, omkostninger og tilbud (tilvalg)'], ['vognmand', 'Vognmand: lastbiler, ture, vejesedler, fartskriver, brændstoftillæg og vejafgift/maut (tilvalg, kræver Hvem er hvor)']];
 const SA_LABELS = [['sag', 'Sag (ental)'], ['sager', 'Sager (flertal)'], ['ks', 'KS'], ['opgaver', 'Opgaver']];
 const SA_STAGES = [['lead', 'Lead'], ['kontaktet', 'Kontaktet'], ['tilbud', 'Tilbud'], ['proeve', 'Prøve'], ['aktiv', 'Aktiv'], ['inaktiv', 'Inaktiv'], ['tabt', 'Tabt']];
 const SA_SEG = [['', 'Ikke valgt'], ['enkeltmand', 'Enkeltmand'], ['entreprenor', 'Entreprenør'], ['offentlig', 'Offentlig'], ['butik', 'Butik / restaurant'], ['andet', 'Andet']];
@@ -4426,7 +4426,7 @@ async function saToggleAllow(el) {
     S.sa.al = { cid: al.cid, keys: (r.data || []).map(t => t.key) };
     toast(el.checked ? 'Slået til for kunden.' : 'Slået fra for kunden.', 'ok');
 }
-const saModsHtml = m => SA_MODULES.filter(x => WEB_FEATURE || x[0] !== 'website').map(([k, t]) => `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl px-3 py-2.5 cursor-pointer"><span class="text-sm font-bold text-white">${t}</span><input type="checkbox" data-sa-mod="${k}" ${(k === 'compact' || k === 'website' || k === 'invoice' || k === 'projekter' || k === 'hvh' || k === 'price' || k === 'planning' || k === 'plan_sync' ? (m || {})[k] === true : k === 'plan' ? (m || {}).noplan !== true : (m || {})[k] !== false) ? 'checked' : ''} class="w-6 h-6 accent-orange-500"></label>`).join('');
+const saModsHtml = m => SA_MODULES.filter(x => WEB_FEATURE || x[0] !== 'website').map(([k, t]) => `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl px-3 py-2.5 cursor-pointer"><span class="text-sm font-bold text-white">${t}</span><input type="checkbox" data-sa-mod="${k}" ${(k === 'compact' || k === 'website' || k === 'invoice' || k === 'projekter' || k === 'hvh' || k === 'price' || k === 'planning' || k === 'plan_sync' || k === 'vognmand' ? (m || {})[k] === true : k === 'plan' ? (m || {}).noplan !== true : (m || {})[k] !== false) ? 'checked' : ''} class="w-6 h-6 accent-orange-500"></label>`).join('');
 const saLabsHtml = l => SA_LABELS.map(([k, t]) => `<div><label class="lbl">${t}</label><input data-sa-lbl="${k}" maxlength="40" class="inp" value="${esc((l || {})[k] || '')}" placeholder="Standard"></div>`).join('');
 const SA_PKG = [['komplet', 'Anlæg', 'Alle funktioner: timer, KS, byggepladskort, materialer, opgaver, planlægning og beskeder'], ['standard', 'Standard', 'Timer og kvalitetssikring'], ['bygherre', 'Bygherre', 'Uden timer, løn og materialer'], ['skov', 'Skov', 'Afdelinger, kort og kontrol'], ['drift', 'Drift', 'Hvem er hvor, omkostninger, priser og tilbud, fakturering og kunder – til entreprenører']];
 const saPkgOff = p => p === 'standard' ? PLAN_KOMPLET : p === 'bygherre' ? PLAN_FORS_OFF : p === 'skov' ? PLAN_SKOV_OFF : [];
@@ -4435,7 +4435,7 @@ const saPkgSelect = cur => `<select data-sa-f="plan" class="inp" onchange="saPkg
 function saPkgPick(p) {      // pakken bestemmer, hvilke funktioner der er slået til (tilvalg ændres ikke)
     const off = saPkgOff(p), B = $('sa-main'); if (!B) return;
     if (p === 'drift') B.querySelectorAll('[data-sa-mod]').forEach(e => { if (['hvh', 'invoice', 'price', 'kunder'].includes(e.dataset.saMod)) e.checked = true; if (['plan', 'planning'].includes(e.dataset.saMod)) e.checked = false; });
-    B.querySelectorAll('[data-sa-mod]').forEach(e => { const k = e.dataset.saMod; if (k === 'compact' || k === 'website' || k === 'voice' || k === 'invoice' || k === 'projekter' || k === 'hvh' || k === 'price' || k === 'planning' || k === 'plan_sync') return; e.checked = !off.includes(k); });
+    B.querySelectorAll('[data-sa-mod]').forEach(e => { const k = e.dataset.saMod; if (k === 'compact' || k === 'website' || k === 'voice' || k === 'invoice' || k === 'projekter' || k === 'hvh' || k === 'price' || k === 'planning' || k === 'plan_sync' || k === 'vognmand') return; e.checked = !off.includes(k); });
 }
 const saInfoHtml = (i, withCvr) => {
     i = i || {};
@@ -4507,7 +4507,7 @@ function saMapHtml() {
 /* ---- Handlinger ---- */
 function saVals() {
     const B = $('sa-main'), f = n => { const e = B.querySelector('[data-sa-f="' + n + '"]'); return e ? e.value.trim() : ''; };
-    const modules = {}; B.querySelectorAll('[data-sa-mod]').forEach(e => { if (e.dataset.saMod === 'compact' || e.dataset.saMod === 'website' || e.dataset.saMod === 'invoice' || e.dataset.saMod === 'projekter' || e.dataset.saMod === 'hvh' || e.dataset.saMod === 'price' || e.dataset.saMod === 'planning' || e.dataset.saMod === 'plan_sync') { if (e.checked) modules[e.dataset.saMod] = true; } else if (e.dataset.saMod === 'plan') { if (!e.checked) modules.noplan = true; } else if (!e.checked) modules[e.dataset.saMod] = false; });
+    const modules = {}; B.querySelectorAll('[data-sa-mod]').forEach(e => { if (e.dataset.saMod === 'compact' || e.dataset.saMod === 'website' || e.dataset.saMod === 'invoice' || e.dataset.saMod === 'projekter' || e.dataset.saMod === 'hvh' || e.dataset.saMod === 'price' || e.dataset.saMod === 'planning' || e.dataset.saMod === 'plan_sync' || e.dataset.saMod === 'vognmand') { if (e.checked) modules[e.dataset.saMod] = true; } else if (e.dataset.saMod === 'plan') { if (!e.checked) modules.noplan = true; } else if (!e.checked) modules[e.dataset.saMod] = false; });
     modules.plan = ['standard', 'bygherre', 'skov', 'drift'].includes(f('plan')) ? f('plan') : 'komplet';
     const dp = Math.round(Number(f('discount'))), ap = Math.round(Number(f('agreed')));
     if (dp > 0 && dp <= 90) modules.discount_pct = dp;
@@ -11710,7 +11710,7 @@ function whHtml() {
     if (!WH.loaded) return '<p class="text-sm text-gray-400 py-6 text-center">Henter…</p>';
     const tabs = [['today', 'I dag', 'fa-list-check'], ['week', 'Uge', 'fa-table-cells'], ['map', 'Kort', 'fa-map-location-dot']];
     const mg = mergedOn();
-    return `<div class="space-y-3"><div class="flex items-center justify-between gap-2">${mg ? '<span></span>' : '<h3 class="font-black text-xl text-white">Hvem er hvor</h3>'}<div class="flex gap-2 flex-wrap justify-end">${isAdmin() ? `<button type="button" data-act="wh-mach" class="bg-gray-800 border border-gray-700 text-gray-100 px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid ${WH.res.some(whIsTruck) ? 'fa-truck' : 'fa-tractor'} mr-1.5"></i>${WH.res.some(whIsTruck) ? 'Lastbiler' : 'Maskiner'}</button>` : ''}${tcOn() && isManager() ? `<button type="button" data-act="tc-open" class="bg-gray-800 border border-gray-700 text-gray-100 px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid fa-gauge-high mr-1.5"></i>Fartskriver</button>` : ''}</div></div>` +
+    return `<div class="space-y-3"><div class="flex items-center justify-between gap-2">${mg ? '<span></span>' : '<h3 class="font-black text-xl text-white">Hvem er hvor</h3>'}<div class="flex gap-2 flex-wrap justify-end">${isAdmin() ? `<button type="button" data-act="wh-mach" class="bg-gray-800 border border-gray-700 text-gray-100 px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid ${WH.res.some(whIsTruck) ? 'fa-truck' : 'fa-tractor'} mr-1.5"></i>${WH.res.some(whIsTruck) ? 'Lastbiler' : 'Maskiner'}</button>` : ''}${vmOn() ? `<button type="button" data-act="vm-open" class="brand-orange text-white px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid fa-truck-moving mr-1.5"></i>Vognmand</button>` : tcOn() && isManager() ? `<button type="button" data-act="tc-open" class="bg-gray-800 border border-gray-700 text-gray-100 px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid fa-gauge-high mr-1.5"></i>Fartskriver</button>` : ''}</div></div>` +
         (mg ? '' : `<div class="grid grid-cols-3 gap-2">${tabs.map(([v, t, ic]) => `<button type="button" data-act="wh-view" data-v="${v}" class="h-12 rounded-xl text-sm font-black border ${WH.view === v ? 'brand-orange text-white border-transparent' : 'bg-gray-800 border-gray-700 text-gray-200'}"><i class="fa-solid ${ic} mr-1.5"></i>${t}</button>`).join('')}</div>`) +
         (WH.err ? `<p class="text-xs text-red-300">${esc(WH.err)}</p>` : '') + whOpenNote() + (WH.view === 'week' ? whWeekHtml() : WH.view === 'map' ? whMapHtml() : whTodayHtml()) + `</div>`;
 }
@@ -12411,7 +12411,7 @@ function tcHtml() {
         return `<button type="button" data-act="tc-day" data-id="${esc(d.id)}" class="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 border text-left ${d.applied_at ? 'bg-gray-900 border-gray-800' : 'bg-gray-800 border-gray-700'}"><span class="w-20 shrink-0 text-xs font-black text-gray-300">${esc(whShort(d.work_date))}</span><span class="flex-1 min-w-0 text-sm text-white font-black">${esc(tcHm(d.first_at))}–${esc(tcHm(d.last_at))}<span class="block text-[11px] text-gray-400 font-normal">kørsel ${whMinFmt(d.drive_min)} · arbejde ${whMinFmt(d.work_min + d.avail_min)} · pause ${whMinFmt(d.break_min)}${d.km ? ' · ' + d.km + ' km' : ''}</span></span><span class="text-[11px] font-black ${d.applied_at ? 'text-emerald-300' : 'text-orange-300'}">${d.applied_at ? '✓ Timer' : whMinFmt(tot)}</span></button>`; };
     const groups = [...byCard.entries()].map(([card, ds]) => { const uid = tcUser(card), nm = (TC.cards.find(x => x.card_no === card) || {}).driver_name || card;
         return `<div class="space-y-1.5"><div class="flex items-center gap-2"><p class="flex-1 min-w-0 text-sm font-black text-white truncate"><i class="fa-solid fa-id-card text-sky-300 mr-1.5"></i>${esc(uid ? userName(uid) : nm)}</p><select class="inp !w-auto !py-1.5 text-xs" onchange="tcMap('${esc(card)}',this.value)"><option value="">Hvem er det?</option>${ppl.map(p => `<option value="${esc(p.id)}" ${p.id === uid ? 'selected' : ''}>${esc(p.full_name)}</option>`).join('')}</select></div>${(() => { const n = ds.filter(x => !x.applied_at).length; return uid && n ? `<button type="button" data-act="tc-all" data-card="${esc(card)}" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-wand-magic-sparkles mr-1.5"></i>Lav timer for ${n} ${n === 1 ? 'dag' : 'dage'}</button>` : ''; })()}${ds.slice(0, 31).map(day).join('')}</div>`; }).join('');
-    return `<h3 class="font-black text-white text-lg"><i class="fa-solid fa-gauge-high text-sky-400 mr-2"></i>Fartskriver</h3><p class="text-xs text-gray-400">Upload de .DDD-filer, I henter fra førerkortene alligevel. UniSjak læser dagene og laver timerne – fordelt på dagens ture. Filen læses på din egen enhed og gemmes ikke.</p>` +
+    return (vmOn() ? '<button type="button" data-act="vm-open" class="text-sky-300 text-sm font-bold"><i class="fa-solid fa-chevron-left mr-1"></i>Vognmand</button>' : '') + `<h3 class="font-black text-white text-lg"><i class="fa-solid fa-gauge-high text-sky-400 mr-2"></i>Fartskriver</h3><p class="text-xs text-gray-400">Upload de .DDD-filer, I henter fra førerkortene alligevel. UniSjak læser dagene og laver timerne – fordelt på dagens ture. Filen læses på din egen enhed og gemmes ikke.</p>` +
         `<label class="block w-full text-center brand-orange text-white py-4 rounded-xl font-black text-sm cursor-pointer"><i class="fa-solid fa-upload mr-2"></i>Vælg .DDD-filer fra førerkort<input type="file" multiple accept=".ddd,.DDD,.c1b,.C1B,.esm,.tgd,application/octet-stream" class="hidden" onchange="tcImport(this.files)"></label>` +
         (TC.err ? `<p class="text-xs text-red-300">${esc(TC.err)}</p>` : '') + (TC.msg ? `<p class="text-xs text-sky-300">${esc(TC.msg)}</p>` : '') +
         (groups || '<p class="text-sm text-gray-400 py-3">Ingen dage endnu.</p>');
@@ -12518,6 +12518,125 @@ async function tcApply() {
         TC.busy = false; toast(rows.length + (rows.length === 1 ? ' timelinje lavet' : ' timelinjer lavet') + ' for ' + userName(O.uid), 'ok'); shareBody(tcDayHtml()); try { renderAll(); } catch (e) { /* ignore */ }
     } catch (e) { TC.busy = false; fail(e); }
 }
+/* ---- VOGNMAND-MODUL: ét sted for lastbiler, ture, vejesedler, fartskriver, priser, brændstoftillæg og vejafgift/maut.
+   Bygget til flere lande fra start: land styrer valuta, navnet på vejafgiften og sproget på vejesedler. Satser tastes af vognmanden. ---- */
+const VM_COUNTRIES = {
+    DK: { name: 'Danmark', cur: 'DKK', toll: 'Vejafgift', unit: 'kr.', hint: 'Se jeres afregning fra Vejafgift-boksen. Fx 0,86–1,10 kr./km for 12–32+ t i CO2-klasse 1.' },
+    DE: { name: 'Tyskland', cur: 'EUR', toll: 'LKW-Maut', unit: '€', hint: 'Toll Collect: fx 0,348 €/km for Euro 6, CO2-klasse 1, 5+ akser over 18 t.' },
+    SE: { name: 'Sverige', cur: 'SEK', toll: 'Vägavgift', unit: 'kr', hint: 'Sverige: Eurovignet og trængselsskat – tast jeres gennemsnit pr. km.' },
+    NO: { name: 'Norge', cur: 'NOK', toll: 'Bompenger', unit: 'kr', hint: 'Norge: bompenger pr. passage – tast jeres gennemsnit pr. km.' },
+    FI: { name: 'Finland', cur: 'EUR', toll: 'Tienkäyttömaksu', unit: '€', hint: 'Finland har ingen km-afgift for lastbiler i dag – lad satsen stå tom.' }
+};
+const vmOn = () => hvhOn() && !!(S.company && S.company.modules && typeof S.company.modules === 'object' && S.company.modules.vognmand === true);
+const vmCfg = () => Object.assign({ country: 'DK', fuel_pct: 0, fuel_on: { time: true, laes: true, ton: true, vent: false }, price_time: null, price_laes: null, price_ton: null, price_wait: null }, (S.company && S.company.haul_cfg) || {});
+const vmC = () => VM_COUNTRIES[vmCfg().country] || VM_COUNTRIES.DK;
+const vmMoney = v => v == null || v === '' ? '' : (Math.round(+v * 100) / 100).toLocaleString('da-DK', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + vmC().unit;
+const vmNum = v => { if (v == null || v === '') return null; const n = parseFloat(String(v).replace(/\s/g, '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
+const VM = { tab: 'idag', month: null, stats: null, busy: false };
+function vmOpen(tab) { VM.tab = tab || VM.tab || 'idag'; shareBody(vmHtml()); if (VM.tab === 'maaned' && !VM.stats) vmLoadMonth(); }
+function vmHtml() {
+    const tabs = [['idag', 'I dag', 'fa-sun'], ['maaned', 'Måned', 'fa-chart-column'], ['biler', 'Lastbiler', 'fa-truck'], ['fart', 'Fartskriver', 'fa-gauge-high'], ['ops', 'Opsætning', 'fa-sliders']];
+    const nav = `<div class="flex gap-1 overflow-x-auto -mx-1 px-1">${tabs.map(([k, l, ic]) => `<button type="button" data-act="vm-tab" data-t="${k}" class="shrink-0 px-3 py-2 rounded-xl text-xs font-black ${VM.tab === k ? 'bg-orange-600 text-white' : 'bg-gray-800 border border-gray-700 text-gray-300'}"><i class="fa-solid ${ic} mr-1"></i>${l}</button>`).join('')}</div>`;
+    const body = VM.tab === 'maaned' ? vmMonthHtml() : VM.tab === 'biler' ? vmTrucksHtml() : VM.tab === 'ops' ? vmOpsHtml() : vmTodayHtml();
+    return `<div class="flex items-center justify-between"><h3 class="font-black text-white text-lg"><i class="fa-solid fa-truck-moving text-orange-400 mr-2"></i>Vognmand</h3><span class="text-[11px] text-gray-400">${esc(vmC().name)} · ${esc(vmC().cur)}</span></div>${nav}${body}`;
+}
+function vmTodayHtml() {   // alle lastbiler i dag: fører, turen nu, læs/ton, venter
+    const ds = whToday(), trucks = WH.res.filter(r => whIsTruck(r) && r.active !== false && !whMachExt(r));
+    if (!trucks.length) return '<p class="text-sm text-gray-400 py-4">Ingen lastbiler endnu. Opret dem under "Lastbiler".</p>';
+    let tl = 0, tt = 0, tw = 0;
+    const card = r => { const day = whDay('r', r.id, ds), own = whRStopsOf(r.id, ds), cur = own.find(s => !(+s.loads_plan > 0 && +s.loads_done >= +s.loads_plan)) || own[own.length - 1];
+        const l = own.reduce((a, s) => a + (+s.loads_done || 0), 0), pl = own.reduce((a, s) => a + (+s.loads_plan || 0), 0), w = own.reduce((a, s) => a + whWaitNow(s), 0), wait = own.some(s => s.wait_from), tn = (WH.tk || []).filter(t => t.resource_id === r.id && t.work_date === ds).reduce((a, t) => a + (+t.tons || 0), 0);
+        tl += l; tt += tn; tw += w;
+        return `<button type="button" data-act="wh-route" data-k="r" data-id="${esc(r.id)}" data-ds="${ds}" class="w-full text-left bg-gray-800 border ${wait ? 'border-red-500' : 'border-gray-700'} rounded-xl p-3 space-y-1"><div class="flex items-center gap-2"><i class="fa-solid fa-truck text-sky-300"></i><span class="flex-1 min-w-0 font-black text-white truncate">${esc(r.name)}${r.plate ? ' <span class="text-[11px] text-gray-400 font-bold">' + esc(r.plate) + '</span>' : ''}</span><span class="text-[11px] ${r.driver_id ? 'text-gray-300' : 'text-amber-300'}">${esc(r.driver_id ? userName(r.driver_id) : 'Ingen fører')}</span></div>` +
+            (day.length ? `<p class="text-sm text-gray-200">${day.length > 1 ? (own.indexOf(cur) + 1) + '/' + day.length + ' · ' : ''}${esc((proj((cur || day[0]).project_id) || {}).name || 'Sag')}${cur && cur.material ? ' · ' + esc(cur.material) : ''}</p>` : '<p class="text-sm text-gray-500">Ikke planlagt i dag</p>') +
+            `<p class="text-[11px] text-gray-400">${l || pl ? l + (pl ? ' af ' + pl : '') + ' læs' : ''}${tn ? ' · ' + whTfmt(tn) : ''}${w ? ' · ' + (wait ? '<b class="text-red-300">venter nu</b> · ' : '') + whMinFmt(w) + ' ventetid' : ''}</p></button>`; };
+    const cards = trucks.map(card).join('');
+    return `<div class="grid grid-cols-3 gap-2">${[['Læs', tl], ['Ton', (Math.round(tt * 10) / 10).toLocaleString('da-DK')], ['Ventetid', whMinFmt(tw)]].map(([k, v]) => `<div class="rounded-xl bg-gray-900 border border-gray-700 p-2 text-center"><p class="text-[10px] font-black text-gray-400 uppercase">${k}</p><p class="text-lg font-black text-white">${v}</p></div>`).join('')}</div><div class="space-y-2">${cards}</div>`;
+}
+async function vmLoadMonth() {   // måned: læs, ton, km, ventetid og anslået vejafgift pr. lastbil og pr. kunde
+    const m = VM.month || whToday().slice(0, 7), from = m + '-01', to = fmtDate(new Date(+m.slice(0, 4), +m.slice(5, 7), 0));
+    VM.busy = true; VM.month = m;
+    try {
+        const [s, t, d] = await Promise.all([sb.from('wh_stops').select('resource_id,project_id,work_date,loads_done,wait_min,unit').not('resource_id', 'is', null).gte('work_date', from).lte('work_date', to).limit(20000),
+            sb.from('wh_tickets').select('resource_id,project_id,work_date,tons').gte('work_date', from).lte('work_date', to).limit(50000),
+            sb.from('tacho_days').select('user_id,work_date,km,drive_min,work_min,avail_min').gte('work_date', from).lte('work_date', to).limit(20000)]);
+        const st = s.error ? [] : s.data || [], tk = t.error ? [] : t.data || [], td = d.error ? [] : d.data || [];
+        const own = new Set(WH.res.filter(r => whIsTruck(r) && !whMachExt(r)).map(r => r.id)), byT = new Map(), byC = new Map();
+        const T = id => byT.get(id) || (byT.set(id, { laes: 0, ton: 0, km: 0, wait: 0, days: new Set(), toll: 0 }), byT.get(id));
+        const C = id => byC.get(id) || (byC.set(id, { laes: 0, ton: 0, wait: 0 }), byC.get(id));
+        st.filter(x => own.has(x.resource_id)).forEach(x => { const a = T(x.resource_id), cid = (proj(x.project_id) || {}).customer_id || '_'; a.laes += +x.loads_done || 0; a.wait += +x.wait_min || 0; a.days.add(x.work_date); const c = C(cid); c.laes += +x.loads_done || 0; c.wait += +x.wait_min || 0; });
+        tk.filter(x => own.has(x.resource_id)).forEach(x => { T(x.resource_id).ton += +x.tons || 0; C((proj(x.project_id) || {}).customer_id || '_').ton += +x.tons || 0; });
+        byT.forEach((a, rid) => { const r = whRes(rid); if (!r || !r.driver_id) return; td.filter(x => x.user_id === r.driver_id && a.days.has(x.work_date)).forEach(x => { a.km += +x.km || 0; }); a.toll = r.toll_rate ? a.km * (r.toll_pct == null ? 100 : r.toll_pct) / 100 * +r.toll_rate : 0; });
+        VM.stats = { from, to, byT, byC, kmKnown: td.length > 0 };
+    } catch (e) { VM.stats = { err: true }; }
+    VM.busy = false; if (VM.tab === 'maaned') shareBody(vmHtml());
+}
+function vmMonthHtml() {
+    const S2 = VM.stats, m = VM.month || whToday().slice(0, 7);
+    const nav = `<div class="flex items-center justify-between"><button type="button" data-act="vm-mon" data-n="-1" class="w-10 h-10 rounded-xl bg-gray-800 border border-gray-700 text-gray-200"><i class="fa-solid fa-chevron-left"></i></button><span class="font-black text-white">${esc(new Date(m + '-15').toLocaleDateString('da-DK', { month: 'long', year: 'numeric' }))}</span><button type="button" data-act="vm-mon" data-n="1" class="w-10 h-10 rounded-xl bg-gray-800 border border-gray-700 text-gray-200"><i class="fa-solid fa-chevron-right"></i></button></div>`;
+    if (!S2 || VM.busy) return nav + '<p class="text-sm text-gray-400 py-6 text-center"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Regner…</p>';
+    if (S2.err) return nav + '<p class="text-sm text-red-300">Kunne ikke hente måneden.</p>';
+    const tot = { laes: 0, ton: 0, km: 0, wait: 0, toll: 0 }; S2.byT.forEach(a => { tot.laes += a.laes; tot.ton += a.ton; tot.km += a.km; tot.wait += a.wait; tot.toll += a.toll; });
+    const kpi = [['Læs', tot.laes], ['Ton', (Math.round(tot.ton * 10) / 10).toLocaleString('da-DK')], ['Km', S2.kmKnown ? Math.round(tot.km).toLocaleString('da-DK') : '–'], ['Ventetid', whMinFmt(tot.wait)], [vmC().toll, tot.toll ? vmMoney(tot.toll) : '–']];
+    const rowT = [...S2.byT.entries()].map(([rid, a]) => `<tr class="border-t border-gray-800"><td class="py-1.5 pr-2 text-white font-bold">${esc(whSubName('r', rid))}</td><td class="text-right">${a.laes}</td><td class="text-right">${(Math.round(a.ton * 10) / 10).toLocaleString('da-DK')}</td><td class="text-right">${a.km ? Math.round(a.km) : '–'}</td><td class="text-right">${a.wait ? Math.round(a.wait / 6) / 10 : '–'}</td><td class="text-right">${a.toll ? vmMoney(a.toll) : '–'}</td></tr>`).join('');
+    const rowC = [...S2.byC.entries()].sort((x, y) => y[1].laes - x[1].laes).map(([cid, a]) => `<tr class="border-t border-gray-800"><td class="py-1.5 pr-2 text-white font-bold">${esc(cid === '_' ? 'Uden kunde' : ((WH.cust || []).find(c => c.id === cid) || {}).name || 'Kunde')}</td><td class="text-right">${a.laes}</td><td class="text-right">${(Math.round(a.ton * 10) / 10).toLocaleString('da-DK')}</td><td class="text-right">${a.wait ? Math.round(a.wait / 6) / 10 : '–'}</td></tr>`).join('');
+    const th = cols => `<tr class="text-[10px] text-gray-400 uppercase">${cols.map((c, i) => `<th class="${i ? 'text-right' : 'text-left'} font-black pb-1">${c}</th>`).join('')}</tr>`;
+    return nav + `<div class="grid grid-cols-3 gap-2">${kpi.map(([k, v]) => `<div class="rounded-xl bg-gray-900 border border-gray-700 p-2 text-center"><p class="text-[10px] font-black text-gray-400 uppercase truncate">${esc(k)}</p><p class="text-base font-black text-white truncate">${v}</p></div>`).join('')}</div>` +
+        (rowT ? `<p class="lbl !mb-0">Pr. lastbil</p><div class="overflow-x-auto"><table class="w-full text-xs text-gray-200">${th(['Lastbil', 'Læs', 'Ton', 'Km', 'Vent. t', vmC().toll])}${rowT}</table></div>` : '<p class="text-sm text-gray-400">Ingen ture i måneden.</p>') +
+        (rowC ? `<p class="lbl !mb-0">Pr. kunde</p><div class="overflow-x-auto"><table class="w-full text-xs text-gray-200">${th(['Kunde', 'Læs', 'Ton', 'Vent. t'])}${rowC}</table></div>` : '') +
+        `<p class="text-[11px] text-gray-500">Km kommer fra fartskriveren (førerkortet). ${esc(vmC().toll)} er anslået ud fra lastbilens sats og andel af km på afgiftsvejnettet.</p>`;
+}
+function vmTrucksHtml() {   // lastbiler med nummerplade, fører og sats til vejafgift/maut
+    const trucks = WH.res.filter(r => whIsTruck(r) && !whMachExt(r) && r.active !== false), ppl = whPeople().filter(p => !p._ext), c = vmC();
+    const row = r => `<div class="bg-gray-800 border border-gray-700 rounded-xl p-3 space-y-2"><div class="flex items-center gap-2"><i class="fa-solid fa-truck text-sky-300"></i><input class="inp flex-1 !py-1.5 font-black" maxlength="60" value="${esc(r.name)}" onchange="vmTruckSet('${esc(r.id)}','name',this.value)"><input class="inp !w-28 !py-1.5 uppercase" maxlength="20" placeholder="Nummerplade" value="${esc(r.plate || '')}" onchange="vmTruckSet('${esc(r.id)}','plate',this.value)"></div>` +
+        `<select class="inp !py-1.5" onchange="whMachDriver('${esc(r.id)}',this.value)"><option value="">Ingen fast fører</option>${ppl.map(p => `<option value="${esc(p.id)}" ${p.id === r.driver_id ? 'selected' : ''}>${esc(p.full_name)}</option>`).join('')}</select>` +
+        `<div class="grid grid-cols-3 gap-2"><div><label class="lbl">${esc(c.toll)} pr. km</label><input class="inp !py-1.5" inputmode="decimal" placeholder="${c.unit}" value="${r.toll_rate == null ? '' : String(r.toll_rate).replace('.', ',')}" onchange="vmTruckSet('${esc(r.id)}','toll_rate',this.value)"></div><div><label class="lbl">Andel på afgiftsvej</label><input class="inp !py-1.5" inputmode="numeric" placeholder="%" value="${r.toll_pct == null ? 100 : r.toll_pct}" onchange="vmTruckSet('${esc(r.id)}','toll_pct',this.value)"></div><div><label class="lbl">CO2-klasse</label><select class="inp !py-1.5" onchange="vmTruckSet('${esc(r.id)}','co2_class',this.value)"><option value="">–</option>${[1, 2, 3, 4, 5].map(n => `<option ${+r.co2_class === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div></div>`;
+    return `<p class="text-[11px] text-gray-400">${esc(c.hint)}</p><div class="space-y-2">${trucks.map(row).join('') || '<p class="text-sm text-gray-400">Ingen lastbiler endnu.</p>'}</div>` +
+        `<div class="flex gap-2"><input id="vm-newtruck" class="inp flex-1" maxlength="60" placeholder="Ny lastbil, fx Scania 8x4"><button type="button" data-act="vm-addtruck" class="brand-orange text-white px-4 rounded-xl font-black text-sm">Tilføj</button></div>`;
+}
+async function vmTruckSet(id, k, v) {
+    let val = v; if (k === 'toll_rate') val = vmNum(v); else if (k === 'toll_pct') { val = vmNum(v); val = val == null ? 100 : Math.max(0, Math.min(100, Math.round(val))); } else if (k === 'co2_class') val = v ? +v : null; else if (k === 'plate') val = String(v || '').trim().toUpperCase().slice(0, 20) || null; else val = String(v || '').trim().slice(0, 60);
+    if (k === 'name' && !val) return toast('Navnet må ikke være tomt.', 'info');
+    const r = await sb.from('plan_resources').update({ [k]: val }).eq('id', id).select().single(); if (r.error) return fail(r.error);
+    mergeRow(WH.res, r.data); toast('Gemt', 'ok');
+}
+async function vmAddTruck() {
+    const n = ($('vm-newtruck') || {}).value; if (!n || !n.trim()) return toast('Skriv lastbilens navn.', 'info');
+    const r = await sb.from('plan_resources').insert({ company_id: S.profile.company_id, name: n.trim().slice(0, 60), kind: 'lastbil' }).select().single(); if (r.error) return fail(r.error);
+    mergeRow(WH.res, r.data); shareBody(vmHtml()); whRender();
+}
+function vmOpsHtml() {   // land, valuta, priser og brændstoftillæg
+    const g = vmCfg(), c = vmC(), f = (k, l) => `<div><label class="lbl">${l}</label><input class="inp" inputmode="decimal" placeholder="${c.unit}" value="${g[k] == null ? '' : String(g[k]).replace('.', ',')}" onchange="vmCfgSet('${k}',this.value)"></div>`;
+    return `<div><label class="lbl">Land</label><div class="flex flex-wrap gap-1.5">${Object.entries(VM_COUNTRIES).map(([k, x]) => `<button type="button" data-act="vm-country" data-c="${k}" class="px-3 py-2 rounded-xl text-xs font-black ${g.country === k ? 'bg-sky-700 text-white' : 'bg-gray-800 border border-gray-700 text-gray-300'}">${esc(x.name)}</button>`).join('')}</div><p class="text-[11px] text-gray-500 mt-1">Styrer valuta (${esc(c.cur)}) og navnet "${esc(c.toll)}" på fakturaen. Vejesedler læses på alle nordiske sprog og tysk.</p></div>` +
+        `<p class="lbl !mb-0">Standardpriser (bruges i fakturakladden, kan rettes pr. faktura)</p><div class="grid grid-cols-2 gap-2">${f('price_time', 'Lastbil pr. time')}${f('price_laes', 'Pr. læs')}${f('price_ton', 'Pr. ton')}${f('price_wait', 'Ventetid pr. time')}</div>` +
+        `<div><label class="lbl">Brændstoftillæg (%)</label><input class="inp" inputmode="decimal" placeholder="fx 12" value="${g.fuel_pct ? String(g.fuel_pct).replace('.', ',') : ''}" onchange="vmCfgSet('fuel_pct',this.value)"><div class="flex flex-wrap gap-3 mt-2">${[['time', 'Timer'], ['laes', 'Læs'], ['ton', 'Ton'], ['vent', 'Ventetid']].map(([k, l]) => `<label class="flex items-center gap-1.5 text-sm text-gray-200"><input type="checkbox" class="w-5 h-5 accent-orange-500" ${g.fuel_on && g.fuel_on[k] ? 'checked' : ''} onchange="vmFuelOn('${k}',this.checked)">${l}</label>`).join('')}</div><p class="text-[11px] text-gray-500 mt-1">Lægges som én linje på fakturaen af de valgte kørselslinjer.</p></div>`;
+}
+async function vmCfgSave(g) {
+    const r = await sb.from('companies').update({ haul_cfg: g }).eq('id', S.profile.company_id).select('haul_cfg').single();
+    if (r.error) return fail(missingCol(r.error) ? new Error('Vognmand kræver den nye database-opdatering.') : r.error);
+    S.company.haul_cfg = r.data.haul_cfg; toast('Gemt', 'ok'); shareBody(vmHtml());
+}
+function vmCfgSet(k, v) { const g = vmCfg(); g[k] = k === 'fuel_pct' ? Math.max(0, Math.min(100, vmNum(v) || 0)) : (vmNum(v) == null ? null : Math.max(0, vmNum(v))); return vmCfgSave(g); }
+function vmFuelOn(k, on) { const g = vmCfg(); g.fuel_on = Object.assign({}, g.fuel_on, { [k]: !!on }); return vmCfgSave(g); }
+async function vmInvoiceLines(D, sr, tks, lines) {   // vejafgift/maut pr. lastbil på sagen + priser + brændstoftillæg
+    if (!vmOn()) return;
+    const g = vmCfg(), c = vmC(), own = id => { const m = WH.res.find(x => x.id === id); return m && !whMachExt(m); };
+    lines.forEach(l => { if (!l.vm) return; if (l.unit_price == null) l.unit_price = l.vm === 'laes' ? g.price_laes : l.vm === 'ton' ? g.price_ton : l.vm === 'vent' ? g.price_wait : null; });
+    const rids = [...new Set((sr || []).filter(x => own(x.resource_id)).map(x => x.resource_id))].filter(id => (whRes(id) || {}).toll_rate);
+    if (rids.length) {
+        const drivers = rids.map(id => whRes(id).driver_id).filter(Boolean);
+        const td = drivers.length ? await sb.from('tacho_days').select('user_id,work_date,km').in('user_id', drivers).gte('work_date', D.period_from).lte('work_date', D.period_to).limit(5000) : { data: [] };
+        const all = await sb.from('wh_stops').select('resource_id,project_id,work_date').in('resource_id', rids).gte('work_date', D.period_from).lte('work_date', D.period_to).limit(20000);
+        rids.forEach(rid => { const r = whRes(rid), days = [...new Set((sr || []).filter(x => x.resource_id === rid).map(x => x.work_date))]; let km = 0; const rows = [];
+            days.forEach(ds => { const dk = ((td.data || []).find(x => x.user_id === r.driver_id && x.work_date === ds) || {}).km; if (!dk) return; const st = (all.data || []).filter(x => x.resource_id === rid && x.work_date === ds), share = st.length ? st.filter(x => x.project_id === D.project_id).length / st.length : 1, k = dk * share * (r.toll_pct == null ? 100 : r.toll_pct) / 100; if (k > 0) { km += k; rows.push({ d: ds, q: invNum(k) }); } });
+            if (km > 0) lines.push({ kind: 'fri', text: c.toll + ' – ' + r.name + (r.plate ? ' (' + r.plate + ')' : ''), qty: invNum(km), unit: 'km', item_no: '', unit_price: +r.toll_rate, line_date: null, detail: { rows }, vm: 'toll' }); });
+    }
+    if (g.fuel_pct > 0) {
+        const on = g.fuel_on || {}, pick = lines.filter(l => (l.vm === 'laes' && on.laes) || (l.vm === 'ton' && on.ton) || (l.vm === 'vent' && on.vent) || (l.vm === 'time' && on.time));
+        const base = pick.reduce((a, l) => a + (l.unit_price != null ? +l.qty * +l.unit_price : 0), 0), miss = pick.some(l => l.unit_price == null);
+        if (pick.length) lines.push({ kind: 'fri', text: 'Brændstoftillæg ' + String(g.fuel_pct).replace('.', ',') + ' %' + (miss ? ' (sæt priser på kørselslinjerne – tillægget regnes af dem med pris)' : ''), qty: 1, unit: 'stk', item_no: '', unit_price: base ? Math.round(base * g.fuel_pct) / 100 : null, line_date: null, detail: null, vm: 'fuel' });
+    }
+}
 /* ---- FAKTURAKLADDE (tilvalg): timer og materialer fra en sag → kladde → fil til regnskabssystemet ---- */
 const invOn = () => kuOn() && !!(S.company && S.company.modules && typeof S.company.modules === 'object' && S.company.modules.invoice === true);
 const FK = { list: [], loaded: false, cur: null, busy: false, msg: '', view: 'start', sum: null, sumBusy: false, ex: { from: '', to: '' } };
@@ -12591,7 +12710,7 @@ function invListHtml() {
 }
 function invNewDraft() {
     const d = new Date(), first = new Date(d.getFullYear(), d.getMonth() - 1, 1), last = new Date(d.getFullYear(), d.getMonth(), 0);
-    return { id: null, status: 'kladde', project_id: S.currentProject || '', customer_id: '', invoice_date: fmtDate(d), due_date: '', reference: '', note: '', period_from: fmtDate(first), period_to: fmtDate(last), lines: [], opt: { timer: true, mat: true, byUser: true, mask: false, mh: false, kor: hvhOn() && (WH.res || []).some(whIsTruck) }, built: false };
+    return { id: null, status: 'kladde', project_id: S.currentProject || '', customer_id: '', invoice_date: fmtDate(d), due_date: '', reference: '', note: '', period_from: fmtDate(first), period_to: fmtDate(last), lines: [], opt: { timer: true, mat: true, byUser: true, mask: false, mh: hvhOn() && (WH.res || []).some(whIsTruck), kor: hvhOn() && (WH.res || []).some(whIsTruck) }, built: false };
 }
 function invSetProject(pid) { const D = FK.cur, p = proj(pid); D.project_id = pid; if (p && p.customer_id) D.customer_id = p.customer_id; if (p && !D.reference) D.reference = [p.case_number, p.name].filter(Boolean).join(' – '); invDue(); fkRender(); }
 function invDue() { const D = FK.cur, c = KU.rows.find(x => x.id === D.customer_id), n = c && c.payment_days != null ? c.payment_days : 30; if (D.invoice_date) D.due_date = fmtDate(addDays(parseDate(D.invoice_date), n)); }
@@ -12624,7 +12743,7 @@ async function invBuild() {
             const grp = new Map();
             (r.data || []).forEach(m => { const g = grp.get(m.resource_id) || { h: 0, rows: [] }; g.h += Number(m.hours) || 0; g.rows.push({ d: m.work_date, h: invNum(m.hours) }); grp.set(m.resource_id, g); });
             const nm = new Map(); if (grp.size) { const q = await sb.from('plan_resources').select('id,name').in('id', [...grp.keys()]); (q.data || []).forEach(x => nm.set(x.id, x.name)); }
-            [...grp.entries()].forEach(([id, g]) => { if (g.h > 0) lines.push({ kind: 'fri', text: 'Maskine: ' + (nm.get(id) || (WH.res.find(x => x.id === id) || {}).name || 'Maskine') + ', timer', qty: invNum(g.h), unit: 't', item_no: '', unit_price: null, line_date: null, detail: { rows: g.rows } }); });
+            [...grp.entries()].forEach(([id, g]) => { if (g.h > 0) { const tr = whIsTruck(WH.res.find(x => x.id === id)); lines.push({ kind: 'fri', text: (tr ? 'Lastbil: ' : 'Maskine: ') + (nm.get(id) || (WH.res.find(x => x.id === id) || {}).name || 'Maskine') + ', timer', qty: invNum(g.h), unit: 't', item_no: '', unit_price: tr && vmOn() ? vmCfg().price_time : null, line_date: null, detail: { rows: g.rows }, ...(tr ? { vm: 'time' } : {}) }); } });
         }
         if (D.opt.kor && hvhOn()) {   // vognmand: kørte læs (afregnes pr. læs) og vejede ton (afregnes pr. ton) fra egne lastbilers ture
             const [sr, tr] = await Promise.all([sb.from('wh_stops').select('resource_id,work_date,material,load_from,loads_done,unit,wait_min').eq('project_id', D.project_id).not('resource_id', 'is', null).gte('work_date', D.period_from).lte('work_date', D.period_to).limit(5000),
@@ -12639,8 +12758,9 @@ async function invBuild() {
                 grp.set(k, g);
             });
             const wt = new Map(); (sr.data || []).filter(x => own(x.resource_id) && +x.wait_min > 0).forEach(x => { const g = wt.get(x.resource_id) || { m: 0, rows: [] }; g.m += +x.wait_min; g.rows.push({ d: x.work_date, q: invNum(x.wait_min / 60) }); wt.set(x.resource_id, g); });
-            wt.forEach((g, rid) => lines.push({ kind: 'fri', text: 'Ventetid – ' + ((WH.res.find(x => x.id === rid) || {}).name || 'Lastbil'), qty: invNum(g.m / 60), unit: 't', item_no: '', unit_price: null, line_date: null, detail: { rows: g.rows } }));
-            [...grp.values()].filter(g => g && g.q > 0).forEach(g => { g.rows.sort((a, b) => a.d.localeCompare(b.d)); lines.push({ kind: 'fri', text: 'Kørsel' + (g.mat ? ': ' + g.mat : '') + (g.from ? ' fra ' + g.from : '') + ' – ' + ((WH.res.find(x => x.id === g.rid) || {}).name || 'Lastbil'), qty: invNum(g.q), unit: g.unit === 'laes' ? 'læs' : 'ton', item_no: '', unit_price: null, line_date: null, detail: { rows: g.rows } }); });
+            wt.forEach((g, rid) => lines.push({ kind: 'fri', text: 'Ventetid – ' + ((WH.res.find(x => x.id === rid) || {}).name || 'Lastbil'), qty: invNum(g.m / 60), unit: 't', item_no: '', unit_price: null, line_date: null, detail: { rows: g.rows }, vm: 'vent' }));
+            [...grp.values()].filter(g => g && g.q > 0).forEach(g => { g.rows.sort((a, b) => a.d.localeCompare(b.d)); lines.push({ kind: 'fri', text: 'Kørsel' + (g.mat ? ': ' + g.mat : '') + (g.from ? ' fra ' + g.from : '') + ' – ' + ((WH.res.find(x => x.id === g.rid) || {}).name || 'Lastbil'), qty: invNum(g.q), unit: g.unit === 'laes' ? 'læs' : 'ton', item_no: '', unit_price: null, line_date: null, detail: { rows: g.rows }, vm: g.unit }); });
+            await vmInvoiceLines(D, sr.data || [], tks, lines);
         }
         // allerede eksporteret for samme sag og periode?
         const ov = await sb.from('invoices').select('id,period_from,period_to,status').eq('project_id', D.project_id).eq('status', 'eksporteret').lte('period_from', D.period_to).gte('period_to', D.period_from).limit(5);
@@ -15991,6 +16111,13 @@ async function handleAct(act, el) {
     if (act.startsWith('sa-')) return saAct(act, el);
     if (act.startsWith('cal-')) return calAct(act, el);
     if (act.startsWith('wh-')) return whAct(act, d);
+    if (act.startsWith('vm-')) switch (act) {
+        case 'vm-open': return vmOpen('idag');
+        case 'vm-tab': if (d.t === 'fart') return tcOpen(); VM.tab = d.t; if (d.t === 'maaned') { VM.stats = null; shareBody(vmHtml()); return vmLoadMonth(); } return shareBody(vmHtml());
+        case 'vm-mon': { const m = VM.month || whToday().slice(0, 7), dt = new Date(+m.slice(0, 4), +m.slice(5, 7) - 1 + (+d.n), 1); VM.month = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0'); VM.stats = null; shareBody(vmHtml()); return vmLoadMonth(); }
+        case 'vm-country': { const g = vmCfg(); g.country = d.c; return vmCfgSave(g); }
+        case 'vm-addtruck': return vmAddTruck();
+    }
     if (act.startsWith('tc-')) switch (act) {
         case 'tc-open': return tcOpen();
         case 'tc-day': return tcDayOpen(d.id);
