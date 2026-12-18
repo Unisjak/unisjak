@@ -45,6 +45,12 @@ const FAKE = smoke.match(/const FAKE_SUPABASE = `([\s\S]*?)`;\n\n\(async/)[1];
     await mdDocSave(); r.save = rp && rp[0] === 'wh_doc_add' && rp[1].p_kind === 'tur' && rp[1].p_ref === 'NTG-902' && rp[1].p_data.kg === 12000 && MD.docs[0].id === 'new-id';
     // 6) opsætning viser dagspris, km-pris og diæter
     S.profile.id = 'u1'; VM.tab = 'ops'; const oh = vmHtml(); r.ops = /Fast kørsel: pr. dag/.test(oh) && /Pr. kørt km/.test(oh) && /Udlandsdøgn/.test(oh);
+    // 7) ture på mail uden lastbil: vises i I dag med adressen og kan gives til en lastbil
+    S.company.tacho_token = '11111111-2222-3333-4444-555555555555'; WH.bk = [{ project_id: 'D', resource_id: 'L1', d_from: '2026-01-01', d_to: '2099-12-31' }];
+    VM.mail = [{ id: 'm1', work_date: whToday(), kind: 'tur', ref: 'NTG-77', data: { from: 'DSV', to: 'Bilka', mail_from: 'dispo@ntg.com' } }]; VM.tab = 'idag';
+    const ih = vmHtml(); r.mailList = /Ture på mail uden lastbil/.test(ih) && /NTG-77/.test(ih) && /tur-11111111222233334444555555555555@svar\.unisjak\.dk/.test(ih);
+    const calls = []; sb.rpc = async (n, a) => { calls.push([n, a]); return { data: 'x', error: null }; };
+    await vmMailAssign('m1', 'L1'); r.assign = calls[0][0] === 'wh_doc_add' && calls[0][1].p_res === 'L1' && calls[0][1].p_project === 'D' && calls[1][0] === 'wh_doc_del' && VM.mail.length === 0;
     return r;
   });
   const bad = Object.entries(o).filter(([k, v]) => k !== 'dbg' && v !== true).map(([k]) => k);

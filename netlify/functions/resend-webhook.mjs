@@ -11,6 +11,7 @@ import { draftReply } from './_lib/ai-draft.mjs';
 import { stripReply, isAutoReply, authOk, processQueue } from './_lib/conv.mjs';
 import { randomUUID } from 'node:crypto';
 import { tachoParse, tachoDays } from './_lib/tacho.mjs';
+import { ingestTour } from './_lib/tour-mail.mjs';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 const STATUS = { 'email.sent': 'sent', 'email.delivered': 'delivered', 'email.opened': 'opened', 'email.bounced': 'bounced', 'email.complained': 'complained' };
@@ -146,7 +147,12 @@ export default async (req) => {
         .slice(0, 20).map(a => ({ id: a.id, filename: String(a.filename || '').slice(0, 200), content_type: a.content_type, size: a.size || null }));
       let fart = null;
       for (const a of [...tos, ...(Array.isArray(d.received_for) ? d.received_for.map(bare) : [])]) { const t = a.match(/^fart-([0-9a-f]{32})@/); if (t) { fart = toUuid(t[1]); break; } }
-      if (fart) {
+      let tur = null;
+      for (const a of [...tos, ...(Array.isArray(d.received_for) ? d.received_for.map(bare) : [])]) { const t = a.match(/^tur-([0-9a-f]{32})@/); if (t) { tur = toUuid(t[1]); break; } }
+      if (tur) {
+        const rr = await ingestTour(env, { token: tur, m, d, get, base, S });
+        console.log('tour-mail', rr && rr.status, rr && (rr.tours || rr.reason || ''));
+      } else if (fart) {
         const rr = await ingestTacho(env, { token: fart, m, d, get, base, S });
         console.log('tacho-mail', rr && rr.status, rr && (rr.days || rr.reason || ''));
       } else if (conv) {

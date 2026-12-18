@@ -12693,6 +12693,29 @@ async function mdDocDel(id) {
     const r = await sb.rpc('wh_doc_del', { p_id: id }); if (r.error) return fail(r.error);
     MD.docs = (MD.docs || []).filter(x => x.id !== id); try { wcRender(); } catch (e) { /* ignore */ }
 }
+/* ture, som speditøren har sendt på mail (tur-<token>@svar.unisjak.dk): dem UniSjak ikke kunne give en lastbil, fordeles her */
+const vmTourAddr = () => S.company && S.company.tacho_token ? 'tur-' + String(S.company.tacho_token).replace(/-/g, '') + '@svar.unisjak.dk' : '';
+async function vmMailLoad() {
+    const r = await sb.from('wh_docs').select('*').eq('kind', 'tur').is('resource_id', null).gte('work_date', whToday()).lte('work_date', fmtDate(addDays(new Date(), 7))).order('work_date', { ascending: true }).limit(100);
+    VM.mail = r.error ? [] : (r.data || []); if (VM.tab === 'idag') vmPaint();
+}
+function vmMailHtml() {
+    const a = vmTourAddr(), ms = VM.mail || [], trucks = WH.res.filter(r => whIsTruck(r) && r.active !== false && !whMachExt(r));
+    const row = d => { const x = d.data || {}; return `<div class="bg-gray-800 border border-amber-500/60 rounded-xl p-3 space-y-1.5"><p class="text-sm font-black text-white">${esc(whShort(d.work_date))}${x.time ? ' · ' + esc(x.time) : ''}${d.ref ? ' · ' + esc(d.ref) : ''}</p>${x.from ? `<p class="text-xs text-gray-300"><b class="text-gray-400">Hent:</b> ${esc(x.from)}</p>` : ''}${x.to ? `<p class="text-xs text-gray-300"><b class="text-gray-400">Lever:</b> ${esc(x.to)}</p>` : ''}<p class="text-[11px] text-gray-500 truncate">Fra ${esc(x.mail_from || 'mail')}${x.plate || x.driver ? ' · nævner ' + esc([x.plate, x.driver].filter(Boolean).join(', ')) : ''}</p><div class="flex gap-2"><select class="inp flex-1 !py-1.5 text-sm" onchange="vmMailAssign('${esc(d.id)}',this.value)"><option value="">Giv turen til lastbil…</option>${trucks.map(r => `<option value="${esc(r.id)}">${esc(r.name)}${r.driver_id ? ' – ' + esc(userName(r.driver_id)) : ''}</option>`).join('')}</select><button type="button" data-act="vm-mail-del" data-id="${esc(d.id)}" class="px-3 rounded-xl bg-gray-900 border border-gray-700 text-gray-300 text-xs font-black">Slet</button></div></div>`; };
+    return (ms.length ? `<p class="lbl !mb-0 text-amber-300">Ture på mail uden lastbil (${ms.length})</p><div class="space-y-2">${ms.map(row).join('')}</div>` : '') +
+        (a ? `<div class="rounded-xl bg-gray-900 border border-gray-700 p-2.5"><p class="text-[11px] text-gray-400"><i class="fa-solid fa-envelope mr-1 text-emerald-400"></i>Speditøren (fx NTG) kan sende ture på mail i stedet for WhatsApp – turen lander selv i chaufførens Min dag. Står nummerpladen eller chaufførens navn i mailen, finder UniSjak lastbilen.</p><p class="text-sm font-black text-white break-all select-all">${esc(a)}</p></div>` : '');
+}
+async function vmMailAssign(id, rid) {
+    if (!rid) return; const d = (VM.mail || []).find(x => x.id === id); if (!d) return;
+    const pid = (whDay('r', rid, d.work_date)[0] || {}).project_id || null;
+    const r = await sb.rpc('wh_doc_add', { p_res: rid, p_project: pid, p_date: d.work_date, p_kind: 'tur', p_ref: d.ref, p_data: d.data || {}, p_photo: d.photo_path || null }); if (r.error) return fail(r.error);
+    const x = await sb.rpc('wh_doc_del', { p_id: id }); if (x.error) return fail(x.error);
+    VM.mail = VM.mail.filter(y => y.id !== id); vmPaint(); toast('Turen ligger nu hos ' + ((whRes(rid) || {}).name || 'lastbilen'), 'ok');
+}
+async function vmMailDel(id) {
+    if (!confirm('Slet denne tur?')) return; const r = await sb.rpc('wh_doc_del', { p_id: id }); if (r.error) return fail(r.error);
+    VM.mail = (VM.mail || []).filter(y => y.id !== id); vmPaint();
+}
 /* kontoret: månedens fragtbreve og ture pr. kunde – med foto og printbar liste til speditøren */
 async function vmDocsOpen() {
     const S2 = VM.stats; if (!S2 || !S2.from) return; vmShow('<p class="text-sm text-gray-400 py-6 text-center">Henter…</p>');
@@ -12744,9 +12767,9 @@ async function vmEnter() {
     const r = vmRoot(); if (r && !WH.loaded) r.innerHTML = '<p class="text-sm text-gray-400 py-6 text-center"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Henter…</p>';
     try { if (!WH.loaded) await whLoad(); } catch (e) { /* vises nedenfor */ }
     if (VM.tab === 'ordrer') return koOpen('hauler'); if (VM.tab === 'fart') return tcOpen();
-    vmPaint(); if (VM.tab === 'maaned' && !VM.stats) vmLoadMonth();
+    vmPaint(); if (VM.tab === 'maaned' && !VM.stats) vmLoadMonth(); if (VM.tab === 'idag') vmMailLoad();
 }
-function vmOpen(tab) { VM.tab = tab || VM.tab || 'idag'; vmPaint(); if (VM.tab === 'maaned' && !VM.stats) vmLoadMonth(); }
+function vmOpen(tab) { VM.tab = tab || VM.tab || 'idag'; vmPaint(); if (VM.tab === 'maaned' && !VM.stats) vmLoadMonth(); if (VM.tab === 'idag' && !VM.mail) vmMailLoad(); }
 function vmHead() {
     const tabs = [['idag', 'I dag', 'fa-sun'], ['ordrer', 'Ordrer', 'fa-clipboard-list'], ['maaned', 'Måned', 'fa-chart-column'], ['biler', 'Lastbiler', 'fa-truck'], ['fart', 'Fartskriver', 'fa-gauge-high'], ['ops', 'Opsætning', 'fa-sliders']];
     const nav = `<div class="flex gap-1 overflow-x-auto -mx-1 px-1">${tabs.map(([k, l, ic]) => `<button type="button" data-act="vm-tab" data-t="${k}" class="shrink-0 px-3 py-2 rounded-xl text-xs font-black ${VM.tab === k ? 'bg-orange-600 text-white' : 'bg-gray-800 border border-gray-700 text-gray-300'}"><i class="fa-solid ${ic} mr-1"></i>${l}</button>`).join('')}</div>`;
@@ -12755,7 +12778,7 @@ function vmHead() {
 function vmHtml() { return vmHead() + (VM.tab === 'maaned' ? vmMonthHtml() : VM.tab === 'biler' ? vmTrucksHtml() : VM.tab === 'ops' ? vmOpsHtml() : vmTodayHtml()); }
 function vmTodayHtml() {   // alle lastbiler i dag: fører, turen nu, læs/ton, venter
     const ds = whToday(), trucks = WH.res.filter(r => whIsTruck(r) && r.active !== false && !whMachExt(r));
-    if (!trucks.length) return '<p class="text-sm text-gray-400 py-4">Ingen lastbiler endnu. Opret dem under "Lastbiler".</p>';
+    if (!trucks.length) return '<p class="text-sm text-gray-400 py-4">Ingen lastbiler endnu. Opret dem under "Lastbiler".</p>' + vmMailHtml();
     let tl = 0, tt = 0, tw = 0;
     const card = r => { const day = whDay('r', r.id, ds), own = whRStopsOf(r.id, ds), cur = own.find(s => !(+s.loads_plan > 0 && +s.loads_done >= +s.loads_plan)) || own[own.length - 1];
         const l = own.reduce((a, s) => a + (+s.loads_done || 0), 0), pl = own.reduce((a, s) => a + (+s.loads_plan || 0), 0), w = own.reduce((a, s) => a + whWaitNow(s), 0), wait = own.some(s => s.wait_from), tn = (WH.tk || []).filter(t => t.resource_id === r.id && t.work_date === ds).reduce((a, t) => a + (+t.tons || 0), 0);
@@ -12764,7 +12787,7 @@ function vmTodayHtml() {   // alle lastbiler i dag: fører, turen nu, læs/ton, 
             (day.length ? `<p class="text-sm text-gray-200">${day.length > 1 ? (own.indexOf(cur) + 1) + '/' + day.length + ' · ' : ''}${esc((proj((cur || day[0]).project_id) || {}).name || 'Sag')}${cur && cur.material ? ' · ' + esc(cur.material) : ''}</p>` : '<p class="text-sm text-gray-500">Ikke planlagt i dag</p>') +
             `<p class="text-[11px] text-gray-400">${l || pl ? l + (pl ? ' af ' + pl : '') + ' læs' : ''}${tn ? ' · ' + whTfmt(tn) : ''}${w ? ' · ' + (wait ? '<b class="text-red-300">venter nu</b> · ' : '') + whMinFmt(w) + ' ventetid' : ''}</p></button>`; };
     const cards = trucks.map(card).join('');
-    return vmDueHtml() + `<div class="grid grid-cols-3 gap-2">${[['Læs', tl], ['Ton', (Math.round(tt * 10) / 10).toLocaleString('da-DK')], ['Ventetid', whMinFmt(tw)]].map(([k, v]) => `<div class="rounded-xl bg-gray-900 border border-gray-700 p-2 text-center"><p class="text-[10px] font-black text-gray-400 uppercase">${k}</p><p class="text-lg font-black text-white">${v}</p></div>`).join('')}</div><div class="space-y-2">${cards}</div>`;
+    return vmDueHtml() + vmMailHtml() + `<div class="grid grid-cols-3 gap-2">${[['Læs', tl], ['Ton', (Math.round(tt * 10) / 10).toLocaleString('da-DK')], ['Ventetid', whMinFmt(tw)]].map(([k, v]) => `<div class="rounded-xl bg-gray-900 border border-gray-700 p-2 text-center"><p class="text-[10px] font-black text-gray-400 uppercase">${k}</p><p class="text-lg font-black text-white">${v}</p></div>`).join('')}</div><div class="space-y-2">${cards}</div>`;
 }
 async function vmLoadMonth() {   // måned: læs, ton, km, ventetid og anslået vejafgift pr. lastbil og pr. kunde
     const m = VM.month || whToday().slice(0, 7), from = m + '-01', to = fmtDate(new Date(+m.slice(0, 4), +m.slice(5, 7), 0));
@@ -16504,12 +16527,13 @@ async function handleAct(act, el) {
     if (act.startsWith('wh-')) return whAct(act, d);
     if (act.startsWith('vm-')) switch (act) {
         case 'vm-open': VM.tab = VM.tab === 'ordrer' || VM.tab === 'fart' ? 'idag' : VM.tab; if (vmRoot()) return vmPaint(); show('modal-share', false); return mapPcMode() ? switchPcView('vm') : switchTab('vm');
-        case 'vm-tab': VM.tab = d.t; if (d.t === 'fart') return tcOpen(); if (d.t === 'ordrer') return koOpen('hauler'); if (d.t === 'maaned') { VM.stats = null; vmPaint(); return vmLoadMonth(); } return vmPaint();
+        case 'vm-tab': VM.tab = d.t; if (d.t === 'fart') return tcOpen(); if (d.t === 'ordrer') return koOpen('hauler'); if (d.t === 'maaned') { VM.stats = null; vmPaint(); return vmLoadMonth(); } if (d.t === 'idag') vmMailLoad(); return vmPaint();
         case 'vm-mon': { const m = VM.month || whToday().slice(0, 7), dt = new Date(+m.slice(0, 4), +m.slice(5, 7) - 1 + (+d.n), 1); VM.month = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0'); VM.stats = null; vmPaint(); return vmLoadMonth(); }
         case 'vm-country': { const g = vmCfg(); g.country = d.c; return vmCfgSave(g); }
         case 'vm-addtruck': return vmAddTruck();
         case 'vm-co2': return vmCo2Report();
         case 'vm-docs': return vmDocsOpen();
+        case 'vm-mail-del': return vmMailDel(d.id);
         case 'vm-doc-img': return vmDocImg(d.path);
         case 'vm-doc-print': return vmDocPrint(d.c);
     }
