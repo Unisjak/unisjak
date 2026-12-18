@@ -24,6 +24,6 @@
     "VAPID_PUBLIC_KEY": "BC3QN4GdTVUtOjIYG4UVQ6YP2OmWc8MybpF3XzagBrtBdPKzzBC3Uhs_jxmzSAbc6bbai1QDuaGpG_DNtjKDGZ4",
     "RESEND_FROM_EMAIL": "UniSjak <noreply@unisjak.dk>",
     "OPENAI_TRANSCRIBE_MODEL": "whisper-1",
-    "CRON_ENABLED": "0"
+    "CRON_ENABLED": "1"
   }
 }
