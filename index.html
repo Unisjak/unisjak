@@ -17948,13 +17948,13 @@ function kutBuild(V) {      // regner UniTegn-koordinater om til kortets tegning
         const d = row.doc; if (!d || !Array.isArray(d.ents)) continue; const crs = row.crs && GEO.NAMES[row.crs] ? row.crs : V.crs;
         let xf = null; if (crs !== V.crs && GEO.NAMES[V.crs]) { const zs = GEO.zoneOf(crs), zd = GEO.zoneOf(V.crs); xf = (x, y) => { const ll = GEO.fromUtm(x, y, zs), p = GEO.toUtm(ll.lat, ll.lng, zd); return [p.e, p.n]; }; }
         const P = (x, y) => { const q = xf ? xf(x, y) : [x, y]; return toV(q[0], q[1]); };
-        const wm = {}; d.ents.forEach(e => { if (e.t === 'w') wm[e.id] = e; });
+        const wm = {}; d.ents.forEach(e => { if (e.t === 'w') wm[e.id] = e; }); const io = wellIO(d.ents, wm);
         for (const e of d.ents) {
-            if (e.t === 'w') { const [x, y] = P(e.x, e.y); if (x < -V.W * 0.05 || x > V.W * 1.05 || y < -V.H * 0.05 || y > V.H * 1.05) continue; out.w.push({ x, y, no: e.no || '', kt: e.kt, bk: e.bk, dia: e.dia, vb: !!e.vb, doc: row.name }); }
+            if (e.t === 'w') { const [x, y] = P(e.x, e.y); if (x < -V.W * 0.05 || x > V.W * 1.05 || y < -V.H * 0.05 || y > V.H * 1.05) continue; const o = io[e.id] || {}; out.w.push({ x, y, no: e.no || '', ind: o.ind, ud: o.ud, dia: e.dia, vb: !!e.vb, doc: row.name }); }
             else if (e.t === 'r') {
                 const a = wm[e.a], b = wm[e.b], pts = [a ? [a.x, a.y] : (e.pa || null)].concat(e.via || [], [b ? [b.x, b.y] : (e.pb || null)]).filter(Boolean); if (pts.length < 2) continue;
                 let L0 = 0; for (let i = 1; i < pts.length; i++) L0 += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-                const ia = typeof e.ia === 'number' ? e.ia : a && typeof a.bk === 'number' ? a.bk : null, ib = typeof e.ib === 'number' ? e.ib : b && typeof b.bk === 'number' ? b.bk : null;
+                const ia = typeof e.ia === 'number' ? e.ia : null, ib = typeof e.ib === 'number' ? e.ib : null;
                 const f = ia != null && ib != null && L0 > 0.01 ? (ia - ib) / L0 * 1000 : null, vp = pts.map(q => P(q[0], q[1]));
                 if (!vp.some(q => q[0] >= 0 && q[0] <= V.W && q[1] >= 0 && q[1] <= V.H)) continue;
                 out.r.push({ p: vp, dn: e.dn, mat: e.mat || '', sys: e.sys || '', L: L0, f, ia, ib, a: a && a.no, b: b && b.no });
@@ -17992,7 +17992,7 @@ function kutDraw(g, V, X, Y, s, x0, y0, x1, y1) {
         if (w.x < x0 || w.x > x1 || w.y < y0 || w.y > y1) continue; const x = X(w.x), y = Y(w.y), rr = Math.max(4, (w.dia || 1000) / 2000 * ppm);
         g.strokeStyle = w.vb ? '#0E7490' : '#0369A1'; g.lineWidth = 2.2; g.beginPath(); g.arc(x, y, rr, 0, 6.2832); g.stroke();
         if (ppm < 3) continue;
-        const lines = [w.no || (w.vb ? 'Vejbrønd' : 'Brønd'), w.kt != null ? 'T ' + fr(w.kt) : '', w.bk != null ? 'B ' + fr(w.bk) : ''].filter(Boolean), tw = Math.max(...lines.map(t => t.length)) * 7 + 4, th = lines.length * 13;
+        const lines = [w.no || (w.vb ? 'Vejbrønd' : 'Brønd'), w.ind != null ? 'Ind ' + fr(w.ind) : '', w.ud != null ? 'Ud ' + fr(w.ud) : ''].filter(Boolean), tw = Math.max(...lines.map(t => t.length)) * 7 + 4, th = lines.length * 13;
         let ok = false; for (const [ox, oy] of [[rr + 4, -rr - th], [rr + 4, rr + 2], [-rr - 4 - tw, -rr - th], [-rr - 4 - tw, rr + 2]]) { if (box(x + ox, y + oy, tw, th)) { g.textAlign = 'left'; lines.forEach((t, i) => txt(t, x + ox, y + oy + 11 + i * 13, (i ? '600 ' : '800 ') + '11px system-ui', i ? '#1F2937' : (w.vb ? '#0E7490' : '#075985'))); ok = true; break; } }
         void ok;
     }
@@ -18005,7 +18005,7 @@ function kutPick(V, px, py, s) {      // tryk på en UniTegn-brønd eller -rør 
     if (!best) for (const r of U.r) for (let i = 1; i < r.p.length; i++) { const d = vecSegDist(px, py, r.p[i - 1][0], r.p[i - 1][1], r.p[i][0], r.p[i][1]); if (d < bd) { bd = d; best = ['r', r]; } }
     if (!best) return null; const fr = n => n == null ? '–' : String(n.toFixed(2)).replace('.', ',');
     const [k, o] = best;
-    const body = k === 'w' ? `<div style="font:900 16px system-ui">${o.vb ? 'Vejbrønd' : 'Brønd'} ${esc(o.no || '')}</div><div style="font:700 13px system-ui;margin-top:4px">Dæksel/terræn: ${fr(o.kt)} · Bund: ${fr(o.bk)}${o.kt != null && o.bk != null ? ' · Dybde: ' + fr(o.kt - o.bk) + ' m' : ''}</div><div style="font:600 12px system-ui;color:#667">Ø${o.dia || '?'} mm</div>`
+    const body = k === 'w' ? `<div style="font:900 16px system-ui">${o.vb ? 'Vejbrønd' : 'Brønd'} ${esc(o.no || '')}</div><div style="font:700 13px system-ui;margin-top:4px">Indløb: ${fr(o.ind)} · Udløb: ${fr(o.ud)}</div><div style="font:600 12px system-ui;color:#667">Ø${o.dia || '?'} mm</div>`
         : `<div style="font:900 16px system-ui">Rør Ø${o.dn || '?'} ${esc(o.sys === 'Dræn' ? 'dræn' : o.mat)}</div><div style="font:700 13px system-ui;margin-top:4px">${esc((o.a || '?') + ' → ' + (o.b || 'fri ende'))} · ${String(o.L.toFixed(1)).replace('.', ',')} m${o.f != null ? ' · fald ' + String(o.f.toFixed(1)).replace('.', ',') + ' ‰' : ''}</div><div style="font:600 12px system-ui;color:#667">Bundkote ${fr(o.ia)} → ${fr(o.ib)}</div>`;
     return `<div style="display:flex;justify-content:space-between;gap:8px"><div>${body}<div style="font:600 11px system-ui;color:#889;margin-top:4px">Fra UniTegn</div></div><button type="button" id="map-feat-x" style="font:900 18px system-ui;background:none;border:0;padding:0 4px">✕</button></div>`;
 }
@@ -19014,7 +19014,16 @@ function utSegD(px, py, a, b) {
 }
 const utLen = pts => { let s = 0; for (let i = 1; i < pts.length; i++) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return s; };
 const utArea = pts => { let s = 0; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; s += a[0] * b[1] - b[0] * a[1]; } return Math.abs(s) / 2; };
-function utIndex() { UT.rev = (UT.rev || 0) + 1; UT.wm = {}; UT.em = {}; if (UT.doc) UT.doc.ents.forEach(e => { UT.em[e.id] = e; if (e.t === 'w') UT.wm[e.id] = e; }); }
+function wellIO(ents, wm, len) {      // koterne ved en brønd er rørenes indløb og udløb: indløb = rør der løber ind (højeste), udløb = rør der løber ud (laveste)
+    const io = {};
+    for (const e of ents) {
+        if (e.t !== 'r' || typeof e.ia !== 'number' || typeof e.ib !== 'number') continue; const fwd = e.ia >= e.ib;      // løber fra a mod b
+        const put = (id, v, inn) => { if (!id || !wm[id]) return; const o = io[id] = io[id] || {}, d = +e.dn || 0; if (inn) { if (o.ind == null || d > o.dIn || (d === o.dIn && v < o.ind)) { o.ind = v; o.dIn = d; } } else o.ud = o.ud == null ? v : Math.min(o.ud, v); };      // indløb = hovedledningen ind (største dimension, ellers laveste)
+        put(e.a, e.ia, !fwd); put(e.b, e.ib, fwd); void len;
+    }
+    return io;
+}
+function utIndex() { UT.rev = (UT.rev || 0) + 1; UT.wm = {}; UT.em = {}; if (UT.doc) UT.doc.ents.forEach(e => { UT.em[e.id] = e; if (e.t === 'w') UT.wm[e.id] = e; }); UT.io = UT.doc ? wellIO(UT.doc.ents, UT.wm) : {}; }
 function utPipePts(r) {
     const a = UT.wm[r.a], b = UT.wm[r.b];
     return [a ? [a.x, a.y] : (r.pa || [0, 0])].concat(r.via || [], [b ? [b.x, b.y] : (r.pb || [0, 0])]);
@@ -19037,7 +19046,7 @@ function utApprove(ids) {
 
 function utFall(r) {      // fald i ‰: bundkote i hver ende (fra rørets egne tal eller brøndens bundkote)
     const a = UT.wm[r.a], b = UT.wm[r.b]; if (!a || !b) return null;
-    const va = typeof r.ia === 'number' ? r.ia : a.bk, vb = typeof r.ib === 'number' ? r.ib : b.bk; if (typeof va !== 'number' || typeof vb !== 'number') return null;
+    const va = r.ia, vb = r.ib; if (typeof va !== 'number' || typeof vb !== 'number') return null;      // kun rørets egne koter i hver ende (indløb/udløb) – aldrig brøndens dæksel eller bund
     const l = utLen(utPipePts(r)); return l > 0.01 ? (va - vb) / l * 1000 : null;
 }
 const utLayer = n => (UT.doc.layers.find(l => l.n === n)) || UT.doc.layers[0];
@@ -19274,7 +19283,7 @@ function utLabel(g, x, y, tx) { g.font = 'bold 12px sans-serif'; const w = g.mea
 /* ---- automatisk tekstplacering: ingen tekst må stå oven på anden tekst, brønde eller rør ---- */
 function utWellLines(e, full) {
     const L = [{ t: e.no || '', b: true }]; if (!e.no) L.length = 0;
-    if (full) { const k2 = v => v.toFixed(2).replace('.', ','); if (typeof e.kt === 'number') L.push({ t: 'T ' + k2(e.kt) + (e.ua && utKon() ? ' ?' : ''), b: false }); if (typeof e.bk === 'number') L.push({ t: 'B ' + k2(e.bk) + (e.ua && utKon() ? ' ?' : ''), b: false }); }
+    if (full) { const k2 = v => v.toFixed(2).replace('.', ','), o = (UT.io || {})[e.id] || {}; if (typeof o.ind === 'number') L.push({ t: 'Ind ' + k2(o.ind), b: false }); if (typeof o.ud === 'number') L.push({ t: 'Ud ' + k2(o.ud), b: false }); }
     return L;
 }
 function utLayout(s) {
@@ -20813,27 +20822,28 @@ function utLabelKoter(u) {      // koter der står lige under et brøndnummer (f
     return own;
 }
 const UT_KMAX = 7;      // m: længst fra en brønd et kotetal må stå og stadig høre til den
-function utReadKoter(silent) {      // læser terræn- og bundkoter fra tal i underlægget. Først tal under brøndens eget nummer, ellers nærmeste brønd
-    const u = UT.under; if (!u) return 0; const ws = Object.values(UT.wm).filter(w => w.kt == null); if (!ws.length) return 0;
+function utReadKoter(silent) {      // koterne skrevet ved en brønd er rørenes indløb og udløb (ikke dæksel og bund): højeste = indløb, laveste = udløb, og de sættes på rørenes ender
+    const u = UT.under; if (!u) return 0; const ws = Object.values(UT.wm); if (!ws.length) return 0;
     const near = utWellNear(), own = utLabelKoter(u), val = {}, lab = {}; let n = 0; if (!silent) utPush();
     const byNo = {}; ws.forEach(w => { if (w.no) (byNo[String(w.no)] = byNo[String(w.no)] || []).push(w); });
     for (const q of u.prims) {
         if (q.k !== 't' || !utIsKote(q.tx)) continue; const x = parseFloat(String(q.tx).replace(',', '.')); if (!isFinite(x)) continue; const v = Math.round(x * 100) / 100;
-        if (own.has(q)) {      // står under et nummer: hører kun til brønden med det nummer (står nummeret ved en anden konstruktion, fx en vejbrønd, bruges tallet ikke)
+        if (own.has(q)) {      // står under et nummer: hører kun til brønden med det nummer
             const no = own.get(q), cand = (byNo[no] || []).filter(w => Math.hypot(w.x - q.x, w.y - q.y) < UT_KMAX * 2); if (!cand.length) continue;
             const w = cand.reduce((a, b) => Math.hypot(a.x - q.x, a.y - q.y) <= Math.hypot(b.x - q.x, b.y - q.y) ? a : b); (lab[w.id] = lab[w.id] || []).push(v); continue;
         }
-        const w = near(q.x, q.y, UT_KMAX); if (!w || w.kt != null) continue; (val[w.id] = val[w.id] || []).push(v);
+        const w = near(q.x, q.y, UT_KMAX); if (!w) continue; (val[w.id] = val[w.id] || []).push(v);
     }
+    const K = {}; for (const w of ws) { const L0 = [...new Set(lab[w.id] || [])], uq = (L0.length ? L0 : [...new Set(val[w.id] || [])]).sort((a, b) => b - a); if (uq.length) K[w.id] = uq; }
+    const R = UT.doc.ents.filter(e => e.t === 'r'), lowOf = (e, id) => { const other = e.a === id ? e.b : e.a, ov = e.a === id ? e.ib : e.ia; if (typeof ov === 'number') return ov; const k = K[other]; return k ? k[k.length - 1] : null; };
     for (const w of ws) {
-        const L0 = [...new Set(lab[w.id] || [])].sort((a, b) => b - a), uq = L0.length ? L0 : [...new Set(val[w.id] || [])].sort((a, b) => b - a); if (!uq.length) continue;
-        if (w.bk != null) { if (uq[0] - w.bk >= 0.7 && uq[0] - w.bk <= 8) { w.kt = uq[0]; w.ua = 1; n++; } continue; }
-        if (uq.length === 1) { w.kt = uq[0]; w.ua = 1; n++; continue; }
-        const hi = uq[0], lo = uq[uq.length - 1]; if (hi - lo >= 0.7 && hi - lo <= 8) { w.kt = hi; w.bk = lo; w.ua = 1; n++; }
-        else if (L0.length) { w.kt = hi; w.ua = 1; n++; }
+        const uq = K[w.id]; if (!uq) continue; const ends = R.filter(e => (e.a === w.id && typeof e.ia !== 'number') || (e.b === w.id && typeof e.ib !== 'number')); if (!ends.length) continue;
+        const hi = uq[0], lo = uq[uq.length - 1]; let out = null;
+        if (uq.length > 1) { let best = Infinity; for (const e of ends) { const v = lowOf(e, w.id); if (v != null && v < lo + 0.005 && v < best) { best = v; out = e; } } }      // udløbet: det rør hvis anden ende ligger lavest (og under udløbet)
+        for (const e of ends) { const v = uq.length === 1 ? hi : e === out ? lo : hi; if (e.a === w.id) e.ia = v; else e.ib = v; e.ua = 1; n++; }
     }
     utIndex(); if (silent) return n; if (!n) { UT.undo.pop(); return toast('Fandt ingen koter ved brøndene.'); }
-    utChanged(); toast(n + ' brønde har fået koter fra tegningen. Tjek dem.');
+    utChanged(); toast(n + ' rørender har fået indløbs- eller udløbskote fra tegningen. Tjek dem.');
 }
 function utRead3D() {      // højder direkte fra den 3D-model, rådgiveren har tegnet (fx COWI): brøndens lodrette linje giver dæksel og bund, rørets bundløbslinje giver bundkoterne. Skrevne tekster bruges ikke, når 3D-data findes
     const u = UT.under; if (!u) return { w: 0, r: 0 };
@@ -20880,15 +20890,16 @@ function utFixNos() {      // hvert nummer i tegningen hører til én brønd: st
     for (const [, w, no] of pairs) { if (usedW.has(w) || usedN.has(no)) continue; w.no = no; usedW.add(w); usedN.add(no); }
     W.forEach(w => { if (!usedW.has(w) && pairs.some(p => p[1] === w)) w.no = ''; });
 }
-const UT_AV = 2;   // version af genkendelsen; hæves når brønd-/rør-/højdelæsningen forbedres, så gemte tegninger regnes igen ved åbning
+const UT_AV = 3;   // version af genkendelsen; hæves når brønd-/rør-/højdelæsningen forbedres, så gemte tegninger regnes igen ved åbning
 function utUpgrade(id) {
     if (!UT.cur || UT.cur.id !== id || !UT.under || (UT.doc.av || 0) >= UT_AV) return;
-    utAuto(true); UT.doc.av = UT_AV; utChanged();
+    for (const e of UT.doc.ents) if (e.ua && !e.z3) { if (e.t === 'w') { delete e.kt; delete e.bk; } else if (e.t === 'r') { delete e.ia; delete e.ib; } }      // gamle automatisk læste koter (dæksel/bund-fortolkningen) læses forfra
+    utIndex(); utAuto(true); UT.doc.av = UT_AV; utChanged();
 }
 function utAuto(manual) {      // genkender brønde, rør og koter i underlægget i ét hug
     if (!UT.under) return; if (!manual) UT.doc.auto = 1; utPush();
     const a = utFindWells(true); utFixNos(); const b = utFindPipes(true), z3 = utRead3D(), use3 = z3.w + z3.r > 0;
-    const d0 = use3 ? 0 : utReadPipeInverts(true), c = use3 ? 0 : utReadKoter(true);      // findes 3D-data, bruges de skrevne koter ikke
+    const d0 = use3 ? 0 : utReadPipeInverts(true), c = use3 ? 0 : utReadKoter(true);      // findes 3D-data, bruges de skrevne koter ikke (de er usikre ved vejbrønde og stik)
     if (!a && !b && !c && !d0) { UT.undo.pop(); if (manual) toast('Fandt ikke noget at genkende.'); return; }
     UT.doc.av = UT_AV; utChanged(); toast(use3 ? a + ' brønde og ' + b + ' rør genkendt. Højder læst fra 3D-modellen: ' + z3.w + ' brønde og ' + z3.r + ' rør.' : a + ' brønde, ' + b + ' rør og ' + (c + d0) + ' koter genkendt – tjek dem.');
 }
