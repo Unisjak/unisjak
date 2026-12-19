@@ -59,6 +59,17 @@ const FAKE = smoke.match(/const FAKE_SUPABASE = `([\s\S]*?)`;\n\n\(async/)[1];
     KO.f = Object.assign({}, KO.f || {}, { mode: 'orderer', project_id: 'P1', hauler: 'H1', work_date: '2026-12-21', point: 'pt9', t_to: '15:00', contact: '12345678', note: 'Ring først', site: { points: [{ id: 'pt9', name: 'Sand etape 2', station: '12.450' }] }, unit: 'laes', trucks: 1, projs: S.projects, partners: [] });
     await koSave(); const old = c2.filter(c => c[0] === 'haul_order_create');
     r.fallback = old.length === 2 && !('p_point' in old[1][1]) && old[1][1].p_note === 'Lever: St. 12.450 · Sand etape 2 · Til kl. 15:00 · Kontakt 12345678 · Ring først';
+    // adressesøgning i punkt-editoren (rigtige tastetryk og klik)
+    S.profile.role = 'admin'; S.profile.id = 'u1'; S.company = { modules: { plan: 'komplet' } };
+    const realFetch = window.fetch; window.fetch = async u => ({ json: async () => /dataforsyningen/.test(String(u)) ? [{ tekst: 'Kolding Åpark 1, 6000 Kolding', data: { x: 9.47, y: 55.49 } }] : [] });
+    await new Promise(x => setTimeout(x, 500)); SP.loaded = false; await spOpen('P1'); await click('[data-act="sp-pt"][data-id=""]', 200);
+    const qi = $('sp-q'); qi.value = 'Kolding Åpark'; qi.dispatchEvent(new Event('input')); await new Promise(x => setTimeout(x, 450));
+    r.addrSug = /Kolding Åpark 1, 6000 Kolding/.test($('sp-sug').innerHTML);
+    $('sp-sug').querySelector('button').click(); await new Promise(x => setTimeout(x, 200));
+    r.addrPin = SP.edit.lat === 55.49 && SP.edit.lng === 9.47 && SP.edit.name === 'Kolding Åpark 1' && /Kolding Åpark 1/.test($('share-body').innerHTML);
+    SP.edit.mode = 'via'; spPaint(); await new Promise(x => setTimeout(x, 100)); const q2 = $('sp-q'); q2.value = 'Kolding Åpark'; q2.dispatchEvent(new Event('input')); await new Promise(x => setTimeout(x, 450)); $('sp-sug').querySelector('button').click(); await new Promise(x => setTimeout(x, 150));
+    r.addrVia = (SP.edit.via || []).length === 1 && SP.edit.via[0][0] === 55.49;
+    window.fetch = realFetch; SP.edit = null;
     // pakker: med i Anlæg (Muncks pakke), ikke i Standard
     S.company = { modules: { plan: 'komplet' } }; r.anlaeg = modOn('korsel') === true;
     S.company = { modules: { plan: 'standard' } }; SP.loaded = true; SP.gates = [{ project_id: 'P1', active: true }]; r.standard = modOn('korsel') === false && spEntryHtml() === '';

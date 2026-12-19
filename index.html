@@ -1047,7 +1047,7 @@
     <div id="modal-share" class="hidden fixed inset-0 bg-stone-900/90 backdrop-blur-sm z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="bg-card w-full max-w-lg rounded-t-2xl sm:rounded-2xl border border-card p-5 space-y-4 max-h-[92vh] overflow-y-auto">
             <div class="flex justify-between items-center border-b border-gray-800 pb-2">
-                <h3 class="font-bold text-base text-white"><i class="fa-solid fa-handshake text-orange-400 mr-1.5"></i>Deling af sag</h3>
+                <h3 id="share-title" class="font-bold text-base text-white"><i class="fa-solid fa-handshake text-orange-400 mr-1.5"></i>Deling af sag</h3>
                 <button type="button" onclick="show('modal-share', false)" class="text-gray-400 hover:text-white p-1" aria-label="Luk"><i class="fa-solid fa-xmark text-xl"></i></button>
             </div>
             <div id="share-body" class="space-y-3"></div>
@@ -3481,7 +3481,7 @@ function shareSubHtml(sp) {
     h += shareMyPeople().map(p => { const on = mine.has(p.id); return `<button data-act="share-toggle" data-project="${esc(sp.id)}" data-user="${p.id}" class="w-full flex justify-between items-center rounded-xl p-4 border text-left ${on ? 'bg-emerald-950/40 border-emerald-500/50' : 'bg-gray-900/80 border-gray-800'}"><span class="font-bold text-white text-sm">${esc(p.full_name)}</span><span class="text-xs font-black ${on ? 'text-emerald-400' : 'text-gray-500'}">${on ? '✓ Med' : 'Ikke med'}</span></button>`; }).join('');
     return h + `</div><button data-act="share-leave" data-project="${esc(sp.id)}" class="w-full bg-gray-800 border border-gray-700 text-red-300 py-3 rounded-xl text-sm font-bold">Forlad sagen</button>`;
 }
-const shareBody = h => { $('share-body').innerHTML = h; show('modal-share', true); };
+const shareBody = h => { $('share-body').innerHTML = h; const tt = $('share-title'); if (tt) tt.style.visibility = /<h3[\s>]/.test(h) ? 'hidden' : '';   /* arket bruges til mange ting (kørsel, pladsvejledning, fragtbrev …): har indholdet sin egen overskrift, vises 'Deling af sag' ikke */ show('modal-share', true); };
 
 
 /* ---- REGNSKABSPROGRAM (e-conomic): forbind, og send faktura-kladde ---- */
@@ -3678,7 +3678,7 @@ async function extFeat(uid, k) {
     const r = await sb.rpc('set_participant_features', { p_user: uid, p_features: next });
     if (r.error) return toast(r.error.message, 'err');
     rows.forEach(x => { x.features = next; });
-    $('share-body').innerHTML = extPermHtml(uid);
+    $('share-body').innerHTML = extPermHtml(uid); if ($('share-title')) $('share-title').style.visibility = '';
 }
 async function shareToggle(pid, uid) {
     const cur = (S.sharedParts || []).filter(x => x.project_id === pid && x.company_id === S.profile.company_id).map(x => x.user_id);
@@ -12824,13 +12824,13 @@ function spHtml() {
 }
 function spEditHtml() {
     const e = SP.edit, k = SP_KIND;
-    return `<div class="flex items-center justify-between"><button type="button" data-act="sp-back" class="text-sky-300 text-sm font-bold"><i class="fa-solid fa-chevron-left mr-1"></i>Tilbage</button>${e.id ? '<button type="button" data-act="sp-pt-del" class="text-xs text-red-300 font-black">Slet punkt</button>' : ''}</div>` +
+    return `<div class="flex items-center justify-between"><button type="button" data-act="sp-back" class="text-sky-300 text-sm font-bold"><i class="fa-solid fa-chevron-left mr-1"></i>Tilbage</button>${e.id ? '<button type="button" data-act="sp-pt-del" class="text-xs text-red-300 font-black">Slet punkt</button>' : ''}</div><h3 class="font-black text-white text-lg"><i class="fa-solid fa-signs-post text-orange-400 mr-2"></i>${e.id ? 'Ret punkt' : 'Nyt punkt på pladsen'}</h3>` +
         `<div class="grid grid-cols-5 gap-1.5">${Object.keys(k).map(x => `<button type="button" onclick="SP.edit.kind='${x}';spPaint()" class="py-2 rounded-xl text-[11px] font-black border ${e.kind === x ? 'border-orange-500 bg-orange-500/15 text-white' : 'border-gray-700 bg-gray-900 text-gray-400'}"><i class="fa-solid ${k[x][1]} block text-base mb-0.5" style="color:${k[x][2]}"></i>${k[x][0]}</button>`).join('')}</div>` +
         `<div class="grid grid-cols-3 gap-2"><div><label class="lbl">Meterstation</label><input class="inp" placeholder="12.450" value="${esc(e.station || '')}" oninput="SP.edit.station=this.value"></div><div class="col-span-2"><label class="lbl">Navn (kort)</label><input class="inp" maxlength="80" placeholder="${e.kind === 'indkorsel' ? 'Indkørsel nord' : 'Sand til etape 2'}" value="${esc(e.name || '')}" oninput="SP.edit.name=this.value"></div></div>` +
         `<div><label class="lbl">Vejledning til chaufføren</label><input class="inp" maxlength="300" placeholder="Kør mellem de røde kegler, bak ind fra venstre" value="${esc(e.note || '')}" oninput="SP.edit.note=this.value"></div>` +
         (() => { const md = e.mode || 'pin', mb = (m, l, ic) => `<button type="button" onclick="SP.edit.mode='${m}';spPaint()" class="flex-1 py-2 rounded-lg text-[11px] font-black border ${md === m ? 'border-orange-500 bg-orange-500/15 text-white' : 'border-gray-700 bg-gray-900 text-gray-400'}"><i class="fa-solid ${ic} mr-1"></i>${l}</button>`;
             const help = md === 'route' ? 'Klik langs byggevejen fra indkørslen hen til punktet. Chaufføren ser ruten med orange og sin egen position live.' : md === 'via' ? 'Klik op til 3 steder på den offentlige vej, som Google Maps skal køre igennem frem til indkørslen (fx den rigtige afkørsel).' : (e.lat == null ? 'Klik på kortet, hvor punktet ligger.' : 'Klik på kortet for at flytte punktet.');
-            return `<div class="space-y-1.5"><div class="flex gap-1.5">${mb('pin', 'Punkt', 'fa-location-dot')}${e.kind !== 'info' ? mb('route', 'Tegn rute', 'fa-route') : ''}${e.kind === 'indkorsel' ? mb('via', 'Via (Google)', 'fa-diamond-turn-right') : ''}</div><div id="sp-map" class="w-full h-64 rounded-xl overflow-hidden border border-gray-700"></div><div class="flex items-center justify-between gap-2"><p class="text-[11px] text-gray-500">${help}</p>${md === 'route' ? `<span class="flex gap-2 shrink-0"><button type="button" onclick="spRouteUndo()" class="text-xs font-black text-gray-300">Fortryd</button><button type="button" onclick="SP.edit.route=[];spMapInit()" class="text-xs font-black text-red-300">Ryd</button></span>` : md === 'via' ? `<button type="button" onclick="SP.edit.via=[];spMapInit()" class="text-xs font-black text-red-300 shrink-0">Ryd</button>` : `<button type="button" data-act="sp-here" class="text-xs font-black text-orange-400 shrink-0"><i class="fa-solid fa-crosshairs mr-1"></i>Hvor jeg står</button>`}</div></div>`; })() +
+            return `<div class="space-y-1.5"><div class="relative"><div class="flex gap-1.5"><input id="sp-q" class="inp !py-2.5" placeholder="Søg adresse eller sted …" autocomplete="off" oninput="spSearch()" onkeydown="if(event.key==='Enter'){event.preventDefault();spFind()}"><button type="button" onclick="spFind()" class="px-4 rounded-xl bg-gray-800 border border-gray-700 font-black text-sm"><i class="fa-solid fa-magnifying-glass"></i></button></div><div id="sp-sug" class="space-y-1 mt-1"></div></div><div class="flex gap-1.5">${mb('pin', 'Punkt', 'fa-location-dot')}${e.kind !== 'info' ? mb('route', 'Tegn rute', 'fa-route') : ''}${e.kind === 'indkorsel' ? mb('via', 'Via (Google)', 'fa-diamond-turn-right') : ''}</div><div id="sp-map" class="w-full h-64 rounded-xl overflow-hidden border border-gray-700"></div><div class="flex items-center justify-between gap-2"><p class="text-[11px] text-gray-500">${help}</p>${md === 'route' ? `<span class="flex gap-2 shrink-0"><button type="button" onclick="spRouteUndo()" class="text-xs font-black text-gray-300">Fortryd</button><button type="button" onclick="SP.edit.route=[];spMapInit()" class="text-xs font-black text-red-300">Ryd</button></span>` : md === 'via' ? `<button type="button" onclick="SP.edit.via=[];spMapInit()" class="text-xs font-black text-red-300 shrink-0">Ryd</button>` : `<button type="button" data-act="sp-here" class="text-xs font-black text-orange-400 shrink-0"><i class="fa-solid fa-crosshairs mr-1"></i>Hvor jeg står</button>`}</div></div>`; })() +
         `<div><label class="lbl">Foto af stedet (fx indkørslen)</label>${e.url || e.photo_path ? `<img src="${esc(e.url || spPhoto(e.photo_path))}" class="w-full max-h-48 object-cover rounded-xl mb-2">` : ''}<button type="button" data-act="sp-photo" class="w-full bg-gray-800 border border-gray-700 text-white py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-camera mr-1.5"></i>${e.photo_path || e.blob ? 'Tag nyt foto' : 'Tag foto'}</button></div>` +
         `<label class="flex items-center gap-2 text-sm text-gray-200"><input type="checkbox" class="w-5 h-5 accent-orange-500" ${e.active !== false ? 'checked' : ''} onchange="SP.edit.active=this.checked">Vis for chaufførerne</label>` +
         `<button type="button" data-act="sp-pt-save" class="w-full brand-orange text-white py-4 rounded-xl font-black">Gem punkt</button>`;
@@ -12854,6 +12854,28 @@ function spMapInit() {
         put(ll[0], ll[1]); });
     SP.put = put; setTimeout(() => m.invalidateSize(), 150);
 }
+/* søg adresse/sted: punktet sættes på adressen (i Via-tilstand bliver det et via-punkt; i rute-tilstand flyttes kortet bare) */
+let spSearchT = 0;
+function spSugShow(list) { SP.sug = list; const box = $('sp-sug'); if (box) box.innerHTML = list.length ? list.map((x, i) => `<button type="button" onclick="spGo(${i})" class="w-full text-left bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm font-bold"><i class="fa-solid fa-location-dot text-orange-400 mr-1.5"></i>${esc(x.t)}</button>`).join('') : '<p class="text-xs text-gray-400">Intet fundet – prøv at trykke på kortet.</p>'; }
+function spSearch() {
+    const v = (($('sp-q') || {}).value || '').trim(), box = $('sp-sug'), my = ++spSearchT; if (!box) return; if (v.length < 3) { box.innerHTML = ''; return; }
+    setTimeout(async () => {
+        if (my !== spSearchT) return;
+        try { const j = await (await fetch('https://api.dataforsyningen.dk/autocomplete?fuzzy=&per_side=6&q=' + encodeURIComponent(v))).json(); if (my !== spSearchT) return; spSugShow((j || []).map(x => ({ t: x.tekst, x: x.data && x.data.x, y: x.data && x.data.y }))); }
+        catch (e) { box.innerHTML = ''; }
+    }, 250);
+}
+async function spFind() { const v = (($('sp-q') || {}).value || '').trim(); if (v.length < 2) return; spSearchT++; const box = $('sp-sug'); if (box) box.innerHTML = '<p class="text-xs text-gray-400">Søger…</p>'; const list = await geoList(v); spSugShow(list); if (list.length === 1) spGo(0); }
+async function spGo(i) {
+    const x = (SP.sug || [])[i], e = SP.edit; if (!x || !e) return; spSearchT++;
+    let lat = x.y, lng = x.x; if (lat == null || lng == null) { const g = await geoText(x.t); if (g) { lat = g.lat; lng = g.lng; } }
+    if (lat == null) return toast('Stedet kunne ikke findes på kortet. Tryk på søg for at søge bredere.', 'info');
+    $('sp-sug').innerHTML = ''; $('sp-q').value = x.t; const md = e.mode || 'pin';
+    if (md === 'via') { e.via = Array.isArray(e.via) ? e.via : []; if (e.via.length >= 3) return toast('Google Maps tager højst 3 mellempunkter på mobilen.', 'info'); e.via.push([+lat.toFixed(6), +lng.toFixed(6)]); spMapInit(); if (SP.map) SP.map.setView([lat, lng], 16); return; }
+    if (md === 'pin') { if (SP.put && SP.map) SP.put(lat, lng); else { e.lat = +lat.toFixed(7); e.lng = +lng.toFixed(7); } if (!e.name) e.name = String(x.t).split(',')[0].slice(0, 80); }
+    if (SP.map) SP.map.setView([lat, lng], 18); if (md === 'pin') spPaintKeepMap();
+}
+function spPaintKeepMap() { const q = ($('sp-q') || {}).value || ''; spPaint(); setTimeout(() => { if ($('sp-q')) $('sp-q').value = q; }, 0); }
 function spRouteUndo() { if (SP.edit && SP.edit.route && SP.edit.route.length) { SP.edit.route.pop(); spMapInit(); } }
 function spHere() {
     if (!('geolocation' in navigator)) return toast('Telefonen kan ikke give position.', 'info');
