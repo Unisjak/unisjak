@@ -19852,7 +19852,7 @@ function utRedraw() { if (UT.raf || !UT.on) return; UT.raf = requestAnimationFra
 function utSupp() {      // skjuler underlægstekst der dublerer UniTegn-brøndnumre og koter (beregnes kun når tegningen er ændret)
     const u = UT.under; if (!u || u.suppRev === UT.rev) return; u.suppRev = UT.rev;
     if (!u.ord) { const tx = u.prims.filter(q => q.k === 't').sort((a, b) => b.s - a.s); u.ord = tx.concat(u.prims.filter(q => q.k !== 't')); u.nt = tx.length; }
-    const ws = Object.values(UT.wm); if (!ws.length) { for (let i = 0; i < u.nt; i++) u.ord[i].hid = 0; return; }
+    const ws = Object.values(UT.wm); { for (let i = 0; i < u.nt; i++) u.ord[i].hid = 0; return; }      // rådgiverens tekster (dimension, numre, koter) skjules aldrig – de er facit
     const PG = {}, pc = 3; for (const e of UT.doc.ents) if (e.t === 'r') { const pp = utPipePts(e); for (let i = 1; i < pp.length; i++) { const L = Math.hypot(pp[i][0] - pp[i - 1][0], pp[i][1] - pp[i - 1][1]), n = Math.max(1, Math.ceil(L / 1)); for (let k = 0; k <= n; k++) { const x = pp[i - 1][0] + (pp[i][0] - pp[i - 1][0]) * k / n, y = pp[i - 1][1] + (pp[i][1] - pp[i - 1][1]) * k / n, c = Math.floor(x / pc) + '_' + Math.floor(y / pc); (PG[c] = PG[c] || []).push([x, y]); } } }
     const onPipe = q => { const ci = Math.floor(q.x / pc), cj = Math.floor(q.y / pc); for (let a = ci - 1; a <= ci + 1; a++) for (let b = cj - 1; b <= cj + 1; b++) for (const z of PG[a + '_' + b] || []) if (Math.hypot(z[0] - q.x, z[1] - q.y) <= 2.2) return true; return false; };
     const near = utWellNear();
@@ -19887,7 +19887,7 @@ function utPaint() {
             const b = q.b; if (b[2] < w0[0] || b[0] > w1[0] || b[3] < w0[1] || b[1] > w1[1]) continue;
             if (UT.doc.hu && UT.doc.hu[q.ly || '0']) continue;
             if (q.k === 'l') { if ((b[2] - b[0]) * s < 0.6 && (b[3] - b[1]) * s < 0.6) continue; g.strokeStyle = q.c; g.beginPath(); q.p.forEach((a, i) => i ? g.lineTo(X(a[0]), Y(a[1])) : g.moveTo(X(a[0]), Y(a[1]))); if (q.z) g.closePath(); g.stroke(); }
-            else if (q.k === 't') { const sz = q.s * s; if (sz < 4 || sz > 600) continue; if (q.hid === UT.rev) continue; if (!utTxFree(q, sz, X, Y)) continue; g.save(); g.translate(X(q.x), Y(q.y)); g.rotate(-q.r); g.fillStyle = q.c; g.font = sz + 'px sans-serif'; g.fillText(q.tx, 0, 0); g.restore(); }
+            else if (q.k === 't') { continue; const sz = q.s * s; if (sz < 4 || sz > 600) continue; if (q.hid === UT.rev) continue; if (!utTxFree(q, sz, X, Y)) continue; g.save(); g.translate(X(q.x), Y(q.y)); g.rotate(-q.r); g.fillStyle = q.c; g.font = sz + 'px sans-serif'; if (Math.cos(q.r || 0) < -0.01) { const w0 = g.measureText(q.tx).width; g.translate(w0, -sz * 0.35); g.rotate(Math.PI); g.translate(0, -sz * 0.35); } g.fillText(q.tx, 0, 0); g.restore(); }
             else { g.fillStyle = q.c; g.fillRect(X(q.x) - 1, Y(q.y) - 1, 2, 2); }
         }
         g.globalAlpha = 1;
@@ -19922,6 +19922,7 @@ function utPaint() {
         g.fillStyle = '#fff'; g.fill(); g.strokeStyle = col(e); g.lineWidth = 2; g.stroke();
     }
     {   // tekster, placeret så intet overlapper
+        utUnderText(g, X, Y, s, w0, w1);
         const lay = utLayCached(s), ox = -UT.v.x * s + UT.cw / 2, oy = UT.v.y * s + UT.ch / 2; g.textAlign = 'left'; g.lineJoin = 'round';
         for (const id in lay.w) { const q = lay.w[id], x0 = q.x0 + ox, y0 = q.y0 + oy; if (x0 > UT.cw + 40 || y0 > UT.ch + 40 || x0 + q.w < -40 || y0 + q.h < -40) continue; const sel = selSet.has(id);
             if (q.lead) { g.strokeStyle = '#94A3B8'; g.lineWidth = 1; g.beginPath(); g.moveTo(q.lead[0] + ox, q.lead[1] + oy); g.lineTo(x0 + q.w / 2, y0 + q.h / 2); g.stroke(); }
@@ -19963,9 +19964,23 @@ function utDrawSym(g, k, x, y, r) {     // r = radius i pixels; kalder tegner me
 function utLabel(g, x, y, tx) { g.font = 'bold 12px sans-serif'; const w = g.measureText(tx).width + 10; g.fillStyle = 'rgba(17,24,39,.88)'; g.fillRect(x, y - 14, w, 19); g.fillStyle = '#fff'; g.fillText(tx, x + 5, y); }
 /* ---- automatisk tekstplacering: ingen tekst må stå oven på anden tekst, brønde eller rør ---- */
 function utWellLines(e, full) {
-    const L = [{ t: e.no || '', b: true }]; if (!e.no) L.length = 0;
-    if (full) { const k2 = v => v.toFixed(2).replace('.', ','), o = (UT.io || {})[e.id] || {}; if (typeof o.ind === 'number') L.push({ t: 'Ind ' + k2(o.ind), b: false }); if (typeof o.ud === 'number') L.push({ t: 'Ud ' + k2(o.ud), b: false }); }
+    const L = [{ t: e.no || '', b: true }]; if (!e.no || UT.under) L.length = 0;      // med underlæg står brøndnumre og koter allerede på tegningen
+    void full;
     return L;
+}
+const utTxPri = t => { t = String(t || '').trim(); return /^\d{3,7}[A-Za-z]?$/.test(t) ? 0 : /^[+-]?\d{1,3}[.,]\d{2}$/.test(t) ? 1 : /^(PL|PVC|PP|PE|BT|B|KL|D|DR|Ø|DN|ST)\s*\d{2,4}\b/i.test(t) ? 2 : 3; };
+const utTxSize = (q, s) => { const sz = q.s * s, p = utTxPri(q.tx); return p <= 2 && sz >= 2.5 ? Math.min(300, Math.max(11, sz)) : sz; };      // numre, koter og dimensioner (fx D100, KL200) altid mindst 11 px
+function utUnderText(g, X, Y, s, w0, w1) {      // rådgiverens tekster øverst og læsbare: hvid kant, vendt rigtigt, ingen overlap
+    const u = UT.under; if (!u || !u.prims) return; if (!u.ordT) u.ordT = u.prims.filter(q => q.k === 't').sort((a, b) => utTxPri(a.tx) - utTxPri(b.tx) || b.s - a.s);
+    UT.tp = { cell: 60, g: {} }; g.save(); g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
+    for (const q of u.ordT) {
+        if (q.x < w0[0] - 5 || q.x > w1[0] + 5 || q.y < w0[1] - 5 || q.y > w1[1] + 5) continue; if (UT.doc.hu && UT.doc.hu[q.ly || '0']) continue;
+        const sz = utTxSize(q, s); if (sz < 4 || sz > 600) continue; if (!utTxFree(q, sz, X, Y)) continue;
+        g.save(); g.translate(X(q.x), Y(q.y)); g.rotate(-q.r); g.font = (utTxPri(q.tx) <= 2 ? '700 ' : '') + sz + 'px sans-serif';
+        if (Math.cos(q.r || 0) < -0.01) { const tw = g.measureText(q.tx).width; g.translate(tw, -sz * 0.35); g.rotate(Math.PI); g.translate(0, -sz * 0.35); }
+        g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = Math.max(2.5, sz * 0.22); g.strokeText(q.tx, 0, 0); g.fillStyle = q.c; g.fillText(q.tx, 0, 0); g.restore();
+    }
+    g.restore();
 }
 function utLayout(s) {
     const mc = UT.mc || (UT.mc = document.createElement('canvas').getContext('2d')), E = UT.doc.ents, G = {}, CS = 64, LH = 13;
@@ -19977,6 +19992,12 @@ function utLayout(s) {
     const X = x => x * s, Y = y => -y * s, lay = { w: {}, p: {}, s };
     const vis = E.filter(utVisible);
     // faste forhindringer
+    if (UT.under && UT.under.prims) for (const q of UT.under.prims) {      // rådgiverens tekster er forhindringer: vores fald/længde lægges aldrig oven i dem
+        if (q.k !== 't' || UT.doc.hu[q.ly || '0']) continue; const h = utTxSize(q, s); if (h < 4 || h > 600) continue;
+        const w = Math.max(1, String(q.tx || '').length) * h * 0.55, c = Math.cos(q.r || 0), sn = Math.sin(q.r || 0), x0 = X(q.x), y0 = Y(q.y);
+        const xs = [0, w * c, -h * sn, w * c - h * sn].map(v => x0 + v), ys = [0, -w * sn, -h * c, -w * sn - h * c].map(v => y0 + v);
+        add([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]);
+    }
     for (const e of vis) {
         if (e.t === 'w') { const r = Math.max(5, (e.dia || 1000) / 2000 * s) + 1; add([X(e.x) - r, Y(e.y) - r, X(e.x) + r, Y(e.y) + r]); }
         else if (e.t === 't') { const h = Math.max(8, e.s * s), w = (e.tx || ' ').length * h * 0.6; add([X(e.x), Y(e.y) - h, X(e.x) + w, Y(e.y) + 3]); }
