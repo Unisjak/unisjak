@@ -18622,37 +18622,35 @@ function kutBuild(V) {      // regner UniTegn-koordinater om til kortets tegning
     out.r = out.r.filter(r => { const a = r.p[0], b = r.p[r.p.length - 1], k = 'r' + [k2(a[0], a[1]), k2(b[0], b[1])].sort().join('|'); if (seen.has(k)) return false; seen.add(k); return true; });
     V.ut = out;
 }
-function kutDraw(g, V, X, Y, s, x0, y0, x1, y1) {
-    const U = V.ut; if (!U || !kutOn() || (!U.w.length && !U.r.length)) return null;
-    const ppm = V.k * s, occ = []; if (ppm < 1.2) return null;      // zoomet langt ud: kun tegningen
-    const fr = n => String(n == null ? '' : (Math.round(n * 100) / 100).toFixed(2)).replace('.', ',');
-    g.save(); g.lineJoin = 'round'; g.textBaseline = 'alphabetic';
-    const box = (x, y, w, h) => { for (const b of occ) if (x < b[2] && x + w > b[0] && y < b[3] && y + h > b[1]) return false; occ.push([x, y, x + w, y + h]); return true; };
-    const txt = (t, x, y, font, col) => { g.font = font; g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 3.5; g.strokeText(t, x, y); g.fillStyle = col; g.fillText(t, x, y); };
-    // rør: pil i flyderetning + dimension, længde og fald midt på
+function kutDraw(g, V, X, Y, s, x0, y0, x1, y1, occT) {      // UniTegn oven på kortet: kun faldpil, promille og længde – rådgiverens egne tekster vises først og dækkes aldrig
+    const U = V.ut; if (!U || !kutOn() || !U.r.length) return null;
+    const ppm = V.k * s; if (ppm < 1.2) return null;      // zoomet langt ud: kun tegningen
+    const CELL = 6, free = (bx0, by0, bx1, by1) => { for (let i = Math.floor(bx0 / CELL); i <= Math.floor(bx1 / CELL); i++) for (let j = Math.floor(by0 / CELL); j <= Math.floor(by1 / CELL); j++) if (occT && occT.has(i * 100003 + j)) return false; return true; };
+    const take = (bx0, by0, bx1, by1) => { if (!occT) return; for (let i = Math.floor(bx0 / CELL); i <= Math.floor(bx1 / CELL); i++) for (let j = Math.floor(by0 / CELL); j <= Math.floor(by1 / CELL); j++) occT.add(i * 100003 + j); };
+    g.save(); g.lineJoin = 'round'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.font = '800 11px system-ui';
+    const COL = '#C2410C';
     for (const r of U.r) {
         let bx0 = 1e300, by0 = 1e300, bx1 = -1e300, by1 = -1e300; r.p.forEach(q => { bx0 = Math.min(bx0, q[0]); bx1 = Math.max(bx1, q[0]); by0 = Math.min(by0, q[1]); by1 = Math.max(by1, q[1]); }); if (bx1 < x0 || bx0 > x1 || by1 < y0 || by0 > y1) continue;
-        if (r.L * ppm < 40) continue;
-        let acc = 0, mi = 1, mt = 0.5; const half = r.L / 2; for (let i = 1; i < r.p.length; i++) { const sl = Math.hypot(r.p[i][0] - r.p[i - 1][0], r.p[i][1] - r.p[i - 1][1]) / V.k; if (acc + sl >= half) { mi = i; mt = (half - acc) / (sl || 1); break; } acc += sl; }
-        const A = r.p[mi - 1], B = r.p[mi], mx = X(A[0] + (B[0] - A[0]) * mt), my = Y(A[1] + (B[1] - A[1]) * mt); let an = Math.atan2(Y(B[1]) - Y(A[1]), X(B[0]) - X(A[0]));
-        const down = r.f == null || r.f >= 0; if (!down) an += Math.PI;
-        g.save(); g.translate(mx, my); g.rotate(an); g.fillStyle = '#7C2D12'; g.beginPath(); g.moveTo(7, 0); g.lineTo(-5, -5); g.lineTo(-5, 5); g.closePath(); g.fill(); g.restore();
-        if (r.L * ppm < 90) continue;
-        let ta = an + (down ? 0 : Math.PI); if (ta > Math.PI / 2) ta -= Math.PI; if (ta < -Math.PI / 2) ta += Math.PI;
-        const l1 = '', l2 = 'L=' + String(r.L.toFixed(1)).replace('.', ',') + ' m' + (r.f != null ? '   ' + String(Math.abs(r.f).toFixed(1)).replace('.', ',') + '‰' : '');
-        const w = Math.max(l1.length, l2.length) * 6.6; if (!box(mx - w / 2 - 4, my - 18, w + 8, 14)) continue;
-        g.save(); g.translate(mx, my); g.rotate(ta); g.textAlign = 'center'; void l1; txt(l2, 0, -5, '800 11px system-ui', '#7C2D12'); g.restore();      // kun længde og fald (pilen viser retningen)
+        if (r.L * ppm < 40 || r.f == null) continue;      // uden sikkert fald: intet
+        const at = fr => { let acc = 0; const tg = r.L * fr; for (let i = 1; i < r.p.length; i++) { const sl = Math.hypot(r.p[i][0] - r.p[i - 1][0], r.p[i][1] - r.p[i - 1][1]) / V.k; if (acc + sl >= tg || i === r.p.length - 1) { const t = Math.min(1, (tg - acc) / (sl || 1)), A = r.p[i - 1], B = r.p[i]; return [X(A[0] + (B[0] - A[0]) * t), Y(A[1] + (B[1] - A[1]) * t), Math.atan2(Y(B[1]) - Y(A[1]), X(B[0]) - X(A[0]))]; } acc += sl; } return null; };
+        const down = r.f >= 0, lab = String(Math.abs(r.f).toFixed(1)).replace('.', ',') + '‰' + (r.L * ppm >= 120 ? '  ·  ' + String(r.L.toFixed(1)).replace('.', ',') + ' m' : ''), tw = g.measureText(lab).width + 20, th = 15;
+        const SW = X(x1), SH = Y(y1);
+        for (const fr of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.12, 0.88, 0.05, 0.95]) {
+            const P = at(fr); if (!P) break; let [mx, my, an] = P; if (mx < 30 || my < 20 || mx > SW - 30 || my > SH - 20) continue; let ta = an; if (ta > Math.PI / 2) ta -= Math.PI; if (ta < -Math.PI / 2) ta += Math.PI;
+            const nx = -Math.sin(ta), ny = Math.cos(ta);
+            for (const sd of [-1, 1]) {
+                const cx = mx + nx * 13 * sd, cy = my + ny * 13 * sd, hx = Math.abs(Math.cos(ta)) * tw / 2 + Math.abs(Math.sin(ta)) * th / 2, hy = Math.abs(Math.sin(ta)) * tw / 2 + Math.abs(Math.cos(ta)) * th / 2;
+                if (!free(cx - hx, cy - hy, cx + hx, cy + hy)) continue; take(cx - hx, cy - hy, cx + hx, cy + hy);
+                g.save(); g.translate(cx, cy); g.rotate(ta);
+                const fwd = (down ? an : an + Math.PI) - ta, dir = Math.cos(fwd) >= 0 ? 1 : -1, ax = dir * (tw / 2 - 5);      // pil i flyderetningen ved siden af teksten
+                g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 3.5; g.strokeText(lab, -dir * 6, 0); g.fillStyle = COL; g.fillText(lab, -dir * 6, 0);
+                g.beginPath(); g.moveTo(ax + dir * 5, 0); g.lineTo(ax - dir * 4, -4.5); g.lineTo(ax - dir * 4, 4.5); g.closePath(); g.lineWidth = 3; g.stroke(); g.fill();
+                g.restore(); mx = null; break;
+            }
+            if (mx === null) break;
+        }
     }
-    // brønde: ring + nummer og koter
-    for (const w of U.w) {
-        if (w.x < x0 || w.x > x1 || w.y < y0 || w.y > y1) continue; const x = X(w.x), y = Y(w.y), rr = Math.max(4, (w.dia || 1000) / 2000 * ppm);
-        g.strokeStyle = w.vb ? '#0E7490' : '#0369A1'; g.lineWidth = 2.2; g.beginPath(); g.arc(x, y, rr, 0, 6.2832); g.stroke();
-        if (ppm < 3) continue;
-        const lines = [w.no || (w.vb ? 'Vejbrønd' : 'Brønd'), w.ind != null ? 'Ind ' + fr(w.ind) : '', w.ud != null ? 'Ud ' + fr(w.ud) : ''].filter(Boolean), tw = Math.max(...lines.map(t => t.length)) * 7 + 4, th = lines.length * 13;
-        let ok = false; for (const [ox, oy] of [[rr + 4, -rr - th], [rr + 4, rr + 2], [-rr - 4 - tw, -rr - th], [-rr - 4 - tw, rr + 2]]) { if (box(x + ox, y + oy, tw, th)) { g.textAlign = 'left'; lines.forEach((t, i) => txt(t, x + ox, y + oy + 11 + i * 13, (i ? '600 ' : '800 ') + '11px system-ui', i ? '#1F2937' : (w.vb ? '#0E7490' : '#075985'))); ok = true; break; } }
-        void ok;
-    }
-    g.restore(); return occ;
+    g.restore(); return true;
 }
 function kutPick(V, px, py, s) {      // tryk på en UniTegn-brønd eller -rør på kortet
     const U = V.ut; if (!U || !kutOn()) return null; const tol = 14 / s;
@@ -18674,7 +18672,6 @@ function vecTexts(g, V, Q, X, Y, s, sz, skipUt) {      // læsbare tekster: brø
     for (const o of Q) {
         if (n >= MAX) break; const t = String(o.tx || ''), fs0 = o.sz * s, p = pri(o);
         if (p === 3 && fs0 < 6) continue;      // øvrige småtekster først, når man zoomer ind
-        if (skipUt && p <= 2) continue;
         const fs = Math.min(300, Math.max(11, fs0)), w = t.length * fs * 0.58, h = fs, c = Math.cos(-o.rot), sn = Math.sin(-o.rot), x = X(o.x), y = Y(o.y);
         const cx = [0, w, w, 0].map((a, i) => x + a * c - (i > 1 ? -h : 0) * sn), cy = [0, w, w, 0].map((a, i) => y + a * sn + (i > 1 ? -h : 0) * c);
         const bx0 = Math.min(...cx), bx1 = Math.max(...cx), by0 = Math.min(...cy), by1 = Math.max(...cy);
@@ -18682,9 +18679,10 @@ function vecTexts(g, V, Q, X, Y, s, sz, skipUt) {      // læsbare tekster: brø
         const keys = []; let hit = false;
         for (let i = Math.floor(bx0 / cell); i <= Math.floor(bx1 / cell) && !hit; i++) for (let j = Math.floor(by0 / cell); j <= Math.floor(by1 / cell); j++) { const k = i * 100003 + j; if (occ.has(k)) { hit = true; break; } keys.push(k); }
         if (hit) continue; keys.forEach(k => occ.add(k)); n++;
-        g.save(); g.translate(x, y); g.rotate(-o.rot); g.font = (p <= 1 ? '700 ' : '') + fs + 'px sans-serif';
+        g.save(); g.translate(x, y); g.rotate(-o.rot); g.font = (p <= 1 ? '700 ' : '') + fs + 'px sans-serif'; if (Math.cos(o.rot) < -0.01) { g.translate(w, -h * 0.35); g.rotate(Math.PI); g.translate(0, -h * 0.35); }      // tekst der står på hovedet vendes, så den kan læses
         g.strokeStyle = 'rgba(255,255,255,.92)'; g.lineWidth = Math.max(2.5, fs * 0.22); g.strokeText(t, 0, 0); g.fillStyle = V.C[o.ci]; g.fillText(t, 0, 0); g.restore();
     }
+    void skipUt; return occ;
 }
 function vecDraw() {
     const V = MP.vec; if (!V) return; const map = V.map, cv = V.cv, sz = map.getSize(), dpr = window.devicePixelRatio || 1;
@@ -18715,8 +18713,8 @@ function vecDraw() {
             else { g.fillStyle = V.C[o.ci]; g.beginPath(); g.arc(X(o.x), Y(o.y), 2.4, 0, 6.3); g.fill(); }
         }
         const utShow = !!(V.ut && kutOn() && (V.ut.w.length || V.ut.r.length) && V.k * s >= 3);
-        vecTexts(g, V, TXQ, X, Y, s, sz, utShow);
-        if (!dOnly) kutDraw(g, V, X, Y, s, x0, y0, x1, y1);
+        const occT = vecTexts(g, V, TXQ, X, Y, s, sz, utShow);      // rådgiverens tekster (fx D100, koter, numre) vises altid
+        if (!dOnly) kutDraw(g, V, X, Y, s, x0, y0, x1, y1, occT);
         if (dOnly) g.globalAlpha = 1;
     }
     if (active && V.plan && V.plan.length && z >= -3) {   // planlagte strækninger: dato og fag ved strækningen
