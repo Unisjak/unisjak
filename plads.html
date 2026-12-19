@@ -186,7 +186,7 @@ function initMap() {
   const r = await api({ action: 'info', phone: ME.phone || '', lang: ME.lang || 'da' });
   if (r.status !== 200 || !r.j.ok) { G.msg = (r.status === 404 || r.status === 410) ? t().gone : t().err; return render(); }
   G.info = r.j; if (G.ci) G.step = ME.lang ? 'go' : 'lang';
-  const unl = G.info.points.filter(p => p.kind === 'aflaes'); if (!G.ci && unl.length === 1) G.point = unl[0].id;
+  const unl = G.info.points.filter(p => p.kind === 'aflaes'), want = qs.get('p'); if (!G.ci && unl.length === 1) G.point = unl[0].id; if (!G.ci && want && unl.some(p => p.id === want)) G.point = want;   // fra kørselsordren
   render();
 })();
 </script>

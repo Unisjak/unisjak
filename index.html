@@ -12272,6 +12272,8 @@ async function mdLoad() {
         MD.st = s.error ? [] : (s.data || []); MD.bk = b.error ? [] : (b.data || []);
         const tr = await sb.from('plan_resources').select('id,name,plate').eq('driver_id', myId()).limit(5); MD.trucks = tr.error ? [] : (tr.data || []);
         if (MD.trucks.length) { const fb = await sb.from('wh_bookings').select('project_id,resource_id,d_from,d_to').in('resource_id', MD.trucks.map(t => t.id)).lte('d_from', t1).gte('d_to', t0).limit(20); if (!fb.error) MD.bk = MD.bk.concat(fb.data || []); }   // fast kørsel: lastbilen står "indtil videre" på en sag (fx DSV)
+        const gp = [...new Set(MD.st.map(x => x.project_id).concat(MD.bk.map(x => x.project_id)).filter(Boolean))].slice(0, 6); MD.guide = {};   // pladsvejledning til sagens plads (hvis kunden har en)
+        await Promise.all(gp.map(async pid => { const g = await sb.rpc('haul_site', { p_project: pid }); if (!g.error && g.data && g.data.token) MD.guide[pid] = g.data.token; }));
         if (MD.trucks.length || MD.st.some(x => x.resource_id)) { const dc = await sb.from('wh_docs').select('id,resource_id,project_id,work_date,kind,ref,data,created_by,created_at').gte('work_date', t0).lte('work_date', t1).order('created_at', { ascending: false }).limit(200); MD.docs = dc.error ? [] : (dc.data || []); }
         MD.loaded = true;
         if (MD.st.some(x => x.resource_id)) { const tk = await sb.from('wh_tickets').select('id,resource_id,project_id,work_date,tons,ticket_no,created_by,created_at').gte('work_date', t0).lte('work_date', t1).limit(500); MD.tk = tk.error ? [] : (tk.data || []); }
@@ -12401,7 +12403,7 @@ function mdHtml() {
     const mini = (s, i) => { const p = proj(s.project_id), full = mdFull(s);
         return `<button type="button" data-act="md-exp" data-i="${i}" class="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 border border-gray-700 bg-gray-800 text-left ${full ? 'opacity-60' : ''}"><span class="shrink-0 w-7 h-7 rounded-full flex items-center justify-center font-black text-white text-xs" style="background:${p ? whCol(p) : '#78716c'}">${full ? '<i class="fa-solid fa-check"></i>' : i + 1}</span><span class="flex-1 min-w-0"><span class="block text-sm font-black text-white truncate">${esc(p ? projLabel(p) : 'Sag')}</span><span class="block text-[11px] text-gray-400 truncate">${[s.t_from ? 'kl. ' + esc(s.t_from) : '', s.material ? esc(s.material) : '', s.resource_id && (s.loads_plan || s.loads_done) ? (+s.loads_done || 0) + (s.loads_plan ? ' af ' + s.loads_plan : '') + ' læs' : ''].filter(Boolean).join(' · ')}</span></span><i class="fa-solid fa-chevron-down text-gray-500 text-xs"></i></button>`; };
     const stop = (s, i) => { if (i !== open) return mini(s, i); const p = proj(s.project_id), dest = p ? (p.lat != null ? p.lat + ',' + p.lng : (p.address || '')) : '', on = i === cur;
-        return `<div class="rounded-xl p-3 space-y-2 border ${on ? 'border-orange-500 bg-orange-500/10' : 'border-gray-700 bg-gray-800'}"><div class="flex items-start gap-3"><span class="shrink-0 w-9 h-9 rounded-full flex items-center justify-center font-black text-white" style="background:${p ? whCol(p) : '#78716c'}">${i + 1}</span><div class="flex-1 min-w-0"><p class="font-black text-white leading-tight">${esc(p ? projLabel(p) : 'Sag')}</p>${s.t_from ? `<p class="text-sm font-bold text-orange-300">kl. ${esc(s.t_from)}${s.t_to ? '–' + esc(s.t_to) : ''}${on ? ' · nu' : ''}</p>` : on ? '<p class="text-sm font-bold text-orange-300">Nu</p>' : ''}${p && p.address ? `<p class="text-xs text-gray-400">${esc(p.address)}</p>` : ''}${s.note ? `<p class="text-xs text-gray-300">${esc(s.note)}</p>` : ''}${s.res_name ? `<p class="text-xs text-sky-300"><i class="fa-solid fa-truck mr-1"></i>${esc(s.res_name)}</p>` : ''}${s.load_from || s.material ? `<p class="text-sm text-gray-200"><b>${esc(s.material || 'Læs')}</b>${s.load_from ? ' · hent i ' + esc(s.load_from) : ''}</p>` : ''}</div></div>` + (s.id && s.resource_id ? mdLoadsHtml(s) : '') + (s.resource_id ? mdDocsHtml(s) : '') +
+        return `<div class="rounded-xl p-3 space-y-2 border ${on ? 'border-orange-500 bg-orange-500/10' : 'border-gray-700 bg-gray-800'}"><div class="flex items-start gap-3"><span class="shrink-0 w-9 h-9 rounded-full flex items-center justify-center font-black text-white" style="background:${p ? whCol(p) : '#78716c'}">${i + 1}</span><div class="flex-1 min-w-0"><p class="font-black text-white leading-tight">${esc(p ? projLabel(p) : 'Sag')}</p>${s.t_from ? `<p class="text-sm font-bold text-orange-300">kl. ${esc(s.t_from)}${s.t_to ? '–' + esc(s.t_to) : ''}${on ? ' · nu' : ''}</p>` : on ? '<p class="text-sm font-bold text-orange-300">Nu</p>' : ''}${p && p.address ? `<p class="text-xs text-gray-400">${esc(p.address)}</p>` : ''}${s.note ? `<p class="text-xs text-gray-300">${esc(s.note)}</p>` : ''}${s.res_name ? `<p class="text-xs text-sky-300"><i class="fa-solid fa-truck mr-1"></i>${esc(s.res_name)}</p>` : ''}${s.load_from || s.material ? `<p class="text-sm text-gray-200"><b>${esc(s.material || 'Læs')}</b>${s.load_from ? ' · hent i ' + esc(s.load_from) : ''}</p>` : ''}</div></div>` + ((MD.guide || {})[s.project_id] ? `<a href="/plads?t=${esc(MD.guide[s.project_id])}" target="_blank" rel="noopener" class="flex items-center justify-center gap-2 h-12 rounded-xl font-black text-sm bg-emerald-700 text-white"><i class="fa-solid fa-signs-post"></i>Pladsvejledning: vej og aflæsning</a>` : '') + (s.id && s.resource_id ? mdLoadsHtml(s) : '') + (s.resource_id ? mdDocsHtml(s) : '') +
             `<div class="grid grid-cols-3 gap-2">${dest ? `<a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}" target="_blank" rel="noopener" class="text-center bg-gray-900 border border-gray-700 text-white py-3 rounded-xl font-black text-xs"><i class="fa-solid fa-location-arrow block mb-1"></i>Kør</a>` : '<span></span>'}<button type="button" data-act="md-onway" data-p="${esc(s.project_id)}" class="bg-gray-900 border border-gray-700 text-white py-3 rounded-xl font-black text-xs"><i class="fa-solid fa-comment-sms block mb-1"></i>På vej</button>${p ? `<button type="button" data-act="md-timer" data-p="${esc(s.project_id)}" class="bg-gray-900 border border-gray-700 text-white py-3 rounded-xl font-black text-xs"><i class="fa-solid fa-clock block mb-1"></i>Timer</button>` : '<span></span>'}</div></div>`; };
     let h = `<div class="bg-card border border-card rounded-2xl p-4 space-y-3"><div class="flex items-center justify-between"><h3 class="font-black text-white text-lg"><i class="fa-solid fa-route text-orange-400 mr-2"></i>Min dag</h3><span class="text-xs text-gray-400">${esc(whDName(t0))}</span></div>`;
     if (day.some(s => s.resource_id && s.id)) h += `<button type="button" data-act="md-scan" class="w-full h-16 rounded-2xl bg-sky-700 text-white font-black text-lg"><i class="fa-solid fa-camera mr-2"></i>Scan vejeseddel</button>`;
@@ -13049,7 +13051,9 @@ function koCard(o) {
         : (['ny', 'accepteret', 'planlagt'].includes(o.status) ? btn('ko-cancel', 'Annuller', 'bg-gray-800 border border-gray-700 text-gray-300') : '');
     return `<div class="bg-gray-800 border border-gray-700 rounded-xl p-3 space-y-1.5"><div class="flex items-center gap-2"><span class="text-[11px] font-black px-2 py-0.5 rounded-lg ${st[1]}">${st[0]}</span><span class="text-xs text-gray-400">#${o.order_no || ''} · ${esc(whShort(o.work_date))}${o.t_from ? ' kl. ' + esc(whT5(o.t_from)) : ''}</span><span class="flex-1"></span><span class="text-[11px] text-gray-400 truncate">${esc(me ? (o.orderer_company_id === o.hauler_company_id ? 'Egen ordre' : o.orderer_name) : o.hauler_name)}</span></div>` +
         `<p class="font-black text-white">${q ? String(q).replace('.', ',') + ' ' + KO_UNIT[o.unit] + ' ' : ''}${esc(o.material || 'Kørsel')}${o.trucks > 1 ? ' · ' + o.trucks + ' biler' : ''}</p>` +
-        `<p class="text-xs text-gray-300">${o.load_from ? 'Fra ' + esc(o.load_from) + ' → ' : ''}${esc(o.project_name || 'Sag')}${o.project_address ? ', ' + esc(o.project_address) : ''}</p>` + (o.note ? `<p class="text-xs text-gray-400">${esc(o.note)}</p>` : '') + (o.status_note ? `<p class="text-xs text-amber-300">${esc(o.status_note)}</p>` : '') +
+        `<p class="text-xs text-gray-300">${o.load_from ? 'Fra ' + esc(o.load_from) + ' → ' : ''}${esc(o.project_name || 'Sag')}${o.project_address ? ', ' + esc(o.project_address) : ''}</p>` +
+        (o.deliver_to ? `<p class="text-xs text-white font-bold"><i class="fa-solid fa-location-dot text-orange-400 mr-1"></i>Lever: ${esc(o.deliver_to)}</p>` : '') +
+        (o.t_to || o.contact_phone || o.guide_token ? `<p class="text-[11px] text-gray-400 flex flex-wrap gap-x-3">${o.t_to ? `<span>Til kl. ${esc(whT5(o.t_to))}</span>` : ''}${o.contact_phone ? `<a href="tel:${esc(o.contact_phone.replace(/\s/g, ''))}" class="text-sky-300 font-bold"><i class="fa-solid fa-phone mr-1"></i>${esc(o.contact_phone)}</a>` : ''}${o.guide_token ? `<a href="/plads?t=${esc(o.guide_token)}${o.site_point_id ? '&p=' + esc(o.site_point_id) : ''}" target="_blank" rel="noopener" class="text-emerald-300 font-bold"><i class="fa-solid fa-signs-post mr-1"></i>Pladsvejledning</a>` : ''}</p>` : '') + (o.note ? `<p class="text-xs text-gray-400">${esc(o.note)}</p>` : '') + (o.status_note ? `<p class="text-xs text-amber-300">${esc(o.status_note)}</p>` : '') +
         (done || o.trucks_planned ? `<div class="space-y-1"><p class="text-[11px] text-gray-300">${o.trucks_planned ? o.trucks_planned + (o.trucks_planned === 1 ? ' bil' : ' biler') + ' planlagt · ' : ''}${done} ${q && o.unit === 'laes' ? 'af ' + q + ' ' : ''}læs kørt${+o.tons ? ' · ' + whTfmt(+o.tons) : ''}</p>${pct != null ? `<div class="h-2 rounded-full bg-gray-900 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${pct}%"></div></div>` : ''}</div>` : '') +
         `<div class="flex gap-2">${acts}<button type="button" data-act="ko-rc" data-id="${esc(o.id)}" class="px-3 py-3 rounded-xl text-xs font-black bg-gray-900 border border-gray-700 text-gray-200" title="Følgesedler"><i class="fa-solid fa-file-signature"></i></button></div></div>`;
 }
@@ -13064,7 +13068,7 @@ function koListHtml(mode) {   // mode 'hauler' (Vognmand-fanen) eller 'orderer' 
 async function koOpen(mode) { KO.mode = mode; vmShow('<p class="text-sm text-gray-400 py-6 text-center">Henter…</p>'); await koLoad(); vmShow((mode === 'hauler' && vmOn() ? '<button type="button" data-act="vm-open" class="text-sky-300 text-sm font-bold"><i class="fa-solid fa-chevron-left mr-1"></i>Vognmand</button>' : '') + `<h3 class="font-black text-white text-lg"><i class="fa-solid fa-clipboard-list text-orange-400 mr-2"></i>Kørselsordrer</h3>` + koListHtml(mode)); }
 async function koNew(mode) {
     const projs = mode === 'hauler' ? whProjects() : (S.projects || []).filter(p => p.status !== 'afsluttet');
-    KO.f = { mode, project_id: '', hauler: mode === 'hauler' ? S.profile.company_id : '', partners: [], work_date: whNextWork(fmtDate(addDays(new Date(), -1))), t_from: '07:00', material: '', load_from: '', qty: '', unit: 'laes', trucks: 1, note: '', projs };
+    KO.f = { mode, project_id: '', hauler: mode === 'hauler' ? S.profile.company_id : '', partners: [], work_date: whNextWork(fmtDate(addDays(new Date(), -1))), t_from: '07:00', t_to: '', material: '', load_from: '', qty: '', unit: 'laes', trucks: 1, note: '', deliver_to: '', point: '', contact: '', site: null, projs };
     vmShow(koFormHtml());
 }
 function koFormHtml() {
@@ -13072,7 +13076,10 @@ function koFormHtml() {
     return `<button type="button" data-act="ko-back" class="text-sky-300 text-sm font-bold"><i class="fa-solid fa-chevron-left mr-1"></i>Kørselsordrer</button><h3 class="font-black text-white text-lg">${F.mode === 'hauler' ? 'Ny ordre' : 'Bestil kørsel'}</h3>` +
         `<div><label class="lbl">${esc(placeCap())}</label><select class="inp" onchange="koPickProject(this.value)"><option value="">Vælg …</option>${F.projs.map(p => `<option value="${esc(p.id)}" ${p.id === F.project_id ? 'selected' : ''}>${esc(projLabel(p))}</option>`).join('')}</select></div>` +
         (F.mode !== 'hauler' && F.project_id ? `<div><label class="lbl">Vognmand</label>${F.partners.length ? `<div class="flex flex-wrap gap-1.5">${F.partners.map(c => `<button type="button" data-act="ko-hauler" data-c="${esc(c.company_id)}" class="px-3 py-2 rounded-xl text-xs font-black ${F.hauler === c.company_id ? 'bg-sky-700 text-white' : 'bg-gray-800 border border-gray-700 text-gray-300'}">${esc(c.name)}</button>`).join('')}</div>` : '<p class="text-xs text-amber-300">Ingen vognmand på sagen endnu. Invitér vognmanden til sagen (deling af sag), så kan I bestille her.</p>'}</div>` : '') +
-        `<div class="grid grid-cols-2 gap-2">${inp('work_date', 'Dato', '', 'date')}${inp('t_from', 'Kl.', '', 'time')}</div>` +
+        `<div class="grid grid-cols-3 gap-2">${inp('work_date', 'Dato', '', 'date')}${inp('t_from', 'Fra kl.', '', 'time')}${inp('t_to', 'Til kl.', '', 'time')}</div>` +
+        (() => { const pts = (F.site && F.site.points) || []; const other = !pts.length || F.point === '_';
+            return `<div><label class="lbl">Lever til (aflæsningssted)</label>${pts.length ? `<select class="inp" onchange="KO.f.point=this.value;vmShow(koFormHtml())"><option value="">Vælg …</option>${pts.map(x => `<option value="${esc(x.id)}" ${F.point === x.id ? 'selected' : ''}>${x.station ? 'St. ' + esc(x.station) + ' · ' : ''}${esc(x.name)}</option>`).join('')}<option value="_" ${F.point === '_' ? 'selected' : ''}>Andet sted …</option></select>` : ''}${other ? `<input class="inp ${pts.length ? 'mt-2' : ''}" maxlength="120" placeholder="fx St. 12.450, sandbunke ved etape 2" value="${esc(F.deliver_to)}" oninput="KO.f.deliver_to=this.value">` : ''}${pts.length ? '<p class="text-[11px] text-emerald-300 mt-1"><i class="fa-solid fa-signs-post mr-1"></i>Chaufføren får pladsvejledningen med vej, sikkerhed og pin til stedet.</p>' : ''}</div>`; })() +
+        `<div>${inp('contact', 'Kontakt på pladsen (telefon)', 'fx sjakbajsens nummer', 'tel')}</div>` +
         `<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Materiale</label><input class="inp" list="wh-mats-ko" placeholder="fx Stabilgrus" value="${esc(F.material)}" oninput="KO.f.material=this.value"><datalist id="wh-mats-ko">${WH_MATS.map(m => `<option value="${m}">`).join('')}</datalist></div>${inp('load_from', 'Hent fra', 'fx Grusgrav')}</div>` +
         `<div class="grid grid-cols-3 gap-2">${inp('qty', 'Mængde', 'fx 8')}<div><label class="lbl">Enhed</label><select class="inp" onchange="KO.f.unit=this.value">${Object.entries(KO_UNIT).map(([k, l]) => `<option value="${k}" ${F.unit === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>${inp('trucks', 'Antal biler', '1')}</div>` +
         `<div><label class="lbl">Besked til vognmanden</label><textarea class="inp" rows="2" maxlength="500" oninput="KO.f.note=this.value">${esc(F.note)}</textarea></div>` +
@@ -13081,13 +13088,19 @@ function koFormHtml() {
 async function koPickProject(pid) {
     const F = KO.f; F.project_id = pid; F.partners = [];
     if (pid && F.mode !== 'hauler') { const r = await sb.rpc('haul_partners', { p_project: pid }); F.partners = r.error ? [] : (r.data || []); if (F.partners.length === 1) F.hauler = F.partners[0].company_id; }
+    F.site = null; F.point = ''; if (pid) { const st = await sb.rpc('haul_site', { p_project: pid }); F.site = st.error ? null : st.data; }
     const p = proj(pid); if (p && !F.load_from) { const last = (WH.st || []).filter(x => x.project_id === pid && x.load_from).sort((a, b) => b.work_date.localeCompare(a.work_date))[0]; if (last) { F.load_from = last.load_from; F.material = F.material || last.material || ''; } }
     vmShow(koFormHtml());
 }
 async function koSave() {
     const F = KO.f; if (!F.project_id) return toast('Vælg ' + placeW() + '.', 'info'); if (!F.hauler) return toast('Vælg vognmand.', 'info'); if (!F.work_date) return toast('Vælg dato.', 'info');
     const q = vmNum(F.qty);
-    const r = await sb.rpc('haul_order_create', { p_project: F.project_id, p_hauler: F.hauler, p_date: F.work_date, p_t_from: F.t_from || null, p_material: F.material || null, p_load_from: F.load_from || null, p_qty: q, p_unit: F.unit, p_trucks: Math.max(1, parseInt(F.trucks, 10) || 1), p_note: F.note || null });
+    const base = { p_project: F.project_id, p_hauler: F.hauler, p_date: F.work_date, p_t_from: F.t_from || null, p_material: F.material || null, p_load_from: F.load_from || null, p_qty: q, p_unit: F.unit, p_trucks: Math.max(1, parseInt(F.trucks, 10) || 1), p_note: F.note || null };
+    let r = await sb.rpc('haul_order_create', Object.assign({}, base, { p_deliver_to: F.point && F.point !== '_' ? null : (F.deliver_to || null), p_point: F.point && F.point !== '_' ? F.point : null, p_t_to: F.t_to || null, p_contact: F.contact || null }));
+    if (r.error && /PGRST202|Could not find the function|haul_order_create\(/.test((r.error.code || '') + ' ' + (r.error.message || ''))) {   // før databasen har de nye felter: læg dem i beskeden
+        const pt = ((F.site && F.site.points) || []).find(x => x.id === F.point), extra = [pt ? 'Lever: ' + (pt.station ? 'St. ' + pt.station + ' · ' : '') + pt.name : F.deliver_to ? 'Lever: ' + F.deliver_to : '', F.t_to ? 'Til kl. ' + F.t_to : '', F.contact ? 'Kontakt ' + F.contact : ''].filter(Boolean).join(' · ');
+        r = await sb.rpc('haul_order_create', Object.assign(base, { p_note: [extra, F.note].filter(Boolean).join(' · ').slice(0, 500) || null }));
+    }
     if (r.error) return fail(/haul_order/.test(r.error.message || '') ? new Error('Kørselsordrer kræver den nye database-opdatering.') : r.error);
     toast(F.mode === 'hauler' ? 'Ordren er oprettet' : 'Bestillingen er sendt til vognmanden', 'ok'); KO.f = null; koOpen(F.mode);
 }
@@ -13111,7 +13124,8 @@ async function koPlanSave() {
     try {
         for (const rid of P.pick) {
             const cur = whDay('r', rid, o.work_date).filter(x => x.stop).map(s => { const q = { project_id: s.project_id, t_from: s.t_from || null, t_to: s.t_to || null, note: s.note || null }; WH_TOUR.forEach(f => { if (s[f] !== '' && s[f] != null) q[f] = s[f]; }); if (s.order_id) q.order_id = s.order_id; return q; });
-            cur.push({ project_id: o.project_id, order_id: o.id, t_from: o.t_from ? whT5(o.t_from) : null, material: o.material, load_from: o.load_from, unit: o.unit, loads_plan: each, note: o.note ? String(o.note).slice(0, 200) : null });
+            const nt = [o.deliver_to ? 'Lever: ' + o.deliver_to : '', o.contact_phone ? 'Kontakt ' + o.contact_phone : '', o.note || ''].filter(Boolean).join(' · ');
+            cur.push({ project_id: o.project_id, order_id: o.id, t_from: o.t_from ? whT5(o.t_from) : null, t_to: o.t_to ? whT5(o.t_to) : null, material: o.material, load_from: o.load_from, unit: o.unit, loads_plan: each, note: nt ? nt.slice(0, 200) : null });
             const r = await sb.rpc('wh_day_set_r', { p_res: rid, p_date: o.work_date, p_stops: cur }); if (r.error) throw r.error;
         }
         await sb.rpc('haul_order_status', { p_id: o.id, p_status: 'planlagt', p_note: null });
@@ -16644,20 +16658,8 @@ async function calChg(act, el) {
 }
 
 /* ------------------------------ EVENTS ------------------------------ */
-async function handleAct(act, el) {
-    const d = el.dataset;
-    if (act.startsWith('ut-')) return utAct(act, d);
-    if (act.startsWith('sa-')) return saAct(act, el);
-    if (act.startsWith('cal-')) return calAct(act, el);
-    if (act.startsWith('wh-')) return whAct(act, d);
-    if (act.startsWith('vm-')) switch (act) {
-        case 'vm-open': VM.tab = VM.tab === 'ordrer' || VM.tab === 'fart' ? 'idag' : VM.tab; if (vmRoot()) return vmPaint(); show('modal-share', false); return mapPcMode() ? switchPcView('vm') : switchTab('vm');
-        case 'vm-tab': VM.tab = d.t; if (d.t === 'fart') return tcOpen(); if (d.t === 'ordrer') return koOpen('hauler'); if (d.t === 'maaned') { VM.stats = null; vmPaint(); return vmLoadMonth(); } if (d.t === 'idag') vmMailLoad(); return vmPaint();
-        case 'vm-mon': { const m = VM.month || whToday().slice(0, 7), dt = new Date(+m.slice(0, 4), +m.slice(5, 7) - 1 + (+d.n), 1); VM.month = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0'); VM.stats = null; vmPaint(); return vmLoadMonth(); }
-        case 'vm-country': { const g = vmCfg(); g.country = d.c; return vmCfgSave(g); }
-        case 'vm-addtruck': return vmAddTruck();
-        case 'vm-co2': return vmCo2Report();
-        case 'vm-docs': return vmDocsOpen();
+async function spAct(act, d) {
+    switch (act) {
         case 'sp-open': return spOpen(d.project);
         case 'sp-x': SP.edit = null; return show('modal-share', false);
         case 'sp-create': return spCreate();
@@ -16674,6 +16676,23 @@ async function handleAct(act, el) {
         case 'sp-members': return spGateUpd({ members: [...document.querySelectorAll('.sp-mem:checked')].map(x => x.value).slice(0, 30) }, 'Medarbejdere gemt');
         case 'sp-active': return spGateUpd({ active: !(spGate(SP.pid) || {}).active });
         case 'sp-token': if (!confirm('Lav en ny QR-kode? Den gamle holder op med at virke, og skiltet skal printes igen.')) return; return spGateUpd({ token: (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(16).slice(2) + Date.now().toString(16) + Math.random().toString(16).slice(2)).replace(/-/g, '').slice(0, 32).padEnd(32, '0') }, 'Ny QR-kode – print skiltet igen');
+    }
+}
+async function handleAct(act, el) {
+    const d = el.dataset;
+    if (act.startsWith('sp-')) return spAct(act, d);
+    if (act.startsWith('ut-')) return utAct(act, d);
+    if (act.startsWith('sa-')) return saAct(act, el);
+    if (act.startsWith('cal-')) return calAct(act, el);
+    if (act.startsWith('wh-')) return whAct(act, d);
+    if (act.startsWith('vm-')) switch (act) {
+        case 'vm-open': VM.tab = VM.tab === 'ordrer' || VM.tab === 'fart' ? 'idag' : VM.tab; if (vmRoot()) return vmPaint(); show('modal-share', false); return mapPcMode() ? switchPcView('vm') : switchTab('vm');
+        case 'vm-tab': VM.tab = d.t; if (d.t === 'fart') return tcOpen(); if (d.t === 'ordrer') return koOpen('hauler'); if (d.t === 'maaned') { VM.stats = null; vmPaint(); return vmLoadMonth(); } if (d.t === 'idag') vmMailLoad(); return vmPaint();
+        case 'vm-mon': { const m = VM.month || whToday().slice(0, 7), dt = new Date(+m.slice(0, 4), +m.slice(5, 7) - 1 + (+d.n), 1); VM.month = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0'); VM.stats = null; vmPaint(); return vmLoadMonth(); }
+        case 'vm-country': { const g = vmCfg(); g.country = d.c; return vmCfgSave(g); }
+        case 'vm-addtruck': return vmAddTruck();
+        case 'vm-co2': return vmCo2Report();
+        case 'vm-docs': return vmDocsOpen();
         case 'vm-mail-del': return vmMailDel(d.id);
         case 'vm-doc-img': return vmDocImg(d.path);
         case 'vm-doc-print': return vmDocPrint(d.c);

@@ -36,4 +36,15 @@ for (const fn of readdirSync(new URL('../netlify/functions', import.meta.url)).f
 }
 
 if (fails.length) { console.error('\n✖ Tjekket fejlede – udrulningen stoppes, så den nuværende version bliver online:\n- ' + fails.join('\n- ')); process.exit(1); }
+// knapper skal kunne nås: en "case 'x-…'" inde i en "if (act.startsWith('y-')) switch" med et andet præfiks bliver aldrig kørt
+{
+  const a = html.indexOf('async function handleAct(act, el) {'), b = html.indexOf('\n}\n', a);
+  let cur = null; const lost = [];
+  for (const line of html.slice(a, b).split('\n')) {
+    const m = line.match(/^\s*if \(act\.startsWith\('([a-z]+-)'\)\) switch/); if (m) { cur = m[1]; continue; }
+    if (cur && /^    \}/.test(line)) cur = null;
+    for (const c of line.matchAll(/case '([a-z0-9-]+)'/g)) if (cur && !c[1].startsWith(cur)) lost.push(c[1] + ' (ligger under ' + cur + ')');
+  }
+  if (lost.length) { console.error('✖ Knapper der aldrig nås:', lost.join(', ')); process.exit(1); }
+}
 console.log('✔ Tjek bestået: syntaks, dubletter, knapper (' + acts.size + '), funktioner.');
