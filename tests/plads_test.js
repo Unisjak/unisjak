@@ -19,6 +19,7 @@ const fs = require('fs');
   const r = {};
   r.lang = !(await p.isVisible('text=Wybierz język')) && await p.isVisible('text=Zeskanuj kwit wagowy');   // polsk telefon → polsk med det samme, ingen sprogskærm
   r.form = await p.isVisible('text=Gdzie rozładowujesz?') && await p.isVisible('text=Odbieram ładunek');
+  await p.screenshot({ path: '/home/claude/work/p1_form.png' });
   await p.click('text=Dalej'); r.req = await p.isVisible('text=Podaj imię');
   await p.fill('#f-name', 'Jan Kowalski'); await p.fill('#f-phone', '+48 600 100 200');
   const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('text=Zeskanuj kwit wagowy')]);
@@ -27,6 +28,7 @@ const fs = require('fs');
   r.scan = (await p.inputValue('#f-plate')) === 'WX12345' && (await p.inputValue('#f-carrier')) === 'Birn Transport' && (await p.inputValue('#f-cargo')) === 'Sand 18,42 t (V-5512)' && (await p.inputValue('#f-name')) === 'Jan Kowalski' && await p.isVisible('text=Uzupełniono z kwitu');
   await p.click('text=Sand etape 2'); await p.click('text=Dalej'); await p.waitForTimeout(300);
   const st = await p.innerText('#app'); r.safety = /Bezpieczeństwo na budowie/.test(st) && /Maks\. 20 km\/h na drodze dojazdowej/.test(st) && /Maks\. 15 km\/h/.test(st) && /Kamizelka odblaskowa klasy 3, okulary ochronne/.test(st) && !/kask/.test(st);
+  await p.screenshot({ path: '/home/claude/work/p2_safety.png', fullPage: true });
   await p.click('text=Zamelduj się'); r.needsig = await p.isVisible('text=Najpierw zaznacz');
   await p.check('#f-agree'); const c = await p.$('#pad'), bb = await c.boundingBox();
   await p.mouse.move(bb.x + 20, bb.y + 40); await p.mouse.down(); await p.mouse.move(bb.x + 120, bb.y + 90, { steps: 8 }); await p.mouse.move(bb.x + 220, bb.y + 30, { steps: 8 }); await p.mouse.up();
@@ -35,6 +37,7 @@ const fs = require('fs');
   r.sent = ci && ci.plate === 'WX12345' && ci.lang === 'pl' && ci.point_id === 'p1' && ci.dir === 'af' && /^data:image\/png;base64,/.test(ci.signature);
   const txt = await p.innerText('#app'); 
   r.go = /Stacja 12\.300/.test(txt) && /Stacja 12\.450/.test(txt) && /Sand etape 2/.test(txt) && !/Grus/.test(txt) && /Wjazd/i.test(txt) && /Ważne/i.test(txt) && txt.indexOf('12.380') > txt.indexOf('12.300') && txt.indexOf('12.380') < txt.indexOf('12.450') && /pomarańczową trasą/.test(txt) && (await p.getAttribute('a[href*="waypoints"]', 'href') || '').includes('55.6%2C9.5') && /Zadzwoń na budowę/.test(txt);
+  await p.screenshot({ path: '/home/claude/work/p3_go.png', fullPage: true });
   await p.reload(); await p.waitForTimeout(600); r.remembered = /Stacja 12\.450/.test(await p.innerText('#app'));
   await p.click('text=Rozładowałem'); await p.waitForTimeout(300); r.done = /18 min/.test(await p.innerText('#app'));
   // næste læs samme dag: ét tryk

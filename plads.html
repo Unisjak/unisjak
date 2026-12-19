@@ -4,20 +4,65 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#111827">
+<meta name="theme-color" content="#F7F5F1">
 <title>Pladsvejledning · UniSjak</title>
 <script src="/vendor/tailwind/tailwindcss.js" onerror="document.write('<script src=&quot;https://cdn.tailwindcss.com&quot;><\/script>')"></script>
+    <script>
+    /* Lyst tema: gray-skalaen og de farvede nuancer er vendt, så eksisterende klasser får lys baggrund og mørk tekst */
+    (function () {
+        var P = {
+            amber:   {50:'#fffbeb',100:'#fef3c7',200:'#fde68a',300:'#fcd34d',400:'#fbbf24',500:'#f59e0b',600:'#d97706',700:'#b45309',800:'#92400e',900:'#78350f',950:'#451a03'},
+            emerald: {50:'#ecfdf5',100:'#d1fae5',200:'#a7f3d0',300:'#6ee7b7',400:'#34d399',500:'#10b981',600:'#059669',700:'#047857',800:'#065f46',900:'#064e3b',950:'#022c22'},
+            red:     {50:'#fef2f2',100:'#fee2e2',200:'#fecaca',300:'#fca5a5',400:'#f87171',500:'#ef4444',600:'#dc2626',700:'#b91c1c',800:'#991b1b',900:'#7f1d1d',950:'#450a0a'},
+            orange:  {50:'#fff7ed',100:'#ffedd5',200:'#fed7aa',300:'#fdba74',400:'#fb923c',500:'#f97316',600:'#ea580c',700:'#c2410c',800:'#9a3412',900:'#7c2d12',950:'#431407'},
+            sky:     {50:'#f0f9ff',100:'#e0f2fe',200:'#bae6fd',300:'#7dd3fc',400:'#38bdf8',500:'#0ea5e9',600:'#0284c7',700:'#0369a1',800:'#075985',900:'#0c4a6e',950:'#082f49'},
+            violet:  {50:'#f5f3ff',100:'#ede9fe',200:'#ddd6fe',300:'#c4b5fd',400:'#a78bfa',500:'#8b5cf6',600:'#7c3aed',700:'#6d28d9',800:'#5b21b6',900:'#4c1d95',950:'#2e1065'},
+            purple:  {50:'#faf5ff',100:'#f3e8ff',200:'#e9d5ff',300:'#d8b4fe',400:'#c084fc',500:'#a855f7',600:'#9333ea',700:'#7e22ce',800:'#6b21a8',900:'#581c87',950:'#3b0764'},
+            blue:    {50:'#eff6ff',100:'#dbeafe',200:'#bfdbfe',300:'#93c5fd',400:'#60a5fa',500:'#3b82f6',600:'#2563eb',700:'#1d4ed8',800:'#1e40af',900:'#1e3a8a',950:'#172554'},
+            yellow:  {50:'#fefce8',100:'#fef9c3',200:'#fef08a',300:'#fde047',400:'#facc15',500:'#eab308',600:'#ca8a04',700:'#a16207',800:'#854d0e',900:'#713f12',950:'#422006'},
+            green:   {50:'#f0fdf4',100:'#dcfce7',200:'#bbf7d0',300:'#86efac',400:'#4ade80',500:'#22c55e',600:'#16a34a',700:'#15803d',800:'#166534',900:'#14532d',950:'#052e16'}
+        };
+        var flip = {50:950,100:900,200:800,300:700,400:600,500:500,600:400,700:300,800:200,900:100,950:50};
+        var colors = {
+            gray: { 50:'#0B1830', 100:'#12233F', 200:'#26354D', 300:'#3F4B5E', 400:'#566070', 500:'#8A93A1',
+                    600:'#D6D1C7', 700:'#E7E3DA', 800:'#FFFFFF', 900:'#F1EEE8', 950:'#F7F5F1' }
+        };
+        /* farvede nuancer: tekst (300/400) bliver mørk, tinted baggrunde (900/950) bliver lyse, 500/600 (knapper) uændret */
+        var map = {50:'#',100:'#',200:'#'};
+        Object.keys(P).forEach(function (n) {
+            var o = {};
+            [50,100,200,300,400,500,600,700,800,900,950].forEach(function (k) {
+                var f = flip[k];
+                if (k === 500 || k === 600) o[k] = P[n][k];
+                else if (k === 300 || k === 400) o[k] = P[n][k === 300 ? 800 : 700];
+                else if (k === 200 || k === 100) o[k] = P[n][k === 200 ? 900 : 800];
+                else if (k === 700) o[k] = P[n][300];
+                else if (k === 800) o[k] = P[n][200];
+                else if (k === 900) o[k] = P[n][100];
+                else if (k === 950) o[k] = P[n][50];
+                else o[k] = P[n][f];
+            });
+            colors[n] = o;
+        });
+        if (window.tailwind) tailwind.config = { theme: { extend: { colors: colors } } };
+    })();
+</script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
-  body { background: #0b1220; color: #f3f4f6; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
-  .inp { width: 100%; background: #111827; border: 1px solid #374151; border-radius: 14px; padding: 14px 14px; font-size: 18px; color: #fff; }
-  .inp:focus { outline: none; border-color: #f97316; }
-  .lbl { display: block; font-size: 13px; font-weight: 800; color: #9ca3af; margin: 0 0 6px 2px; }
+  /* samme lyse udtryk som UniSjak-appen */
+  body { background: #F7F5F1; color: #12233F; font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  .inp { width: 100%; background: #FFFFFF; border: 1px solid #D6D1C7; border-radius: 14px; padding: 14px; font-size: 18px; font-weight: 700; color: #12233F; }
+  .inp:focus { outline: none; border-color: #12233F; }
+  .lbl { display: block; font-size: 12px; font-weight: 800; color: #566070; text-transform: uppercase; letter-spacing: .02em; margin: 0 0 6px 2px; }
   .btn { width: 100%; border-radius: 16px; padding: 18px; font-size: 18px; font-weight: 900; }
-  .orange { background: #f97316; color: #fff; }
-  .card { background: #111827; border: 1px solid #1f2937; border-radius: 20px; padding: 18px; }
+  .btn:not(:disabled):active { transform: scale(.98); }
+  .orange { background: #FF5500; color: #fff !important; }
+  .card { background: #FFFFFF; border: 1px solid #E7E3DA; border-radius: 20px; padding: 18px; box-shadow: 0 1px 2px rgba(18,35,63,.06); }
   canvas { touch-action: none; }
+  body .text-white { color: #12233F; }
+  body .orange, body .bg-sky-600, body .bg-orange-500, body .bg-emerald-600 { color: #fff; }
+  .leaflet-tooltip { font-weight: 800; }
 </style>
 </head>
 <body class="min-h-screen">
@@ -84,7 +129,7 @@ const ptLabel = p => (p.station ? t().st + ' ' + p.station + ' · ' : '') + p.na
 const mapsUrl = p => 'https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lng + '&travelmode=driving' + (p.via && p.via.length ? '&waypoints=' + encodeURIComponent(p.via.map(v => v[0] + ',' + v[1]).join('|')) : '');   // mellempunkter: Google tillader højst 3 i mobilbrowser
 function header() {
   const I = G.info || {};
-  return `<div class="flex items-center gap-3"><div class="w-11 h-11 rounded-2xl bg-orange-500 flex items-center justify-center text-2xl">🚚</div><div class="flex-1 min-w-0"><p class="text-xs text-gray-400 font-bold">${esc(t().welcome)}</p><p class="font-black text-lg leading-tight truncate">${esc(I.site || '')}</p>${I.company ? `<p class="text-xs text-gray-500 truncate">${esc(I.company)}</p>` : ''}</div>${G.step !== 'lang' ? `<button onclick="G.prev=G.step;G.step='lang';render()" class="text-3xl" aria-label="${esc(t().pick)}">${t().flag}</button>` : ''}</div>`;
+  return `<div class="flex items-center gap-3"><div class="w-11 h-11 rounded-2xl flex items-center justify-center text-2xl" style="background:#FF5500">🚚</div><div class="flex-1 min-w-0"><p class="text-xs text-gray-400 font-bold">${esc(t().welcome)}</p><p class="font-black text-lg leading-tight truncate">${esc(I.site || '')}</p>${I.company ? `<p class="text-xs text-gray-500 truncate">${esc(I.company)}</p>` : ''}</div>${G.step !== 'lang' ? `<button onclick="G.prev=G.step;G.step='lang';render()" class="text-3xl" aria-label="${esc(t().pick)}">${t().flag}</button>` : ''}</div>`;
 }
 function render() {
   const L = t(), I = G.info, el = $('app');
@@ -108,7 +153,7 @@ function render() {
     h += `<p class="font-black text-xl pt-1">${esc(L.rules)}</p>` + siteCards().map(c => `<div class="card flex gap-4"><span class="text-4xl">${c[0]}</span><div><p class="font-black text-lg">${esc(c[1])}</p><p class="text-gray-300">${esc(c[2])}</p></div></div>`).join('') +
       (I.note ? `<div class="card !border-amber-500/60"><p class="font-black text-amber-300">${esc(L.own)}</p><p class="text-gray-200 whitespace-pre-line">${esc(I.note)}</p></div>` : '') +
       `<label class="card flex items-center gap-3"><input id="f-agree" type="checkbox" class="w-7 h-7 accent-orange-500" ${G.agree ? 'checked' : ''} onchange="G.agree=this.checked"><span class="font-bold">${esc(L.agree)}</span></label>` +
-      `<div class="card space-y-2"><div class="flex justify-between items-center"><p class="font-black">${esc(L.sign)}</p><button onclick="clearPad()" class="text-sm text-gray-400 font-bold">${esc(L.clear)}</button></div><canvas id="pad" class="w-full h-40 bg-white rounded-xl"></canvas></div>` +
+      `<div class="card space-y-2"><div class="flex justify-between items-center"><p class="font-black">${esc(L.sign)}</p><button onclick="clearPad()" class="text-sm text-gray-400 font-bold">${esc(L.clear)}</button></div><canvas id="pad" class="w-full h-40 bg-white rounded-xl border border-gray-600"></canvas></div>` +
       (G.msg ? `<p class="text-amber-300 text-sm font-bold">${esc(G.msg)}</p>` : '') +
       `<button onclick="checkin()" class="btn orange" ${G.busy ? 'disabled' : ''}>${G.busy ? '…' : esc(L.checkin)}</button>`;
   } else if (G.step === 'go') {
