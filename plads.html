@@ -45,6 +45,26 @@ const T = {
   nb: { flag: '🇳🇴', lang: 'Norsk', pick: 'Velg språk', welcome: 'Velkommen til', name: 'Navnet ditt', phone: 'Mobilnummer', plate: 'Registreringsnummer', carrier: 'Transportør / firma', cargo: 'Last (f.eks. sand, grus, rør)', where: 'Hvor skal du losse?', unknown: 'Vet ikke – spør på plassen', next: 'Videre', rules: 'Sikkerhet på plassen', own: 'Plassens egne regler', agree: 'Jeg har lest reglene og vil følge dem', sign: 'Skriv under med fingeren', clear: 'Tøm', checkin: 'Sjekk inn', signed: 'Du har allerede kvittert for reglene.', drive: 'Kjør hit', st: 'Profil', nav: 'Naviger', call: 'Ring plassen', done: 'Jeg har losset', thanks: 'Takk – du er sjekket ut', waited: 'Tid på plassen', min: 'min', again: 'Nytt lass', req: 'Fyll inn navn, mobilnummer og registreringsnummer.', needsig: 'Kryss av og skriv under først.', err: 'Noe gikk galt. Prøv igjen.', gone: 'Denne QR-koden er ikke aktiv lenger.', privacy: 'Opplysningene dine brukes bare til registrering på plassen og slettes etter 12 måneder.', in: 'Du er sjekket inn', k: { indkorsel: 'Innkjøring', aflaes: 'Lossing', vent: 'Venteplass', vaegt: 'Vekt' , info: 'Viktig' }, follow: 'Følg den oransje ruten på kartet inne på plassen.',
     cards: [["🦺", "Påbudt verneutstyr", "Refleksvest klasse 3, hjelm og vernesko – alltid når du er utenfor førerhuset."], ["🚧", "Maks 10 km/t der det arbeides", "Kjør maks 10 km/t der folk eller maskiner er i arbeid. Følg skiltingen på resten av plassen."], ['↩️', 'Rygging', 'Rygg bare når det er klart. Ser du ikke bak bilen, få hjelp av en signalgiver.'], ['📍', 'Kjør bare til anvist sted', 'Følg veiledningen her. Er du i tvil, stopp og ring plassen.']] }
 };
+/* sikkerhedskort bygget af pladsens valg: hastighed og påbudt udstyr – på chaufførens sprog */
+const SAFE = {
+  da: { ppeT: 'Påbudt sikkerhedsudstyr', ppeTail: 'altid når du er uden for førerhuset.', sp: k => ['Max ' + k + ' km/t hvor der arbejdes', 'Kør højst ' + k + ' km/t, hvor der er folk eller maskiner i arbejde. Følg skiltningen på resten af pladsen.'], p: { vest3: 'refleksvest klasse 3', helmet: 'hjelm', shoes: 'sikkerhedssko', glasses: 'sikkerhedsbriller', gloves: 'arbejdshandsker', hearing: 'høreværn', mask: 'støvmaske' } },
+  en: { ppeT: 'Required safety equipment', ppeTail: 'always when you are outside the cab.', sp: k => ['Max ' + k + ' km/h where people work', 'Drive no faster than ' + k + ' km/h where people or machines are working. Follow the signs on the rest of the site.'], p: { vest3: 'class 3 hi-vis vest', helmet: 'helmet', shoes: 'safety shoes', glasses: 'safety glasses', gloves: 'work gloves', hearing: 'hearing protection', mask: 'dust mask' } },
+  de: { ppeT: 'Pflicht-Schutzausrüstung', ppeTail: 'immer, wenn Sie außerhalb der Kabine sind.', sp: k => ['Max. ' + k + ' km/h, wo gearbeitet wird', 'Fahren Sie höchstens ' + k + ' km/h, wo Personen oder Maschinen arbeiten. Auf der übrigen Baustelle gilt die Beschilderung.'], p: { vest3: 'Warnweste Klasse 3', helmet: 'Helm', shoes: 'Sicherheitsschuhe', glasses: 'Schutzbrille', gloves: 'Arbeitshandschuhe', hearing: 'Gehörschutz', mask: 'Staubmaske' } },
+  pl: { ppeT: 'Obowiązkowe środki ochrony', ppeTail: 'zawsze, gdy jesteś poza kabiną.', sp: k => ['Maks. ' + k + ' km/h tam, gdzie pracują ludzie', 'Jedź maksymalnie ' + k + ' km/h tam, gdzie pracują ludzie lub maszyny. Na pozostałym terenie budowy przestrzegaj znaków.'], p: { vest3: 'kamizelka odblaskowa klasy 3', helmet: 'kask', shoes: 'obuwie ochronne', glasses: 'okulary ochronne', gloves: 'rękawice robocze', hearing: 'ochronniki słuchu', mask: 'maska przeciwpyłowa' } },
+  lt: { ppeT: 'Privalomos apsaugos priemonės', ppeTail: 'visada, kai esate už kabinos ribų.', sp: k => ['Ne daugiau kaip ' + k + ' km/h ten, kur dirbama', 'Važiuokite ne greičiau kaip ' + k + ' km/h ten, kur dirba žmonės ar mašinos. Likusioje aikštelės dalyje laikykitės ženklų.'], p: { vest3: '3 klasės atšvaitinė liemenė', helmet: 'šalmas', shoes: 'apsauginė avalynė', glasses: 'apsauginiai akiniai', gloves: 'darbo pirštinės', hearing: 'klausos apsaugos priemonės', mask: 'respiratorius nuo dulkių' } },
+  ro: { ppeT: 'Echipament de protecție obligatoriu', ppeTail: 'întotdeauna când sunteți în afara cabinei.', sp: k => ['Max. ' + k + ' km/h unde se lucrează', 'Nu depășiți ' + k + ' km/h acolo unde lucrează oameni sau utilaje. Pe restul șantierului respectați indicatoarele.'], p: { vest3: 'vestă reflectorizantă clasa 3', helmet: 'cască', shoes: 'încălțăminte de protecție', glasses: 'ochelari de protecție', gloves: 'mănuși de lucru', hearing: 'antifoane', mask: 'mască de praf' } },
+  uk: { ppeT: "Обов'язкові засоби захисту", ppeTail: 'завжди, коли ви поза кабіною.', sp: k => ['Не більше ' + k + ' км/год там, де працюють люди', 'Їдьте не швидше ' + k + ' км/год там, де працюють люди або машини. На решті майданчика дотримуйтесь знаків.'], p: { vest3: 'світловідбивний жилет класу 3', helmet: 'каска', shoes: 'захисне взуття', glasses: 'захисні окуляри', gloves: 'робочі рукавиці', hearing: 'засоби захисту слуху', mask: 'протипилова маска' } },
+  sv: { ppeT: 'Obligatorisk skyddsutrustning', ppeTail: 'alltid när du är utanför hytten.', sp: k => ['Max ' + k + ' km/h där det arbetas', 'Kör högst ' + k + ' km/h där människor eller maskiner arbetar. Följ skyltningen på resten av arbetsplatsen.'], p: { vest3: 'varselväst klass 3', helmet: 'hjälm', shoes: 'skyddsskor', glasses: 'skyddsglasögon', gloves: 'arbetshandskar', hearing: 'hörselskydd', mask: 'dammskydd' } },
+  nb: { ppeT: 'Påbudt verneutstyr', ppeTail: 'alltid når du er utenfor førerhuset.', sp: k => ['Maks ' + k + ' km/t der det arbeides', 'Kjør maks ' + k + ' km/t der folk eller maskiner er i arbeid. Følg skiltingen på resten av plassen.'], p: { vest3: 'refleksvest klasse 3', helmet: 'hjelm', shoes: 'vernesko', glasses: 'vernebriller', gloves: 'arbeidshansker', hearing: 'hørselvern', mask: 'støvmaske' } }
+};
+const PPE_ORDER = ['vest3', 'helmet', 'shoes', 'glasses', 'gloves', 'hearing', 'mask'];
+function siteCards() {
+  const L = t(), S = SAFE[ME.lang] || SAFE.da, I = G.info || {}, ppe = PPE_ORDER.filter(k => (I.ppe || ['vest3', 'helmet', 'shoes']).includes(k)).map(k => S.p[k]);
+  const out = [];
+  if (ppe.length) { const list = ppe.join(', '); out.push(['🦺', S.ppeT, list.charAt(0).toUpperCase() + list.slice(1) + ' – ' + S.ppeTail]); }
+  out.push(['🚧'].concat(S.sp(I.speed || 10)));
+  return out.concat(L.cards.slice(2));
+}
 const KORDER = ['indkorsel', 'vaegt', 'vent', 'info', 'aflaes'];
 const stNum = p => parseFloat(String(p.station || '').replace(/[^\d,.]/g, '').replace(/\.(?=\d{3}\b)/g, '').replace(',', '.')) || 0;
 const qs = new URLSearchParams(location.search), TOKEN = (qs.get('t') || '').toLowerCase();
@@ -82,7 +102,7 @@ function render() {
       (G.msg ? `<p class="text-amber-300 text-sm font-bold">${esc(G.msg)}</p>` : '') +
       `<button onclick="toSafety()" class="btn orange">${esc(L.next)}</button><p class="text-[11px] text-gray-500 text-center">${esc(L.privacy)}</p></div>`;
   } else if (G.step === 'safety') {
-    h += `<p class="font-black text-xl pt-1">${esc(L.rules)}</p>` + L.cards.map(c => `<div class="card flex gap-4"><span class="text-4xl">${c[0]}</span><div><p class="font-black text-lg">${esc(c[1])}</p><p class="text-gray-300">${esc(c[2])}</p></div></div>`).join('') +
+    h += `<p class="font-black text-xl pt-1">${esc(L.rules)}</p>` + siteCards().map(c => `<div class="card flex gap-4"><span class="text-4xl">${c[0]}</span><div><p class="font-black text-lg">${esc(c[1])}</p><p class="text-gray-300">${esc(c[2])}</p></div></div>`).join('') +
       (I.note ? `<div class="card !border-amber-500/60"><p class="font-black text-amber-300">${esc(L.own)}</p><p class="text-gray-200 whitespace-pre-line">${esc(I.note)}</p></div>` : '') +
       `<label class="card flex items-center gap-3"><input id="f-agree" type="checkbox" class="w-7 h-7 accent-orange-500" ${G.agree ? 'checked' : ''} onchange="G.agree=this.checked"><span class="font-bold">${esc(L.agree)}</span></label>` +
       `<div class="card space-y-2"><div class="flex justify-between items-center"><p class="font-black">${esc(L.sign)}</p><button onclick="clearPad()" class="text-sm text-gray-400 font-bold">${esc(L.clear)}</button></div><canvas id="pad" class="w-full h-40 bg-white rounded-xl"></canvas></div>` +
@@ -106,11 +126,12 @@ function render() {
   if (G.step === 'go') setTimeout(initMap, 30);
 }
 function keep() { ['name', 'phone', 'plate', 'carrier', 'cargo'].forEach(k => { const e = $('f-' + k); if (e) ME[k] = e.value.trim(); }); if (ME.plate) ME.plate = ME.plate.toUpperCase().replace(/\s+/g, ''); store.set('us_gate_me', ME); }
-function setLang(k) { ME.lang = k; store.set('us_gate_me', ME); document.documentElement.lang = k; G.step = G.ci ? 'go' : 'form'; G.msg = ''; render(); }
+async function setLang(k) { ME.lang = k; store.set('us_gate_me', ME); document.documentElement.lang = k; G.step = G.ci ? 'go' : 'form'; G.msg = ''; render();
+  if (G.info && G.info.lang !== k) { const r = await api({ action: 'info', phone: ME.phone || '', lang: k }); if (r.status === 200 && r.j.ok) { G.info = r.j; render(); } } }
 async function toSafety() {
   keep(); G.msg = '';
   if (!ME.name || (ME.phone || '').replace(/[^\d]/g, '').length < 6 || !ME.plate) { G.msg = t().req; return render(); }
-  const r = await api({ action: 'info', phone: ME.phone }); if (r.status === 200 && r.j.ok) G.info = r.j;
+  const r = await api({ action: 'info', phone: ME.phone, lang: ME.lang || 'da' }); if (r.status === 200 && r.j.ok) G.info = r.j;
   if (G.info.signed) { G.signedBefore = true; return checkin(); }
   G.step = 'safety'; render(); window.scrollTo(0, 0);
 }
@@ -162,7 +183,7 @@ function initMap() {
   if (!/^[0-9a-f]{32}$/.test(TOKEN)) { G.msg = T.da.gone; return render(); }
   if (ME.lang) document.documentElement.lang = ME.lang;
   const ci = store.get(ciKey, null); if (ci && ci.day === today()) { G.ci = ci; G.point = ci.point; }
-  const r = await api({ action: 'info', phone: ME.phone || '' });
+  const r = await api({ action: 'info', phone: ME.phone || '', lang: ME.lang || 'da' });
   if (r.status !== 200 || !r.j.ok) { G.msg = (r.status === 404 || r.status === 410) ? t().gone : t().err; return render(); }
   G.info = r.j; if (G.ci) G.step = ME.lang ? 'go' : 'lang';
   const unl = G.info.points.filter(p => p.kind === 'aflaes'); if (!G.ci && unl.length === 1) G.point = unl[0].id;

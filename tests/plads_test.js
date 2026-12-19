@@ -9,7 +9,7 @@ const fs = require('fs');
     if (u.includes('/vendor/tailwind/')) return route.fulfill({ body: fs.readFileSync(__dirname + '/../vendor/tailwind/tailwindcss.js'), contentType: 'text/javascript' });
     if (u.startsWith('https://unisjak.test/plads')) return route.fulfill({ body: fs.readFileSync(__dirname + '/../plads.html'), contentType: 'text/html' });
     if (u.includes('/.netlify/functions/gate')) { const body = JSON.parse(route.request().postData()); calls.push(body);
-      if (body.action === 'info') return route.fulfill({ json: { ok: true, site: 'E45 Etape 2', company: 'Munck', note: 'Max 20 km/t', phone: '+4512345678', signed: false, points: [{ id: 'in1', kind: 'indkorsel', name: 'Indkørsel nord', station: '12.300', lat: 55.5, lng: 9.4, note: 'Ved containeren', photo: null, via: [[55.6, 9.5]], route: [] }, { id: 'i1', kind: 'info', name: 'Drej til højre ad rampen', station: '12.380', lat: 55.501, lng: 9.401, note: '', photo: null }, { id: 'p1', kind: 'aflaes', name: 'Sand etape 2', station: '12.450', lat: 55.502, lng: 9.402, note: 'Bak ind fra venstre', photo: null, route: [[55.5, 9.4], [55.501, 9.401], [55.502, 9.402]] }, { id: 'p2', kind: 'aflaes', name: 'Grus', station: '13.100', lat: null, lng: null, note: '', photo: null }] } });
+      if (body.action === 'info') return route.fulfill({ json: { ok: true, lang: body.lang, speed: 15, ppe: ['vest3', 'glasses'], site: 'E45 Etape 2', company: 'Munck', note: body.lang === 'pl' ? 'Maks. 20 km/h na drodze dojazdowej' : 'Max 20 km/t', phone: '+4512345678', signed: false, points: [{ id: 'in1', kind: 'indkorsel', name: 'Indkørsel nord', station: '12.300', lat: 55.5, lng: 9.4, note: 'Ved containeren', photo: null, via: [[55.6, 9.5]], route: [] }, { id: 'i1', kind: 'info', name: 'Drej til højre ad rampen', station: '12.380', lat: 55.501, lng: 9.401, note: '', photo: null }, { id: 'p1', kind: 'aflaes', name: 'Sand etape 2', station: '12.450', lat: 55.502, lng: 9.402, note: 'Bak ind fra venstre', photo: null, route: [[55.5, 9.4], [55.501, 9.401], [55.502, 9.402]] }, { id: 'p2', kind: 'aflaes', name: 'Grus', station: '13.100', lat: null, lng: null, note: '', photo: null }] } });
       if (body.action === 'checkin') return route.fulfill({ json: { ok: true, id: 'c1', secret: 's'.repeat(32), signed_now: true } });
       if (body.action === 'done') return route.fulfill({ json: { ok: true, minutes: 18 } });
     }
@@ -22,7 +22,7 @@ const fs = require('fs');
   await p.click('text=Dalej'); r.req = await p.isVisible('text=Podaj imię');
   await p.fill('#f-name', 'Jan Kowalski'); await p.fill('#f-phone', '+48 600 100 200'); await p.fill('#f-plate', 'wx12345'); await p.fill('#f-carrier', 'Birn');
   await p.click('text=Sand etape 2'); await p.click('text=Dalej'); await p.waitForTimeout(300);
-  r.safety = await p.isVisible('text=Bezpieczeństwo na budowie') && await p.isVisible('text=Max 20 km/t');
+  const st = await p.innerText('#app'); r.safety = /Bezpieczeństwo na budowie/.test(st) && /Maks\. 20 km\/h na drodze dojazdowej/.test(st) && /Maks\. 15 km\/h/.test(st) && /Kamizelka odblaskowa klasy 3, okulary ochronne/.test(st) && !/kask/.test(st);
   await p.click('text=Zamelduj się'); r.needsig = await p.isVisible('text=Najpierw zaznacz');
   await p.check('#f-agree'); const c = await p.$('#pad'), bb = await c.boundingBox();
   await p.mouse.move(bb.x + 20, bb.y + 40); await p.mouse.down(); await p.mouse.move(bb.x + 120, bb.y + 90, { steps: 8 }); await p.mouse.move(bb.x + 220, bb.y + 30, { steps: 8 }); await p.mouse.up();
