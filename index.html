@@ -21149,7 +21149,8 @@ function utEdit(row) {
     UT.cur = { id: row.id, name: row.name, version: row.version, crs: row.crs };
     UT.doc = row.doc && row.doc.ents ? row.doc : utNewDoc(); UT.doc.hu = UT.doc.hu || {}; UT_LY.forEach(l => { if (!UT.doc.layers.some(x => x.n === l.n)) UT.doc.layers.push({ n: l.n, c: l.c, on: true, lk: false }); }); UT.under = utPrepUnder(row.under); utIndex();
     UT.userView = false; UT.needFit = false; UT.rot = 0; utBaseSet(); utLive(row.id);
-    if (UT.under && (UT.doc.av || 0) < UT_AV) setTimeout(() => utUpgrade(row.id), 400);   // tegning gemt med en ældre genkendelse: regn højder og fald igen fra underlægget
+    if (UT.under && (UT.doc.av || 0) < UT_AV) setTimeout(() => utUpgrade(row.id), 400);
+    setTimeout(() => { if (UT.cur && UT.cur.id === row.id && utNeedCyl()) { UT.panel = 'egn'; UT.side = true; const pn = $('ut-panel'); if (pn) pn.classList.remove('hidden'); if (typeof utSize === 'function') utSize(); utPanelRefresh(); } }, 900);   // tegning gemt med en ældre genkendelse: regn højder og fald igen fra underlægget
     UT.sel = []; UT.undo = []; UT.redo = []; UT.tmp = null; UT.tool = 'v'; UT.dirty = false; UT.panel = 'egn'; UT.stat = 'Gemt ✓';
     const ws = UT.doc.ents.filter(e => e.t === 'w' && /^\d+$/.test(e.no || '')); UT.nextNo = ws.length ? String(Math.max(...ws.map(w => +w.no)) + 1) : '';
     const el = $('ut-ov');
@@ -21192,9 +21193,29 @@ function utPanelRefresh() {
     p.innerHTML = `<div class="sticky top-0 z-10 bg-gray-900 border-b border-gray-800 p-2"><div class="flex items-center justify-between mb-2"><span class="text-xs font-black text-gray-300 uppercase tracking-wide">Menu</span><button type="button" data-act="ut-side" class="w-9 h-9 rounded-xl bg-gray-800 text-gray-300" title="Luk menuen"><i class="fa-solid fa-xmark"></i></button></div><div class="grid grid-cols-3 gap-1.5">${tab('egn', 'Egenskaber', 'fa-sliders')}${tab('lag', 'Lag', 'fa-layer-group')}${tab('mng', 'Mængder', 'fa-calculator')}${tab('best', 'Bestil', 'fa-cart-shopping')}${tab('maal', 'Målinger', 'fa-location-crosshairs')}${tab('smart', 'Smart', 'fa-wand-magic-sparkles')}</div></div><div class="p-3 text-sm">${UT.panel === 'lag' ? utPanelLag() : UT.panel === 'mng' ? utPanelMng() : UT.panel === 'best' ? utPanelBest() : UT.panel === 'smart' ? utPanelSmart() : UT.panel === 'maal' ? utPanelMaal() : UT.panel === 'keys' ? utPanelKeys() : utPanelEgn()}</div>`;
 }
 function utFld(l, k, v, type, extra) { return `<label class="block mb-2"><span class="text-[11px] text-gray-400">${l}</span><input data-ut-f="1" data-k="${k}" type="${type || 'text'}" ${type === 'number' ? 'step="any"' : ''} value="${esc(v == null ? '' : String(v).replace('.', type === 'number' ? '.' : '.'))}" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-2.5 py-2 text-white" ${extra || ''}></label>`; }
+function utNeedCyl() { return !!(UT.under && UT.cur && !(Array.isArray(UT.under.cyl) && UT.under.cyl.length) && UT.doc.ents.some(e => e.t === 'r' && e.z3)); }
+function utCylBox() {      // tegning importeret før rørenes 3D-legemer blev læst: hent dem fra den samme DGN uden at miste noget
+    if (!utNeedCyl()) return '';
+    return `<div class="rounded-xl bg-amber-50 border border-amber-300 text-amber-900 p-3 mb-3"><p class="font-black text-sm mb-1"><i class="fa-solid fa-circle-info mr-1"></i>Rørtyper mangler</p><p class="text-xs leading-relaxed mb-2">Dimensionerne læses fra rørenes 3D-legemer i DGN-filen. Vælg den samme DGN-fil igen – dine rettelser i tegningen bevares.</p><label class="block w-full text-center rounded-xl bg-sky-600 text-white font-black py-2.5 cursor-pointer"><i class="fa-solid fa-cube mr-1"></i>Hent rørtyper fra DGN<input type="file" accept=".dgn" class="hidden" data-ut-cyl="1"></label></div>`;
+}
+async function utAddCyl(file) {
+    if (!UT.cur || !UT.under) return; const id = UT.cur.id; toast('Læser rørenes 3D-legemer…', 'info');
+    try {
+        const st = await mapDwgPrepare(file, null); if (!UT.cur || UT.cur.id !== id) return;
+        if (!st.cyl || !st.cyl.length) return toast('Fandt ingen 3D-legemer i filen. Er det den rigtige DGN?');
+        const near = st.bb && UT.under.bb && Math.abs((st.bb.x0 + st.bb.x1) / 2 - (UT.under.bb.x0 + UT.under.bb.x1) / 2) < 500 && Math.abs((st.bb.y0 + st.bb.y1) / 2 - (UT.under.bb.y0 + UT.under.bb.y1) / 2) < 500;
+        if (!near) return toast('Filen ligger et andet sted end tegningen. Vælg den samme DGN, som tegningen blev lavet fra.');
+        UT.under.cyl = st.cyl;
+        const r = await sb.from('tegninger').select('under').eq('id', id).single(); if (r.error) throw r.error; const f = r.data && r.data.under && r.data.under.f;
+        if (f) { const dl = await sb.storage.from('unitegn').download(f); if (dl.error) throw dl.error; const u0 = JSON.parse(await utGunzip(dl.data)); u0.cyl = st.cyl; const up = await sb.storage.from('unitegn').upload(f, await utGz(JSON.stringify(u0)), { contentType: 'application/gzip', upsert: true }); if (up.error) throw up.error; }
+        else { const u0 = { ...(r.data.under || {}), cyl: st.cyl }; const w = await sb.from('tegninger').update({ under: u0 }).eq('id', id); if (w.error) throw w.error; }
+        utPush(); UT.doc.av = 0; utAuto(true); UT.doc.av = UT_AV; utChanged();
+        toast(UT.doc.ents.filter(e => e.t === 'r' && e.dn).length + ' rør har fået dimension fra 3D-modellen.', 'ok');
+    } catch (e) { console.error(e); toast('Rørtyperne kunne ikke hentes.'); }
+}
 function utPanelEgn() {
     const sel = UT.sel.map(id => UT.doc.ents.find(e => e.id === id)).filter(Boolean);
-    if (!sel.length) return `<p class="text-gray-400 text-xs leading-relaxed">Intet valgt. Vælg et element for at se og rette dets egenskaber – eller brug værktøjerne foroven.</p><p class="text-gray-500 text-xs mt-3">Brønde: ${UT.doc.ents.filter(e => e.t === 'w').length} · Rør: ${UT.doc.ents.filter(e => e.t === 'r').length}</p>`;
+    if (!sel.length) return utCylBox() + `<p class="text-gray-400 text-xs leading-relaxed">Intet valgt. Vælg et element for at se og rette dets egenskaber – eller brug værktøjerne foroven.</p><p class="text-gray-500 text-xs mt-3">Brønde: ${UT.doc.ents.filter(e => e.t === 'w').length} · Rør: ${UT.doc.ents.filter(e => e.t === 'r').length}</p>`;
     if (sel.length > 1) return `<p class="font-bold mb-2">${sel.length} elementer valgt</p>${sel.length === 2 && sel.every(e => e.t === 'w') ? '<button type="button" data-act="ut-selpath" class="w-full mb-2 rounded-xl bg-sky-500 font-black py-3"><i class="fa-solid fa-route mr-1"></i>Marker strækning mellem de to brønde</button>' : ''}${utLySel(sel)}<button type="button" data-act="ut-del-sel" class="w-full mt-2 rounded-xl bg-red-600 font-black py-3">Slet valgte</button>`;
     const e = sel[0]; let h = '';
     if (e.t === 'w') h = `<p class="font-black mb-2"><i class="fa-solid fa-circle-dot text-sky-300 mr-1"></i>Brønd</p>${utFld('Nummer', 'no', e.no)}${utFld('Diameter (mm)', 'dia', e.dia, 'number')}${utFld('Terrænkote (m)', 'kt', e.kt, 'number')}${utFld('Bundkote (m)', 'bk', e.bk, 'number')}${e.ua && utKon() ? '<div class="mb-2 rounded-lg bg-amber-950/50 border border-amber-800/60 text-amber-200 text-xs p-2">Koterne er aflæst automatisk og IKKE kontrolleret (vises med ?). Tjek dem mod tegningen.<button type="button" data-act="ut-approve" class="w-full mt-2 rounded-lg bg-amber-600 text-white font-black py-2">Jeg har kontrolleret koterne</button></div>' : ''}<p class="text-[11px] text-gray-500">X ${e.x.toFixed(2)} · Y ${e.y.toFixed(2)}</p>${e.kt != null && e.bk != null ? `<p class="text-xs text-gray-300 mt-1">Dybde: ${utFmt(e.kt - e.bk, 2)} m</p>` : ''}`;
@@ -21555,7 +21576,7 @@ function utUpgrade(id) {
 function utAuto(manual) {      // genkender brønde, rør og koter i underlægget i ét hug
     if (!UT.under) return; if (!manual) UT.doc.auto = 1; utPush();
     const a = utFindWells(true); utFixNos(); const b = utFindPipes(true), z3 = utRead3D(), use3 = z3.w + z3.r > 0;
-    if (use3 && !(Array.isArray(UT.under.cyl) && UT.under.cyl.length)) { for (const e of UT.doc.ents) if (e.t === 'r') { e.dn = null; e.mat = ''; } setTimeout(() => toast('Dimensionerne vises ikke, før DGN-filen er importeret igen (så rørenes 3D-legemer kommer med).', 'info'), 2500); }      // gammel import uden 3D-legemer: ingen gættede dimensioner
+    if (use3 && !(Array.isArray(UT.under.cyl) && UT.under.cyl.length)) { for (const e of UT.doc.ents) if (e.t === 'r') { e.dn = null; e.mat = ''; } setTimeout(() => toast('Rørtyperne vises, når du trykker "Hent rørtyper fra DGN" i menuen og vælger DGN-filen.', 'info'), 2500); }      // gammel import uden 3D-legemer: ingen gættede dimensioner
     if (use3) for (const e of UT.doc.ents) if (!e.z3) { if (e.t === 'r') { delete e.ia; delete e.ib; e.zs = 0; } else if (e.t === 'w' && e.ua) { delete e.kt; delete e.bk; } }      // 3D-tegning: kun højder fra 3D-modellen vises – resten står tomt
     const d0 = use3 ? 0 : utReadPipeInverts(true), c = use3 ? 0 : utReadKoter(true);      // findes 3D-data, bruges de skrevne koter ikke (de er usikre ved vejbrønde og stik)
     if (!a && !b && !c && !d0) { UT.undo.pop(); if (manual) toast('Fandt ikke noget at genkende.'); return; }
@@ -21647,6 +21668,7 @@ document.addEventListener('keyup', ev => { if (ev.key === 'Shift') UT.shift = fa
 document.addEventListener('change', ev => {
     const t = ev.target; if (!UT.on || !t) return;
     if (t.dataset && t.dataset.utFile && t.files && t.files[0]) { const f = t.files[0]; t.value = ''; utImport(f); }
+    if (t.dataset && t.dataset.utCyl && t.files && t.files[0]) { const f = t.files[0]; t.value = ''; utAddCyl(f); }
     else if (t.dataset && t.dataset.utmFile && t.files && t.files.length) { const fs = [...t.files]; t.value = ''; utmImport(fs); }
     else if (t.dataset && t.dataset.utmCode != null && t.dataset.utmCode !== '') utmSetCode(t.dataset.utmCode, t.value);
     else if (t.dataset && t.dataset.utSag) { changeProject(t.value); utOpen(); }
