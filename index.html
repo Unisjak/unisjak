@@ -1411,6 +1411,7 @@ const S = {
 };
 try { S.currentProject = localStorage.getItem('unisjak_project') || ''; } catch (e) {}
 /* UniTegn som eget program: Windows-programmet (Tauri), genvejen i den installerede app eller linket /?app=unitegn */
+const utCoOn = () => !!(S.company && S.company.modules && typeof S.company.modules === 'object' && S.company.modules.unitegn === true);      // UniTegn er et betalt tilvalg pr. kunde (slås til i superadmin), aldrig med i en pakke
 const UT_APP = (() => { try { const q = new URLSearchParams(location.search); if (q.get('app') === 'unitegn') { sessionStorage.setItem('unisjak_app', 'unitegn'); q.delete('app'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); } return !!window.__TAURI__ || sessionStorage.getItem('unisjak_app') === 'unitegn'; } catch (e) { return !!window.__TAURI__; } })();
 
 const $ = id => document.getElementById(id);
@@ -1490,7 +1491,7 @@ function applyIndustry() {
     const g = isGuest(), mat = hasMat(), tm = myOn('time') && !g, tk = myOn('tasks'), plOn = hasPlan();
     ['pc-nav-ks', 'pc-view-ks', 'nav-ks', 'tab-ks'].forEach(id => set($(id), ks));
     ['pc-nav-map', 'pc-view-map', 'nav-map', 'tab-map', 'ks-map-card', 'home-map-btn'].forEach(id => set($(id), hasMap()));
-    set($('pc-nav-tegn'), hasMap() && isManager());
+    set($('pc-nav-tegn'), hasMap() && isManager() && utCoOn());
     if (!hasMap() && S.pcView === 'map' && !MP.sa) switchPcView('overview');
     if (!hasMap() && S.mobTab === 'map' && !MP.sa) switchTab('home');
     ['pc-nav-materials', 'pc-view-materials', 'nav-materials', 'tab-materials', 'pc-kpi-mat-card'].forEach(id => set($(id), mat));
@@ -3901,7 +3902,7 @@ async function empCreate(sms) {
     } finally { btn.disabled = false; }
 }
 /* ---- Superadmin-Kontrolcenter: kunder (CRM), indbakke, kundeindstillinger (kun profiler med is_superadmin) ---- */
-const SA_MODULES = [['ks', 'KS / kvalitetssikring'], ['map', 'Byggepladskort'], ['safety', 'Sikkerhed (grøn/gul/rød)'], ['extra', 'Ekstraarbejde'], ['materials', 'Materialer'], ['time', 'Timer & stempling'], ['tasks', 'Opgaver'], ['plan', 'Planlægning'], ['kunder', 'Kunder (kundekartotek)'], ['conv', 'Beskeder'], ['voice', 'Indtaling (stemme)'], ['compact', 'Komprimeringskontrol (isotopmåler)'], ['website', 'Hjemmeside (tilvalg)'], ['invoice', 'Drift: Fakturering – fakturagrundlag til regnskab (tilvalg)'], ['projekter', 'Projekter og entrepriser (Bygherre, tilvalg)'], ['wc', 'Arbejdskort'], ['hvh', 'Drift: Hvem er hvor – folk og maskiner (tilvalg)'], ['korsel', 'Kørselsordrer og pladsvejledning til chauffører (Anlæg)'], ['planning', 'Planlægning – ekstra, når Hvem er hvor er slået til'], ['plan_sync', 'Planlægning viser sig automatisk i Hvem er hvor (kræver begge)'], ['price', 'Drift: Priser, omkostninger og tilbud (tilvalg)'], ['vognmand', 'Vognmand: lastbiler, ture, vejesedler, fartskriver, brændstoftillæg og vejafgift/maut (tilvalg, kræver Hvem er hvor)']];
+const SA_MODULES = [['ks', 'KS / kvalitetssikring'], ['map', 'Byggepladskort'], ['safety', 'Sikkerhed (grøn/gul/rød)'], ['extra', 'Ekstraarbejde'], ['materials', 'Materialer'], ['time', 'Timer & stempling'], ['tasks', 'Opgaver'], ['plan', 'Planlægning'], ['kunder', 'Kunder (kundekartotek)'], ['conv', 'Beskeder'], ['voice', 'Indtaling (stemme)'], ['compact', 'Komprimeringskontrol (isotopmåler)'], ['website', 'Hjemmeside (tilvalg)'], ['invoice', 'Drift: Fakturering – fakturagrundlag til regnskab (tilvalg)'], ['projekter', 'Projekter og entrepriser (Bygherre, tilvalg)'], ['wc', 'Arbejdskort'], ['hvh', 'Drift: Hvem er hvor – folk og maskiner (tilvalg)'], ['korsel', 'Kørselsordrer og pladsvejledning til chauffører (Anlæg)'], ['planning', 'Planlægning – ekstra, når Hvem er hvor er slået til'], ['plan_sync', 'Planlægning viser sig automatisk i Hvem er hvor (kræver begge)'], ['price', 'Drift: Priser, omkostninger og tilbud (tilvalg)'], ['vognmand', 'Vognmand: lastbiler, ture, vejesedler, fartskriver, brændstoftillæg og vejafgift/maut (tilvalg, kræver Hvem er hvor)'], ['unitegn', 'UniTegn – tegneprogram til tegnere (tilvalg, betales ekstra)']];
 const SA_LABELS = [['sag', 'Sag (ental)'], ['sager', 'Sager (flertal)'], ['ks', 'KS'], ['opgaver', 'Opgaver']];
 const SA_STAGES = [['lead', 'Lead'], ['kontaktet', 'Kontaktet'], ['tilbud', 'Tilbud'], ['proeve', 'Prøve'], ['aktiv', 'Aktiv'], ['inaktiv', 'Inaktiv'], ['tabt', 'Tabt']];
 const SA_SEG = [['', 'Ikke valgt'], ['enkeltmand', 'Enkeltmand'], ['entreprenor', 'Entreprenør'], ['offentlig', 'Offentlig'], ['butik', 'Butik / restaurant'], ['andet', 'Andet']];
@@ -4510,7 +4511,7 @@ async function saToggleAllow(el) {
     S.sa.al = { cid: al.cid, keys: (r.data || []).map(t => t.key) };
     toast(el.checked ? 'Slået til for kunden.' : 'Slået fra for kunden.', 'ok');
 }
-const saModsHtml = m => SA_MODULES.filter(x => WEB_FEATURE || x[0] !== 'website').map(([k, t]) => `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl px-3 py-2.5 cursor-pointer"><span class="text-sm font-bold text-white">${t}</span><input type="checkbox" data-sa-mod="${k}" ${(k === 'compact' || k === 'website' || k === 'invoice' || k === 'projekter' || k === 'hvh' || k === 'price' || k === 'planning' || k === 'plan_sync' || k === 'vognmand' ? (m || {})[k] === true : k === 'plan' ? (m || {}).noplan !== true : (m || {})[k] !== false) ? 'checked' : ''} class="w-6 h-6 accent-orange-500"></label>`).join('');
+const saModsHtml = m => SA_MODULES.filter(x => WEB_FEATURE || x[0] !== 'website').map(([k, t]) => `<label class="flex items-center justify-between gap-3 bg-gray-900 border border-gray-800 rounded-xl px-3 py-2.5 cursor-pointer"><span class="text-sm font-bold text-white">${t}</span><input type="checkbox" data-sa-mod="${k}" ${(k === 'compact' || k === 'website' || k === 'invoice' || k === 'projekter' || k === 'hvh' || k === 'price' || k === 'planning' || k === 'plan_sync' || k === 'vognmand' || k === 'unitegn' ? (m || {})[k] === true : k === 'plan' ? (m || {}).noplan !== true : (m || {})[k] !== false) ? 'checked' : ''} class="w-6 h-6 accent-orange-500"></label>`).join('');
 const saLabsHtml = l => SA_LABELS.map(([k, t]) => `<div><label class="lbl">${t}</label><input data-sa-lbl="${k}" maxlength="40" class="inp" value="${esc((l || {})[k] || '')}" placeholder="Standard"></div>`).join('');
 const SA_PKG = [['komplet', 'Anlæg', 'Alle funktioner: timer, KS, byggepladskort, materialer, opgaver, planlægning, beskeder, kørselsordrer og pladsvejledning'], ['standard', 'Standard', 'Timer og kvalitetssikring'], ['bygherre', 'Bygherre', 'Uden timer, løn og materialer'], ['skov', 'Skov', 'Afdelinger, kort og kontrol'], ['drift', 'Drift', 'Hvem er hvor, omkostninger, priser og tilbud, fakturering og kunder – til entreprenører']];
 const saPkgOff = p => p === 'standard' ? PLAN_KOMPLET : p === 'bygherre' ? PLAN_FORS_OFF : p === 'skov' ? PLAN_SKOV_OFF : [];
@@ -4519,7 +4520,7 @@ const saPkgSelect = cur => `<select data-sa-f="plan" class="inp" onchange="saPkg
 function saPkgPick(p) {      // pakken bestemmer, hvilke funktioner der er slået til (tilvalg ændres ikke)
     const off = saPkgOff(p), B = $('sa-main'); if (!B) return;
     if (p === 'drift') B.querySelectorAll('[data-sa-mod]').forEach(e => { if (['hvh', 'invoice', 'price', 'kunder'].includes(e.dataset.saMod)) e.checked = true; if (['plan', 'planning'].includes(e.dataset.saMod)) e.checked = false; });
-    B.querySelectorAll('[data-sa-mod]').forEach(e => { const k = e.dataset.saMod; if (k === 'compact' || k === 'website' || k === 'voice' || k === 'invoice' || k === 'projekter' || k === 'hvh' || k === 'price' || k === 'planning' || k === 'plan_sync' || k === 'vognmand') return; e.checked = !off.includes(k); });
+    B.querySelectorAll('[data-sa-mod]').forEach(e => { const k = e.dataset.saMod; if (k === 'compact' || k === 'website' || k === 'voice' || k === 'invoice' || k === 'projekter' || k === 'hvh' || k === 'price' || k === 'planning' || k === 'plan_sync' || k === 'vognmand' || k === 'unitegn') return; e.checked = !off.includes(k); });
 }
 const saInfoHtml = (i, withCvr) => {
     i = i || {};
@@ -4591,7 +4592,7 @@ function saMapHtml() {
 /* ---- Handlinger ---- */
 function saVals() {
     const B = $('sa-main'), f = n => { const e = B.querySelector('[data-sa-f="' + n + '"]'); return e ? e.value.trim() : ''; };
-    const modules = {}; B.querySelectorAll('[data-sa-mod]').forEach(e => { if (e.dataset.saMod === 'compact' || e.dataset.saMod === 'website' || e.dataset.saMod === 'invoice' || e.dataset.saMod === 'projekter' || e.dataset.saMod === 'hvh' || e.dataset.saMod === 'price' || e.dataset.saMod === 'planning' || e.dataset.saMod === 'plan_sync' || e.dataset.saMod === 'vognmand') { if (e.checked) modules[e.dataset.saMod] = true; } else if (e.dataset.saMod === 'plan') { if (!e.checked) modules.noplan = true; } else if (!e.checked) modules[e.dataset.saMod] = false; });
+    const modules = {}; B.querySelectorAll('[data-sa-mod]').forEach(e => { if (e.dataset.saMod === 'compact' || e.dataset.saMod === 'website' || e.dataset.saMod === 'invoice' || e.dataset.saMod === 'projekter' || e.dataset.saMod === 'hvh' || e.dataset.saMod === 'price' || e.dataset.saMod === 'planning' || e.dataset.saMod === 'plan_sync' || e.dataset.saMod === 'vognmand' || e.dataset.saMod === 'unitegn') { if (e.checked) modules[e.dataset.saMod] = true; } else if (e.dataset.saMod === 'plan') { if (!e.checked) modules.noplan = true; } else if (!e.checked) modules[e.dataset.saMod] = false; });
     modules.plan = ['standard', 'bygherre', 'skov', 'drift'].includes(f('plan')) ? f('plan') : 'komplet';
     const dp = Math.round(Number(f('discount'))), ap = Math.round(Number(f('agreed')));
     if (dp > 0 && dp <= 90) modules.discount_pct = dp;
@@ -21094,6 +21095,7 @@ async function utTauriPull() {      // Windows-programmet: filer, der er åbnet 
 }
 if (window.__TAURI__) { utTauriPull(); try { window.__TAURI__.event.listen('unitegn-files', () => utTauriPull()); } catch (e) { console.error(e); } }
 async function utOpen() {
+    if (!utCoOn()) { toast('UniTegn er ikke en del af jeres abonnement. Kontakt UniSjak, hvis I vil have det med.', 'info'); return; }
     if (!utOk()) return toast('UniTegn er ikke slået til for dig.');
     UT.on = true; UT.cur = null; UT.doc = null; UT.under = null; utUpdCheck();
     let el = $('ut-ov'); if (!el) { el = document.createElement('div'); el.id = 'ut-ov'; el.className = 'fixed inset-0 z-[70] bg-gray-950 text-white flex flex-col'; document.body.appendChild(el); }
@@ -21539,7 +21541,7 @@ function utRead3D() {      // højder direkte fra den 3D-model, rådgiveren har 
         const near = (L, v) => { const n = L.reduce((m, x) => Math.abs(x - v) < Math.abs(m - v) ? x : m, L[0]); return Math.abs(n - v) / n <= 0.05 ? n : null; };
         for (const e of UT.doc.ents) {
             if (e.t !== 'r') continue; delete e.dns; delete e.od; delete e.idm;
-            const ln = (u.lvn && e.fly && u.lvn[e.fly]) || '', sys = /_DRA_|Drain water/i.test(ln) ? 'Dræn' : /_RGN_|Rain water/i.test(ln) ? 'RV' : /_SPV_|Waste ?water|Sewage/i.test(ln) ? 'SV' : /_FKL_|_KL_|Combined/i.test(ln) ? 'KL' : '';      // ledningstype står i rådgiverens lagnavn (bundløbslinjens lag)
+            const ln = (u.lvn && e.fly && u.lvn[e.fly]) || '', sys = /Top slotted|_DRA_LednR?_-_TOP/i.test(ln) ? 'KL' : /_DRA_|Drain water/i.test(ln) ? 'Dræn' : /_RGN_|Rain water/i.test(ln) ? 'RV' : /_SPV_|Waste ?water|Sewage/i.test(ln) ? 'SV' : /_FKL_|_KL_|Combined/i.test(ln) ? 'KL' : '';      // ledningstype står i rådgiverens lagnavn (bundløbslinjens lag)
             e.sys = sys; e.slot = /Fully slotted|_FUL/i.test(ln) ? 'fuldt slidset' : /Top slotted|_TOP/i.test(ln) ? 'topslidset' : '';
             const p = utPipePts(e); if (p.length !== 2) { e.dn = null; e.mat = ''; continue; } const [pa, pb] = p, L = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]); if (L < 0.3) { e.dn = null; e.mat = ''; continue; }
             const ux = (pb[0] - pa[0]) / L, uy = (pb[1] - pa[1]) / L, prj = (x, y) => [(x - pa[0]) * ux + (y - pa[1]) * uy, Math.abs(-(x - pa[0]) * uy + (y - pa[1]) * ux)];
@@ -21568,7 +21570,7 @@ function utFixNos() {      // hvert nummer i tegningen hører til én brønd: st
     for (const [, w, no] of pairs) { if (usedW.has(w) || usedN.has(no)) continue; w.no = no; usedW.add(w); usedN.add(no); }
     W.forEach(w => { if (!usedW.has(w) && pairs.some(p => p[1] === w)) w.no = ''; });
 }
-const UT_AV = 5;
+const UT_AV = 6;
 const UT_OD = { 110: 110, 168: 160, 225: 200, 284: 250, 338: 315 };
 const UT_OD_DRA = { 110: 100 };      // drænrør: udvendigt 110 i modellen = dræn Ø100 (brugeren 19/12)      // COWI's 3D-legemer for plastrør: udvendigt mål i modellen (mm) → dimension (aftalt med brugeren 19/12)   // version af genkendelsen; hæves når brønd-/rør-/højdelæsningen forbedres, så gemte tegninger regnes igen ved åbning
 function utUpgrade(id) {
