@@ -59,6 +59,18 @@ const FAKE = smoke.match(/const FAKE_SUPABASE = `([\s\S]*?)`;\n\n\(async/)[1];
     KO.f = Object.assign({}, KO.f || {}, { mode: 'orderer', project_id: 'P1', hauler: 'H1', work_date: '2026-12-21', point: 'pt9', t_to: '15:00', contact: '12345678', note: 'Ring først', site: { points: [{ id: 'pt9', name: 'Sand etape 2', station: '12.450' }] }, unit: 'laes', trucks: 1, projs: S.projects, partners: [] });
     await koSave(); const old = c2.filter(c => c[0] === 'haul_order_create');
     r.fallback = old.length === 2 && !('p_point' in old[1][1]) && old[1][1].p_note === 'Lever: St. 12.450 · Sand etape 2 · Til kl. 15:00 · Kontakt 12345678 · Ring først';
+    // pakker: med i Anlæg (Muncks pakke), ikke i Standard
+    S.company = { modules: { plan: 'komplet' } }; r.anlaeg = modOn('korsel') === true;
+    S.company = { modules: { plan: 'standard' } }; SP.loaded = true; SP.gates = [{ project_id: 'P1', active: true }]; r.standard = modOn('korsel') === false && spEntryHtml() === '';
+    S.company = { modules: { plan: 'komplet', korsel: false } }; r.saOff = modOn('korsel') === false;
+    // Munck (Anlæg, ikke vognmand) på Sager-siden: klik Kørselsordrer og Pladsvejledning
+    S.company = { name: 'Munck', modules: { plan: 'komplet' } }; S.profile.role = 'admin'; S.profile.id = 'u1'; S.sharedCos = [{ company_id: 'H1', name: 'Torben' }]; S.panelProject = 'P1';
+    sb.rpc = async (n) => n === 'haul_orders_list' ? { data: [], error: null } : n === 'haul_partners' ? { data: [{ company_id: 'H1', name: 'Torben' }], error: null } : { data: null, error: null };
+    const host = document.createElement('div'); host.id = 't-sager'; document.body.appendChild(host); host.innerHTML = sagerPageHtml();
+    r.sagerBtns = !!host.querySelector('[data-act="ko-open"]') && !!host.querySelector('[data-act="sp-open"]');
+    host.querySelector('[data-act="ko-open"]').click(); await new Promise(x => setTimeout(x, 300));
+    const kh = ((vmRoot() && vmRoot().innerHTML) || '') + $('share-body').innerHTML; r.koOpen = /Bestil kørsel|ko-new/.test(kh);
+    host.querySelector('[data-act="sp-open"]').click(); await new Promise(x => setTimeout(x, 300)); r.spFromSager = /Pladsvejledning/.test($('share-body').innerHTML);
     return r;
   });
   const bad = Object.entries(o).filter(([, v]) => v !== true).map(([k]) => k);
