@@ -3372,6 +3372,7 @@ function sagerPageHtml() {
             h += '<p class="text-xs text-gray-500">Ingen sager endnu. Opret den første med "+ Ny sag".</p>';
         } else {
             h += `<select data-chg="panel-project" class="inp">${projs.map(p => `<option value="${esc(p.id)}" ${p.id === pid ? 'selected' : ''}>${esc(projLabel(p))}${p.status === 'aktiv' ? '' : ' (afsluttet)'}</option>`).join('')}</select>`;
+            if (!isSharedProj(sp) && sp.status === 'aktiv' && admin) h += `<button type="button" data-act="sp-open" data-project="${esc(sp.id)}" class="w-full bg-gray-800 border border-gray-700 text-white py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-signs-post text-orange-400 mr-1.5"></i>Pladsvejledning til chauffører (QR)</button>`;
             if (!isSharedProj(sp) && sp.status === 'aktiv' && (admin || isPL())) h += `<button data-act="share-invite" data-project="${esc(sp.id)}" class="w-full brand-orange text-white py-3.5 rounded-xl font-black text-sm"><i class="fa-solid fa-handshake mr-1.5"></i>Inviter underentreprenør</button>`;
             const svende = S.profiles.filter(p => p.active && (p.role !== 'gaest' || p.guest_kind === 'tilsyn')).sort((a, b) => a.full_name.localeCompare(b.full_name, 'da'));
             if (isSharedProj(sp)) h += shareSubHtml(sp); else h += svende.length
@@ -6362,7 +6363,7 @@ function wcRender() {
     const roots = ['wc-root-pc', 'wc-root-m'].map(id => $(id)).filter(Boolean); if (!roots.length) return;
     const mgr = isManager(), mine = wcMine().slice().sort((a, b) => (a.ack_at ? 1 : 0) - (b.ack_at ? 1 : 0) || a.d_from.localeCompare(b.d_from));
     let h = `<div class="flex items-center justify-between gap-3"><h3 class="font-black text-white text-xl"><i class="fa-solid fa-clipboard-list text-orange-400 mr-2"></i>Arbejdskort</h3>${mgr ? '<button type="button" data-act="wc-new" class="brand-orange text-white px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid fa-plus mr-1.5"></i>Nyt arbejdskort</button>' : ''}</div>`;
-    h += mdHtml();
+    h += mdHtml() + spEntryHtml();
     if (mine.length || !mgr) h += `<div class="space-y-3"><p class="text-xs font-black text-gray-400">${mgr ? 'Til dig' : 'Dine arbejdskort'}</p>${mine.length ? mine.map(wcCardHtml).join('') : '<div class="bg-card border border-card rounded-2xl p-5 text-center"><i class="fa-solid fa-clipboard-check text-3xl text-gray-600"></i><p class="text-sm text-gray-400 mt-2">Du har ingen arbejdskort lige nu. Her kommer besked, når din leder sætter dig på en ny sag.</p></div>'}</div>`;
     if (mgr) h += wcSentOverview();
     roots.forEach(r => { r.innerHTML = h; });
@@ -12740,6 +12741,117 @@ function vmDocPrint(cid) {
     const rows = ds.map(d => { const x = d.data || {}; return `<tr>${td(esc(d.work_date))}${td(esc(whSubName('r', d.resource_id) || ''))}${td(d.kind === 'cmr' ? 'Fragtbrev' : 'Tur')}${td(esc(d.ref || ''))}${td(esc(x.from || ''))}${td(esc(x.to || ''))}${td(esc([x.colli, x.kg ? x.kg + ' kg' : ''].filter(Boolean).join(' · ')))}</tr>`; }).join('');
     w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Fragtbreve</title></head><body style="font-family:Arial,sans-serif;max-width:980px;margin:28px auto;color:#1c1917"><h1 style="margin:0">Fragtbreve og ture – ${esc(vmCustName(cid))}</h1><p style="color:#57534e">${esc((S.company || {}).name || '')} · ${esc(VM.stats.from)} – ${esc(VM.stats.to)} · ${ds.length} stk.</p><table style="border-collapse:collapse;width:100%;font-size:13px"><tr style="background:#f5f5f4;text-align:left"><th style="padding:5px 8px">Dato</th><th style="padding:5px 8px">Lastbil</th><th style="padding:5px 8px">Type</th><th style="padding:5px 8px">Ref.</th><th style="padding:5px 8px">Afhentning</th><th style="padding:5px 8px">Levering</th><th style="padding:5px 8px">Gods</th></tr>${rows}</table><p style="font-size:12px;color:#78716c;margin-top:16px">Genereret af UniSjak.dk</p><script>setTimeout(()=>print(),500)<\/script></body></html>`); w.document.close();
 }
+/* ---- PLADSVEJLEDNING (byggeplads): QR-kode ved indkørslen → chaufføren ser meterstation, pin og foto og kvitterer for sikkerheden.
+   Helt adskilt fra KS-kort. Kun admin og pladsens valgte medarbejdere (fx sjakbajs) kan se ankomster og redigere punkterne. ---- */
+const SP = { loaded: false, gates: [], pid: null, pts: [], cis: [], edit: null, map: null, mk: null };
+const SP_KIND = { indkorsel: ['Indkørsel', 'fa-right-to-bracket', '#22c55e'], aflaes: ['Aflæsning', 'fa-location-dot', '#f97316'], vent: ['Venteplads', 'fa-hourglass-half', '#60a5fa'], vaegt: ['Vægt', 'fa-weight-scale', '#a78bfa'] };
+const spUrl = g => location.origin + '/plads?t=' + g.token;
+async function spLoad() {
+    const r = await sb.from('site_gates').select('project_id,company_id,token,active,note,contact_phone,validity_days,members').limit(200);
+    SP.gates = r.error ? [] : (r.data || []); SP.loaded = true; return SP.gates;
+}
+const spGate = pid => SP.gates.find(g => g.project_id === pid);
+function spEntryHtml() {   // i Arbejdskort: kun for admin/valgte medarbejdere med en plads
+    if (!SP.loaded) { spLoad().then(g => { if (g.length) wcRender(); }); return ''; }
+    const gs = SP.gates.filter(g => proj(g.project_id)); if (!gs.length) return '';
+    return `<div class="bg-card border border-card rounded-2xl p-3 space-y-2"><p class="text-xs font-black text-gray-400"><i class="fa-solid fa-signs-post text-orange-400 mr-1.5"></i>Pladsvejledning til chauffører</p>${gs.map(g => `<button type="button" data-act="sp-open" data-project="${esc(g.project_id)}" class="w-full flex items-center justify-between bg-gray-900 border border-gray-700 rounded-xl px-3 py-3 text-left"><span class="font-black text-white truncate">${esc(projLabel(proj(g.project_id)))}</span><span class="text-xs ${g.active ? 'text-emerald-300' : 'text-gray-500'} font-bold">${g.active ? 'Aktiv' : 'Slået fra'}</span></button>`).join('')}</div>`;
+}
+async function spOpen(pid) {
+    SP.pid = pid; SP.edit = null; if (!SP.loaded) await spLoad();
+    shareBody('<p class="text-sm text-gray-400 py-6 text-center">Henter…</p>');
+    if (spGate(pid)) await spLoadSite(); spPaint();
+}
+async function spLoadSite() {
+    const since = new Date(); since.setHours(0, 0, 0, 0);
+    const [p, c] = await Promise.all([
+        sb.from('site_points').select('*').eq('project_id', SP.pid).order('sort').order('name').limit(100),
+        sb.from('site_checkins').select('id,point_id,driver_name,phone,plate,carrier,cargo,lang,signed_at,status,arrived_at,done_at').eq('project_id', SP.pid).gte('arrived_at', since.toISOString()).order('arrived_at', { ascending: false }).limit(200)]);
+    SP.pts = p.error ? [] : (p.data || []); SP.cis = c.error ? [] : (c.data || []);
+}
+function spPaint() { shareBody(SP.edit ? spEditHtml() : spHtml()); if (SP.edit) setTimeout(spMapInit, 60); }
+const spPhoto = path => path ? sb.storage.from('site-photos').getPublicUrl(path).data.publicUrl : '';
+function spHtml() {
+    const p = proj(SP.pid), g = spGate(SP.pid), adm = isAdmin();
+    let h = `<div class="flex items-start justify-between gap-2"><div><h3 class="font-black text-white text-lg"><i class="fa-solid fa-signs-post text-orange-400 mr-2"></i>Pladsvejledning</h3><p class="text-xs text-gray-400">${esc(p ? projLabel(p) : '')}</p></div><button type="button" data-act="sp-x" class="text-gray-400 px-2 text-xl">&times;</button></div>`;
+    if (!g) return h + (adm ? `<p class="text-sm text-gray-300">Sæt en QR-kode op ved indkørslen. Chaufførerne scanner den uden login, vælger sprog, kvitterer for sikkerheden og ser præcis hvor de skal køre hen: meterstation, pin på kortet og foto. Du vælger selv, hvilke medarbejdere der kan se og redigere det.</p><button type="button" data-act="sp-create" class="w-full brand-orange text-white py-4 rounded-xl font-black">Opret pladsvejledning</button>` : '<p class="text-sm text-gray-400">Kun admin kan oprette pladsvejledning.</p>');
+    const people = (S.profiles || []).filter(x => x.active !== false && x.company_id === S.profile.company_id && x.role !== 'admin');
+    const pts = SP.pts.slice().sort((a, b) => Object.keys(SP_KIND).indexOf(a.kind) - Object.keys(SP_KIND).indexOf(b.kind) || a.sort - b.sort);
+    const ptRow = x => { const k = SP_KIND[x.kind] || SP_KIND.aflaes; return `<button type="button" data-act="sp-pt" data-id="${esc(x.id)}" class="w-full flex items-center gap-3 bg-gray-900 border ${x.active ? 'border-gray-700' : 'border-gray-800 opacity-50'} rounded-xl px-3 py-2.5 text-left"><i class="fa-solid ${k[1]} text-lg" style="color:${k[2]}"></i><span class="flex-1 min-w-0"><span class="block font-black text-white truncate">${x.station ? 'St. ' + esc(x.station) + ' · ' : ''}${esc(x.name)}</span><span class="block text-[11px] text-gray-400">${k[0]}${x.lat == null ? ' · <span class="text-amber-300">mangler pin</span>' : ''}${x.photo_path ? ' · foto' : ''}</span></span><i class="fa-solid fa-pen text-gray-500 text-xs"></i></button>`; };
+    const ptName = id => { const x = SP.pts.find(y => y.id === id); return x ? (x.station ? 'st. ' + x.station + ' ' : '') + x.name : '–'; };
+    const mins = c => Math.max(0, Math.round(((c.done_at ? Date.parse(c.done_at) : Date.now()) - Date.parse(c.arrived_at)) / 60000));
+    h += `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="sp-print" class="bg-gray-800 border border-gray-700 text-white py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-qrcode mr-1.5"></i>Print QR-skilt</button><a href="${esc(spUrl(g))}" target="_blank" rel="noopener" class="text-center bg-gray-800 border border-gray-700 text-white py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-mobile-screen mr-1.5"></i>Se som chauffør</a></div>` +
+        `<div class="space-y-2"><div class="flex items-center justify-between"><p class="lbl !mb-0">Punkter på pladsen</p><button type="button" data-act="sp-pt" data-id="" class="text-sm font-black text-orange-400">+ Tilføj punkt</button></div>${pts.map(ptRow).join('') || '<p class="text-sm text-gray-400">Tilføj indkørslen og aflæsningsstederne. Stå der, hvor chaufføren skal hen, og tryk "Sæt pin hvor jeg står".</p>'}</div>` +
+        `<div class="space-y-2"><p class="lbl !mb-0">Ankomster i dag (${SP.cis.length})</p>${SP.cis.map(c => `<div class="bg-gray-900 border border-gray-700 rounded-xl px-3 py-2"><div class="flex items-center justify-between gap-2"><p class="font-black text-white">${esc(c.plate || '')} <span class="text-gray-400 font-bold text-sm">${esc(c.driver_name)}</span></p><span class="text-xs font-black ${c.status === 'aflaesset' ? 'text-emerald-300' : 'text-amber-300'}">${c.status === 'aflaesset' ? 'Læsset af' : 'På pladsen'} · ${mins(c)} min.</span></div><p class="text-[11px] text-gray-400">${esc(new Date(c.arrived_at).toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' }))} · ${esc([c.carrier, c.cargo, ptName(c.point_id)].filter(Boolean).join(' · '))}${c.signed_at ? ' · kvitterede i dag' : ''}</p>${c.phone ? `<a href="tel:${esc(c.phone)}" class="text-xs text-sky-300 font-bold">${esc(c.phone)}</a>` : ''}</div>`).join('') || '<p class="text-sm text-gray-400">Ingen endnu i dag.</p>'}<button type="button" data-act="sp-refresh" class="text-xs text-sky-300 font-bold">Opdatér</button></div>` +
+        `<div class="space-y-2"><p class="lbl !mb-0">Pladsens egne regler (vises for chaufføren som skrevet)</p><textarea id="sp-note" class="inp" rows="3" maxlength="600" placeholder="Fx: Max 20 km/t. Ring før ankomst efter kl. 15.">${esc(g.note || '')}</textarea><input id="sp-phone" class="inp" type="tel" placeholder="Telefon til pladsen (sjakbajs)" value="${esc(g.contact_phone || '')}"><button type="button" data-act="sp-save" class="w-full bg-gray-800 border border-gray-700 text-white py-3 rounded-xl font-black text-sm">Gem</button></div>` +
+        (adm ? `<div class="space-y-2 border-t border-gray-800 pt-3"><p class="lbl !mb-0">Hvem kan se og redigere (og får besked ved ankomst)</p><div class="max-h-48 overflow-y-auto space-y-1">${people.map(x => `<label class="flex items-center gap-2 text-sm text-gray-200 py-1"><input type="checkbox" class="w-5 h-5 accent-orange-500 sp-mem" value="${esc(x.id)}" ${(g.members || []).includes(x.id) ? 'checked' : ''}>${esc(x.full_name || '')}</label>`).join('')}</div><p class="text-[11px] text-gray-500">Admins kan altid. Er ingen valgt, får admins beskeden.</p><button type="button" data-act="sp-members" class="w-full bg-gray-800 border border-gray-700 text-white py-3 rounded-xl font-black text-sm">Gem medarbejdere</button>` +
+            `<div class="grid grid-cols-2 gap-2"><button type="button" data-act="sp-active" class="bg-gray-800 border border-gray-700 text-gray-200 py-3 rounded-xl font-black text-xs">${g.active ? 'Slå QR-koden fra' : 'Slå QR-koden til'}</button><button type="button" data-act="sp-token" class="bg-gray-800 border border-gray-700 text-gray-200 py-3 rounded-xl font-black text-xs">Ny QR-kode</button></div></div>` : '');
+    return h;
+}
+function spEditHtml() {
+    const e = SP.edit, k = SP_KIND;
+    return `<div class="flex items-center justify-between"><button type="button" data-act="sp-back" class="text-sky-300 text-sm font-bold"><i class="fa-solid fa-chevron-left mr-1"></i>Tilbage</button>${e.id ? '<button type="button" data-act="sp-pt-del" class="text-xs text-red-300 font-black">Slet punkt</button>' : ''}</div>` +
+        `<div class="grid grid-cols-4 gap-1.5">${Object.keys(k).map(x => `<button type="button" onclick="SP.edit.kind='${x}';spPaint()" class="py-2 rounded-xl text-[11px] font-black border ${e.kind === x ? 'border-orange-500 bg-orange-500/15 text-white' : 'border-gray-700 bg-gray-900 text-gray-400'}"><i class="fa-solid ${k[x][1]} block text-base mb-0.5" style="color:${k[x][2]}"></i>${k[x][0]}</button>`).join('')}</div>` +
+        `<div class="grid grid-cols-3 gap-2"><div><label class="lbl">Meterstation</label><input class="inp" placeholder="12.450" value="${esc(e.station || '')}" oninput="SP.edit.station=this.value"></div><div class="col-span-2"><label class="lbl">Navn (kort)</label><input class="inp" maxlength="80" placeholder="${e.kind === 'indkorsel' ? 'Indkørsel nord' : 'Sand til etape 2'}" value="${esc(e.name || '')}" oninput="SP.edit.name=this.value"></div></div>` +
+        `<div><label class="lbl">Vejledning til chaufføren</label><input class="inp" maxlength="300" placeholder="Kør mellem de røde kegler, bak ind fra venstre" value="${esc(e.note || '')}" oninput="SP.edit.note=this.value"></div>` +
+        `<div><div class="flex items-center justify-between"><label class="lbl !mb-0">Pin på kortet</label><button type="button" data-act="sp-here" class="text-xs font-black text-orange-400"><i class="fa-solid fa-crosshairs mr-1"></i>Sæt pin hvor jeg står</button></div><div id="sp-map" class="w-full h-56 rounded-xl overflow-hidden border border-gray-700 mt-1"></div><p class="text-[11px] text-gray-500 mt-1">${e.lat == null ? 'Tryk på kortet eller brug din position.' : 'Tryk på kortet for at flytte pinnen.'}</p></div>` +
+        `<div><label class="lbl">Foto af stedet (fx indkørslen)</label>${e.url || e.photo_path ? `<img src="${esc(e.url || spPhoto(e.photo_path))}" class="w-full max-h-48 object-cover rounded-xl mb-2">` : ''}<button type="button" data-act="sp-photo" class="w-full bg-gray-800 border border-gray-700 text-white py-3 rounded-xl font-black text-sm"><i class="fa-solid fa-camera mr-1.5"></i>${e.photo_path || e.blob ? 'Tag nyt foto' : 'Tag foto'}</button></div>` +
+        `<label class="flex items-center gap-2 text-sm text-gray-200"><input type="checkbox" class="w-5 h-5 accent-orange-500" ${e.active !== false ? 'checked' : ''} onchange="SP.edit.active=this.checked">Vis for chaufførerne</label>` +
+        `<button type="button" data-act="sp-pt-save" class="w-full brand-orange text-white py-4 rounded-xl font-black">Gem punkt</button>`;
+}
+function spMapInit() {
+    const el = $('sp-map'); if (!el || typeof L === 'undefined') return; const e = SP.edit, p = proj(SP.pid) || {};
+    if (SP.map) { try { SP.map.remove(); } catch (x) { /* ignore */ } }
+    const other = SP.pts.find(x => x.lat != null), c = e.lat != null ? [e.lat, e.lng] : other ? [other.lat, other.lng] : (p.lat != null ? [p.lat, p.lng] : [DEFAULT_CENTER.lat, DEFAULT_CENTER.lng]);
+    const m = SP.map = L.map(el).setView(c, e.lat != null || other ? 17 : 14);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Esri' }).addTo(m);
+    SP.pts.filter(x => x.lat != null && x.id !== e.id).forEach(x => L.circleMarker([x.lat, x.lng], { radius: 6, color: '#fff', weight: 1.5, fillColor: (SP_KIND[x.kind] || SP_KIND.aflaes)[2], fillOpacity: 0.8 }).addTo(m).bindTooltip((x.station ? x.station + ' · ' : '') + x.name));
+    const put = (lat, lng) => { e.lat = +lat.toFixed(7); e.lng = +lng.toFixed(7); if (SP.mk) SP.mk.setLatLng([e.lat, e.lng]); else SP.mk = L.circleMarker([e.lat, e.lng], { radius: 11, color: '#fff', weight: 2, fillColor: (SP_KIND[e.kind] || SP_KIND.aflaes)[2], fillOpacity: 1 }).addTo(m); };
+    SP.mk = null; if (e.lat != null) put(e.lat, e.lng);
+    m.on('click', ev => put(ev.latlng.lat, ev.latlng.lng)); SP.put = put; setTimeout(() => m.invalidateSize(), 150);
+}
+function spHere() {
+    if (!('geolocation' in navigator)) return toast('Telefonen kan ikke give position.', 'info');
+    navigator.geolocation.getCurrentPosition(g => { if (!SP.edit) return; SP.put && SP.put(g.coords.latitude, g.coords.longitude); SP.map && SP.map.setView([g.coords.latitude, g.coords.longitude], 18); toast('Pin sat (±' + Math.round(g.coords.accuracy) + ' m)', 'ok'); },
+        () => toast('Kunne ikke få din position – tryk på kortet i stedet.', 'info'), { enableHighAccuracy: true, timeout: 12000 });
+}
+function spPt(id) {
+    const x = id ? SP.pts.find(y => y.id === id) : null;
+    SP.edit = x ? Object.assign({}, x) : { kind: SP.pts.some(y => y.kind === 'indkorsel') ? 'aflaes' : 'indkorsel', name: '', station: '', note: '', lat: null, lng: null, active: true };
+    spPaint();
+}
+function spPhotoPick() {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment');
+    inp.onchange = async () => { const f = inp.files && inp.files[0]; if (!f || !SP.edit) return; try { const b = await compressImage(f, 1600, 0.8); if (SP.edit.url) URL.revokeObjectURL(SP.edit.url); SP.edit.blob = b; SP.edit.url = URL.createObjectURL(b); spPaint(); } catch (e) { toast('Billedet kunne ikke bruges.', 'info'); } };
+    inp.click();
+}
+async function spPtSave() {
+    const e = SP.edit; if (!e) return; e.name = String(e.name || '').trim(); if (!e.name) return toast('Giv punktet et kort navn.', 'info');
+    const g = spGate(SP.pid); let path = e.photo_path || null;
+    if (e.blob) { const np = g.company_id + '/' + SP.pid + '/' + (crypto.randomUUID ? crypto.randomUUID() : Date.now()) + '.jpg'; const up = await sb.storage.from('site-photos').upload(np, e.blob, { contentType: 'image/jpeg' }); if (up.error) return fail(up.error); if (path) sb.storage.from('site-photos').remove([path]); path = np; }
+    const row = { project_id: SP.pid, company_id: g.company_id, kind: e.kind, name: e.name.slice(0, 80), station: String(e.station || '').trim().slice(0, 20) || null, note: String(e.note || '').trim().slice(0, 300) || null, lat: e.lat, lng: e.lng, photo_path: path, active: e.active !== false, updated_at: new Date().toISOString() };
+    const r = e.id ? await sb.from('site_points').update(row).eq('id', e.id) : await sb.from('site_points').insert(row);
+    if (r.error) return fail(r.error);
+    if (e.url) URL.revokeObjectURL(e.url); SP.edit = null; await spLoadSite(); spPaint(); toast('Punktet er gemt', 'ok');
+}
+async function spPtDel() {
+    const e = SP.edit; if (!e || !e.id || !confirm('Slet dette punkt?')) return;
+    const r = await sb.from('site_points').delete().eq('id', e.id); if (r.error) return fail(r.error);
+    if (e.photo_path) sb.storage.from('site-photos').remove([e.photo_path]); SP.edit = null; await spLoadSite(); spPaint();
+}
+async function spCreate() {
+    const r = await sb.from('site_gates').insert({ project_id: SP.pid, company_id: S.profile.company_id, members: [] }); if (r.error) return fail(r.error);
+    await spLoad(); await spLoadSite(); spPaint();
+}
+async function spGateUpd(patch, msg) {
+    const r = await sb.from('site_gates').update(patch).eq('project_id', SP.pid); if (r.error) return fail(r.error);
+    await spLoad(); spPaint(); if (msg) toast(msg, 'ok');
+}
+function spPrint() {
+    const g = spGate(SP.pid), p = proj(SP.pid), w = window.open('', '_blank'); if (!w || !g) return toast('Tillad pop op-vinduer.', 'info');
+    const url = spUrl(g);
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>QR-skilt</title><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script><style>@page{size:A4;margin:14mm}body{font-family:Arial,sans-serif;text-align:center;color:#111}h1{font-size:54px;margin:10px 0 4px}h2{font-size:26px;margin:0 0 18px;color:#444}#qr{display:inline-block;padding:18px;border:6px solid #f97316;border-radius:24px}#qr img,#qr canvas{width:420px!important;height:420px!important}.l{font-size:22px;margin:18px 0 4px;line-height:1.5}.s{font-size:14px;color:#666;margin-top:16px}</style></head><body><h1>🚚 Chauffører</h1><h2>${esc(p ? projLabel(p) : '')}</h2><div id="qr"></div><p class="l"><b>Scan før du kører ind</b> · Scan before entering<br>Vor der Einfahrt scannen · Zeskanuj przed wjazdem<br>Nuskenuokite prieš įvažiuodami · Scanați înainte de intrare</p><p class="s">Sikkerhed og vejledning til aflæsning · ingen app, intet login · ${esc(url)}</p><script>new QRCode(document.getElementById('qr'),{text:${JSON.stringify(url)},width:420,height:420,correctLevel:QRCode.CorrectLevel.M});setTimeout(()=>print(),700)<\/script></body></html>`);
+    w.document.close();
+}
 /* ---- VOGNMAND-MODUL: ét sted for lastbiler, ture, vejesedler, fartskriver, priser, brændstoftillæg og vejafgift/maut.
    Bygget til flere lande fra start: land styrer valuta, navnet på vejafgiften og sproget på vejesedler. Satser tastes af vognmanden. ---- */
 const VM_COUNTRIES = {
@@ -16533,6 +16645,21 @@ async function handleAct(act, el) {
         case 'vm-addtruck': return vmAddTruck();
         case 'vm-co2': return vmCo2Report();
         case 'vm-docs': return vmDocsOpen();
+        case 'sp-open': return spOpen(d.project);
+        case 'sp-x': SP.edit = null; return show('modal-share', false);
+        case 'sp-create': return spCreate();
+        case 'sp-refresh': return spLoadSite().then(spPaint);
+        case 'sp-pt': return spPt(d.id);
+        case 'sp-back': if (SP.edit && SP.edit.url) URL.revokeObjectURL(SP.edit.url); SP.edit = null; return spPaint();
+        case 'sp-here': return spHere();
+        case 'sp-photo': return spPhotoPick();
+        case 'sp-pt-save': return spPtSave();
+        case 'sp-pt-del': return spPtDel();
+        case 'sp-print': return spPrint();
+        case 'sp-save': return spGateUpd({ note: ($('sp-note').value || '').trim().slice(0, 600) || null, contact_phone: ($('sp-phone').value || '').trim().slice(0, 30) || null }, 'Gemt');
+        case 'sp-members': return spGateUpd({ members: [...document.querySelectorAll('.sp-mem:checked')].map(x => x.value).slice(0, 30) }, 'Medarbejdere gemt');
+        case 'sp-active': return spGateUpd({ active: !(spGate(SP.pid) || {}).active });
+        case 'sp-token': if (!confirm('Lav en ny QR-kode? Den gamle holder op med at virke, og skiltet skal printes igen.')) return; return spGateUpd({ token: (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(16).slice(2) + Date.now().toString(16) + Math.random().toString(16).slice(2)).replace(/-/g, '').slice(0, 32).padEnd(32, '0') }, 'Ny QR-kode – print skiltet igen');
         case 'vm-mail-del': return vmMailDel(d.id);
         case 'vm-doc-img': return vmDocImg(d.path);
         case 'vm-doc-print': return vmDocPrint(d.c);
