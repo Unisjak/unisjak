@@ -15,6 +15,7 @@ export function limited(key, max = 40, win = 600_000) {
 const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 const phoneN = s => clean(s, 30).replace(/[^\d+]/g, '').slice(0, 20);
 const TOK = /^[0-9a-f]{32}$/;
+const ll = (a, n) => (Array.isArray(a) ? a : []).filter(p => Array.isArray(p) && p.length === 2 && Number.isFinite(+p[0]) && Number.isFinite(+p[1]) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180).slice(0, n).map(p => [+(+p[0]).toFixed(6), +(+p[1]).toFixed(6)]);
 const LANGS = ['da', 'en', 'de', 'pl', 'lt', 'ro', 'uk', 'sv', 'nb'];
 
 export default async (req, _ctx, deps = {}) => {
@@ -33,14 +34,14 @@ export default async (req, _ctx, deps = {}) => {
     if (!g) return json({ error: 'unknown' }, 404);
     const [p] = await get(`projects?id=eq.${g.project_id}&select=name,status,address`);
     if (!p || p.status === 'afsluttet') return json({ error: 'closed' }, 410);
-    const pts = await get(`site_points?project_id=eq.${g.project_id}&active=is.true&select=id,kind,name,station,lat,lng,photo_path,note,sort&order=sort.asc,name.asc&limit=50`);
+    const pts = await get(`site_points?project_id=eq.${g.project_id}&active=is.true&select=id,kind,name,station,lat,lng,photo_path,note,via,route,sort&order=sort.asc,name.asc&limit=50`);
     const photo = x => x.photo_path ? `${base}/storage/v1/object/public/site-photos/${x.photo_path.split('/').map(encodeURIComponent).join('/')}` : null;
     const validFor = async ph => { if (!ph) return false; const r = await get(`site_checkins?project_id=eq.${g.project_id}&phone=eq.${encodeURIComponent(ph)}&safety_until=gt.${new Date().toISOString()}&select=id&limit=1`); return r.length > 0; };
 
     if (b.action === 'info') {
       const [co] = await get(`companies?id=eq.${g.company_id}&select=name`);
       return json({ ok: true, site: clean(p.name, 120), address: clean(p.address, 160), company: clean(co?.name, 120), note: g.note || '', phone: g.contact_phone || '',
-        points: pts.map(x => ({ id: x.id, kind: x.kind, name: x.name, station: x.station || '', lat: x.lat, lng: x.lng, note: x.note || '', photo: photo(x) })),
+        points: pts.map(x => ({ id: x.id, kind: x.kind, name: x.name, station: x.station || '', lat: x.lat, lng: x.lng, note: x.note || '', photo: photo(x), via: ll(x.via, 3), route: ll(x.route, 500) })),
         signed: await validFor(phoneN(b.phone)) });
     }
     if (b.action === 'checkin') {

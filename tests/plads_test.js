@@ -9,7 +9,7 @@ const fs = require('fs');
     if (u.includes('/vendor/tailwind/')) return route.fulfill({ body: fs.readFileSync(__dirname + '/../vendor/tailwind/tailwindcss.js'), contentType: 'text/javascript' });
     if (u.startsWith('https://unisjak.test/plads')) return route.fulfill({ body: fs.readFileSync(__dirname + '/../plads.html'), contentType: 'text/html' });
     if (u.includes('/.netlify/functions/gate')) { const body = JSON.parse(route.request().postData()); calls.push(body);
-      if (body.action === 'info') return route.fulfill({ json: { ok: true, site: 'E45 Etape 2', company: 'Munck', note: 'Max 20 km/t', phone: '+4512345678', signed: false, points: [{ id: 'in1', kind: 'indkorsel', name: 'Indkørsel nord', station: '12.300', lat: null, lng: null, note: 'Ved containeren', photo: null }, { id: 'p1', kind: 'aflaes', name: 'Sand etape 2', station: '12.450', lat: null, lng: null, note: 'Bak ind fra venstre', photo: null }, { id: 'p2', kind: 'aflaes', name: 'Grus', station: '13.100', lat: null, lng: null, note: '', photo: null }] } });
+      if (body.action === 'info') return route.fulfill({ json: { ok: true, site: 'E45 Etape 2', company: 'Munck', note: 'Max 20 km/t', phone: '+4512345678', signed: false, points: [{ id: 'in1', kind: 'indkorsel', name: 'Indkørsel nord', station: '12.300', lat: 55.5, lng: 9.4, note: 'Ved containeren', photo: null, via: [[55.6, 9.5]], route: [] }, { id: 'i1', kind: 'info', name: 'Drej til højre ad rampen', station: '12.380', lat: 55.501, lng: 9.401, note: '', photo: null }, { id: 'p1', kind: 'aflaes', name: 'Sand etape 2', station: '12.450', lat: 55.502, lng: 9.402, note: 'Bak ind fra venstre', photo: null, route: [[55.5, 9.4], [55.501, 9.401], [55.502, 9.402]] }, { id: 'p2', kind: 'aflaes', name: 'Grus', station: '13.100', lat: null, lng: null, note: '', photo: null }] } });
       if (body.action === 'checkin') return route.fulfill({ json: { ok: true, id: 'c1', secret: 's'.repeat(32), signed_now: true } });
       if (body.action === 'done') return route.fulfill({ json: { ok: true, minutes: 18 } });
     }
@@ -30,7 +30,7 @@ const fs = require('fs');
   const ci = calls.find(x => x.action === 'checkin');
   r.sent = ci && ci.plate === 'WX12345' && ci.lang === 'pl' && ci.point_id === 'p1' && /^data:image\/png;base64,/.test(ci.signature);
   const txt = await p.innerText('#app'); 
-  r.go = /Stacja 12\.300/.test(txt) && /Stacja 12\.450/.test(txt) && /Sand etape 2/.test(txt) && !/Grus/.test(txt) && /Wjazd/i.test(txt) && /Zadzwoń na budowę/.test(txt);
+  r.go = /Stacja 12\.300/.test(txt) && /Stacja 12\.450/.test(txt) && /Sand etape 2/.test(txt) && !/Grus/.test(txt) && /Wjazd/i.test(txt) && /Ważne/i.test(txt) && txt.indexOf('12.380') > txt.indexOf('12.300') && txt.indexOf('12.380') < txt.indexOf('12.450') && /pomarańczową trasą/.test(txt) && (await p.getAttribute('a[href*="waypoints"]', 'href') || '').includes('55.6%2C9.5') && /Zadzwoń na budowę/.test(txt);
   await p.reload(); await p.waitForTimeout(600); r.remembered = /Stacja 12\.450/.test(await p.innerText('#app'));
   await p.click('text=Rozładowałem'); await p.waitForTimeout(300); r.done = /18 min/.test(await p.innerText('#app'));
   await p.click('text=Nowy ładunek'); r.prefill = (await p.inputValue('#f-name')) === 'Jan Kowalski';

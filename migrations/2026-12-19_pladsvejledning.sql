@@ -19,13 +19,15 @@ create table if not exists public.site_points (
   id uuid primary key default gen_random_uuid(),
   project_id uuid not null references public.projects(id) on delete cascade,
   company_id uuid not null references public.companies(id) on delete cascade,
-  kind text not null default 'aflaes' check (kind in ('aflaes', 'indkorsel', 'vent', 'vaegt')),
+  kind text not null default 'aflaes' check (kind in ('aflaes', 'indkorsel', 'vent', 'vaegt', 'info')),   -- info = vigtigt sted på ruten (fx "drej til højre ved st. 12.380")
   name text not null check (char_length(name) between 1 and 80),
   station text check (station is null or char_length(station) <= 20),     -- meterstation, fx "12.450"
   lat double precision check (lat is null or lat between -90 and 90),
   lng double precision check (lng is null or lng between -180 and 180),
   photo_path text check (photo_path is null or char_length(photo_path) <= 300),
   note text check (note is null or char_length(note) <= 300),
+  via jsonb check (via is null or (jsonb_typeof(via) = 'array' and jsonb_array_length(via) <= 3)),         -- op til 3 punkter Google Maps skal køre igennem frem til indkørslen
+  route jsonb check (route is null or (jsonb_typeof(route) = 'array' and jsonb_array_length(route) <= 500)), -- den tegnede rute inde på arbejdsområdet frem til punktet
   active boolean not null default true,
   sort int not null default 0,
   updated_at timestamptz not null default now()
