@@ -18590,7 +18590,7 @@ function kutBuild(V) {      // regner UniTegn-koordinater om til kortets tegning
                 const ia = typeof e.ia === 'number' ? e.ia : null, ib = typeof e.ib === 'number' ? e.ib : null;
                 const f = ia != null && ib != null && L0 > 0.01 ? (ia - ib) / L0 * 1000 : null, vp = pts.map(q => P(q[0], q[1]));
                 if (!vp.some(q => q[0] >= 0 && q[0] <= V.W && q[1] >= 0 && q[1] <= V.H)) continue;
-                out.r.push({ p: vp, dn: e.dn, mat: e.mat || '', sys: e.sys || '', L: L0, f, ia, ib, a: a && a.no, b: b && b.no });
+                out.r.push({ p: vp, dn: e.dn, od: e.od, idm: e.idm, mat: e.mat || '', sys: e.sys || '', L: L0, f, ia, ib, a: a && a.no, b: b && b.no });
             }
         }
     }
@@ -18616,7 +18616,7 @@ function kutDraw(g, V, X, Y, s, x0, y0, x1, y1) {
         g.save(); g.translate(mx, my); g.rotate(an); g.fillStyle = '#7C2D12'; g.beginPath(); g.moveTo(7, 0); g.lineTo(-5, -5); g.lineTo(-5, 5); g.closePath(); g.fill(); g.restore();
         if (r.L * ppm < 90) continue;
         let ta = an + (down ? 0 : Math.PI); if (ta > Math.PI / 2) ta -= Math.PI; if (ta < -Math.PI / 2) ta += Math.PI;
-        const l1 = 'Ø' + (r.dn || '?') + (r.sys === 'Dræn' ? ' dræn' : r.mat ? ' ' + r.mat : ''), l2 = 'L=' + String(r.L.toFixed(1)).replace('.', ',') + ' m' + (r.f != null ? '   ' + String(Math.abs(r.f).toFixed(1)).replace('.', ',') + '‰' : '');
+        const l1 = (r.dn ? 'Ø' + r.dn + (r.mat ? ' ' + r.mat : '') : '') + (r.sys === 'Dræn' ? ' dræn' : ''), l2 = 'L=' + String(r.L.toFixed(1)).replace('.', ',') + ' m' + (r.f != null ? '   ' + String(Math.abs(r.f).toFixed(1)).replace('.', ',') + '‰' : '');
         const w = Math.max(l1.length, l2.length) * 6.6; if (!box(mx - w / 2 - 4, my - 30, w + 8, 26)) continue;
         g.save(); g.translate(mx, my); g.rotate(ta); g.textAlign = 'center'; txt(l1, 0, -16, '800 11px system-ui', '#7C2D12'); txt(l2, 0, -4, '700 11px system-ui', '#7C2D12'); g.restore();
     }
@@ -18639,7 +18639,7 @@ function kutPick(V, px, py, s) {      // tryk på en UniTegn-brønd eller -rør 
     if (!best) return null; const fr = n => n == null ? '–' : String(n.toFixed(2)).replace('.', ',');
     const [k, o] = best;
     const body = k === 'w' ? `<div style="font:900 16px system-ui">${o.vb ? 'Vejbrønd' : 'Brønd'} ${esc(o.no || '')}</div><div style="font:700 13px system-ui;margin-top:4px">Indløb: ${fr(o.ind)} · Udløb: ${fr(o.ud)}</div><div style="font:600 12px system-ui;color:#667">Ø${o.dia || '?'} mm</div>`
-        : `<div style="font:900 16px system-ui">Rør Ø${o.dn || '?'} ${esc(o.sys === 'Dræn' ? 'dræn' : o.mat)}</div><div style="font:700 13px system-ui;margin-top:4px">${esc((o.a || '?') + ' → ' + (o.b || 'fri ende'))} · ${String(o.L.toFixed(1)).replace('.', ',')} m${o.f != null ? ' · fald ' + String(o.f.toFixed(1)).replace('.', ',') + ' ‰' : ''}</div><div style="font:600 12px system-ui;color:#667">Bundkote ${fr(o.ia)} → ${fr(o.ib)}</div>`;
+        : `<div style="font:900 16px system-ui">Rør${o.dn ? ' Ø' + o.dn : ''} ${esc(o.sys === 'Dræn' ? 'dræn' : o.mat)}</div><div style="font:700 13px system-ui;margin-top:4px">${esc((o.a || '?') + ' → ' + (o.b || 'fri ende'))} · ${String(o.L.toFixed(1)).replace('.', ',')} m${o.f != null ? ' · fald ' + String(o.f.toFixed(1)).replace('.', ',') + ' ‰' : ''}</div><div style="font:600 12px system-ui;color:#667">Bundkote ${fr(o.ia)} → ${fr(o.ib)}</div>`;
     return `<div style="display:flex;justify-content:space-between;gap:8px"><div>${body}<div style="font:600 11px system-ui;color:#889;margin-top:4px">Fra UniTegn</div></div><button type="button" id="map-feat-x" style="font:900 18px system-ui;background:none;border:0;padding:0 4px">✕</button></div>`;
 }
 function vecTexts(g, V, Q, X, Y, s, sz, skipUt) {      // læsbare tekster: brøndnumre og koter først, mindst 11 px, hvid kant, og aldrig oven i hinanden
@@ -19632,7 +19632,7 @@ const UT_SYS = [['', 'Ikke angivet', ''], ['Dræn', 'Dræn', 'dræn'], ['RV', 'R
 const utMatAb = m => m in UT_MAB ? UT_MAB[m] : (m || '');
 const utSysAb = k => { const x = UT_SYS.find(y => y[0] === k); return x ? x[2] : ''; };
 function utPipeLabel(e, L, f) {      // tekst, der sættes automatisk på røret: dimension, materiale, type, længde og fald
-    return { l1: ['Ø' + (e.dn || '?'), utMatAb(e.mat), utSysAb(e.sys)].filter(Boolean).join(' '), l2: 'L=' + utFmt(L, 1) + ' m' + (f != null ? '   ' + utFmt(Math.abs(f), 1) + '‰' + (utUnv(e) ? ' ?' : '') : '   ?‰') };
+    return { l1: [e.dn ? 'Ø' + e.dn : '', e.dn ? utMatAb(e.mat) : '', utSysAb(e.sys)].filter(Boolean).join(' '), l2: 'L=' + utFmt(L, 1) + ' m' + (f != null ? '   ' + utFmt(Math.abs(f), 1) + '‰' + (utUnv(e) ? ' ?' : '') : '') };      // ukendt dimension eller fald vises ikke
 }
 function utFlowFwd(e, f) { return !(f != null && f < 0); }
 const utId = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
@@ -21127,7 +21127,7 @@ async function utImport(file) {
     const el = $('ut-ov'); const prog = t => { if (el) el.innerHTML = '<div class="m-auto text-center text-gray-300"><i class="fa-solid fa-spinner fa-spin text-2xl mb-3"></i><p class="text-sm">' + esc(t) + '</p></div>'; };
     try {
         prog('Læser tegningen…'); const st = await mapDwgPrepare(file, prog);
-        const prims = utCompact(st.prims), under = { prims, bb: st.bb }; prog('Pakker tegningen…');
+        const prims = utCompact(st.prims), under = { prims, bb: st.bb }; if (st.cyl && st.cyl.length) under.cyl = st.cyl; prog('Pakker tegningen…');
         const js = JSON.stringify(under); if (js.length > 160e6) throw new Error('Tegningen er for stor (' + Math.round(js.length / 1e6) + ' MB). Skær den til i CAD og prøv igen.');
         const gz = await utGz(js); if (gz.size > 29e6) throw new Error('Tegningen er for stor, selv pakket (' + Math.round(gz.size / 1e6) + ' MB). Skær den til i CAD og prøv igen.');
         const id = (crypto.randomUUID ? crypto.randomUUID() : null), path = mapCompanyId() + '/' + mapProjectId() + '/' + id + '.json.gz';
@@ -21508,8 +21508,30 @@ function utRead3D() {      // højder direkte fra den 3D-model, rådgiveren har 
     for (const e of R) { const c = candOf(e); if (!c.length) continue; C.set(e, c); const by = {}; c.forEach(x => { by[x.ly] = (by[x.ly] || 0) + 1; }); for (const ly in by) if (by[ly] === 1) single[ly] = (single[ly] || 0) + 1; }
     const flow = Object.entries(single).sort((a, b) => b[1] - a[1])[0], flowLy = flow && flow[1] >= C.size * 0.3 ? flow[0] : null;      // bundløbslinjen: det lag, der har én linje pr. rør
     for (const [e, c] of C) {
-        const f = flowLy ? c.find(x => x.ly === flowLy) : null, x = f || c.reduce((m, y) => (y.za + y.zb < m.za + m.zb ? y : m), c[0]);      // ellers den laveste linje
+        const f = flowLy ? c.find(x => x.ly === flowLy) : null; if (flowLy && !f) continue; const x = f || c.reduce((m, y) => (y.za + y.zb < m.za + m.zb ? y : m), c[0]);      // kun bundløbslinjen; findes intet bundløbslag, den laveste linje
         e.ia = Math.round(x.za * 1000) / 1000; e.ib = Math.round(x.zb * 1000) / 1000; e.ua = 1; e.z3 = 1; e.zs = 0; nr++;
+    }
+    if (Array.isArray(u.cyl) && u.cyl.length) {      // dimension direkte fra rørets 3D-legeme (cylinder): udvendig diameter, og indvendig målt mod bundløbslinjen
+        const cg = {}, ck = (x, y) => Math.floor(x / 10) + '_' + Math.floor(y / 10);
+        u.cyl.forEach(c => { if (Math.abs(c[5] - c[2]) > 0.8 * Math.hypot(c[3] - c[0], c[4] - c[1], c[5] - c[2])) return; const seen = new Set(); for (const [x, y] of [[c[0], c[1]], [c[3], c[4]], [(c[0] + c[3]) / 2, (c[1] + c[4]) / 2]]) { const k = ck(x, y); if (!seen.has(k)) { seen.add(k); (cg[k] = cg[k] || []).push(c); } } });
+        const BT = [300, 400, 500, 600, 700, 800, 900, 1000, 1100, 1200, 1400, 1600, 2000];
+        const near = (L, v) => { const n = L.reduce((m, x) => Math.abs(x - v) < Math.abs(m - v) ? x : m, L[0]); return Math.abs(n - v) / n <= 0.05 ? n : null; };
+        for (const e of UT.doc.ents) {
+            if (e.t !== 'r') continue; delete e.dns; delete e.od; delete e.idm;
+            const p = utPipePts(e); if (p.length !== 2) { e.dn = null; e.mat = ''; continue; } const [pa, pb] = p, L = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]); if (L < 0.3) { e.dn = null; e.mat = ''; continue; }
+            const ux = (pb[0] - pa[0]) / L, uy = (pb[1] - pa[1]) / L, prj = (x, y) => [(x - pa[0]) * ux + (y - pa[1]) * uy, Math.abs(-(x - pa[0]) * uy + (y - pa[1]) * ux)];
+            let best = null, bl = 0; const seen = new Set();
+            for (const k of [ck(pa[0], pa[1]), ck(pb[0], pb[1]), ck((pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2)]) for (const c of cg[k] || []) {
+                if (seen.has(c)) continue; seen.add(c); const A = prj(c[0], c[1]), B = prj(c[3], c[4]); if (A[1] > 0.2 || B[1] > 0.2) continue;
+                const t0 = Math.max(0, Math.min(A[0], B[0])), t1 = Math.min(L, Math.max(A[0], B[0])), ov = t1 - t0; if (ov > bl) { bl = ov; best = c; }
+            }
+            if (!best || bl < Math.min(L * 0.3, 2)) { e.dn = null; e.mat = ''; continue; }      // intet 3D-legeme langs røret: ingen dimension (hellere tomt end forkert)
+            const od = Math.round(best[6] * 2000); let id = null;
+            if (e.z3 && typeof e.ia === 'number' && typeof e.ib === 'number') { const tA = prj(best[0], best[1])[0], zf = e.ia + (e.ib - e.ia) * Math.max(0, Math.min(1, tA / L)), rin = best[2] - zf; if (rin > 0.02 && rin < best[6]) id = Math.round(rin * 2000); }
+            const thick = id != null && (od - id) / od > 0.2, pk = Object.keys(UT_OD).find(k => Math.abs(+k - od) <= 3), dn = thick ? near(BT, id) : pk ? UT_OD[pk] : null;      // tyndvæggede (plast): rådgiverens udvendige mål → dimension efter fast tabel; ukendt mål = ingen dimension
+            e.od = od; if (id != null) e.idm = id; e.dn = dn; e.dns = dn ? 1 : 0;
+            e.mat = dn && dn <= 400 ? 'PL' : '';      // Ø400 og derunder er plast; større kan være beton eller en underboring (plast) – vises ikke, før det er sikkert
+        }
     }
     for (const w of Object.values(UT.wm)) if (w.ua && !w.z3) { let m = null; for (const e of UT.doc.ents) if (e.t === 'r') { if (e.a === w.id && typeof e.ia === 'number') m = m == null ? e.ia : Math.min(m, e.ia); if (e.b === w.id && typeof e.ib === 'number') m = m == null ? e.ib : Math.min(m, e.ib); } if (m != null) w.bk = m; }
     return { w: nw, r: nr };
@@ -21523,7 +21545,8 @@ function utFixNos() {      // hvert nummer i tegningen hører til én brønd: st
     for (const [, w, no] of pairs) { if (usedW.has(w) || usedN.has(no)) continue; w.no = no; usedW.add(w); usedN.add(no); }
     W.forEach(w => { if (!usedW.has(w) && pairs.some(p => p[1] === w)) w.no = ''; });
 }
-const UT_AV = 3;   // version af genkendelsen; hæves når brønd-/rør-/højdelæsningen forbedres, så gemte tegninger regnes igen ved åbning
+const UT_AV = 4;
+const UT_OD = { 110: 110, 168: 160, 225: 200, 284: 250, 338: 315 };      // COWI's 3D-legemer for plastrør: udvendigt mål i modellen (mm) → dimension (aftalt med brugeren 19/12)   // version af genkendelsen; hæves når brønd-/rør-/højdelæsningen forbedres, så gemte tegninger regnes igen ved åbning
 function utUpgrade(id) {
     if (!UT.cur || UT.cur.id !== id || !UT.under || (UT.doc.av || 0) >= UT_AV) return;
     for (const e of UT.doc.ents) if (e.ua && !e.z3) { if (e.t === 'w') { delete e.kt; delete e.bk; } else if (e.t === 'r') { delete e.ia; delete e.ib; } }      // gamle automatisk læste koter (dæksel/bund-fortolkningen) læses forfra
@@ -21532,6 +21555,8 @@ function utUpgrade(id) {
 function utAuto(manual) {      // genkender brønde, rør og koter i underlægget i ét hug
     if (!UT.under) return; if (!manual) UT.doc.auto = 1; utPush();
     const a = utFindWells(true); utFixNos(); const b = utFindPipes(true), z3 = utRead3D(), use3 = z3.w + z3.r > 0;
+    if (use3 && !(Array.isArray(UT.under.cyl) && UT.under.cyl.length)) { for (const e of UT.doc.ents) if (e.t === 'r') { e.dn = null; e.mat = ''; } setTimeout(() => toast('Dimensionerne vises ikke, før DGN-filen er importeret igen (så rørenes 3D-legemer kommer med).', 'info'), 2500); }      // gammel import uden 3D-legemer: ingen gættede dimensioner
+    if (use3) for (const e of UT.doc.ents) if (!e.z3) { if (e.t === 'r') { delete e.ia; delete e.ib; e.zs = 0; } else if (e.t === 'w' && e.ua) { delete e.kt; delete e.bk; } }      // 3D-tegning: kun højder fra 3D-modellen vises – resten står tomt
     const d0 = use3 ? 0 : utReadPipeInverts(true), c = use3 ? 0 : utReadKoter(true);      // findes 3D-data, bruges de skrevne koter ikke (de er usikre ved vejbrønde og stik)
     if (!a && !b && !c && !d0) { UT.undo.pop(); if (manual) toast('Fandt ikke noget at genkende.'); return; }
     UT.doc.av = UT_AV; utChanged(); toast(use3 ? a + ' brønde og ' + b + ' rør genkendt. Højder læst fra 3D-modellen: ' + z3.w + ' brønde og ' + z3.r + ' rør.' : a + ' brønde, ' + b + ' rør og ' + (c + d0) + ' koter genkendt – tjek dem.');
@@ -22220,6 +22245,34 @@ async function dgnInflate(bytes) {
     const st = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
     return new Uint8Array(await new Response(st).arrayBuffer());
 }
+function dgnSab(b, off) {      // læser ACIS-data (rådgiverens 3D-legemer, "Smart Solids") – kun de flader og kurver vi skal bruge
+    const dv = new DataView(b.buffer, b.byteOffset, b.byteLength), recs = []; let i = off + 31, cur = { n: '', v: [] }, first = true, g = 0;
+    const str = l => { let s = ''; for (let k = 0; k < l && k < 400; k++) s += String.fromCharCode(b[i + k]); i += l; return s; };
+    while (i < b.length && g++ < 300000) {
+        const t = b[i++]; let v = null;
+        if (t === 2) i += 1; else if (t === 3) i += 2; else if (t === 4 || t === 12 || t === 21 || t === 5) i += 4;
+        else if (t === 6) { v = dv.getFloat64(i, true); i += 8; }
+        else if (t === 7 || t === 13 || t === 14) { const l = b[i++], s0 = str(l); if (t !== 7) cur.n += s0; }
+        else if (t === 8) { const l = dv.getUint16(i, true); i += 2; str(l); }
+        else if (t === 9 || t === 18) { const l = dv.getUint32(i, true); i += 4; str(l); }
+        else if (t === 10 || t === 11 || t === 15 || t === 16) { /* flag */ }
+        else if (t === 17) { recs.push(cur); if (/End-of-ACIS/.test(cur.n)) break; cur = { n: '', v: [] }; continue; }
+        else if (t === 19 || t === 20) { v = [dv.getFloat64(i, true), dv.getFloat64(i + 8, true), dv.getFloat64(i + 16, true)]; i += 24; }
+        else if (t === 22) i += 16; else break;
+        if (v !== null) cur.v.push(v);
+        if (first && t === 6 && cur.v.length === 3) { first = false; cur = { n: '', v: [] }; }      // hovedet: enhed og tolerancer
+    }
+    return recs;
+}
+function dgnCyl(recs, org) {      // ét rør/brønd = én cylinder: endepunkternes centre i 3D og radius (i meter)
+    const cones = recs.filter(r => /^cone/.test(r.n)), ell = recs.filter(r => /^ellipse/.test(r.n));
+    if (cones.length !== 1 || !ell.length) return null; const c = cones[0].v, e = ell[0].v; if (!Array.isArray(c[0]) || !Array.isArray(c[2]) || !Array.isArray(e[0])) return null;
+    if (Math.abs(c[4] || 0) > 1e-6) return null;      // kegle, ikke cylinder
+    const r = Math.hypot(c[2][0], c[2][1], c[2][2]); if (!(r > 0.01 && r < 3)) return null;
+    const A = [org[0] + c[0][0], org[1] + c[0][1], org[2] + c[0][2]], B = [org[0] + e[0][0], org[1] + e[0][1], org[2] + e[0][2]];
+    if (Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]) < 0.05) return null;
+    return [A[0], A[1], A[2], B[0], B[1], B[2], r];
+}
 async function dgnBuild(buf, prog) {
     const o = dgnOle(new Uint8Array(buf)), find = (par, nm) => o.kids(par).find(e => e.name === nm);
     const md = find(o.root, 'Dgn-Md'); if (!md) throw new Error('Det er ikke en MicroStation V8-fil (DGN v8).');
@@ -22227,7 +22280,7 @@ async function dgnBuild(buf, prog) {
     let crs = null;   // koordinatsystem står i teksten i modellen (fx "DKTM2" → EPSG:4094)
     try { const C = find(model, 'Dgn^C'), c1 = C && o.kids(C)[0]; if (c1) { const raw = o.read(c1), txt = new TextDecoder('latin1').decode(await dgnInflate(raw.subarray(raw[0] === 0x78 ? 0 : 16))); const mm = /DKTM\s?([1-4])/i.exec(txt); if (mm) crs = 'EPSG:409' + (2 + +mm[1]); else { const ut = /UTM\s?(?:zone\s?)?(3[23])/i.exec(txt) || /EPSG:258(3[23])/.exec(txt); if (ut) crs = 'EPSG:258' + ut[1]; } } } catch (e) { /* ignore */ }
     const chunks = o.kids(G).filter(e => e.size > 100); let nChunk = 0;
-    const raw = [], types = {}, lc = {}; let nEl = 0;
+    const raw = [], types = {}, lc = {}, cylRaw = []; let nEl = 0, cellOrg = null;
     const UOR = 1e4;   // 10.000 enheder pr. meter (ses i tegningens enheder; bekræftes af udstrækningen nedenfor)
     for (const e of chunks) {
         prog && prog('Læser tegningen… ' + Math.round(++nChunk * 100 / chunks.length) + ' %');
@@ -22237,6 +22290,8 @@ async function dgnBuild(buf, prog) {
             const sz = dv.getUint32(i + 4, true); if (sz < 16 || sz > 1e7 || u[i + 1] !== 0 || u[i + 2] !== 0x80) break; const L = 2 * sz + 4; if (i + L > u.length + 4) break;
             const t = u[i], lv = dv.getUint32(i + 12, true), f = o2 => dv.getFloat64(i + o2, true); nEl++; types[t] = (types[t] || 0) + 1;
             try {
+                if (t === 2 && L >= 256) cellOrg = [f(232), f(240), f(248)];      // celle (fx Smart Solid): placering i tegningens enheder
+                else if (t === 39 && cellOrg) { let ac = -1; for (let k = i + 16; k < i + Math.min(L, 400) - 15; k++) if (u[k] === 0x41 && u[k + 1] === 0x43 && u[k + 2] === 0x49 && u[k + 3] === 0x53 && u[k + 5] === 0x42) { ac = k; break; } if (ac > 0) { const cy = dgnCyl(dgnSab(u, ac), [0, 0, 0]); if (cy) cylRaw.push({ cy, org: cellOrg }); } cellOrg = null; }
                 if (t === 3 && L >= 104 + 48) { raw.push({ k: 'l', p: [[f(104), f(112), f(120)], [f(128), f(136), f(144)]], lv, t }); }
                 else if (t === 4 && L >= 112 + 20 + 24) { const n = Math.floor((L - 132) / 24), p = []; for (let k = 0; k < n && k < 5000; k++) p.push([f(112 + k * 24), f(120 + k * 24), f(128 + k * 24)]); if (p.length > 1) raw.push({ k: 'l', p, lv, t }); }
                 else if (t === 16 && L >= 176 + 24) {
@@ -22270,7 +22325,8 @@ async function dgnBuild(buf, prog) {
             const o2 = { k: 'l', p: pts, c: col(r.lv), ly, ty: 'ARC' }; if (full) { o2.z = true; o2.r = Math.max(r.ra, r.rb) / sc; } prims.push(o2);
         }
     }
-    return { prims, types, lc, top: [], nTop: nEl, nBlocks: 0, nLayers: Object.keys(lc).length, unres: {}, keys: ['dgn'], crs, scale: sc };
+    const cyl = cylRaw.map(({ cy, org }) => [org[0] / sc + cy[0], org[1] / sc + cy[1], org[2] / sc + cy[2], org[0] / sc + cy[3], org[1] / sc + cy[4], org[2] / sc + cy[5], cy[6]].map(v => Math.round(v * 1000) / 1000));      // ACIS-legemer er i meter, placeringen i tegningens enheder
+    return { prims, types, lc, top: [], nTop: nEl, nBlocks: 0, nLayers: Object.keys(lc).length, unres: {}, keys: ['dgn'], crs, scale: sc, cyl };
 }
 async function mapDwgPrepare(file, prog) {
     const isDgn = /\.dgn$/i.test(file.name);
@@ -22312,7 +22368,7 @@ async function mapDwgPrepare(file, prog) {
     const crs = (st.crs && GEO.NAMES[st.crs] ? st.crs : null) || GEO.detect((bb.x0 + bb.x1) / 2, (bb.y0 + bb.y1) / 2), ctrl = [];
     if (crs) [[0, 0], [W, 0], [W, H], [0, H]].forEach(([px, py]) => { const x = bb.x0 + px / k, y = bb.y0 + (H - py) / k, ll = GEO.fromUtm(x, y, GEO.zoneOf(crs)); ctrl.push({ px, py, lat: Math.round(ll.lat * 1e8) / 1e8, lng: Math.round(ll.lng * 1e8) / 1e8, e: Math.round(x * 100) / 100, n: Math.round(y * 100) / 100, src: 'dwg' }); });
     return {
-        W, H, count: prims.length, types, crs, ctrl, k, bb, prims: use, ins: st.ins || [],
+        W, H, count: prims.length, types, crs, ctrl, k, bb, prims: use, ins: st.ins || [], cyl: st.cyl || [],
         band: async (kLvl, sc, Wk, ty, th) => {
             const c = document.createElement('canvas'); c.width = Wk; c.height = th; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, Wk, th);
             const kk = k * sc, Hk = H * sc, oy = ty * MAP_TILE; draw(g, kk, Hk, oy, bb.y0 + (Hk - oy - th) / kk, bb.y0 + (Hk - oy) / kk, sc < 0.5 ? 1.6 : 2); return c;
