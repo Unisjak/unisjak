@@ -18616,7 +18616,7 @@ function kutDraw(g, V, X, Y, s, x0, y0, x1, y1) {
         g.save(); g.translate(mx, my); g.rotate(an); g.fillStyle = '#7C2D12'; g.beginPath(); g.moveTo(7, 0); g.lineTo(-5, -5); g.lineTo(-5, 5); g.closePath(); g.fill(); g.restore();
         if (r.L * ppm < 90) continue;
         let ta = an + (down ? 0 : Math.PI); if (ta > Math.PI / 2) ta -= Math.PI; if (ta < -Math.PI / 2) ta += Math.PI;
-        const l1 = (r.dn ? 'Ø' + r.dn + (r.mat ? ' ' + r.mat : '') : '') + (r.sys === 'Dræn' ? ' dræn' : ''), l2 = 'L=' + String(r.L.toFixed(1)).replace('.', ',') + ' m' + (r.f != null ? '   ' + String(Math.abs(r.f).toFixed(1)).replace('.', ',') + '‰' : '');
+        const l1 = ((r.dn ? 'Ø' + r.dn + (r.mat ? ' ' + r.mat : '') : '') + (r.sys === 'Dræn' ? ' dræn' : r.sys ? ' ' + r.sys : '')).trim(), l2 = 'L=' + String(r.L.toFixed(1)).replace('.', ',') + ' m' + (r.f != null ? '   ' + String(Math.abs(r.f).toFixed(1)).replace('.', ',') + '‰' : '');
         const w = Math.max(l1.length, l2.length) * 6.6; if (!box(mx - w / 2 - 4, my - 30, w + 8, 26)) continue;
         g.save(); g.translate(mx, my); g.rotate(ta); g.textAlign = 'center'; txt(l1, 0, -16, '800 11px system-ui', '#7C2D12'); txt(l2, 0, -4, '700 11px system-ui', '#7C2D12'); g.restore();
     }
@@ -18639,7 +18639,7 @@ function kutPick(V, px, py, s) {      // tryk på en UniTegn-brønd eller -rør 
     if (!best) return null; const fr = n => n == null ? '–' : String(n.toFixed(2)).replace('.', ',');
     const [k, o] = best;
     const body = k === 'w' ? `<div style="font:900 16px system-ui">${o.vb ? 'Vejbrønd' : 'Brønd'} ${esc(o.no || '')}</div><div style="font:700 13px system-ui;margin-top:4px">Indløb: ${fr(o.ind)} · Udløb: ${fr(o.ud)}</div><div style="font:600 12px system-ui;color:#667">Ø${o.dia || '?'} mm</div>`
-        : `<div style="font:900 16px system-ui">Rør${o.dn ? ' Ø' + o.dn : ''} ${esc(o.sys === 'Dræn' ? 'dræn' : o.mat)}</div><div style="font:700 13px system-ui;margin-top:4px">${esc((o.a || '?') + ' → ' + (o.b || 'fri ende'))} · ${String(o.L.toFixed(1)).replace('.', ',')} m${o.f != null ? ' · fald ' + String(o.f.toFixed(1)).replace('.', ',') + ' ‰' : ''}</div><div style="font:600 12px system-ui;color:#667">Bundkote ${fr(o.ia)} → ${fr(o.ib)}</div>`;
+        : `<div style="font:900 16px system-ui">Rør${o.dn ? ' Ø' + o.dn : ''} ${esc([o.mat, o.sys === 'Dræn' ? 'dræn' : ((UT_SYS.find(x => x[0] === o.sys) || ['', ''])[1] || '').toLowerCase()].filter(Boolean).join(' '))}</div><div style="font:700 13px system-ui;margin-top:4px">${esc((o.a || '?') + ' → ' + (o.b || 'fri ende'))} · ${String(o.L.toFixed(1)).replace('.', ',')} m${o.f != null ? ' · fald ' + String(o.f.toFixed(1)).replace('.', ',') + ' ‰' : ''}</div><div style="font:600 12px system-ui;color:#667">Bundkote ${fr(o.ia)} → ${fr(o.ib)}</div>`;
     return `<div style="display:flex;justify-content:space-between;gap:8px"><div>${body}<div style="font:600 11px system-ui;color:#889;margin-top:4px">Fra UniTegn</div></div><button type="button" id="map-feat-x" style="font:900 18px system-ui;background:none;border:0;padding:0 4px">✕</button></div>`;
 }
 function vecTexts(g, V, Q, X, Y, s, sz, skipUt) {      // læsbare tekster: brøndnumre og koter først, mindst 11 px, hvid kant, og aldrig oven i hinanden
@@ -21127,7 +21127,7 @@ async function utImport(file) {
     const el = $('ut-ov'); const prog = t => { if (el) el.innerHTML = '<div class="m-auto text-center text-gray-300"><i class="fa-solid fa-spinner fa-spin text-2xl mb-3"></i><p class="text-sm">' + esc(t) + '</p></div>'; };
     try {
         prog('Læser tegningen…'); const st = await mapDwgPrepare(file, prog);
-        const prims = utCompact(st.prims), under = { prims, bb: st.bb }; if (st.cyl && st.cyl.length) under.cyl = st.cyl; prog('Pakker tegningen…');
+        const prims = utCompact(st.prims), under = { prims, bb: st.bb }; if (st.cyl && st.cyl.length) under.cyl = st.cyl; if (st.lvn && Object.keys(st.lvn).length) under.lvn = st.lvn; prog('Pakker tegningen…');
         const js = JSON.stringify(under); if (js.length > 160e6) throw new Error('Tegningen er for stor (' + Math.round(js.length / 1e6) + ' MB). Skær den til i CAD og prøv igen.');
         const gz = await utGz(js); if (gz.size > 29e6) throw new Error('Tegningen er for stor, selv pakket (' + Math.round(gz.size / 1e6) + ' MB). Skær den til i CAD og prøv igen.');
         const id = (crypto.randomUUID ? crypto.randomUUID() : null), path = mapCompanyId() + '/' + mapProjectId() + '/' + id + '.json.gz';
@@ -21193,7 +21193,7 @@ function utPanelRefresh() {
     p.innerHTML = `<div class="sticky top-0 z-10 bg-gray-900 border-b border-gray-800 p-2"><div class="flex items-center justify-between mb-2"><span class="text-xs font-black text-gray-300 uppercase tracking-wide">Menu</span><button type="button" data-act="ut-side" class="w-9 h-9 rounded-xl bg-gray-800 text-gray-300" title="Luk menuen"><i class="fa-solid fa-xmark"></i></button></div><div class="grid grid-cols-3 gap-1.5">${tab('egn', 'Egenskaber', 'fa-sliders')}${tab('lag', 'Lag', 'fa-layer-group')}${tab('mng', 'Mængder', 'fa-calculator')}${tab('best', 'Bestil', 'fa-cart-shopping')}${tab('maal', 'Målinger', 'fa-location-crosshairs')}${tab('smart', 'Smart', 'fa-wand-magic-sparkles')}</div></div><div class="p-3 text-sm">${UT.panel === 'lag' ? utPanelLag() : UT.panel === 'mng' ? utPanelMng() : UT.panel === 'best' ? utPanelBest() : UT.panel === 'smart' ? utPanelSmart() : UT.panel === 'maal' ? utPanelMaal() : UT.panel === 'keys' ? utPanelKeys() : utPanelEgn()}</div>`;
 }
 function utFld(l, k, v, type, extra) { return `<label class="block mb-2"><span class="text-[11px] text-gray-400">${l}</span><input data-ut-f="1" data-k="${k}" type="${type || 'text'}" ${type === 'number' ? 'step="any"' : ''} value="${esc(v == null ? '' : String(v).replace('.', type === 'number' ? '.' : '.'))}" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-2.5 py-2 text-white" ${extra || ''}></label>`; }
-function utNeedCyl() { return !!(UT.under && UT.cur && !(Array.isArray(UT.under.cyl) && UT.under.cyl.length) && UT.doc.ents.some(e => e.t === 'r' && e.z3)); }
+function utNeedCyl() { return !!(UT.under && UT.cur && (!(Array.isArray(UT.under.cyl) && UT.under.cyl.length) || !UT.under.lvn) && UT.doc.ents.some(e => e.t === 'r' && e.z3)); }
 function utCylBox() {      // tegning importeret før rørenes 3D-legemer blev læst: hent dem fra den samme DGN uden at miste noget
     if (!utNeedCyl()) return '';
     return `<div class="rounded-xl bg-amber-50 border border-amber-300 text-amber-900 p-3 mb-3"><p class="font-black text-sm mb-1"><i class="fa-solid fa-circle-info mr-1"></i>Rørtyper mangler</p><p class="text-xs leading-relaxed mb-2">Dimensionerne læses fra rørenes 3D-legemer i DGN-filen. Vælg den samme DGN-fil igen – dine rettelser i tegningen bevares.</p><label class="block w-full text-center rounded-xl bg-sky-600 text-white font-black py-2.5 cursor-pointer"><i class="fa-solid fa-cube mr-1"></i>Hent rørtyper fra DGN<input type="file" accept=".dgn" class="hidden" data-ut-cyl="1"></label></div>`;
@@ -21205,10 +21205,10 @@ async function utAddCyl(file) {
         if (!st.cyl || !st.cyl.length) return toast('Fandt ingen 3D-legemer i filen. Er det den rigtige DGN?');
         const near = st.bb && UT.under.bb && Math.abs((st.bb.x0 + st.bb.x1) / 2 - (UT.under.bb.x0 + UT.under.bb.x1) / 2) < 500 && Math.abs((st.bb.y0 + st.bb.y1) / 2 - (UT.under.bb.y0 + UT.under.bb.y1) / 2) < 500;
         if (!near) return toast('Filen ligger et andet sted end tegningen. Vælg den samme DGN, som tegningen blev lavet fra.');
-        UT.under.cyl = st.cyl;
+        UT.under.cyl = st.cyl; if (st.lvn) UT.under.lvn = st.lvn;
         const r = await sb.from('tegninger').select('under').eq('id', id).single(); if (r.error) throw r.error; const f = r.data && r.data.under && r.data.under.f;
-        if (f) { const dl = await sb.storage.from('unitegn').download(f); if (dl.error) throw dl.error; const u0 = JSON.parse(await utGunzip(dl.data)); u0.cyl = st.cyl; const up = await sb.storage.from('unitegn').upload(f, await utGz(JSON.stringify(u0)), { contentType: 'application/gzip', upsert: true }); if (up.error) throw up.error; }
-        else { const u0 = { ...(r.data.under || {}), cyl: st.cyl }; const w = await sb.from('tegninger').update({ under: u0 }).eq('id', id); if (w.error) throw w.error; }
+        if (f) { const dl = await sb.storage.from('unitegn').download(f); if (dl.error) throw dl.error; const u0 = JSON.parse(await utGunzip(dl.data)); u0.cyl = st.cyl; if (st.lvn) u0.lvn = st.lvn; const up = await sb.storage.from('unitegn').upload(f, await utGz(JSON.stringify(u0)), { contentType: 'application/gzip', upsert: true }); if (up.error) throw up.error; }
+        else { const u0 = { ...(r.data.under || {}), cyl: st.cyl, ...(st.lvn ? { lvn: st.lvn } : {}) }; const w = await sb.from('tegninger').update({ under: u0 }).eq('id', id); if (w.error) throw w.error; }
         utPush(); UT.doc.av = 0; utAuto(true); UT.doc.av = UT_AV; utChanged();
         toast(UT.doc.ents.filter(e => e.t === 'r' && e.dn).length + ' rør har fået dimension fra 3D-modellen.', 'ok');
     } catch (e) { console.error(e); toast('Rørtyperne kunne ikke hentes.'); }
@@ -21530,7 +21530,7 @@ function utRead3D() {      // højder direkte fra den 3D-model, rådgiveren har 
     const flowSet = new Set(Object.entries(single).filter(([, n]) => n >= Math.max(5, C.size * 0.03)).map(([ly]) => ly)), flowLy = flowSet.size ? 1 : null;      // bundløbslinjer: lag med én linje pr. rør (fx ét lag pr. dimension)
     for (const [e, c] of C) {
         const f = flowLy ? c.find(x => flowSet.has(x.ly)) : null; if (flowLy && !f) continue; const x = f || c.reduce((m, y) => (y.za + y.zb < m.za + m.zb ? y : m), c[0]);      // kun bundløbslinjen; findes intet bundløbslag, den laveste linje
-        e.ia = Math.round(x.za * 1000) / 1000; e.ib = Math.round(x.zb * 1000) / 1000; e.ua = 1; e.z3 = 1; e.zs = 0; nr++;
+        e.ia = Math.round(x.za * 1000) / 1000; e.ib = Math.round(x.zb * 1000) / 1000; e.ua = 1; e.z3 = 1; e.zs = 0; e.fly = x.ly; nr++;
     }
     if (Array.isArray(u.cyl) && u.cyl.length) {      // dimension direkte fra rørets 3D-legeme (cylinder): udvendig diameter, og indvendig målt mod bundløbslinjen
         const cg = {}, ck = (x, y) => Math.floor(x / 10) + '_' + Math.floor(y / 10);
@@ -21539,6 +21539,8 @@ function utRead3D() {      // højder direkte fra den 3D-model, rådgiveren har 
         const near = (L, v) => { const n = L.reduce((m, x) => Math.abs(x - v) < Math.abs(m - v) ? x : m, L[0]); return Math.abs(n - v) / n <= 0.05 ? n : null; };
         for (const e of UT.doc.ents) {
             if (e.t !== 'r') continue; delete e.dns; delete e.od; delete e.idm;
+            const ln = (u.lvn && e.fly && u.lvn[e.fly]) || '', sys = /_DRA_|Drain water/i.test(ln) ? 'Dræn' : /_RGN_|Rain water/i.test(ln) ? 'RV' : /_SPV_|Waste ?water|Sewage/i.test(ln) ? 'SV' : /_FKL_|_KL_|Combined/i.test(ln) ? 'KL' : '';      // ledningstype står i rådgiverens lagnavn (bundløbslinjens lag)
+            e.sys = sys; e.slot = /Fully slotted|_FUL/i.test(ln) ? 'fuldt slidset' : /Top slotted|_TOP/i.test(ln) ? 'topslidset' : '';
             const p = utPipePts(e); if (p.length !== 2) { e.dn = null; e.mat = ''; continue; } const [pa, pb] = p, L = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]); if (L < 0.3) { e.dn = null; e.mat = ''; continue; }
             const ux = (pb[0] - pa[0]) / L, uy = (pb[1] - pa[1]) / L, prj = (x, y) => [(x - pa[0]) * ux + (y - pa[1]) * uy, Math.abs(-(x - pa[0]) * uy + (y - pa[1]) * ux)];
             let best = null, bl = 0; const seen = new Set();
@@ -21549,9 +21551,9 @@ function utRead3D() {      // højder direkte fra den 3D-model, rådgiveren har 
             if (!best || bl < Math.min(L * 0.3, 2)) { e.dn = null; e.mat = ''; continue; }      // intet 3D-legeme langs røret: ingen dimension (hellere tomt end forkert)
             const od = Math.round(best[6] * 2000); let id = null;
             if (e.z3 && typeof e.ia === 'number' && typeof e.ib === 'number') { const tA = prj(best[0], best[1])[0], zf = e.ia + (e.ib - e.ia) * Math.max(0, Math.min(1, tA / L)), rin = best[2] - zf; if (rin > 0.02 && rin < best[6]) id = Math.round(rin * 2000); }
-            const thick = id != null && (od - id) / od > 0.2, pk = Object.keys(UT_OD).find(k => Math.abs(+k - od) <= 3), dn = thick ? near(BT, id) : pk ? UT_OD[pk] : null;      // tyndvæggede (plast): rådgiverens udvendige mål → dimension efter fast tabel; ukendt mål = ingen dimension
+            const tab = sys === 'Dræn' ? { ...UT_OD, ...UT_OD_DRA } : UT_OD, thick = sys !== 'Dræn' && id != null && (od - id) / od > 0.2, pk = Object.keys(tab).find(k => Math.abs(+k - od) <= 3), dn = thick ? near(BT, id) : pk ? tab[pk] : null;      // tyndvæggede (plast): rådgiverens udvendige mål → dimension efter fast tabel; ukendt mål = ingen dimension
             e.od = od; if (id != null) e.idm = id; e.dn = dn; e.dns = dn ? 1 : 0;
-            e.mat = dn && dn <= 400 ? 'PL' : '';      // Ø400 og derunder er plast; større kan være beton eller en underboring (plast) – vises ikke, før det er sikkert
+            e.mat = dn && dn <= 400 && sys !== 'Dræn' ? 'PL' : '';      // Ø400 og derunder er plast; større kan være beton eller en underboring (plast) – vises ikke, før det er sikkert
         }
     }
     for (const w of Object.values(UT.wm)) if (w.ua && !w.z3) { let m = null; for (const e of UT.doc.ents) if (e.t === 'r') { if (e.a === w.id && typeof e.ia === 'number') m = m == null ? e.ia : Math.min(m, e.ia); if (e.b === w.id && typeof e.ib === 'number') m = m == null ? e.ib : Math.min(m, e.ib); } if (m != null) w.bk = m; }
@@ -21566,8 +21568,9 @@ function utFixNos() {      // hvert nummer i tegningen hører til én brønd: st
     for (const [, w, no] of pairs) { if (usedW.has(w) || usedN.has(no)) continue; w.no = no; usedW.add(w); usedN.add(no); }
     W.forEach(w => { if (!usedW.has(w) && pairs.some(p => p[1] === w)) w.no = ''; });
 }
-const UT_AV = 4;
-const UT_OD = { 110: 110, 168: 160, 225: 200, 284: 250, 338: 315 };      // COWI's 3D-legemer for plastrør: udvendigt mål i modellen (mm) → dimension (aftalt med brugeren 19/12)   // version af genkendelsen; hæves når brønd-/rør-/højdelæsningen forbedres, så gemte tegninger regnes igen ved åbning
+const UT_AV = 5;
+const UT_OD = { 110: 110, 168: 160, 225: 200, 284: 250, 338: 315 };
+const UT_OD_DRA = { 110: 100 };      // drænrør: udvendigt 110 i modellen = dræn Ø100 (brugeren 19/12)      // COWI's 3D-legemer for plastrør: udvendigt mål i modellen (mm) → dimension (aftalt med brugeren 19/12)   // version af genkendelsen; hæves når brønd-/rør-/højdelæsningen forbedres, så gemte tegninger regnes igen ved åbning
 function utUpgrade(id) {
     if (!UT.cur || UT.cur.id !== id || !UT.under || (UT.doc.av || 0) >= UT_AV) return;
     for (const e of UT.doc.ents) if (e.ua && !e.z3) { if (e.t === 'w') { delete e.kt; delete e.bk; } else if (e.t === 'r') { delete e.ia; delete e.ib; } }      // gamle automatisk læste koter (dæksel/bund-fortolkningen) læses forfra
@@ -22301,6 +22304,20 @@ async function dgnBuild(buf, prog) {
     const model = o.kids(md)[0], G = model && find(model, 'Dgn^G'); if (!G) throw new Error('Fandt ingen tegning i DGN-filen.');
     let crs = null;   // koordinatsystem står i teksten i modellen (fx "DKTM2" → EPSG:4094)
     try { const C = find(model, 'Dgn^C'), c1 = C && o.kids(C)[0]; if (c1) { const raw = o.read(c1), txt = new TextDecoder('latin1').decode(await dgnInflate(raw.subarray(raw[0] === 0x78 ? 0 : 16))); const mm = /DKTM\s?([1-4])/i.exec(txt); if (mm) crs = 'EPSG:409' + (2 + +mm[1]); else { const ut = /UTM\s?(?:zone\s?)?(3[23])/i.exec(txt) || /EPSG:258(3[23])/.exec(txt); if (ut) crs = 'EPSG:258' + ut[1]; } } } catch (e) { /* ignore */ }
+    const lvn = {};      // tegningens egne lag: nummer → navn og beskrivelse (fx 23 → "TA_G_DRA_LednR_-_FUL | Drainage-Geometry-Drain water-Pipe-Fully slotted Reference")
+    try {
+        const Nm = find(o.root, 'Dgn^Nm'), n1 = Nm && o.kids(Nm).find(e => e.name === '$1');
+        if (n1) {
+            const r0 = o.read(n1); let b; try { b = await dgnInflate(r0.subarray(16)); } catch (x) { b = await dgnInflate(r0); }
+            const dv = new DataView(b.buffer, b.byteOffset, b.byteLength), M = [];
+            for (let k = 0; k + 4 < b.length; k++) if (b[k] === 0x5f && b[k + 1] === 0 && b[k + 2] === 0x40 && b[k + 3] === 0x44) M.push(k);
+            M.forEach((k, ix) => {
+                if (k + 40 > b.length || dv.getUint32(k + 12, true) !== 1) return; const id = dv.getUint32(k + 32, true), end = ix + 1 < M.length ? M[ix + 1] : Math.min(b.length, k + 800), strs = [];
+                for (let q = k; q + 4 < end; q++) if (b[q] === 0xff && b[q + 1] === 0xfe && b[q + 2] === 1 && b[q + 3] === 0) { const l = dv.getUint32(q - 4, true); let t = ''; for (let z = 0; z < l && z < 200; z++) { const c = b[q + 4 + z]; if (!c) break; t += String.fromCharCode(c); } strs.push(t); q += 3; }
+                if (id > 0 && id < 1e6 && strs[0]) lvn['Niveau ' + id] = strs[0] + (strs[1] ? ' | ' + strs[1] : '');
+            });
+        }
+    } catch (x) { /* ingen lagnavne */ }
     const chunks = o.kids(G).filter(e => e.size > 100); let nChunk = 0;
     const raw = [], types = {}, lc = {}, cylRaw = []; let nEl = 0, cellOrg = null;
     const UOR = 1e4;   // 10.000 enheder pr. meter (ses i tegningens enheder; bekræftes af udstrækningen nedenfor)
@@ -22348,7 +22365,7 @@ async function dgnBuild(buf, prog) {
         }
     }
     const cyl = cylRaw.map(({ cy, org }) => [org[0] / sc + cy[0], org[1] / sc + cy[1], org[2] / sc + cy[2], org[0] / sc + cy[3], org[1] / sc + cy[4], org[2] / sc + cy[5], cy[6]].map(v => Math.round(v * 1000) / 1000));      // ACIS-legemer er i meter, placeringen i tegningens enheder
-    return { prims, types, lc, top: [], nTop: nEl, nBlocks: 0, nLayers: Object.keys(lc).length, unres: {}, keys: ['dgn'], crs, scale: sc, cyl };
+    return { prims, types, lc, top: [], nTop: nEl, nBlocks: 0, nLayers: Object.keys(lc).length, unres: {}, keys: ['dgn'], crs, scale: sc, cyl, lvn };
 }
 async function mapDwgPrepare(file, prog) {
     const isDgn = /\.dgn$/i.test(file.name);
@@ -22390,7 +22407,7 @@ async function mapDwgPrepare(file, prog) {
     const crs = (st.crs && GEO.NAMES[st.crs] ? st.crs : null) || GEO.detect((bb.x0 + bb.x1) / 2, (bb.y0 + bb.y1) / 2), ctrl = [];
     if (crs) [[0, 0], [W, 0], [W, H], [0, H]].forEach(([px, py]) => { const x = bb.x0 + px / k, y = bb.y0 + (H - py) / k, ll = GEO.fromUtm(x, y, GEO.zoneOf(crs)); ctrl.push({ px, py, lat: Math.round(ll.lat * 1e8) / 1e8, lng: Math.round(ll.lng * 1e8) / 1e8, e: Math.round(x * 100) / 100, n: Math.round(y * 100) / 100, src: 'dwg' }); });
     return {
-        W, H, count: prims.length, types, crs, ctrl, k, bb, prims: use, ins: st.ins || [], cyl: st.cyl || [],
+        W, H, count: prims.length, types, crs, ctrl, k, bb, prims: use, ins: st.ins || [], cyl: st.cyl || [], lvn: st.lvn || null,
         band: async (kLvl, sc, Wk, ty, th) => {
             const c = document.createElement('canvas'); c.width = Wk; c.height = th; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, Wk, th);
             const kk = k * sc, Hk = H * sc, oy = ty * MAP_TILE; draw(g, kk, Hk, oy, bb.y0 + (Hk - oy - th) / kk, bb.y0 + (Hk - oy) / kk, sc < 0.5 ? 1.6 : 2); return c;
