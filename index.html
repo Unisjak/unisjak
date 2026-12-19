@@ -21506,9 +21506,9 @@ function utRead3D() {      // højder direkte fra den 3D-model, rådgiveren har 
     };
     const R = UT.doc.ents.filter(e => e.t === 'r' && !e.via?.length), C = new Map(), single = {};
     for (const e of R) { const c = candOf(e); if (!c.length) continue; C.set(e, c); const by = {}; c.forEach(x => { by[x.ly] = (by[x.ly] || 0) + 1; }); for (const ly in by) if (by[ly] === 1) single[ly] = (single[ly] || 0) + 1; }
-    const flow = Object.entries(single).sort((a, b) => b[1] - a[1])[0], flowLy = flow && flow[1] >= C.size * 0.3 ? flow[0] : null;      // bundløbslinjen: det lag, der har én linje pr. rør
+    const flowSet = new Set(Object.entries(single).filter(([, n]) => n >= Math.max(5, C.size * 0.03)).map(([ly]) => ly)), flowLy = flowSet.size ? 1 : null;      // bundløbslinjer: lag med én linje pr. rør (fx ét lag pr. dimension)
     for (const [e, c] of C) {
-        const f = flowLy ? c.find(x => x.ly === flowLy) : null; if (flowLy && !f) continue; const x = f || c.reduce((m, y) => (y.za + y.zb < m.za + m.zb ? y : m), c[0]);      // kun bundløbslinjen; findes intet bundløbslag, den laveste linje
+        const f = flowLy ? c.find(x => flowSet.has(x.ly)) : null; if (flowLy && !f) continue; const x = f || c.reduce((m, y) => (y.za + y.zb < m.za + m.zb ? y : m), c[0]);      // kun bundløbslinjen; findes intet bundløbslag, den laveste linje
         e.ia = Math.round(x.za * 1000) / 1000; e.ib = Math.round(x.zb * 1000) / 1000; e.ua = 1; e.z3 = 1; e.zs = 0; nr++;
     }
     if (Array.isArray(u.cyl) && u.cyl.length) {      // dimension direkte fra rørets 3D-legeme (cylinder): udvendig diameter, og indvendig målt mod bundløbslinjen
