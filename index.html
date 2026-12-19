@@ -667,6 +667,7 @@
                 <div id="pc-view-overview" class="grid grid-cols-12 gap-6">
                     <div id="prog-ov" class="hidden col-span-12 bg-card border border-card rounded-2xl p-5 space-y-3"></div>
                     <div id="wh-ov" class="hidden col-span-12 bg-card border border-card rounded-2xl p-5 space-y-3"></div>
+                    <div id="ko-ov" class="hidden col-span-12 bg-card border border-card rounded-2xl p-5 space-y-3"></div>
                     <div id="fak-ov" class="hidden col-span-12 bg-card border border-card rounded-2xl p-5 space-y-3"></div>
                     <div id="pc-overview-huse" class="hidden col-span-12"></div>
                     <div id="ug-ov" class="hidden col-span-12 bg-card border border-card rounded-2xl p-5 space-y-3"></div>
@@ -1520,9 +1521,11 @@ function applyIndustry() {
     ['nav-hvh', 'pc-nav-hvh'].forEach(id => { if (mergedOn()) set($(id), false); });   // Planlægning og Hvem er hvor er ét modul: kun én menuknap
     if (!hvhOn() && S.mobTab === 'hvh') switchTab('home');
     if (!hvhOn() && S.pcView === 'hvh') switchPcView('overview');
-    ['nav-vm', 'tab-vm', 'pc-nav-vm', 'pc-view-vm'].forEach(id => set($(id), vmOn()));
-    if (!vmOn() && S.mobTab === 'vm') switchTab('home');
-    if (!vmOn() && S.pcView === 'vm') switchPcView('overview');
+    const vmMenu = vmOn() || koOn();   // vognmanden: "Vognmand" · kunder der bestiller kørsel (fx Munck): "Kørsel"
+    ['nav-vm', 'tab-vm', 'pc-nav-vm', 'pc-view-vm'].forEach(id => set($(id), vmMenu));
+    ['nav-vm', 'pc-nav-vm'].forEach(id => { const sp = $(id) && $(id).querySelector('span'); if (sp) sp.textContent = vmOn() ? 'Vognmand' : 'Kørsel'; });
+    if (!vmMenu && S.mobTab === 'vm') switchTab('home');
+    if (!vmMenu && S.pcView === 'vm') switchPcView('overview');
     ['nav-web', 'tab-web', 'pc-nav-web', 'pc-view-web'].forEach(id => set($(id), webOn()));
     if (!webOn() && S.mobTab === 'web') switchTab('home');
     if (!webOn() && S.pcView === 'web') switchPcView('overview');
@@ -2909,7 +2912,7 @@ function renderKpis() {
 }
 
 function renderPcOverview() {
-    try { whOvRender(); fakOvRender(); progOvRender(); } catch (e) { console.error(e); }
+    try { whOvRender(); fakOvRender(); progOvRender(); koOvRender(); } catch (e) { console.error(e); }
     try {   // Hvem er hvor-kunder: KS hører til i sidemenuen, ikke på oversigten
         const noKs = !!(S.company && S.company.modules && S.company.modules.hvh === true), wc = $('pc-ov-week-card');
         $('pc-ov-ks-card') && $('pc-ov-ks-card').classList.toggle('hidden', noKs); $('pc-kpi-ks-tile') && $('pc-kpi-ks-tile').classList.toggle('hidden', noKs);
@@ -9735,7 +9738,7 @@ function switchPcView(view) {
     }
     skXLeave(view);
     S.pcView = view;
-    const titles = { vm: 'Vognmand', sager: 'Sager', wc: 'Arbejdskort', overview: 'Kontor Overblik', plan: 'Planlægning', timers: 'Timer & Løngodkendelse', ks: 'Kvalitetssikring', skov: 'Skov', comp: 'Komprimering', web: 'Hjemmeside', kunder: 'Kunder', fak: 'Fakturering', hvh: 'Hvem er hvor', map: 'Byggepladskort', materials: 'Materialemodtagelse', tasks: 'Opgaver & Pakkeliste', conv: 'Beskeder', cal: 'Kalender', contacts: 'Kontakt', admin: 'Indstillinger' };
+    const titles = { vm: vmOn() ? 'Vognmand' : 'Kørsel', sager: 'Sager', wc: 'Arbejdskort', overview: 'Kontor Overblik', plan: 'Planlægning', timers: 'Timer & Løngodkendelse', ks: 'Kvalitetssikring', skov: 'Skov', comp: 'Komprimering', web: 'Hjemmeside', kunder: 'Kunder', fak: 'Fakturering', hvh: 'Hvem er hvor', map: 'Byggepladskort', materials: 'Materialemodtagelse', tasks: 'Opgaver & Pakkeliste', conv: 'Beskeder', cal: 'Kalender', contacts: 'Kontakt', admin: 'Indstillinger' };
     Object.keys(titles).forEach(v => {
         const el = $('pc-view-' + v); if (el) el.classList.toggle('hidden', v !== view);
         const nav = $('pc-nav-' + v);
@@ -12743,6 +12746,32 @@ function vmDocPrint(cid) {
     const rows = ds.map(d => { const x = d.data || {}; return `<tr>${td(esc(d.work_date))}${td(esc(whSubName('r', d.resource_id) || ''))}${td(d.kind === 'cmr' ? 'Fragtbrev' : 'Tur')}${td(esc(d.ref || ''))}${td(esc(x.from || ''))}${td(esc(x.to || ''))}${td(esc([x.colli, x.kg ? x.kg + ' kg' : ''].filter(Boolean).join(' · ')))}</tr>`; }).join('');
     w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Fragtbreve</title></head><body style="font-family:Arial,sans-serif;max-width:980px;margin:28px auto;color:#1c1917"><h1 style="margin:0">Fragtbreve og ture – ${esc(vmCustName(cid))}</h1><p style="color:#57534e">${esc((S.company || {}).name || '')} · ${esc(VM.stats.from)} – ${esc(VM.stats.to)} · ${ds.length} stk.</p><table style="border-collapse:collapse;width:100%;font-size:13px"><tr style="background:#f5f5f4;text-align:left"><th style="padding:5px 8px">Dato</th><th style="padding:5px 8px">Lastbil</th><th style="padding:5px 8px">Type</th><th style="padding:5px 8px">Ref.</th><th style="padding:5px 8px">Afhentning</th><th style="padding:5px 8px">Levering</th><th style="padding:5px 8px">Gods</th></tr>${rows}</table><p style="font-size:12px;color:#78716c;margin-top:16px">Genereret af UniSjak.dk</p><script>setTimeout(()=>print(),500)<\/script></body></html>`); w.document.close();
 }
+/* ---- KØRSEL (for kunder som Munck, der bestiller hos vognmænd): egen menu + kort i Kontor Overblik ---- */
+const koOn = () => !vmOn() && modOn('korsel') && isManager();
+function koHead() {
+    const t = KO.tab || 'best', b = (k, l, ic) => `<button type="button" data-act="ko-tab" data-t="${k}" class="flex-1 py-2.5 rounded-xl text-xs font-black border ${t === k ? 'border-orange-500 bg-orange-500/15 text-white' : 'border-gray-700 bg-gray-900 text-gray-400'}"><i class="fa-solid ${ic} mr-1.5"></i>${l}</button>`;
+    return `<div class="flex items-center gap-2"><h3 class="font-black text-white text-xl flex-1"><i class="fa-solid fa-truck-moving text-orange-400 mr-2"></i>Kørsel</h3></div><div class="flex gap-2">${b('best', 'Bestillinger', 'fa-clipboard-list')}${b('plads', 'Pladsvejledning', 'fa-signs-post')}</div>`;
+}
+async function koPageOpen() {
+    if (KO.pendingNew) { KO.pendingNew = false; return koNew('orderer'); }
+    if ((KO.tab || 'best') === 'best') return koOpen('orderer');
+    vmShow('<p class="text-sm text-gray-400 py-6 text-center">Henter…</p>'); await spLoad(); vmShow(koPladsHtml());
+}
+function koPladsHtml() {
+    const adm = isAdmin(), own = (S.projects || []).filter(p => p.status !== 'afsluttet' && !isSharedProj(p) && (adm || spGate(p.id)));
+    return `<p class="text-xs text-gray-400">QR-kode ved indkørslen: chaufførerne kvitterer for sikkerheden på deres eget sprog og ser vej, meterstation og aflæsningssted.</p>` +
+        (own.map(p => { const g = spGate(p.id); return `<button type="button" data-act="sp-open" data-project="${esc(p.id)}" class="w-full flex items-center gap-3 bg-gray-900 border border-gray-700 rounded-xl px-3 py-3 text-left"><i class="fa-solid fa-signs-post ${g ? 'text-emerald-400' : 'text-gray-500'}"></i><span class="flex-1 min-w-0 font-black text-white truncate">${esc(projLabel(p))}</span><span class="text-xs font-bold ${g && g.active ? 'text-emerald-300' : 'text-gray-500'}">${g ? (g.active ? 'Aktiv' : 'Slået fra') : 'Opret'}</span></button>`; }).join('') || `<p class="text-sm text-gray-400">${adm ? 'Ingen aktive sager.' : 'Du er ikke valgt til nogen pladsvejledning.'}</p>`);
+}
+function koOvRender() {   // Kontor Overblik: kørsel denne uge
+    const el = $('ko-ov'); if (!el) return;
+    const on = (koOn() || vmOn()) && S.pcView === 'overview' && isManager(); el.classList.toggle('hidden', !on); if (!on) return;
+    if (!KO.ovLoaded) { el.innerHTML = '<p class="text-sm text-gray-400">Henter kørsel…</p>'; if (!KO.ovBusy) { KO.ovBusy = true; koLoad().then(() => { KO.ovLoaded = true; KO.ovBusy = false; koOvRender(); }).catch(() => { KO.ovBusy = false; }); } return; }
+    const mine = (KO.rows || []).filter(o => vmOn() ? koMine(o) : o.orderer_company_id === S.profile.company_id), open = mine.filter(o => !['udfoert', 'afvist', 'annulleret'].includes(o.status));
+    const today = whToday(), td = open.filter(o => o.work_date === today), newer = open.filter(o => o.status === 'ny').length;
+    const line = o => `<div class="flex items-center gap-2 text-sm border-t border-gray-800 pt-2"><span class="text-[11px] font-black px-2 py-0.5 rounded-lg ${(KO_ST[o.status] || KO_ST.ny)[1]}">${(KO_ST[o.status] || KO_ST.ny)[0]}</span><span class="text-gray-400 w-14 shrink-0">${esc(whShort(o.work_date))}</span><span class="flex-1 min-w-0 truncate text-white font-bold">${+o.qty ? String(+o.qty).replace('.', ',') + ' ' + KO_UNIT[o.unit] + ' ' : ''}${esc(o.material || 'Kørsel')}</span><span class="text-xs text-gray-400 truncate">${esc(vmOn() ? o.orderer_name || '' : o.hauler_name || '')}</span><span class="text-xs text-gray-300 shrink-0">${+o.loads_done || 0} læs</span></div>`;
+    el.innerHTML = `<div class="flex items-center justify-between gap-3"><div><h3 class="font-black text-white text-lg"><i class="fa-solid fa-truck-moving text-orange-400 mr-2"></i>Kørsel</h3><p class="text-xs text-gray-400">${open.length} ${open.length === 1 ? 'åben ordre' : 'åbne ordrer'}${td.length ? ' · ' + td.length + ' i dag' : ''}${newer ? ' · ' + newer + ' venter på svar' : ''}</p></div><div class="flex gap-2">${vmOn() ? '' : '<button type="button" data-act="ko-new" data-m="orderer" data-go="1" class="brand-orange text-white px-4 py-2.5 rounded-xl text-sm font-black"><i class="fa-solid fa-plus mr-1"></i>Bestil kørsel</button>'}<button type="button" onclick="switchPcView(\'vm\')" class="bg-gray-800 border border-gray-700 text-white px-4 py-2.5 rounded-xl text-sm font-black">Åbn</button></div></div>` +
+        (open.length ? open.slice(0, 6).map(line).join('') : '<p class="text-sm text-gray-400">Ingen åbne kørselsordrer.</p>');
+}
 /* ---- PLADSVEJLEDNING (byggeplads): QR-kode ved indkørslen → chaufføren ser meterstation, pin og foto og kvitterer for sikkerheden.
    Helt adskilt fra KS-kort. Kun admin og pladsens valgte medarbejdere (fx sjakbajs) kan se ankomster og redigere punkterne. ---- */
 const SP = { loaded: false, gates: [], pid: null, pts: [], cis: [], edit: null, map: null, mk: null };
@@ -12886,12 +12915,13 @@ const VM = { tab: 'idag', month: null, stats: null, busy: false };
 const vmRoot = () => { const m = $('vm-root-m'), p = $('vm-root-pc'); return (m && m.offsetParent) ? m : (p && p.offsetParent ? p : null); };
 function vmShow(h) {   // på Vognmand-siden altid med fanerne øverst – ellers som ark
     const r = vmRoot(); if (!r) return shareBody(h);
+    if (!vmOn()) { r.innerHTML = (h.includes('data-act="ko-tab"') ? '' : koHead()) + h.replace(/<button type="button" data-act="ko-back"[^>]*>[\s\S]*?<\/button>/, ''); return; }   // Kørsel-siden for kunder
     h = h.replace(/<button type="button" data-act="vm-open"[^>]*>[\s\S]*?<\/button>/, '');
     r.innerHTML = (h.includes('data-act="vm-tab"') ? '' : vmHead()) + h;
 }
 const vmPaint = () => vmShow(vmHtml());
 async function vmEnter() {
-    if (!vmOn()) return;
+    if (!vmOn()) { if (koOn()) koPageOpen(); return; }
     const r = vmRoot(); if (r && !WH.loaded) r.innerHTML = '<p class="text-sm text-gray-400 py-6 text-center"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Henter…</p>';
     try { if (!WH.loaded) await whLoad(); } catch (e) { /* vises nedenfor */ }
     if (VM.tab === 'ordrer') return koOpen('hauler'); if (VM.tab === 'fart') return tcOpen();
@@ -16700,7 +16730,8 @@ async function handleAct(act, el) {
     }
     if (act.startsWith('ko-') || act.startsWith('rc-')) switch (act) {
         case 'ko-open': return koOpen(d.m || 'orderer');
-        case 'ko-new': return koNew(d.m || KO.mode || 'orderer');
+        case 'ko-tab': KO.tab = d.t; return koPageOpen();
+        case 'ko-new': if (d.go && koOn() && !vmRoot()) { KO.tab = 'best'; KO.pendingNew = true; return mapPcMode() ? switchPcView('vm') : switchTab('vm'); } return koNew(d.m || KO.mode || 'orderer');
         case 'ko-back': return koOpen(KO.mode || 'orderer');
         case 'ko-hauler': KO.f.hauler = d.c; return vmShow(koFormHtml());
         case 'ko-save': return koSave();
