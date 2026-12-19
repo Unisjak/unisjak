@@ -70,6 +70,17 @@ const FAKE = smoke.match(/const FAKE_SUPABASE = `([\s\S]*?)`;\n\n\(async/)[1];
     SP.edit.mode = 'via'; spPaint(); await new Promise(x => setTimeout(x, 100)); const q2 = $('sp-q'); q2.value = 'Kolding Åpark'; q2.dispatchEvent(new Event('input')); await new Promise(x => setTimeout(x, 450)); $('sp-sug').querySelector('button').click(); await new Promise(x => setTimeout(x, 150));
     r.addrVia = (SP.edit.via || []).length === 1 && SP.edit.via[0][0] === 55.49;
     window.fetch = realFetch; SP.edit = null;
+    // send til chauffør (rigtige klik): vælg sted, nummer, WhatsApp og kopiér
+    await new Promise(x => setTimeout(x, 300)); SP.loaded = false; await spOpen('P1'); SP.pts = [{ id: 'pt1', kind: 'aflaes', name: 'Sand etape 2', station: '12.450', active: true }]; spPaint();
+    await click('[data-act="sp-send"]', 150); let sh = $('share-body').innerHTML;
+    r.sendSheet = /Send til chauffør/.test(sh) && /Han vælger selv/.test(sh) && /St\. 12\.450 · Sand etape 2/.test(sh) && /data-act="send-sms"/.test(sh) && /data-act="send-wa"/.test(sh);
+    [...$('share-body').querySelectorAll('button.chip')].find(b => /12\.450/.test(b.textContent)).click(); await new Promise(x => setTimeout(x, 100));
+    $('send-phone').value = '20 30 40 50'; $('send-phone').dispatchEvent(new Event('input'));
+    let opened = null; const wo = window.open; window.open = u => { opened = u; return null; };
+    await click('[data-act="send-wa"]', 100); window.open = wo;
+    r.sendWa = /^https:\/\/wa\.me\/4520304050\?text=/.test(opened || '') && decodeURIComponent(opened).includes('/plads?t=' + 'a'.repeat(32) + '&p=pt1') && decodeURIComponent(opened).includes('st. 12.450 Sand etape 2');
+    let copied = null; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { copied = t; } } });
+    await click('[data-act="send-copy"]', 100); r.sendCopy = copied && copied.includes('&p=pt1');
     // pakker: med i Anlæg (Muncks pakke), ikke i Standard
     S.company = { modules: { plan: 'komplet' } }; r.anlaeg = modOn('korsel') === true;
     S.company = { modules: { plan: 'standard' } }; SP.loaded = true; SP.gates = [{ project_id: 'P1', active: true }]; r.standard = modOn('korsel') === false && spEntryHtml() === '';

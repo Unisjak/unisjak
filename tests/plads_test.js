@@ -38,6 +38,8 @@ const fs = require('fs');
   const txt = await p.innerText('#app'); 
   r.go = /Stacja 12\.300/.test(txt) && /Stacja 12\.450/.test(txt) && /Sand etape 2/.test(txt) && !/Grus/.test(txt) && /Wjazd/i.test(txt) && /Ważne/i.test(txt) && txt.indexOf('12.380') > txt.indexOf('12.300') && txt.indexOf('12.380') < txt.indexOf('12.450') && /pomarańczową trasą/.test(txt) && (await p.getAttribute('a[href*="waypoints"]', 'href') || '').includes('55.6%2C9.5') && /Zadzwoń na budowę/.test(txt);
   await p.screenshot({ path: '/home/claude/work/p3_go.png', fullPage: true });
+  const said = await p.evaluate(() => { let u = null; window.speechSynthesis = window.speechSynthesis || {}; speechSynthesis.cancel = () => {}; speechSynthesis.speak = x => { u = { text: x.text, lang: x.lang }; }; const b = [...document.querySelectorAll('button')].find(x => /Przeczytaj na głos/.test(x.textContent)); if (b) b.click(); return u; });
+  r.listen = said && said.lang === 'pl-PL' && /Stacja 12 450/.test(said.text) && /Sand etape 2/.test(said.text);
   await p.reload(); await p.waitForTimeout(600); r.remembered = /Stacja 12\.450/.test(await p.innerText('#app'));
   await p.click('text=Rozładowałem'); await p.waitForTimeout(300); r.done = /18 min/.test(await p.innerText('#app'));
   // næste læs samme dag: ét tryk
