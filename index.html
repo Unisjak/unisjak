@@ -12751,7 +12751,7 @@ function vmDocPrint(cid) {
 const SEND = { url: '', title: '', phone: '', pts: [], pt: '', token: '' };
 const sendUrl = () => SEND.url + (SEND.pt ? '&p=' + encodeURIComponent(SEND.pt) : '');
 const sendText = () => { const p = SEND.pts.find(x => x.id === SEND.pt); return '🚚 ' + SEND.title + (p ? ' – ' + (p.station ? 'st. ' + p.station + ' ' : '') + p.name : '') + '\n👉 ' + sendUrl(); };
-function sendOpen(url, title, pts) { SEND.url = url; SEND.title = title || ''; SEND.pts = (pts || []).filter(x => x.kind ? x.kind === 'aflaes' : true);   // linket kan pege direkte på et aflæsningssted SEND.pt = ''; shareBody(sendHtml()); }
+function sendOpen(url, title, pts) { SEND.url = url; SEND.title = title || ''; SEND.pts = (pts || []).filter(x => x.kind ? x.kind === 'aflaes' : true);   /* linket kan pege direkte på et aflæsningssted */ SEND.pt = ''; shareBody(sendHtml()); }
 function sendHtml() {
     const chip = (id, l) => `<button type="button" onclick="SEND.pt='${id}';shareBody(sendHtml())" class="chip ${SEND.pt === id ? 'chip-on' : ''}">${esc(l)}</button>`;
     return `<h3 class="font-black text-white text-lg"><i class="fa-solid fa-paper-plane text-orange-400 mr-2"></i>Send til chauffør</h3><p class="text-xs text-gray-400">Chaufføren trykker på linket og ser vejen på sit eget sprog – ingen app, intet login.</p>` +
